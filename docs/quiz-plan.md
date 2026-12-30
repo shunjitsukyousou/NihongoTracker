@@ -1,6 +1,6 @@
 # Plan: quizzes
 
-Status: step 1 is built (2026-12-26). The other steps are open.
+Status: step 1 is built (2026-12-26), and step 8 for Math (2026-12-29). The other steps are open.
 
 ## Goal
 
@@ -28,7 +28,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. This needs a saved session for each deck, so it comes later |
-| Question generators | Later. A generator makes a new problem each time, for example with other numbers. A command then makes the problem again, so the owner can try the same kind once more. The name of the command is open |
+| Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. `!again` asks one more of the last kind |
 | Built-in decks | None until there is a word list with a clear license. The code of Kotoba has the MIT license, but its lists come from many sources |
 
 Defaults that were not discussed: 16 seconds for each question (the time of Kotoba), and the end of a quiz after 5 questions in a row without an answer.
@@ -49,6 +49,34 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 5. **Achievements:** a small engine on the server, with the quiz achievements. `Server/src/achievements.rs` has the ones of the logs, and both can share their page.
 6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
 7. **Built-in decks:** when there is a list with a clear license.
-8. **Question generators:** cards that make their problem, and a command that makes the last problem again.
+8. **Question generators:** built for Math and Physics. See below for the next batches.
+
+## Question generators
+
+They come from the 148 generators of `pack-csca` (72 for Math, 76 for Physics). Those have four choices and many kinds of problem in one generator. Here the owner types the answer, and each kind of problem is a quiz.
+
+All their texts are in Chinese, as in `pack-csca`, because the owner decided it (2026-12-30): titles, instructions, questions, and rules. The names for the commands stay in English. Use the terms of Chinese school books, and take an answer in Chinese or in Latin letters (`是` or `y`).
+
+| Batch | What | State |
+| --- | --- | --- |
+| 1 | Math of `pack-csca`, split by formula, and new ones around it: 551 quizzes in 97 groups | Built (2026-12-29) |
+| 1b | The problems of `pack-csca` with several steps, with an answer of several parts, or about statements: 67 quizzes in 10 groups | Built (2026-12-30) |
+| 2 | Physics of `pack-csca`, split by formula: 360 quizzes in 69 groups. All kinds of question without a picture | Built (2026-12-30) |
+| 2b | The questions of physics with a picture, and new ones around them: 44 quizzes in 9 groups. Graphs of motion, force, waves, and gases, field lines, and curved paths | Built (2026-12-30) |
+| 3a | Trigonometry that `pack-csca` does not have, by the skills of the map: equations, inequalities, inverse functions, graphs, more formulas, triangles, and polar coordinates. 135 quizzes in 14 groups | Built (2026-12-30) |
+| 3b | Other Math that `pack-csca` does not have, such as calculus and matrices | Open |
+
+- `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
+- The group `csca` of each channel has the topics that come from `pack-csca`. New topics are beside it, as the owner asked (2026-12-30).
+- The name gives the ID, and the reports have the ID. So never change a name.
+- A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find.
+- `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. It also has `parts` (a centre and a radius), `condition` (m>n>0), `vector` (2/3 OA + 1/3 OB), `quantity` (a number with or without its unit, `units.ts`), `ratio` (1:3:5), `letters` (three points), and `periodic` (π/6+2kπ, or an interval with k). `periodic` compares the values for many k, so each start of the same solution is right. `expression.ts` reads the formula.
+- A quiz for one combination of steps is in a group that ends with `-combined`, so the owner can train the combination alone. Its note numbers the steps.
+- A question with four statements became one statement with yes or no, so a mistake shows the fact that the owner does not know.
+- A picture is a mark in the question, such as `[figure:plot t/s x/m 0,0;3,12]`, and `figures.ts` draws it. So the reports, the mistakes, and the sync keep it as a text. `drawFigure` gives null for a mark that it cannot draw. Never change what an old mark means.
+- A run without a number asks each quiz once, and at least 10 problems. Each generator has its own time.
+- The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it.
+- A number in physics can have any unit of the same kind: `54 km/h` for 15 m/s. It can be rounded to three digits or more: `0.333` for 1/3.
+- `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
 
 "Formula cards" in [later.md](later.md) can become STEM decks.

@@ -1,4 +1,5 @@
 import type { QuizCard } from '../api/quizApi';
+import { splitFigures } from './figures';
 
 export type FileKind = 'image' | 'sound';
 
@@ -50,10 +51,11 @@ export function withMarks(cell: string): string {
     .replace(MARK, (_, kind: FileKind, name: string) => markOf({ kind, name: fileName(name) }));
 }
 
-/** Takes the files out of a text. */
-export function splitFiles(text: string): { text: string; files: CardFile[] } {
+/** Takes the files and the pictures of the app out of a text. */
+export function splitFiles(input: string): { text: string; files: CardFile[]; figures: string[] } {
+  const { text, figures } = splitFigures(input);
   const files = [...text.matchAll(MARK)].map(([, kind, name]) => ({ kind: kind as FileKind, name }));
-  return { text: files.length ? text.replace(MARK, ' ').replace(/ {2,}/g, ' ').trim() : text, files };
+  return { text: files.length ? text.replace(MARK, ' ').replace(/ {2,}/g, ' ').trim() : text, files, figures };
 }
 
 /** The files that the cards name, each one once. */

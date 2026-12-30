@@ -51,7 +51,7 @@ export default function QuizDecks({ index, onStart, onEdit, onAddInside }: QuizD
             index={index}
             pageSize={PAGE}
             onStart={onStart}
-            renderMenu={(node) => (
+            renderMenu={(node) => !node.deck.source && (
               <ActionMenu
                 label={`Actions for ${node.deck.title}`}
                 actions={[

@@ -12,6 +12,7 @@ import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
 import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
 import { MISTAKES } from '../quiz/commands';
+import { generatedDecks } from '../quiz/generators';
 import { useQuizChat } from '../quiz/useQuizChat';
 import { KEEP_SCROLL } from '../utils/keepScroll';
 
@@ -109,7 +110,9 @@ interface ChannelViewProps {
 
 function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
   const decks = useMemo(() => allDecks.filter((deck) => deck.channel === channel.id), [allDecks, channel.id]);
-  const index = useMemo(() => buildDeckIndex(decks), [decks]);
+  const index = useMemo(() => buildDeckIndex([...decks, ...generatedDecks(channel.id, decks)]), [channel.id, decks]);
+  /** A quiz of the owner cannot go inside one of the app. */
+  const ownIndex = useMemo(() => buildDeckIndex(decks), [decks]);
   /** The ID of the quiz in the form, "new", or null without a form. */
   const [editing, setEditing] = useState<string | null>(null);
   /** The quiz that holds the new one. */
@@ -118,7 +121,7 @@ function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
     setEditing(id);
     setParentId(parent);
   };
-  const chat = useQuizChat({ channel, decks, isOpen: tab === 'chat' && editing === null, onOpen });
+  const chat = useQuizChat({ channel, index, isOpen: tab === 'chat' && editing === null, onOpen });
   const start = (name: string) => {
     onOpen('chat');
     chat.send(`!quiz ${name}`);
@@ -169,7 +172,7 @@ function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
           channel={channel}
           deckId={editing === 'new' ? undefined : editing}
           parentId={parentId}
-          index={index}
+          index={ownIndex}
           onClose={() => setEditing(null)}
         />
       )}

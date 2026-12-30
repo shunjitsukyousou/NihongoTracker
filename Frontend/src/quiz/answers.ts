@@ -1,4 +1,6 @@
+import type { QuizCard } from '../api/quizApi';
 import { comparableMath, hasMath } from '../utils/mathText';
+import { passes, withoutName } from './checks';
 
 /** How the answers of a channel are compared. The value is the code of a language, or "stem". */
 export type AnswerRule = string;
@@ -140,3 +142,11 @@ function isEqual(typed: string, answer: string, rule: AnswerRule) {
 
 export const isRight = (typed: string, answers: string[], rule: AnswerRule) =>
   answers.some((answer) => isEqual(typed, answer, rule));
+
+/** Whether an answer to a card is right. A generated problem can take each equal form. */
+export function isCardRight(typed: string, { answers, check, generated }: QuizCard, rule: AnswerRule) {
+  if (check) return answers.some((answer) => passes(check, typed, answer));
+  if (isRight(typed, answers, rule)) return true;
+  // The names of points and the words of a generated quiz have the same meaning in small letters.
+  return generated === true && isRight(withoutName(typed.normalize('NFKC')).toLowerCase(), answers.map((answer) => answer.toLowerCase()), rule);
+}
