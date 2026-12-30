@@ -44,6 +44,11 @@ it('asks after 3 hours, and later when long sessions are usual', () => {
 });
 
 describe('sessionLogValues', () => {
+  it('keeps the language of the session', () => {
+    expect(sessionLogValues({ ...session(1, 2, 7), language: 'zh' }).language).toBe('zh');
+    expect(sessionLogValues(session(1, 2, 7)).language).toBeUndefined();
+  });
+
   it('keeps all of the time and both moments', () => {
     const values = sessionLogValues(session(1, 2, 7));
     expect(values).toEqual({ hours: 8, minutes: 0, startedAt: text(0), endedAt: text(10) });

@@ -636,7 +636,7 @@ export default function MediaHeader() {
                     <button
                       type="button"
                       className="btn btn-outline w-full md:hidden"
-                      onClick={() => sessionStarter.start(media)}
+                      onClick={() => sessionStarter.start(media, trackLanguage)}
                     >
                       <Timer className="w-4 h-4" />
                       Start session

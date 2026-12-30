@@ -7,13 +7,11 @@ import Modal from './ui/Modal';
 interface ReplaceSessionModalProps {
   open: boolean;
   onClose: () => void;
-  /** Runs before the current session opens. */
-  onOpened?: () => void;
   onReplace: () => void;
 }
 
 /** Asks before another session takes the place of the active one. The browser has only one. */
-export default function ReplaceSessionModal({ open, onClose, onOpened, onReplace }: ReplaceSessionModalProps) {
+export default function ReplaceSessionModal({ open, onClose, onReplace }: ReplaceSessionModalProps) {
   const navigate = useNavigate();
   const active = useSessionTimerStore((store) => store.state);
   return (
@@ -27,7 +25,6 @@ export default function ReplaceSessionModal({ open, onClose, onOpened, onReplace
             appearance="ghost"
             onClick={() => {
               onClose();
-              onOpened?.();
               navigate(sessionRoute(active));
             }}
           >
