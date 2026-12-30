@@ -50,6 +50,14 @@ it('makes the cards of a deck', () => {
   });
 });
 
+it('takes the text of the missed card when two texts have the same question', async () => {
+  const card = { question: '主旨は何か', answers: ['A'], note: '' };
+  const deck = { cards: [{ ...card, passage: 't1', variant: 'v1' }, { ...card, passage: 't2', variant: 'v2' }], passages: { t1: 'One', t2: 'Two' } };
+  const answer = { deckId: 'd', question: card.question, answer: 'A', note: '', typed: '', right: false, tries: 0, seconds: 1 };
+  const found = await cardsOfAnswers([{ ...answer, variant: 'v2' }, { ...answer, variant: 'v1' }], async () => deck);
+  expect(found.map(({ passage }) => passage)).toEqual(['Two', 'One']);
+});
+
 it('puts the shared text and the choices in the question', async () => {
   const answer = { deckId: 'd', question: '(41)', answer: 'B. **y**', note: '', typed: '', right: false, tries: 0, seconds: 1 };
   const deck = { cards: [{ question: '(41)', answers: ['**y**'], note: '', options: ['x', '**y**'], passage: 't' }], passages: { t: 'Long **text**' } };
