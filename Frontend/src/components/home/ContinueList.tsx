@@ -42,6 +42,8 @@ const COVER = 'h-26 w-18';
 function toMedia(media: NonNullable<ILog['media']>, language: string): IMediaDocument {
   const known = media as Partial<IMediaDocument>;
   return {
+    // The form needs the length of an episode or a movie, and the number of volumes.
+    ...known,
     contentId: media.contentId,
     title: { ...media.title, contentTitleNative: media.title?.contentTitleNative ?? media.contentId },
     originalLanguage: media.originalLanguage || language,
