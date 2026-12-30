@@ -146,5 +146,7 @@ export const isRight = (typed: string, answers: string[], rule: AnswerRule) =>
 /** Whether an answer to a card is right. A generated problem can take each equal form. */
 export function isCardRight(typed: string, { answers, check, generated }: QuizCard, rule: AnswerRule) {
   if (check) return answers.some((answer) => passes(check, typed, answer));
-  return isRight(typed, answers, rule) || (generated === true && isRight(withoutName(typed.normalize('NFKC')), answers, rule));
+  if (isRight(typed, answers, rule)) return true;
+  // The names of points and the words of a generated quiz have the same meaning in small letters.
+  return generated === true && isRight(withoutName(typed.normalize('NFKC')).toLowerCase(), answers.map((answer) => answer.toLowerCase()), rule);
 }

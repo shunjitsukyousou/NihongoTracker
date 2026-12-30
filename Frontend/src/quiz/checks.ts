@@ -9,8 +9,12 @@ import { factorCount, isExpanded, readExpression, valueOf, variablesOf, type Exp
  * - `list`: the same values in any order, as "2, 5", "x=5 or x=2", or "±3".
  * - `tuple`: the same values in this order, as a point.
  * - `set`: the same real numbers, as an interval or as an inequality.
+ * - `parts`: more than one answer, as a point and a number. With a name for each, the order is free.
+ * - `condition`: a condition with some letters, as "m>n>0", that holds for the same values.
+ * - `vector`: the same vector from vectors between points, as "2/3 OA + 1/3 OB".
+ * - `letters`: the same letters in any order, as the names of points.
  */
-export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set';
+export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'letters';
 
 const POWERS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
@@ -212,7 +216,7 @@ function inequalityOf(text: string): RealSet | null {
 /** Reads an interval, an inequality, or some of them with "or". */
 export function readSet(input: string): RealSet | null {
   const builder = /^\{\s*[a-z]\s*(?:\||:)(.*)\}$/is.exec(input.trim());
-  const text = (builder ? builder[1] : input).trim();
+  const text = (builder ? builder[1] : input).trim().replace(/^[a-z]\s*(?:∈|in)\s*/i, '');
   if (NOTHING.test(text)) return { has: () => false, ends: [] };
   if (/^(?:r|ℝ|all|all reals|all real numbers|reals|实数|实数集|全体实数)$/i.test(text)) return { has: () => true, ends: [] };
   const sets = text.split(/\s*(?:∪|\bor\b|\bcup\b|(?<=[\])[])\s*(?:cup|u)\s*(?=[[(\]]))\s*/i).map((part) => {
@@ -235,6 +239,70 @@ function isSameSet(typed: string, answer: string) {
   return [ends[0] - 1, ...places].every((value) => a.has(value) === b.has(value));
 }
 
+/** One of the answers, with the name before it. Chinese words such as "圆心" are no name. */
+function namedPart(part: string) {
+  const text = part.replace(/^[\p{Script=Han}:\s]+/u, '');
+  const [, name, value] = /^([a-z]_?\(?\w*\)?)\s*=\s*([^=]+)$/i.exec(text) ?? [];
+  return name ? { name: name.replace(/[_()]/g, '').toLowerCase(), value } : { name: null, value: text };
+}
+
+function isSamePart(typed: string, answer: string) {
+  if (answer.startsWith('[') || answer.includes('infinity')) return isSameSet(typed, answer);
+  if (parts(inside(answer) ?? '').length < 2) return isSameValue(typed, answer);
+  const [left, right] = [tupleOf(typed), tupleOf(answer)];
+  return left !== null && right !== null && isSameTuple(left, right);
+}
+
+function hasSameParts(typed: string, answer: string) {
+  const [given, wanted] = [typed, answer].map((text) => parts(text.replace(/\band\b/g, ',')).filter(Boolean).map(namedPart));
+  if (given.length !== wanted.length) return false;
+  const areNamed = [...given, ...wanted].every(({ name }) => name) && wanted.every(({ name }) => given.some((part) => part.name === name));
+  return wanted.every((part, place) => {
+    const other = areNamed ? given.find(({ name }) => name === part.name)! : given[place];
+    return isSamePart(other.value, part.value);
+  });
+}
+
+/** The values that a letter of a condition takes. They have both signs, zero, and equal ones. */
+const TRIED = [-2, -1, 0, 1, 2];
+
+/** Reads a condition with one or two letters, or gives null when it is none. */
+function conditionOf(text: string): ((values: Values) => boolean) | null {
+  const choices = text.split(/\bor\b/i).map((choice) =>
+    choice.split(/,|;|\band\b/i).filter((piece) => piece.trim()).map((piece) => {
+      const pieces = piece.split(/(<=|>=|!=|<|>|=)/);
+      const sides = pieces.filter((_, place) => place % 2 === 0).map(readExpression);
+      if (sides.length < 2 || sides.some((side) => side === null)) return null;
+      const relations = pieces.filter((_, place) => place % 2 === 1) as Relation[];
+      return (values: Values) => {
+        const found = sides.map((side) => valueOf(side!, values));
+        return found.every(Number.isFinite) && relations.every((relation, place) => holds(relation, found[place], found[place + 1]));
+      };
+    }),
+  );
+  if (choices.some((all) => !all.length || all.some((piece) => piece === null))) return null;
+  return (values) => choices.some((all) => all.every((piece) => piece!(values)));
+}
+
+function isSameCondition(typed: string, answer: string) {
+  const [a, b] = [conditionOf(typed), conditionOf(answer)];
+  if (!a || !b) return false;
+  return TRIED.every((m) =>
+    TRIED.every((n) => {
+      const values: Values = (name) => ({ m, n })[name.toLowerCase()] ?? NaN;
+      return a(values) === b(values);
+    }),
+  );
+}
+
+/** Writes the vector OA as A-O, so that AO, OB+BA, and each other form have their right value. */
+const fromPoints = (text: string) =>
+  text
+    .replace(/overrightarrow|vec/gi, '')
+    .replace(/(?<![a-z])([a-z])([a-z])(?![a-z])/gi, (_, from: string, to: string) => `(${to.toUpperCase()}-${from.toUpperCase()})`);
+
+const lettersOf = (text: string) => (text.toLowerCase().match(/[a-z]/g) ?? []).sort().join('');
+
 /** Compares a typed answer with the answer of a generated problem, by what both mean. */
 export function passes(check: Check, typed: string, answer: string): boolean {
   const [a, b] = [readable(typed), readable(answer)];
@@ -243,6 +311,10 @@ export function passes(check: Check, typed: string, answer: string): boolean {
   if (check === 'factored') return hasForm(a, b, (left, right) => factorCount(left) >= factorCount(right));
   if (check === 'list') return isSameList(a, b);
   if (check === 'set') return isSameSet(a, b);
+  if (check === 'parts') return hasSameParts(a, b);
+  if (check === 'condition') return isSameCondition(a, b);
+  if (check === 'vector') return isSameValue(fromPoints(a), fromPoints(b));
+  if (check === 'letters') return lettersOf(a) === lettersOf(b);
   const [left, right] = [tupleOf(a), tupleOf(b)];
   return left !== null && right !== null && isSameTuple(left, right);
 }

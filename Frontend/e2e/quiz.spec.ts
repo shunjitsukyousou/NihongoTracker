@@ -493,6 +493,14 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await expect(chat(page).getByText('Report: N、Z、Q、R')).toBeVisible();
   await math.fill('!quiz 移项');
   await expect(page.getByRole('option', { name: /移项/ })).toBeVisible();
+  // An answer can have two parts, with their names in Chinese.
+  await say('!quiz arithmetic-both 1');
+  await expect(chat(page).getByText(/^输入 a_1 和 d/)).toBeVisible();
+  const known = await chat(page).getByRole('listitem').last().locator('annotation').allTextContents();
+  const [[m, first], [n, second]] = known.flatMap((latex) => [...latex.matchAll(/^a_\{(\d+)\}=(-?\d+)$/g)].map((match) => [Number(match[1]), Number(match[2])]));
+  const step = (second - first) / (n - m);
+  await say(`公差d=${step}，首项a1=${first - (m - 1) * step}`);
+  await expect(chat(page).getByText('Report: 由两项求首项与公差')).toBeVisible();
   await say('!quiz linear-add+minus-square 2');
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');

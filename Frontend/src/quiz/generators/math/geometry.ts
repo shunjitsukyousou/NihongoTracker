@@ -1,7 +1,7 @@
 import { group, INTERVAL, NUMBER, POINT, quiz, VALUE, yes, YES_NO } from '../quiz';
 import { below, fr, gcd, INF, interval, isSquare, open, root, rootOf, signed, sum, surd, TRIPLES, type Dice, type Fraction } from '../tools';
 
-const LINE = '输入方程。';
+export const LINE = '输入方程。';
 const DEGREES = '输入角度（度）。';
 export const degrees = (value: number) => [`${value}^\\circ`, value];
 
@@ -14,7 +14,7 @@ export function line(a: number, b: number, c: number) {
 /** (x-2)^2, or x^2 for 0. */
 const squared = (letter: string, middle: number) => (middle ? `(${letter}${signed(-middle)})^2` : `${letter}^2`);
 export const circle = (x: number, y: number, square: number | Fraction) => `${squared('x', x)}+${squared('y', y)}=${square}`;
-const generalCircle = (x: number, y: number, square: number) =>
+export const generalCircle = (x: number, y: number, square: number) =>
   `${sum([1, 'x^2'], [1, 'y^2'], [-2 * x, 'x'], [-2 * y, 'y'], [x * x + y * y - square, ''])}=0`;
 
 const place = (d: Dice, size = 6): [number, number] => [d.int(-size, size), d.int(-size, size)];
@@ -23,7 +23,7 @@ function twoPoints(d: Dice, size = 6) {
   const [x1, y1] = place(d, size);
   return { x1, y1, x2: d.pick([1, 2, 3, 4, 5, -1, -2, -3, -4].map((step) => x1 + step)), y2: y1 + d.other(-6, 6) };
 }
-const SLOPES = [['\\sqrt{3}', 60], ['\\frac{\\sqrt{3}}{3}', 30], ['1', 45], ['-1', 135], ['-\\sqrt{3}', 120], ['-\\frac{\\sqrt{3}}{3}', 150]] as const;
+export const SLOPES = [['\\sqrt{3}', 60], ['\\frac{\\sqrt{3}}{3}', 30], ['1', 45], ['-1', 135], ['-\\sqrt{3}', 120], ['-\\frac{\\sqrt{3}}{3}', 150]] as const;
 
 const mirror = (name: string, title: string, about: string, make: (x: number, y: number) => [number, number], note: string) =>
   quiz(name, title, POINT, 'tuple', (d) => {
@@ -280,8 +280,8 @@ export const geometry = group('analytic-geometry', '直线与圆', [
 ]);
 
 /** (x^2)/a + (y^2)/b = 1, or with a minus. */
-const over = (letter: string, square: number) => (square === 1 ? `${letter}^2` : `\\frac{${letter}^2}{${square}}`);
-const ellipse = (x: number, y: number) => `${over('x', x)}+${over('y', y)}=1`;
+export const over = (letter: string, square: number) => (square === 1 ? `${letter}^2` : `\\frac{${letter}^2}{${square}}`);
+export const ellipse = (x: number, y: number) => `${over('x', x)}+${over('y', y)}=1`;
 const hyperbola = (real: number, imaginary: number, isX: boolean) =>
   isX ? `${over('x', real)}-${over('y', imaginary)}=1` : `${over('y', real)}-${over('x', imaginary)}=1`;
 
