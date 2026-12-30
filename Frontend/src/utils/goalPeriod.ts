@@ -21,6 +21,7 @@ export function goalDateKey(now: Date, timeZone: string): string {
 export function goalPeriodFromPreset(
   preset: GoalPeriodPreset,
   timeZone: string,
+  weekStartsOn: 0 | 1,
   days = 7,
   now = new Date()
 ): GoalPeriod {
@@ -29,7 +30,7 @@ export function goalPeriodFromPreset(
   const end = new Date(today);
 
   if (preset === 'thisWeek') {
-    start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() - weekStartsOn + 7) % 7));
     end.setTime(start.getTime());
     end.setUTCDate(end.getUTCDate() + 6);
   } else if (preset === 'thisMonth') {

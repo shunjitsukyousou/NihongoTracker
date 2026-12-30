@@ -125,6 +125,7 @@ function ProfileScreen() {
   const limit = 10;
   const { user, username } = useOutletContext<OutletProfileContextType>();
   const { user: loggedUser } = useUserDataStore();
+  const weekStartsOn = loggedUser?.settings?.weekStartsOn ?? 1;
   const { getCurrentTime, getDayBounds, formatDateOnly, formatDate } =
     useDateFormatting();
   const [showFullAbout, setShowFullAbout] = useState(false);
@@ -340,7 +341,7 @@ function ProfileScreen() {
       }
       case 'week': {
         const weekStart = new Date(today.start);
-        weekStart.setDate(today.start.getDate() - today.start.getDay()); // Start of week (Sunday)
+        weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() - weekStartsOn + 7) % 7));
         const weekEnd = new Date(weekStart);
         weekEnd.setDate(weekStart.getDate() + 6);
         weekEnd.setHours(23, 59, 59, 999);
