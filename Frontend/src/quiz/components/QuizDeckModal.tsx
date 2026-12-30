@@ -1,10 +1,13 @@
 import { useDeferredValue, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileUp, Paperclip } from 'lucide-react';
+import { isAxiosError } from 'axios';
+import { toast } from 'react-toastify';
+import { FileUp, Paperclip, SquareStack } from 'lucide-react';
 import {
   addQuizAudioFn,
   addQuizDeckFn,
   addQuizImageFn,
+  getAnkiFileFn,
   getQuizDeckFn,
   quizKeys,
   updateQuizDeckFn,
@@ -32,8 +35,9 @@ import {
   type TableChoice,
 } from '../cards';
 import type { DeckIndex } from '../deckTree';
-import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile } from '../cardFiles';
+import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile, type CardFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
+import AnkiNotes from './AnkiNotes';
 import CardPreview from './CardPreview';
 import DeckPicker from './DeckPicker';
 import { shrinkPhoto } from '../../utils/photos';
@@ -95,37 +99,66 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
   /** The line of the cards with the caret. Only its formulas show, because a quiz can have thousands of cards. */
   const [line, setLine] = useState('');
   const [errors, setErrors] = useState<Errors>({});
+  /** The texts that the cards share. Only a JSON file changes them. */
+  const [passages, setPassages] = useState(deck?.passages);
   /** The last file, until the owner edits its cards by hand. */
-  const [source, setSource] = useState<{ table: CardTable; choice: TableChoice } | null>(null);
+  const [source, setSource] = useState<{ table: CardTable; choice: TableChoice; isAnki?: boolean } | null>(null);
+  const [showsAnki, setShowsAnki] = useState(false);
+  /** Whether cards came from Anki, which then has the files that are missing here. */
+  const [isFromAnki, setIsFromAnki] = useState(false);
   const mediaRef = useRef<HTMLInputElement>(null);
   /** The images and the audio that the owner added, by name. */
   const [added, setAdded] = useState<ReadonlyMap<string, File>>(new Map());
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   /** What an earlier try of the save did already. The images have their addresses. */
-  const sent = useRef({ deckId: deck?._id, files: new Map<File, string>() });
+  const sent = useRef({ deckId: deck?._id, files: new Map<File, string>(), ofAnki: new Map<string, File | null>() });
+  const savedFiles = useMemo(() => {
+    const gone = new Set(deck?.missingAudio);
+    const sounds = filesOf(deck?.cards ?? []).filter(({ kind, name }) => kind === 'sound' && !gone.has(name));
+    return new Set([...sounds.map(({ name }) => name), ...Object.keys(deck?.images ?? {})]);
+  }, [deck]);
+
+  /** Reads a file from Anki. Null when Anki does not have it, or when it is too large. */
+  const readFromAnki = async (name: string) => {
+    const file = await getAnkiFileFn(name).catch((error: unknown) => {
+      if (isAxiosError(error) && error.response?.status === 404) return null;
+      throw error;
+    });
+    const isFit = file && (kindOfFile(name) === 'image' || file.size <= MAX_AUDIO_BYTES);
+    sent.current.ofAnki.set(name, isFit ? file : null);
+    return isFit ? file : null;
+  };
 
   const save = useMutation({
     mutationFn: async (input: Omit<QuizDeckInput, 'images'>) => {
       const wanted = filesOf(input.cards);
-      const waiting = wanted.filter(({ name }) => added.has(name) && !sent.current.files.has(added.get(name)!));
+      const fileOf = (name: string) => added.get(name) ?? sent.current.ofAnki.get(name);
+      const isWaiting = ({ name }: CardFile) => {
+        const file = fileOf(name);
+        return file ? !sent.current.files.has(file) : file === undefined && isFromAnki && !savedFiles.has(name);
+      };
+      const waiting = wanted.filter(isWaiting);
       let done = 0;
       setProgress({ done, total: waiting.length });
-      const send = (kind: string, upload: (name: string, file: File) => Promise<string>) =>
+      const send = (kind: string, upload: (name: string, file: File) => Promise<string | null>) =>
         forEachAtOnce(waiting.filter((file) => file.kind === kind), async ({ name }) => {
-          const file = added.get(name)!;
-          sent.current.files.set(file, await upload(name, file));
+          const file = fileOf(name) ?? (await readFromAnki(name));
+          const url = file && (await upload(name, file));
+          if (file && url) sent.current.files.set(file, url);
           done += 1;
           setProgress({ done, total: waiting.length });
         });
       await send('image', async (name, file) => {
-        const small = await shrinkPhoto(file, IMAGE_PIXELS).catch(() => {
-          throw new Error(`The app cannot read ${name}. Save it as JPEG or PNG first.`);
-        });
-        return addQuizImageFn(small);
+        const small = await shrinkPhoto(file, IMAGE_PIXELS).catch(() => null);
+        if (small) return addQuizImageFn(small);
+        // Some of hundreds of images in Anki can have a type that a browser cannot read.
+        if (added.has(name)) throw new Error(`The app cannot read ${name}. Save it as JPEG or PNG first.`);
+        sent.current.ofAnki.set(name, null);
+        return null;
       });
       const images: Record<string, string> = {};
       for (const { kind, name } of wanted) {
-        const file = added.get(name);
+        const file = fileOf(name);
         const url = file ? sent.current.files.get(file) : deck?.images?.[name];
         if (kind === 'image' && url) images[name] = url;
       }
@@ -137,8 +170,12 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
         await addQuizAudioFn(saved._id, name, file);
         return name;
       });
+      return wanted.map(({ name }) => name).filter((name) => fileOf(name) === null);
     },
-    onSuccess: onClose,
+    onSuccess: (lost) => {
+      if (lost.length) toast.warning(`Saved, but Anki could not give ${lost.length} ${plural(lost.length, 'file', 'files')}: ${someNames(lost)}`);
+      onClose();
+    },
     // A save can fail after the quiz is there.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['quiz'] }),
   });
@@ -147,20 +184,18 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
   const cardsLater = useDeferredValue(draft.cards);
   const files = useMemo(() => {
     const wanted = filesOf(readCards(cardsLater).cards);
-    const ownSounds = new Set(filesOf(deck?.cards ?? []).filter(({ kind }) => kind === 'sound').map(({ name }) => name));
-    const gone = new Set(deck?.missingAudio);
-    const isHere = ({ kind, name }: (typeof wanted)[number]) =>
-      added.has(name) || (kind === 'image' ? Boolean(deck?.images?.[name]) : ownSounds.has(name) && !gone.has(name));
+    const isHere = ({ name }: CardFile) => added.has(name) || savedFiles.has(name);
     const names = new Set(wanted.map(({ name }) => name));
     return {
       wanted,
       missing: wanted.filter((file) => !isHere(file)).map(({ name }) => name),
       unused: [...added.keys()].filter((name) => !names.has(name)),
     };
-  }, [cardsLater, added, deck]);
-  const isDirty = added.size > 0 || (Object.keys(first) as (keyof typeof first)[]).some((field) => draft[field] !== first[field]);
+  }, [cardsLater, added, savedFiles]);
+  const isDirty = added.size > 0 || passages !== deck?.passages || (Object.keys(first) as (keyof typeof first)[]).some((field) => draft[field] !== first[field]);
   const change = (fields: Partial<typeof first>) => {
-    setDraft({ ...draft, ...fields });
+    // The notes of Anki can take some seconds, and the owner can type in this time.
+    setDraft((current) => ({ ...current, ...fields }));
     setErrors({});
   };
 
@@ -169,8 +204,9 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     if (!isDirty || (await confirmDialog('Discard your changes?', { destructive: true, confirmLabel: 'Discard' }))) onClose();
   };
 
-  const chooseColumns = (table: CardTable, choice: TableChoice) => {
-    setSource({ table, choice });
+  const chooseColumns = (table: CardTable, choice: TableChoice, isAnki = false) => {
+    setSource({ table, choice, isAnki });
+    if (isAnki) setIsFromAnki(true);
     change({ cards: cardsText(tableCards(table, choice).cards) });
   };
 
@@ -182,8 +218,9 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     const text = await file.text();
     const read = readCardFile(text);
     if ('table' in read) return chooseColumns(read.table, guessColumns(read.table));
-    const { cards, title, instructions } = read.deck;
+    const { cards, title, instructions, passages: texts } = read.deck;
     setSource(null);
+    if (texts) setPassages({ ...passages, ...texts });
     change({
       cards: cardsText(cards),
       title: draft.title || (title ?? '').slice(0, 60),
@@ -206,12 +243,15 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     event.preventDefault();
     if (save.isPending) return;
     const { cards, badLine } = readCards(draft.cards);
+    const noText = cards.find(({ passage }) => passage && !passages?.[passage])?.passage;
     const found: Errors = {
       name: draft.name.trim() ? undefined : 'Enter a name.',
       title: draft.title.trim() ? undefined : 'Enter a title.',
       cards: badLine
         ? `Line ${badLine} needs a question and an answer. With choices, the answer must be one of them.`
-        : undefined,
+        : noText
+          ? `This quiz has no text with the name ${noText}.`
+          : undefined,
       files: filesOf(cards).filter(({ kind }) => kind === 'image').length > MAX_IMAGES
         ? `A quiz can have at most ${MAX_IMAGES} images.`
         : undefined,
@@ -220,7 +260,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     if (Object.values(found).some(Boolean)) return;
     // The place can be gone since the form opened.
     const parent = draft.parent && index.byId.has(draft.parent) ? draft.parent : null;
-    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, cards });
+    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, cards, passages: passages ?? {} });
   };
 
   return (
@@ -322,6 +362,10 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
           <FileUp className="h-4 w-4" />
           Read a CSV or Kotoba file
         </Button>
+        <Button size="sm" className="mt-2 ml-2" aria-expanded={showsAnki} onClick={() => setShowsAnki(!showsAnki)}>
+          <SquareStack className="h-4 w-4" />
+          Read an Anki deck
+        </Button>
         <input
           ref={mediaRef}
           type="file"
@@ -335,11 +379,19 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
           <Paperclip className="h-4 w-4" />
           Add images and audio
         </Button>
-        {source && <ColumnChoice {...source} onChange={(choice) => chooseColumns(source.table, choice)} />}
+        {showsAnki && <AnkiNotes onRead={(table) => chooseColumns(table, { ...guessColumns(table), hasNames: true }, true)} />}
+        {source && <ColumnChoice {...source} onChange={(choice) => chooseColumns(source.table, choice, source.isAnki)} />}
         <div className="mt-3 space-y-1 text-sm break-words" role="status">
+          {passages && (
+            <p className="text-base-content/70">
+              The cards share {Object.keys(passages).length} {plural(Object.keys(passages).length, 'text', 'texts')}. The last column has the name of the text.
+            </p>
+          )}
           {files.missing.length > 0 && (
-            <p className="text-warning">
-              {files.missing.length} {plural(files.missing.length, 'file is', 'files are')} missing: {someNames(files.missing)}
+            <p className={isFromAnki ? 'text-base-content/70' : 'text-warning'}>
+              {isFromAnki
+                ? `Save also copies ${files.missing.length} ${plural(files.missing.length, 'file', 'files')} from Anki.`
+                : `${files.missing.length} ${plural(files.missing.length, 'file is', 'files are')} missing: ${someNames(files.missing)}`}
             </p>
           )}
           {files.unused.length > 0 && (
@@ -374,6 +426,8 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
 interface ColumnChoiceProps {
   table: CardTable;
   choice: TableChoice;
+  /** The first row of the notes of Anki always has the names. */
+  isAnki?: boolean;
   onChange: (choice: TableChoice) => void;
 }
 
@@ -386,7 +440,7 @@ const COLUMN_PARTS = [
 ] as const;
 
 /** Selects the column of the file for each part of a card. */
-function ColumnChoice({ table, choice, onChange }: ColumnChoiceProps) {
+function ColumnChoice({ table, choice, isAnki, onChange }: ColumnChoiceProps) {
   const { skipped } = tableCards(table, choice);
   const columns = columnLabels(table, choice.hasNames).map((label, column) => (
     <option key={column} value={column}>
@@ -412,18 +466,20 @@ function ColumnChoice({ table, choice, onChange }: ColumnChoiceProps) {
           </Field>
         ))}
       </div>
-      <label className="mt-2 flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="checkbox checkbox-sm"
-          checked={choice.hasNames}
-          onChange={(event) => onChange({ ...choice, hasNames: event.target.checked })}
-        />
-        The first row has the names of the columns
-      </label>
+      {!isAnki && (
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-sm"
+            checked={choice.hasNames}
+            onChange={(event) => onChange({ ...choice, hasNames: event.target.checked })}
+          />
+          The first row has the names of the columns
+        </label>
+      )}
       {skipped > 0 && (
         <p role="status" className="mt-2 text-sm text-warning">
-          {skipped} {plural(skipped, 'row has', 'rows have')} no question or no answer, so {plural(skipped, 'it is', 'they are')} left out.
+          {skipped} {isAnki ? plural(skipped, 'note has', 'notes have') : plural(skipped, 'row has', 'rows have')} no question or no answer, so {plural(skipped, 'it is', 'they are')} left out.
         </p>
       )}
     </div>

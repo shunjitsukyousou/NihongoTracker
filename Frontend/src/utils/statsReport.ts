@@ -18,11 +18,12 @@ export const STATS_TYPES = [
   'tv show',
   'movie',
   'anki',
+  'quiz',
   'other',
 ] as const;
 
 /** Study that is not reading or listening. */
-const UNSORTED_TYPES = ['anki', 'other'];
+const UNSORTED_TYPES = ['anki', 'quiz', 'other'];
 
 const isReading = (type: string) => (READING_TYPES as readonly string[]).includes(type);
 

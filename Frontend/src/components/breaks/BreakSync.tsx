@@ -3,15 +3,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { reportTimerFn } from '../../api/breaksApi';
 import { BREAKS_KEY, useBreaks } from '../../hooks/useBreaks';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
+import { pauseRunForBreak, useQuizStore } from '../../quiz/store';
 import { pauseForBreak, useSessionTimerStore } from '../../store/sessionTimer';
 import { isTimerRunning } from '../../utils/sessionTimer';
 
-/** Tells the server if the timer runs, and pauses the timer when a break starts. */
+/** Tells the server if the timer or a quiz runs, and pauses both when a break starts. */
 export default function BreakSync() {
   const queryClient = useQueryClient();
   const onComputer = useProgramStatus() !== null;
   const { state, ready } = useSessionTimerStore();
-  const running = isTimerRunning(state);
+  const quizRuns = useQuizStore(({ run }) => run !== null && run.since !== null);
+  const running = isTimerRunning(state) || quizRuns;
   const breaks = useBreaks({ enabled: running, every: 5000 });
   const restingSince = breaks?.restingSince;
 
@@ -24,7 +26,10 @@ export default function BreakSync() {
   }, [onComputer, ready, running, queryClient]);
 
   useEffect(() => {
-    if (running && restingSince) pauseForBreak(Date.parse(restingSince));
+    if (!running || !restingSince) return;
+    const at = Date.parse(restingSince);
+    pauseForBreak(at);
+    pauseRunForBreak(at);
   }, [running, restingSince]);
 
   return null;

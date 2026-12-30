@@ -1,10 +1,11 @@
 //! The decks of the quizzes, the reports of finished quizzes, and the cards that the owner misses.
 //! The page runs a quiz and checks the answers. The rules are in `Frontend/src/quiz/`.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
+use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::quiz_files;
@@ -25,12 +26,23 @@ const MAX_OPTIONS: usize = 9;
 /// A report writes the letter of a choice before its text, as "A. ".
 const MAX_CHOICE: usize = MAX_TEXT + 3;
 const MIN_CARD_SECONDS: u64 = 5;
+/// A text that some questions share, such as the text of a reading exam.
+const MAX_PASSAGE: usize = 5000;
+const MAX_PASSAGES: usize = 1000;
 /// Longer than any question can last.
 const MAX_SECONDS: f64 = 600.0;
+/// A mix can have more cards than one quiz.
+const MAX_TOTAL: usize = 1_000_000;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
-const RESERVED: [&str; 5] = ["mistakes", "all", "test", "conquest", "inferno"];
+const RESERVED: [&str; 6] = ["mistakes", "all", "test", "conquest", "restart", "inferno"];
+/// Less time than this gives no log, because the shortest log has a minute.
+const MIN_LOG_SECONDS: f64 = 30.0;
+/// The part of the questions that a test needs, in percent. `Frontend/src/quiz/run.ts` has the same one.
+const PASS_MARK: usize = 80;
+/// A test can start again this long after the start of the last one.
+const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
-const LEARNED: usize = 3;
+pub const LEARNED: usize = 3;
 
 fn deck_not_found() -> ApiError {
     ApiError::new("quiz.deckNotFound", 404, "Quiz not found")
@@ -38,7 +50,7 @@ fn deck_not_found() -> ApiError {
 
 /// A channel is the code of a language or the ID of a STEM subject. This crate does not know the
 /// subjects, so it checks only the form of the ID.
-fn read_channel(value: &Value) -> Result<String> {
+pub fn read_channel(value: &Value) -> Result<String> {
     let text = value.as_str().unwrap_or_default();
     if is_id(text) {
         return Ok(text.into());
@@ -89,6 +101,9 @@ fn read_card(card: &Value) -> Option<Value> {
         let seconds = card["seconds"].as_u64().filter(|seconds| (MIN_CARD_SECONDS..=MAX_SECONDS as u64).contains(seconds))?;
         read["seconds"] = json!(seconds);
     }
+    if !card["passage"].is_null() {
+        read["passage"] = json!(read_text(&card["passage"], MAX_TITLE).filter(|name| !name.is_empty())?);
+    }
     Some(read)
 }
 
@@ -115,9 +130,35 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
     cards.iter().enumerate().map(read).collect()
 }
 
-/// The deck without its cards and images, which can be thousands.
+/// Reads the texts that cards share, by their names. A card has only the name of its text.
+fn read_passages(value: &Value) -> Result<Value> {
+    let invalid = || ApiError::invalid("Validation Error: passages");
+    let passages = value.as_object().filter(|passages| passages.len() <= MAX_PASSAGES).ok_or_else(invalid)?;
+    let read = |(name, text): (&String, &Value)| {
+        let text = read_text(text, MAX_PASSAGE).filter(|text| !text.is_empty())?;
+        (!name.is_empty() && name.chars().count() <= MAX_TITLE).then(|| (name.clone(), json!(text)))
+    };
+    passages.iter().map(read).collect::<Option<Map<String, Value>>>().map(Value::Object).ok_or_else(invalid)
+}
+
+/// The number of the first card whose text the deck does not have.
+fn card_without_passage(deck: &Value) -> Option<usize> {
+    let has_text = |card: &Value| card["passage"].as_str().is_none_or(|name| deck["passages"][name].is_string());
+    deck["cards"].as_array()?.iter().position(|card| !has_text(card)).map(|index| index + 1)
+}
+
+/// A card for a quiz. It has its shared text and not the name of it.
+fn with_passage(deck: &Value, card: &Value) -> Value {
+    let mut card = card.clone();
+    if let Some(name) = card["passage"].as_str() {
+        card["passage"] = deck["passages"][name].clone();
+    }
+    card
+}
+
+/// The deck without its cards, images, and shared texts, which can be thousands.
 fn summary(deck: &Value) -> Value {
-    let fields = deck.as_object().into_iter().flatten().filter(|(field, _)| !matches!(field.as_str(), "cards" | "images"));
+    let fields = deck.as_object().into_iter().flatten().filter(|(field, _)| !matches!(field.as_str(), "cards" | "images" | "passages"));
     let mut view: Map<String, Value> = fields.map(|(field, value)| (field.clone(), value.clone())).collect();
     view.insert("cards".into(), json!(deck["cards"].as_array().map_or(0, Vec::len)));
     Value::Object(view)
@@ -181,7 +222,7 @@ pub fn cards(store: &Store, ids: &[&str]) -> Result<Value> {
             let text = instructions(store, deck);
             for card in deck["cards"].as_array().into_iter().flatten() {
                 if known.insert((card["question"].as_str(), card["answers"].to_string())) {
-                    let mut card = card.clone();
+                    let mut card = with_passage(deck, card);
                     card["deckId"] = deck["_id"].clone();
                     card["instructions"] = json!(text);
                     found.push(card);
@@ -229,6 +270,13 @@ fn save_deck(store: &mut Store, mut deck: Value, body: &Value) -> Result<Value> 
     }
     if is_new || body.get("cards").is_some() {
         deck["cards"] = json!(read_cards(&body["cards"])?);
+    }
+    if body.get("passages").is_some() {
+        deck["passages"] = read_passages(&body["passages"])?;
+    }
+    if let Some(number) = card_without_passage(&deck) {
+        let message = format!("Card {number} names a text that the quiz does not have");
+        return Err(ApiError::new("quiz.noPassage", 400, message).params(json!({ "number": number })));
     }
     if is_new || body.get("parent").is_some() {
         deck["parent"] = read_parent(store, &deck, &body["parent"])?;
@@ -289,6 +337,25 @@ fn read_answer(answer: &Value) -> Option<Value> {
     Some(saved)
 }
 
+/// What a test and a conquest keep beside their answers: their decks, which name them, and a number of
+/// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
+/// decks, the ones that its round had before, and the ID of the round.
+fn read_kind(body: &Value, answers: usize) -> Option<Value> {
+    if matches!(body["kind"].as_str(), None | Some("practice")) {
+        return Some(json!({}));
+    }
+    let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
+    let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
+    let decks = decks.filter(|decks| !decks.is_empty())?;
+    let total = body["total"].as_u64().and_then(|total| usize::try_from(total).ok()).filter(|total| (answers..=MAX_TOTAL).contains(total))?;
+    let mut view = json!({ "kind": kind, "decks": decks, "total": total });
+    if kind == "conquest" {
+        view["round"] = json!(read_text(&body["round"], MAX_TITLE).filter(|round| !round.is_empty())?);
+        view["conquered"] = json!(body["conquered"].as_u64().filter(|before| *before as usize + answers <= total)?);
+    }
+    Some(view)
+}
+
 fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
     value.as_str().and_then(parse_date)
 }
@@ -307,11 +374,15 @@ pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<
     let answers = answers.ok_or_else(|| invalid("answers"))?;
     let started = read_moment(&body["startedAt"]).ok_or_else(|| invalid("startedAt"))?;
     let ended = read_moment(&body["endedAt"]).filter(|ended| *ended >= started).ok_or_else(|| invalid("endedAt"))?;
+    let kind = read_kind(body, answers.len()).ok_or_else(|| invalid("kind"))?;
     let id = new_id();
     let mut report = json!({
         "_id": id, "channel": channel, "title": title, "answers": answers,
         "startedAt": date_text(&started), "endedAt": date_text(&ended),
     });
+    for (field, value) in kind.as_object().into_iter().flatten() {
+        report[field] = value.clone();
+    }
     if let Some(key) = key {
         report["clientOperationId"] = json!(key);
     }
@@ -320,7 +391,7 @@ pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<
 }
 
 /// The reports of a channel, the newest first.
-fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
+pub fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
     let mut reports: Vec<&Value> = store.documents(Kind::QuizReport).filter(|report| report["channel"] == channel).collect();
     reports.sort_by_key(|report| std::cmp::Reverse((report["endedAt"].as_str(), report["_id"].as_str())));
     reports
@@ -329,6 +400,42 @@ fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
 pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
     let reports = reports_of(store, channel);
     json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
+}
+
+fn right_answers(report: &Value) -> usize {
+    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["right"] == true).count()
+}
+
+/// The right answers and the questions of a test.
+pub fn score(report: &Value) -> (usize, usize) {
+    (right_answers(report), report["total"].as_u64().unwrap_or(1).max(1) as usize)
+}
+
+pub fn is_passed((right, total): (usize, usize)) -> bool {
+    right * 100 >= total * PASS_MARK
+}
+
+/// The tests of a channel with all scores, the newest first. A test belongs to its decks, so a mix has
+/// a test of its own.
+pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
+    let mut tests: Vec<(&Value, Vec<&Value>)> = Vec::new();
+    for report in reports_of(store, channel).into_iter().filter(|report| report["kind"] == "test") {
+        match tests.iter_mut().find(|(decks, _)| **decks == report["decks"]) {
+            Some((_, reports)) => reports.push(report),
+            None => tests.push((&report["decks"], vec![report])),
+        }
+    }
+    let view = |(ids, reports): (&Value, Vec<&Value>)| {
+        let ids: Vec<&str> = ids.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let next = read_moment(&reports[0]["startedAt"]).map(|started| started + TEST_WAIT).filter(|next| *next > now);
+        let scores = reports.iter().map(|report| {
+            let (right, total) = score(report);
+            json!({ "report": report["_id"], "endedAt": report["endedAt"], "right": right, "total": total, "isPassed": is_passed((right, total)) })
+        });
+        let scores: Vec<Value> = scores.collect();
+        json!({ "decks": ids, "title": reports[0]["title"], "nextAt": next.map(|next| date_text(&next)), "scores": scores })
+    };
+    tests.into_iter().map(view).collect()
 }
 
 /// Counts missed answers of a report as right, such as the ones with only a typo. `right` has their places.
@@ -350,6 +457,48 @@ pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
         return Err(ApiError::new("quiz.reportNotFound", 404, "Report not found"));
     }
     store.apply(vec![Change::Delete(Kind::QuizReport, id.into())])
+}
+
+/// The time of the quizzes that no log has yet, for each channel and each day, the oldest day first. Only
+/// a day with one quiz has its real moments, because the others have pauses between them.
+pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
+    let mut days: BTreeMap<(NaiveDate, &str), Vec<&Value>> = BTreeMap::new();
+    for report in store.documents(Kind::QuizReport).filter(|report| report["isLogged"] != true) {
+        let (Some(ended), Some(channel)) = (read_moment(&report["endedAt"]), report["channel"].as_str()) else { continue };
+        days.entry((rule.day_of(ended), channel)).or_default().push(report);
+    }
+    let view = |((day, channel), mut reports): ((NaiveDate, &str), Vec<&Value>)| {
+        reports.sort_by_key(|report| (report["endedAt"].as_str(), report["_id"].as_str()));
+        let answers = reports.iter().flat_map(|report| report["answers"].as_array().into_iter().flatten());
+        let seconds: f64 = answers.filter_map(|answer| answer["seconds"].as_f64()).sum();
+        let mut titles: Vec<&Value> = Vec::new();
+        for report in &reports {
+            if !titles.contains(&&report["title"]) {
+                titles.push(&report["title"]);
+            }
+        }
+        let ids: Vec<&Value> = reports.iter().map(|report| &report["_id"]).collect();
+        let mut view = json!({ "channel": channel, "day": day.to_string(), "reports": ids, "titles": titles, "seconds": seconds.round() });
+        if let [report] = reports.as_slice() {
+            view["startedAt"] = report["startedAt"].clone();
+            view["endedAt"] = report["endedAt"].clone();
+        }
+        (seconds >= MIN_LOG_SECONDS).then_some(view)
+    };
+    days.into_iter().filter_map(view).collect()
+}
+
+/// Takes the time of reports off the list, after a log or a skip. A report can be gone.
+pub fn mark_logged(store: &mut Store, body: &Value) -> Result<()> {
+    let ids = body["reports"].as_array().ok_or_else(|| ApiError::invalid("Validation Error: reports"))?;
+    let reports = ids.iter().filter_map(|id| store.document(Kind::QuizReport, id.as_str()?));
+    let changes = reports.map(|report| {
+        let mut report = report.clone();
+        report["isLogged"] = json!(true);
+        Change::Put(Kind::QuizReport, report["_id"].as_str().unwrap_or_default().into(), report)
+    });
+    let changes = changes.collect();
+    store.apply(changes)
 }
 
 /// The cards that the owner missed and did not learn since, the most missed first. A card that its
@@ -395,7 +544,7 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
         for card in deck["cards"].as_array().into_iter().flatten() {
             let score = scores.get(&(id, card["question"].as_str().unwrap_or_default()));
             let Some(score) = score.filter(|score| is_open(score)) else { continue };
-            let mut mistake = card.clone();
+            let mut mistake = with_passage(deck, card);
             mistake["deckId"] = json!(id);
             mistake["deckTitle"] = deck["title"].clone();
             mistake["missed"] = json!(score.missed);

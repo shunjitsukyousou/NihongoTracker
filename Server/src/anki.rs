@@ -20,8 +20,8 @@ pub const DEFAULT_URL: &str = "http://127.0.0.1:8765";
 const TIMEOUT: Duration = Duration::from_secs(5);
 const VERSION: i64 = 6;
 /// A deck can have many thousand notes.
-const NOTES_TIMEOUT: Duration = Duration::from_secs(60);
-const NOTES_IN_REQUEST: usize = 500;
+pub(crate) const NOTES_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const NOTES_IN_REQUEST: usize = 500;
 /// The notes that show the fields of a deck.
 const SAMPLE: usize = 12;
 /// The interval in days that makes a card mature in Anki.
@@ -63,7 +63,7 @@ impl AnkiConnect {
     }
 
     /// Each action of `multi` needs its own version and key.
-    fn request(&self, action: &str, params: Value) -> Value {
+    pub(crate) fn request(&self, action: &str, params: Value) -> Value {
         let mut request = json!({ "action": action, "version": VERSION, "params": params });
         if let Some(key) = &self.key {
             request["key"] = json!(key);
@@ -75,7 +75,7 @@ impl AnkiConnect {
         self.call_within(TIMEOUT, action, params).await
     }
 
-    async fn call_within(&self, time: Duration, action: &str, params: Value) -> Result<Value> {
+    pub(crate) async fn call_within(&self, time: Duration, action: &str, params: Value) -> Result<Value> {
         if self.url.is_empty() {
             return Err(unavailable("AnkiConnect has no address"));
         }
@@ -107,7 +107,7 @@ impl AnkiConnect {
 }
 
 impl AnkiConnect {
-    async fn notes(&self, query: &str) -> Result<Vec<i64>> {
+    pub(crate) async fn notes(&self, query: &str) -> Result<Vec<i64>> {
         let found = self.call_within(NOTES_TIMEOUT, "findNotes", json!({ "query": query })).await?;
         Ok(found.as_array().into_iter().flatten().filter_map(Value::as_i64).collect())
     }
@@ -170,7 +170,7 @@ impl AnkiConnect {
 }
 
 /// The search of Anki for a deck with its subdecks. The marks have a meaning in a search.
-fn deck_query(name: &str) -> String {
+pub(crate) fn deck_query(name: &str) -> String {
     let name: String = name.chars().flat_map(|letter| matches!(letter, '\\' | '"' | '*' | '_').then_some('\\').into_iter().chain([letter])).collect();
     format!("\"deck:{name}\"")
 }
@@ -217,7 +217,7 @@ pub fn has_words(deck: &Value) -> bool {
 
 /// Version 6 of AnkiConnect puts the result and the error in an object. `multi` does the same for
 /// each action.
-fn read_answer(answer: Value) -> Result<Value> {
+pub(crate) fn read_answer(answer: Value) -> Result<Value> {
     if !answer.is_object() {
         return Ok(answer);
     }

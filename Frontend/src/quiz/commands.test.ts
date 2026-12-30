@@ -12,10 +12,25 @@ it('reads the wish for one more of the same kind', () => {
 });
 
 it('reads a mix of quizzes', () => {
-  const mix = { kind: 'start', names: ['square', 'circle'], count: null };
+  const mix = { kind: 'start', names: ['square', 'circle'], count: null, mode: 'practice' };
   expect(readCommand('!quiz square+circle')).toEqual(mix);
   expect(readCommand('!quiz square + circle')).toEqual(mix);
   expect(readCommand('！quiz　Square＋circle＋square')).toEqual(mix);
   expect(readCommand('!quiz square+circle 20')).toEqual({ ...mix, count: 20 });
-  expect(readCommand('!quiz square+')).toEqual({ kind: 'start', names: ['square'], count: null });
+  expect(readCommand('!quiz square+')).toEqual({ kind: 'start', names: ['square'], count: null, mode: 'practice' });
+});
+
+it('reads a test, with an optional number of questions', () => {
+  const test = { kind: 'start', names: ['square'], count: null, mode: 'test' };
+  expect(readCommand('!quiz square test')).toEqual(test);
+  expect(readCommand('！quiz square　ＴＥＳＴ 20')).toEqual({ ...test, count: 20 });
+  expect(readCommand('!quiz square 20 test')).toEqual({ ...test, count: 20 });
+});
+
+it('reads a conquest, which can start again', () => {
+  const conquest = { kind: 'start', names: ['square'], count: null, mode: 'conquest' };
+  expect(readCommand('!quiz square conquest')).toEqual(conquest);
+  expect(readCommand('!quiz square conquest restart 10')).toEqual({ ...conquest, count: 10, isRestart: true });
+  expect(readCommand('!quiz square restart')).toEqual({ kind: 'unknown', text: 'restart' });
+  expect(readCommand('!quiz square test conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
 });

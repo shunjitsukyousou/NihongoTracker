@@ -62,7 +62,7 @@ test('unlocks achievements and shows one as a title', async ({ page, request }) 
   await expect(card).toHaveCount(0);
 
   await page.goto('/user/learner/achievements');
-  await expect(page.getByText('120', { exact: true })).toBeVisible();
+  await expect(page.getByText('145', { exact: true })).toBeVisible();
   await page.getByPlaceholder('Search achievements...').fill('total hours');
   await expect(page.getByRole('heading', { name: 'First Ten' })).toBeVisible();
   await page.getByPlaceholder('Search achievements...').fill('');

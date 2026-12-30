@@ -7,6 +7,7 @@ import {
   currentCard,
   isOver,
   lastMissed,
+  pausedForBreak,
   pausedRun,
   reportOf,
   resumedRun,
@@ -22,7 +23,7 @@ export type QuizMessage = { id: string } & (
   | { kind: 'user'; text: string }
   | { kind: 'note'; text: string }
   | { kind: 'list' }
-  | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; number: number; total: number }
+  | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; passage?: string; number: number; total: number }
   | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
@@ -65,14 +66,17 @@ const withMessages = ({ chats }: QuizState, channel: string, messages: NewMessag
 export const say = (channel: string, ...messages: NewMessage[]) =>
   useQuizStore.setState((state) => ({ chats: withMessages(state, channel, messages) }));
 
+const PREFIX = { practice: '', test: 'Test: ', conquest: 'Conquest: ' } as const;
+
 /** The question on the screen, or the report when the quiz is over. */
 function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
-    const { title, cards, answers } = run;
+    const { cards, answers } = run;
+    const title = `${PREFIX[run.mode ?? 'practice']}${run.title}`;
     const { instructions = '' } = card;
     return [
-      { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, options: card.options, number: answers.length + 1, total: cards.length },
+      { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, options: card.options, passage: card.passage, number: answers.length + 1, total: cards.length },
     ];
   }
   return [{ kind: 'report', id: run.id, report: reportOf(run, now), state: 'saving' }];
@@ -125,6 +129,10 @@ export function setRunVisible(isVisible: boolean, now = Date.now()) {
     const run = isVisible ? resumedRun(state.run, now) : pausedRun(state.run, now);
     return run === state.run ? state : { run };
   });
+}
+
+export function pauseRunForBreak(at: number) {
+  useQuizStore.setState(({ run }) => (run ? { run: pausedForBreak(run, at) } : {}));
 }
 
 /**

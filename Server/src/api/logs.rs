@@ -11,7 +11,7 @@ use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::library::has_language;
-use crate::log::{is_id, new_id, next_moment, parse_date, Log, ANKI, DIFFICULTY_PENDING, LOG_TYPES};
+use crate::log::{is_id, new_id, next_moment, parse_date, Log, ANKI, QUIZ, DIFFICULTY_PENDING, LOG_TYPES};
 use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{self, pick, TITLES};
 use crate::reading_titles::{self, Typed, READING};
@@ -285,7 +285,7 @@ fn set_amounts(log: &mut Log, body: &Value) -> Result<()> {
 
 /// The title of a new log, from the data that the form sends.
 fn new_media(kind: &str, id: &str, data: &Value) -> Option<Value> {
-    if !data.is_object() || matches!(kind, "audio" | ANKI | "other") {
+    if !data.is_object() || matches!(kind, "audio" | ANKI | QUIZ | "other") {
         return None;
     }
     let mut media = pick(

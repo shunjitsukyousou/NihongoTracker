@@ -1,14 +1,27 @@
 import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
 import { chosenOption, isCardRight, withLetter, type AnswerRule } from './answers';
-import { makeProblems, withTitles } from './generators';
+import type { QuizMode } from './commands';
+import { makeProblem, makeProblems, withTitles } from './generators';
 
 /** The time for one question of a card. A generated problem has a time of its own. */
 export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
+/** The part of the questions that a test needs, in percent. Server/src/quizzes.rs has the same one. */
+export const PASS_MARK = 80;
 
 /** A card can come from any deck of the channel, as in a mix, so it has the instructions of its deck. */
 export type RunCard = QuizCard & { deckId: string; instructions?: string };
+
+/** The state of a conquest before a run. */
+export interface ConquestRound {
+  /** The ID that the reports of this round share. */
+  round: string;
+  /** The cards that were right at the first try. */
+  conquered: number;
+  /** All cards of the quizzes. */
+  total: number;
+}
 
 /** A running quiz. The question on the screen is the one after the last answer. */
 export interface QuizRun {
@@ -17,9 +30,16 @@ export interface QuizRun {
   channel: string;
   title: string;
   rule: AnswerRule;
+  /** Missing in a practice. */
+  mode?: QuizMode;
+  /** The IDs of the chosen quizzes, which name a test and a conquest. */
+  decks?: string[];
+  conquest?: ConquestRound;
   cards: RunCard[];
   answers: QuizAnswer[];
   startedAt: number;
+  /** The end of the last pause. */
+  resumedAt?: number;
   /** The time of the question before the last pause. */
   spentMs: number;
   /** The start of the time that runs now, or null in a pause. */
@@ -29,16 +49,29 @@ export interface QuizRun {
   typed: string;
 }
 
+/** Only a test or a card with choices ends a question with a wrong answer. */
 export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped' | 'stopped';
 
-/** `cards` in a random order, at most `count` of them. */
+/** The cards with the same text are one group, in their order. Each other card is alone. */
+function byPassage<T>(cards: T[]): T[][] {
+  const groups = new Map<unknown, T[]>();
+  for (const card of cards) {
+    const key = (card as { passage?: string }).passage ?? card;
+    const group = groups.get(key);
+    if (group) group.push(card);
+    else groups.set(key, [card]);
+  }
+  return [...groups.values()];
+}
+
+/** `cards` in a random order, at most `count` of them. The ones that share a text come one after another. */
 export function pickCards<T>(cards: T[], count: number | null, random = Math.random): T[] {
-  const mixed = [...cards];
+  const mixed = byPassage(cards);
   for (let last = mixed.length - 1; last > 0; last -= 1) {
     const other = Math.floor(random() * (last + 1));
     [mixed[last], mixed[other]] = [mixed[other], mixed[last]];
   }
-  return mixed.slice(0, count ?? mixed.length);
+  return mixed.flat().slice(0, count ?? cards.length);
 }
 
 /** The problems of a run of generators without a number. Each quiz has at least one. */
@@ -53,6 +86,12 @@ export function pickQuestions(cards: RunCard[], generators: string[], count: num
   return isMix ? withTitles(picked) : picked;
 }
 
+/** The questions of a conquest: the open cards, and one problem of each open quiz of the app. */
+export function conquestQuestions(cards: RunCard[], generators: string[], count: number | null, random = Math.random): RunCard[] {
+  const problems = generators.flatMap((id) => makeProblem(id, random) ?? []);
+  return withTitles(pickCards([...cards, ...problems], count, random));
+}
+
 /** Asks the kind of the last question once more, after the question on the screen. Null before the first answer. */
 export function withAgain(run: QuizRun): QuizRun | null {
   const place = run.answers.length;
@@ -64,7 +103,7 @@ export function withAgain(run: QuizRun): QuizRun | null {
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'cards'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 
@@ -81,7 +120,11 @@ export const questionMs = (run: QuizRun, now: number) =>
 export const pausedRun = (run: QuizRun, now: number): QuizRun =>
   run.since === null ? run : { ...run, spentMs: questionMs(run, now), since: null };
 
-export const resumedRun = (run: QuizRun, now: number): QuizRun => (run.since === null ? { ...run, since: now } : run);
+export const resumedRun = (run: QuizRun, now: number): QuizRun => (run.since === null ? { ...run, since: now, resumedAt: now } : run);
+
+/** Pauses at the start of a break. A quiz that started or continued after it goes on. */
+export const pausedForBreak = (run: QuizRun, at: number): QuizRun =>
+  (run.resumedAt ?? run.startedAt) < at ? pausedRun(run, at) : run;
 
 /** Ends the question on the screen. The time of the next one starts at the same moment. */
 export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
@@ -102,15 +145,19 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
 }
 
 /**
- * Reads one answer. A wrong one leaves the question on the screen until its time ends. With choices,
- * a wrong one ends the question, because the owner could try all of them.
+ * Reads one answer. A wrong one leaves the question on the screen until its time ends. A test gives one
+ * try, and so does a card with choices, because the owner could try all of them.
  */
 export function answered(run: QuizRun, typed: string, now: number): { run: QuizRun; isRight: boolean } {
   const card = currentCard(run);
   if (!card) return { run, isRight: false };
   const place = card.options ? chosenOption(typed, card.options, run.rule) : null;
+  // A text that is no choice is not a try, or it would keep the card in a conquest.
+  if (card.options && place === null) return { run: { ...run, typed }, isRight: false };
   const tried = { ...run, typed: place === null ? typed : card.options![place], tries: run.tries + 1 };
-  if (!isCardRight(typed, card, run.rule)) return { run: place === null ? tried : settled(tried, 'wrong', now), isRight: false };
+  if (!isCardRight(typed, card, run.rule)) {
+    return { run: card.options || run.mode === 'test' ? settled(tried, 'wrong', now) : tried, isRight: false };
+  }
   return { run: settled(tried, 'right', now), isRight: true };
 }
 
@@ -142,4 +189,26 @@ export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   startedAt: new Date(run.startedAt).toISOString(),
   endedAt: new Date(Math.max(now, run.startedAt)).toISOString(),
   answers: run.answers,
+  ...(run.mode === 'test' && { kind: run.mode, decks: run.decks, total: run.cards.length }),
+  ...(run.mode === 'conquest' && { kind: run.mode, decks: run.decks, ...run.conquest }),
 });
+
+/** The score of a report. Only a test has a pass mark, and it counts the questions after a stop as missed. */
+export function scoreOf({ answers, kind, total }: QuizReportInput) {
+  const right = rightCount(answers);
+  const isTest = kind === 'test';
+  const asked = (isTest && total) || answers.length;
+  return {
+    right,
+    total: asked,
+    percent: Math.round((right / asked) * 100),
+    ...(isTest ? { isPassed: right * 100 >= asked * PASS_MARK } : {}),
+  };
+}
+
+/** The cards of a conquest that are done after this report, or null for another kind of quiz. */
+export function conquestOf({ kind, answers, conquered = 0, total = 0 }: QuizReportInput) {
+  if (kind !== 'conquest') return null;
+  const done = conquered + answers.filter(({ right, tries }) => right && tries === 1).length;
+  return { done, total, isOver: done >= total };
+}

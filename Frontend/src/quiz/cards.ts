@@ -9,6 +9,8 @@ export interface ReadCards {
   /** The title and the instructions of a file that has them. */
   title?: string;
   instructions?: string;
+  /** The texts that cards of a file share, by name. */
+  passages?: Record<string, string>;
 }
 
 const clean = (texts: string[]) => [...new Set(texts.map((text) => text.trim()).filter(Boolean))];
@@ -18,7 +20,7 @@ function joined(cards: QuizCard[]): QuizCard[] {
   const found = new Map<string, QuizCard>();
   for (const card of cards) {
     // The answers of two sets of choices cannot be joined.
-    const key = JSON.stringify([card.question, card.options]);
+    const key = JSON.stringify([card.question, card.options, card.passage]);
     const old = found.get(key);
     if (!old) found.set(key, card);
     else
@@ -101,10 +103,17 @@ function readJson(text: string): ReadCards | null {
     const note = textOf(row.note) || textOf(row.meaning) || textOf(row.comment);
     const options = clean((Array.isArray(row.options) ? row.options : []).map(textOf));
     const more = extras(answers, options, Number(row.seconds));
-    return question && answers.length && more ? [{ question, answers, note, ...more }] : [];
+    const passage = textOf(row.passage);
+    return question && answers.length && more ? [{ question, answers, note, ...more, ...(passage && { passage }) }] : [];
   });
   const deck = isRecord(file) ? file : {};
-  return { cards: joined(cards), title: textOf(deck.name), instructions: textOf(deck.instructions) };
+  const passages = Object.entries(isRecord(deck.passages) ? deck.passages : {}).map(([name, value]) => [name, textOf(value)]);
+  return {
+    cards: joined(cards),
+    title: textOf(deck.name),
+    instructions: textOf(deck.instructions),
+    ...(passages.length && { passages: Object.fromEntries(passages) }),
+  };
 }
 
 const plainText = (input: string) => input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -120,9 +129,11 @@ export interface CardColumns {
   /** The column of the choices, with | between them. */
   options?: number;
   seconds?: number;
+  /** The column with the name of a shared text. */
+  passage?: number;
 }
 
-const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2, image: null, audio: null, options: 3, seconds: 4 };
+const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2, image: null, audio: null, options: 3, seconds: 4, passage: 5 };
 
 /** The limits of the server. */
 const MIN_SECONDS = 5;
@@ -139,7 +150,7 @@ function extras(answers: string[], options: string[], seconds: number): Pick<Qui
   return { ...(hasChoices && { options }), ...(isTime && { seconds }) };
 }
 
-/** Semicolons are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
+/** Semicolons or line breaks are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
 function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
   const cell = (column: number | null = null) => (column === null ? '' : (cells[column] ?? '').trim());
   const files = [columns.image, columns.audio].flatMap((column) => splitFiles(withMarks(cell(column))).files).map(markOf);
@@ -147,9 +158,12 @@ function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
   const question = [text, ...new Set(files.filter((mark) => !text.includes(mark)))].filter(Boolean).join(' ');
   // An answer is typed, so it has no files.
   const given = splitFiles(withMarks(cell(columns.answers))).text;
-  const answers = clean(splitOutsideMath(given, quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
+  const answers = clean(splitOutsideMath(given, quoted[columns.answers] && !given.includes(';') ? /[,、\n]/ : /[;；\n]/));
   const more = extras(answers, clean(splitOutsideMath(cell(columns.options), /\|/)), Number(cell(columns.seconds)));
-  return question && answers.length && more ? { question, answers, note: withMarks(cell(columns.note)), ...more } : null;
+  const passage = cell(columns.passage);
+  return question && answers.length && more
+    ? { question, answers, note: withMarks(cell(columns.note)), ...more, ...(passage && { passage }) }
+    : null;
 }
 
 /** The rows of a CSV or TSV file. */
@@ -260,11 +274,11 @@ const quoted = (text: string) => (/[",\n\t]/.test(text) ? `"${text.replace(/"/g,
 /** The text of the cards for the editor. `readCards` reads it back. */
 export const cardsText = (cards: QuizCard[]) =>
   cards
-    .map(({ question, answers, note, options = [], seconds = '' }) => {
+    .map(({ question, answers, note, options = [], seconds = '', passage = '' }) => {
       // A semicolon at the end keeps a comma inside a single answer.
       const list = answers.join('; ');
       const given = list.includes(',') && !list.includes(';') ? `${list};` : list;
-      const cells = [question, given, note, options.join(' | '), `${seconds}`];
+      const cells = [question, given, note, options.join(' | '), `${seconds}`, passage];
       while (!cells[cells.length - 1]) cells.pop();
       return cells.map(quoted).join(', ');
     })

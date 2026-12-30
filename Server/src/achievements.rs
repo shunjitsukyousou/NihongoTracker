@@ -1,5 +1,5 @@
-//! The achievements for the language logs. Nothing is saved: the logs give what the owner unlocked and
-//! when, so a changed or deleted log can move or lock an achievement. The frontend has the names, the
+//! The achievements for the language logs and for all quizzes. Nothing is saved: the logs and the reports
+//! give what the owner unlocked and when, so a changed or deleted log can move or lock an achievement. The frontend has the names, the
 //! descriptions, and the icons by key.
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -10,6 +10,7 @@ use crate::day::DayRule;
 use crate::level::level_for_xp;
 use crate::log::{category, date_text, Category, Log};
 use crate::media::release_year;
+use crate::quiz_achievements::{QuizMeasure, QuizPast};
 use crate::stats::minutes;
 use crate::status::finished_titles;
 use crate::store::Store;
@@ -102,6 +103,8 @@ enum Measure {
     HoursOfSession,
     /// Two sessions that the owner saved within a minute.
     QuickSessions,
+    /// An amount from the reports of the quizzes.
+    Quiz(QuizMeasure),
     /// Other achievements, and other secret ones.
     Achievements,
     Secrets,
@@ -194,6 +197,25 @@ const GROUPS: &[(&str, Measure, &[Item])] = &[
     ("immersion", LogOn(11, 3), &[("culture_day", 1.0, Uncommon)]),
     ("immersion", OldVisualNovel(2005), &[("old_school", 1.0, Uncommon)]),
     ("immersion", AiringAnime, &[("currently_airing", 1.0, Uncommon)]),
+    ("quiz", Quiz(QuizMeasure::Quizzes), &[
+        ("quizzes_1", 1.0, Common), ("quizzes_25", 25.0, Uncommon), ("quizzes_100", 100.0, Rare), ("quizzes_500", 500.0, Epic),
+    ]),
+    ("quiz", Quiz(QuizMeasure::RightAnswers), &[
+        ("quiz_right_100", 100.0, Common), ("quiz_right_1000", 1000.0, Uncommon), ("quiz_right_5000", 5000.0, Rare),
+        ("quiz_right_20000", 20000.0, Epic),
+    ]),
+    ("quiz", Quiz(QuizMeasure::RightInRow), &[("quiz_row_50", 50.0, Uncommon), ("quiz_row_200", 200.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::FastInRow), &[("quiz_fast_20", 20.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::Perfect), &[("quiz_perfect_1", 1.0, Common), ("quiz_perfect_25", 25.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::PassedTests), &[
+        ("tests_1", 1.0, Common), ("tests_10", 10.0, Uncommon), ("tests_50", 50.0, Epic),
+    ]),
+    ("quiz", Quiz(QuizMeasure::FullMarks), &[("test_full_marks", 1.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::Conquests), &[("conquest_1", 1.0, Uncommon), ("conquest_10", 10.0, Epic)]),
+    ("quiz", Quiz(QuizMeasure::LearnedCards), &[("quiz_learned_10", 10.0, Uncommon), ("quiz_learned_100", 100.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::DaysInRow), &[("quiz_days_7", 7.0, Uncommon), ("quiz_days_30", 30.0, Rare)]),
+    ("quiz", Quiz(QuizMeasure::BothSides), &[("quiz_both_sides", 1.0, Uncommon)]),
+    ("secret", Quiz(QuizMeasure::FailsBeforePass), &[("secret_third_try", 2.0, Secret)]),
     ("secret", Xp, &[("secret_xp_10m", 1e7, Secret)]),
     ("secret", NewBestAfterBreak, &[("secret_phoenix", MIN_COMEBACK, Secret)]),
     ("secret", Comeback, &[("secret_loyal", 7.0, Secret)]),
@@ -280,6 +302,7 @@ struct Past<'a> {
     logs: Vec<(&'a Log, NaiveDate)>,
     undated: Vec<&'a Log>,
     stem_xp: &'a BTreeMap<NaiveDate, f64>,
+    quizzes: QuizPast<'a>,
 }
 
 impl<'a> Past<'a> {
@@ -290,7 +313,7 @@ impl<'a> Past<'a> {
         let mut logs: Vec<(&Log, NaiveDate)> = dated.into_iter().map(|log| (log, rule.day_of(log.date))).collect();
         logs.retain(|(_, day)| *day <= today);
         logs.sort_by(|(a, _), (b, _)| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
-        Self { store, rule, logs, undated, stem_xp }
+        Self { store, rule, logs, undated, stem_xp, quizzes: QuizPast::read(store, rule, now) }
     }
 
     /// The highest value of one log.
@@ -545,6 +568,7 @@ impl<'a> Past<'a> {
             AiringAnime => self.each(|log| flag(self.is_airing(log))),
             HoursOfSession => self.each(hours),
             QuickSessions => self.quick_sessions(),
+            Quiz(measure) => Series { undated: 0.0, points: self.quizzes.points(measure) },
             Achievements => unlocks(found.iter()),
             Secrets => unlocks(found.iter().filter(|achievement| achievement.rarity == Secret)),
         }

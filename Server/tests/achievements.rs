@@ -203,3 +203,76 @@ async fn counts_stem_for_the_level_and_the_xp() {
     assert_eq!(achievement(&app, "xp_1000").await["progress"], json!(xp.floor()));
     assert_eq!(achievement(&app, "first_log").await["isEarned"], false, "the others count only the languages");
 }
+
+const MATH: &str = "57e000000000000000000000";
+
+/// The report of a quiz on a day of March, with one letter for each question: `r` is right at the first
+/// try, `R` is right later, and `x` is missed. Each question has the same card in all quizzes.
+async fn quiz(app: &Router, day: u32, channel: &str, letters: &str, test: Option<usize>) {
+    let answer = |(index, letter): (usize, char)| {
+        json!({ "deckId": MATH, "question": format!("{index}"), "answer": "x", "note": "", "typed": "x",
+            "right": letter != 'x', "tries": if letter == 'r' { 1 } else { 2 }, "seconds": 2.5 })
+    };
+    let answers: Vec<Value> = letters.chars().enumerate().map(answer).collect();
+    let mut body = json!({ "channel": channel, "title": "Words", "answers": answers,
+        "startedAt": format!("2026-03-{day:02}T12:00:00Z"), "endedAt": format!("2026-03-{day:02}T12:05:00Z") });
+    if let Some(total) = test {
+        body["kind"] = json!("test");
+        body["decks"] = json!([MATH]);
+        body["total"] = json!(total);
+    }
+    let (status, report) = call(app, "POST", "/quiz/reports", body).await;
+    assert_eq!(status, 201, "{report}");
+}
+
+#[tokio::test]
+async fn unlocks_from_the_quizzes_of_all_channels() {
+    let app = new_server();
+    let progress = |key: &'static str| {
+        let app = app.clone();
+        async move { achievement(&app, key).await["progress"].as_f64().unwrap() }
+    };
+    quiz(&app, 1, "ja", "x", None).await;
+    assert_eq!(progress("quizzes_1").await, 0.0, "a stop at the first question is no quiz");
+    quiz(&app, 2, "ja", &"r".repeat(20), None).await;
+    quiz(&app, 3, MATH, &"R".repeat(12), None).await;
+    quiz(&app, 4, "ja", "rrrrr", None).await;
+    assert_eq!(day_of(&app, "quizzes_1").await.as_deref(), Some("2026-03-02"));
+    assert_eq!(day_of(&app, "quiz_perfect_1").await.as_deref(), Some("2026-03-02"));
+    assert_eq!(day_of(&app, "quiz_fast_20").await.as_deref(), Some("2026-03-02"));
+    assert_eq!((progress("quiz_perfect_25").await, progress("quiz_row_50").await), (1.0, 37.0), "short or slow quizzes are not flawless");
+    assert_eq!(progress("quiz_learned_10").await, 1.0, "the card of the first quiz");
+    assert_eq!(progress("quiz_days_7").await, 4.0);
+    assert_eq!(day_of(&app, "quiz_both_sides").await, None);
+    quiz(&app, 4, MATH, "r", None).await;
+    assert_eq!(day_of(&app, "quiz_both_sides").await.as_deref(), Some("2026-03-04"));
+
+    // Two failed tests, one of them a stop, and then a pass with full marks.
+    quiz(&app, 5, "ja", &"r".repeat(15), Some(20)).await;
+    quiz(&app, 6, "ja", "rrrrrrrrxx", Some(20)).await;
+    assert_eq!((progress("tests_1").await, day_of(&app, "secret_third_try").await), (0.0, None));
+    quiz(&app, 7, "ja", &"r".repeat(20), Some(20)).await;
+    for key in ["tests_1", "test_full_marks", "secret_third_try"] {
+        assert_eq!(day_of(&app, key).await.as_deref(), Some("2026-03-07"), "{key}");
+    }
+}
+
+#[tokio::test]
+async fn counts_each_finished_conquest_once() {
+    let app = new_server();
+    let conquest = async |minute: u32, round: &str, before: usize, first_tries: usize, total: usize| {
+        let answers: Vec<Value> = (0..first_tries)
+            .map(|index| json!({ "deckId": MATH, "question": format!("{index}"), "answer": "x", "note": "", "typed": "x", "right": true, "tries": 1, "seconds": 5 }))
+            .collect();
+        let body = json!({ "channel": "ja", "title": "Words", "answers": answers, "kind": "conquest", "decks": [MATH],
+            "round": round, "conquered": before, "total": total,
+            "startedAt": format!("2026-03-01T12:{minute:02}:00Z"), "endedAt": format!("2026-03-01T12:{minute:02}:30Z") });
+        assert_eq!(call(&app, "POST", "/quiz/reports", body).await.0, 201);
+        achievement(&app, "conquest_10").await["progress"].as_f64().unwrap()
+    };
+    assert_eq!(conquest(1, "a", 0, 10, 10).await, 0.0, "too few cards");
+    assert_eq!(conquest(2, "b", 0, 15, 20).await, 0.0);
+    assert_eq!(conquest(3, "b", 15, 5, 20).await, 1.0);
+    assert_eq!(conquest(4, "b", 20, 2, 22).await, 1.0, "new cards of the same round");
+    assert_eq!(conquest(5, "c", 0, 22, 22).await, 2.0);
+}

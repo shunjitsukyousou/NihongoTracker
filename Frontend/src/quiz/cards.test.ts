@@ -123,3 +123,10 @@ it('does not join cards with other choices', () => {
   const other = { ...crowd, answers: ['x'], options: ['x', 'y'] };
   expect(readCards(JSON.stringify([crowd, other])).cards).toEqual([crowd, other]);
 });
+
+it('reads the texts that cards share', () => {
+  const card = { ...crowd, passage: 't1' };
+  const file = JSON.stringify({ name: 'Reading', passages: { t1: 'A long text' }, cards: [card, station] });
+  expect(readCards(file)).toMatchObject({ cards: [card, station], passages: { t1: 'A long text' } });
+  expect(readCards(cardsText([card, { ...station, passage: 't1' }])).cards).toEqual([card, { ...station, passage: 't1' }]);
+});

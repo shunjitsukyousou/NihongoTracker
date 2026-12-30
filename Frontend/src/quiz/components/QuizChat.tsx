@@ -1,16 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { SendHorizontal } from 'lucide-react';
+import { Play, SendHorizontal } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
 import { withoutBold } from '../cardText';
 import { fileUrl, splitFiles } from '../cardFiles';
 import { currentCard, limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
-import type { QuizMessage } from '../store';
+import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
 import { useSuggestions } from '../useSuggestions';
+import { quizLang } from '../language';
 import DeckSuggestions from './DeckSuggestions';
+import PassagePanel from './PassagePanel';
 import QuizMessageRow from './QuizMessageRow';
 
 /** The time that is left for the question. */
@@ -60,12 +62,17 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const last = messages[messages.length - 1];
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
+  if (run?.since === null) return 'The quiz is paused.';
   if (run && currentCard(run)?.options) {
-    return run.tries ? 'That is no choice. Type its letter, or s to skip.' : 'Type the letter of a choice, s to skip, or stop to end the quiz.';
+    return run.typed ? 'That is no choice. Type its letter, or s to skip.' : 'Type the letter of a choice, s to skip, or stop to end the quiz.';
   }
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
-  if (answer && !answer.right && answer.generated) return 'Type !again for one more problem of this kind, or !right after a typo.';
+  // A test and a conquest ask no more than their own questions.
+  const canAskMore = !run?.mode || run.mode === 'practice';
+  if (answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
+  if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
   return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
 }
 
@@ -75,15 +82,20 @@ interface QuizChatProps {
   chat: ReturnType<typeof useQuizChat>;
   onAddDeck: () => void;
   onOpenReports: () => void;
+  onOpenStats: () => void;
 }
 
-export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports }: QuizChatProps) {
+export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports, onOpenStats }: QuizChatProps) {
   const { messages, run, isLoading, send, retry } = chat;
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const shown = messages.length ? messages : [FIRST];
-  const isWrong = Boolean(run?.tries);
+  // A break pauses the quiz while the chat still shows.
+  const isPaused = run !== null && run.since === null;
+  const card = run ? currentCard(run) : undefined;
+  const isWrong = Boolean(run?.tries) || Boolean(card?.options && run?.typed);
+  const passage = card?.passage;
   const asked = run ? [...shown].reverse().find(({ kind }) => kind === 'question')?.id : undefined;
   useNextFiles(run);
   const suggestions = useMemo(() => (run ? [] : suggestDecks(index, text)), [run, index, text]);
@@ -94,7 +106,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
 
   useLayoutEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages, channel.id]);
+  }, [messages, channel.id, passage]);
 
   // On a touch screen, the focus would open the keyboard over the list.
   useEffect(() => {
@@ -115,22 +127,26 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
 
   return (
     <>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
-        <ul aria-label="Messages">
-          {shown.map((message) => (
-            <QuizMessageRow
-              key={message.id}
-              message={message}
-              channel={channel}
-              index={index}
-              onSend={sendText}
-              onAddDeck={onAddDeck}
-              onOpenReports={onOpenReports}
-              onRetry={(id, report) => void retry(id, report)}
-              isAsked={message.id === asked}
-            />
-          ))}
-        </ul>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row-reverse">
+        {passage && <PassagePanel key={passage} text={passage} lang={quizLang(passage, channel.rule)} />}
+        <div ref={listRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-2">
+          <ul aria-label="Messages">
+            {shown.map((message) => (
+              <QuizMessageRow
+                key={message.id}
+                message={message}
+                channel={channel}
+                index={index}
+                onSend={sendText}
+                onAddDeck={onAddDeck}
+                onOpenReports={onOpenReports}
+                onOpenStats={onOpenStats}
+                onRetry={(id, report) => void retry(id, report)}
+                isAsked={message.id === asked}
+              />
+            ))}
+          </ul>
+        </div>
       </div>
       <p className="sr-only" aria-live="polite" aria-atomic="true">{resultText(messages)}</p>
       <TimeBar run={run} />
@@ -165,9 +181,17 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
           <SendHorizontal className="h-5 w-5" />
         </Button>
       </form>
-      <p id="quiz-hint" className={`px-4 pt-1 pb-3 text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
-        {hintOf(run, messages)}
-      </p>
+      <div className="flex items-center gap-3 px-4 pt-1 pb-3">
+        <p id="quiz-hint" className={`text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
+          {hintOf(run, messages)}
+        </p>
+        {isPaused && (
+          <Button size="sm" onClick={() => setRunVisible(true)}>
+            <Play className="h-4 w-4" />
+            Continue
+          </Button>
+        )}
+      </div>
     </>
   );
 }
