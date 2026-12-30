@@ -48,6 +48,7 @@ mod timetable;
 mod title_update;
 mod today_goals;
 mod transfer;
+mod undated_logs;
 mod up_next;
 mod uploads;
 mod vn_routes;
