@@ -26,6 +26,8 @@ export interface ImmersionSession {
   userId: string;
   title: string;
   media: SessionMedia;
+  /** The language that the owner chose for the title. Without one, the log form suggests it. */
+  language?: string;
   /** Time counted before the current run, in milliseconds. */
   accumulatedMs: number;
   /** Start of the current run (epoch milliseconds), or null while paused. */
@@ -51,6 +53,7 @@ export interface SessionStartInput {
   userId: string;
   title: string;
   media: SessionMedia;
+  language?: string;
 }
 
 const KEY = 'nihongo:session-timer';
