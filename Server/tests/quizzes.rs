@@ -578,3 +578,58 @@ async fn cards_share_a_text() {
     assert_eq!(get(&app, &path).await["passages"]["t1"], json!("本文".repeat(2000)), "a change of the title keeps the texts");
     assert_eq!(code(&app, "PATCH", &path, json!({ "passages": {} })).await, (400, "quiz.noPassage".into()));
 }
+
+/// A reading exam asks the same question about more than one text.
+#[tokio::test]
+async fn a_question_comes_again_with_another_text_or_other_choices() {
+    let app = new_server();
+    let mut body = deck("exam");
+    let card = |options: Value, passage: Value| json!({ "question": "主旨は何か", "answers": ["a"], "options": options, "passage": passage });
+    let choices = json!(["a", "b"]);
+    body["cards"] = json!([card(choices.clone(), json!("t1")), card(choices.clone(), json!("t2")), card(json!(["a", "c"]), json!("t2"))]);
+    body["passages"] = json!({ "t1": "一", "t2": "二" });
+    let made = create(&app, body.clone()).await;
+    let id = made["_id"].as_str().unwrap();
+    let cards = get(&app, &format!("/quiz/cards?deck={id}")).await;
+    let variants: Vec<&Value> = cards.as_array().unwrap().iter().map(|card| &card["variant"]).collect();
+    assert_eq!(variants.len(), 3);
+    assert!(variants.iter().all(|variant| variant.is_string()) && variants[0] != variants[1] && variants[1] != variants[2]);
+    let full = get(&app, &format!("/quiz/decks/{id}")).await;
+    assert_eq!((&full["cards"][1]["variant"], &full["cards"][1]["passage"]), (variants[1], &json!("t2")));
+
+    let mut played = conquer_all(&made, &cards);
+    played["answers"][1]["right"] = json!(false);
+    finish(&app, played).await;
+    let mistakes = get(&app, "/quiz/mistakes?channel=ja").await;
+    assert_eq!((mistakes.as_array().unwrap().len(), &mistakes[0]["passage"], &mistakes[0]["variant"]), (1, &json!("二"), variants[1]));
+    let open = get(&app, &format!("/quiz/conquest?channel=ja&deck={id}")).await["cards"].clone();
+    assert_eq!((open.as_array().unwrap().len(), &open[0]["variant"]), (1, variants[1]));
+
+    // The same card twice stays an error, and a card alone with its question needs no variant.
+    let mut twice = body.clone();
+    twice["cards"][1] = body["cards"][0].clone();
+    twice["name"] = json!("twice");
+    assert_eq!(code(&app, "POST", "/quiz/decks", twice).await, (400, "quiz.invalidCard".into()));
+    let words = create(&app, deck("words")).await;
+    let cards = get(&app, &format!("/quiz/cards?deck={}", words["_id"].as_str().unwrap())).await;
+    assert!(cards[0].get("variant").is_none());
+}
+
+/// The report of a conquest of one deck with all its cards right at the first try.
+fn conquer_all(deck: &Value, cards: &Value) -> Value {
+    let cards = cards.as_array().unwrap();
+    let mut body = report(deck, 0, &[]);
+    let answer = |card: &Value| {
+        json!({
+            "deckId": deck["_id"], "question": card["question"], "variant": card["variant"], "answer": "a", "note": "", "typed": "a",
+            "right": true, "tries": 1, "seconds": 2,
+        })
+    };
+    body["answers"] = cards.iter().map(answer).collect();
+    body["kind"] = json!("conquest");
+    body["decks"] = json!([deck["_id"]]);
+    body["total"] = json!(cards.len());
+    body["round"] = json!("one");
+    body["conquered"] = json!(0);
+    body
+}

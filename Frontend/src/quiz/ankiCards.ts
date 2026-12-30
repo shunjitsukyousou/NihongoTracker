@@ -14,6 +14,9 @@ export const forAnki = <Card extends { generated?: boolean }>(cards: Card[]) => 
 
 const PARTS = { text: ['', ''], inline: ['\\(', '\\)'], block: ['\\[', '\\]'] } as const;
 
+/** What tells the cards of a deck apart. */
+const keyOf = ({ question, variant }: Pick<QuizCard, 'question' | 'variant'>) => JSON.stringify([question, variant]);
+
 /** Writes the formulas with the marks that Anki knows. */
 const ankiMath = (text: string) =>
   splitMath(withoutBold(text)).map(({ kind, text: part }) => `${PARTS[kind][0]}${part}${PARTS[kind][1]}`).join('');
@@ -38,11 +41,12 @@ export async function cardsOfAnswers(
   for (const deckId of new Set(answers.map((answer) => answer.deckId))) {
     // The quiz can be gone.
     const deck = await getDeck(deckId).catch(() => null);
-    const saved = new Map(deck?.cards.map((card) => [card.question, card]));
-    for (const { question, answer, note } of answers.filter((other) => other.deckId === deckId)) {
-      const card: QuizCard = saved.get(question) ?? { question, answers: [answer], note };
+    const saved = new Map(deck?.cards.map((card) => [keyOf(card), card]));
+    for (const { question, variant, answer, note } of answers.filter((other) => other.deckId === deckId)) {
+      const key = keyOf({ question, variant });
+      const card: QuizCard = saved.get(key) ?? { question, answers: [answer], note };
       const passage = card.passage && deck?.passages?.[card.passage];
-      cards.set(`${deckId} ${question}`, {
+      cards.set(`${deckId} ${key}`, {
         deckId, question, answers: card.answers, note: card.note,
         ...(card.options && { options: card.options }),
         ...(passage && { passage }),

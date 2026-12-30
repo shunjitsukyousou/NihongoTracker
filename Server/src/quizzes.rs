@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
@@ -107,7 +108,39 @@ fn read_card(card: &Value) -> Option<Value> {
     Some(read)
 }
 
-/// Reads the cards. The mistakes find a card by its question, so a question can come only once.
+/// What a card has beside its question, in short: the name of its shared text, and its choices.
+fn variant(card: &Value) -> String {
+    let parts = json!([card["passage"], card["options"]]).to_string();
+    format!("{:x}", Sha256::digest(parts))[..16].into()
+}
+
+/// The variant of each card whose question comes again in the deck, such as one question for two texts.
+/// The mistakes and the conquest find a card by its question, and by its variant when it has one.
+fn variants(deck: &Value) -> Vec<Option<String>> {
+    let cards = deck["cards"].as_array().map_or(&[][..], Vec::as_slice);
+    let mut counts: HashMap<Option<&str>, usize> = HashMap::new();
+    cards.iter().for_each(|card| *counts.entry(card["question"].as_str()).or_default() += 1);
+    cards.iter().map(|card| (counts[&card["question"].as_str()] > 1).then(|| variant(card))).collect()
+}
+
+/// The deck for a page, with the variants of its cards.
+pub fn with_variants(mut deck: Value) -> Value {
+    for (place, variant) in variants(&deck).into_iter().enumerate() {
+        if let Some(variant) = variant {
+            deck["cards"][place]["variant"] = json!(variant);
+        }
+    }
+    deck
+}
+
+/// What tells the cards of all decks apart, in a card and in an answer: the deck, the question, and the variant.
+pub type CardKey<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
+
+pub fn card_key(value: &Value) -> CardKey<'_> {
+    (value["deckId"].as_str(), value["question"].as_str(), value["variant"].as_str())
+}
+
+/// Reads the cards. A question can come again only with another shared text or with other choices.
 /// A quiz that only holds other quizzes has no cards.
 fn read_cards(value: &Value) -> Result<Vec<Value>> {
     let cards = match value {
@@ -121,7 +154,7 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
     }
     let mut questions = HashSet::new();
     let read = |(index, card): (usize, &Value)| {
-        let card = read_card(card).filter(|card| questions.insert(card["question"].to_string()));
+        let card = read_card(card).filter(|card| questions.insert((card["question"].to_string(), variant(card))));
         let number = index + 1;
         card.ok_or_else(|| {
             ApiError::new("quiz.invalidCard", 400, format!("Card {number} is not valid")).params(json!({ "number": number }))
@@ -148,8 +181,11 @@ fn card_without_passage(deck: &Value) -> Option<usize> {
 }
 
 /// A card for a quiz. It has its shared text and not the name of it.
-fn with_passage(deck: &Value, card: &Value) -> Value {
+fn for_quiz(deck: &Value, card: &Value, variant: Option<String>) -> Value {
     let mut card = card.clone();
+    if let Some(variant) = variant {
+        card["variant"] = json!(variant);
+    }
     if let Some(name) = card["passage"].as_str() {
         card["passage"] = deck["passages"][name].clone();
     }
@@ -211,7 +247,7 @@ fn instructions<'a>(store: &'a Store, deck: &'a Value) -> &'a str {
 }
 
 /// The cards of some decks and of all decks below them, for one mixed quiz. Each deck counts once. A
-/// card with the same question and the same answers in two decks also comes once.
+/// card with the same question, text, choices, and answers in two decks also comes once.
 pub fn cards(store: &Store, ids: &[&str]) -> Result<Value> {
     let mut decks = HashSet::new();
     let mut known = HashSet::new();
@@ -220,9 +256,10 @@ pub fn cards(store: &Store, ids: &[&str]) -> Result<Value> {
         deck(store, id)?;
         for deck in family(store, id).into_iter().filter(|deck| decks.insert(deck["_id"].as_str())) {
             let text = instructions(store, deck);
-            for card in deck["cards"].as_array().into_iter().flatten() {
-                if known.insert((card["question"].as_str(), card["answers"].to_string())) {
-                    let mut card = with_passage(deck, card);
+            for (card, variant) in deck["cards"].as_array().into_iter().flatten().zip(variants(deck)) {
+                let mut card = for_quiz(deck, card, variant);
+                let content = json!([card["question"], card["answers"], card["options"], card["passage"]]).to_string();
+                if known.insert(content) {
                     card["deckId"] = deck["_id"].clone();
                     card["instructions"] = json!(text);
                     found.push(card);
@@ -333,6 +370,9 @@ fn read_answer(answer: &Value) -> Option<Value> {
     });
     if answer["generated"] == true {
         saved["generated"] = json!(true);
+    }
+    if !answer["variant"].is_null() {
+        saved["variant"] = json!(read_text(&answer["variant"], MAX_TITLE)?);
     }
     Some(saved)
 }
@@ -512,12 +552,12 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
         last_missed: Option<&'a str>,
         problem: Option<&'a Value>,
     }
-    let mut scores: HashMap<(&str, &str), Score> = HashMap::new();
+    let mut scores: HashMap<(&str, &str, Option<&str>), Score> = HashMap::new();
     for report in reports_of(store, channel).into_iter().rev() {
         for answer in report["answers"].as_array().into_iter().flatten() {
             let (Some(deck), Some(question)) = (answer["deckId"].as_str(), answer["question"].as_str()) else { continue };
             let is_generated = answer["generated"] == true;
-            let score = scores.entry((deck, if is_generated { "" } else { question })).or_default();
+            let score = scores.entry((deck, if is_generated { "" } else { question }, answer["variant"].as_str())).or_default();
             if answer["right"] == true {
                 score.right_in_a_row += 1;
             } else {
@@ -529,7 +569,7 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
         }
     }
     let is_open = |score: &Score| score.missed > 0 && score.right_in_a_row < LEARNED;
-    let generated = scores.iter().filter(|(_, score)| is_open(score)).filter_map(|((deck, _), score)| {
+    let generated = scores.iter().filter(|(_, score)| is_open(score)).filter_map(|((deck, _, _), score)| {
         let problem = score.problem?;
         Some(json!({
             "deckId": deck, "deckTitle": null, "generated": true, "question": problem["question"], "answers": [problem["answer"]],
@@ -541,10 +581,10 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
     found.sort_by_key(|mistake| mistake["deckId"].as_str().map(String::from));
     for deck in store.documents(Kind::QuizDeck).filter(|deck| deck["channel"] == channel) {
         let id = deck["_id"].as_str().unwrap_or_default();
-        for card in deck["cards"].as_array().into_iter().flatten() {
-            let score = scores.get(&(id, card["question"].as_str().unwrap_or_default()));
+        for (card, variant) in deck["cards"].as_array().into_iter().flatten().zip(variants(deck)) {
+            let score = scores.get(&(id, card["question"].as_str().unwrap_or_default(), variant.as_deref()));
             let Some(score) = score.filter(|score| is_open(score)) else { continue };
-            let mut mistake = with_passage(deck, card);
+            let mut mistake = for_quiz(deck, card, variant.clone());
             mistake["deckId"] = json!(id);
             mistake["deckTitle"] = deck["title"].clone();
             mistake["missed"] = json!(score.missed);
