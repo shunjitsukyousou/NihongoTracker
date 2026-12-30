@@ -297,7 +297,7 @@ async fn connects_a_phone_with_a_code() {
 }
 
 /// Connects a phone, and gives the cookie that its browser keeps.
-async fn pair_phone(phone: &Router, code: &str) -> String {
+pub async fn pair_phone(phone: &Router, code: &str) -> String {
     let request = Request::post("/api/phone/session").header("content-type", "application/json");
     let body = json!({ "code": code, "name": "Pixel" }).to_string();
     let answer = phone.clone().oneshot(request.body(Body::from(body)).unwrap()).await.unwrap();
@@ -368,27 +368,4 @@ async fn shows_why_phones_cannot_connect_after_a_start() {
     let access = get(&computer, "/phone").await;
     assert_eq!((&access["enabled"], &access["problem"]), (&json!(true), &json!(null)));
     app.close().await;
-}
-
-#[tokio::test]
-async fn lets_a_program_in_with_an_api_key() {
-    let app = new_app();
-    let (computer, phone) = (router(app.clone(), None), phone_router(app));
-    let (status, key) = call(&computer, "POST", "/api-keys", json!({ "name": "Extension" })).await;
-    assert_eq!(status, 201);
-    let secret = key["key"].as_str().unwrap();
-    assert!(secret.starts_with(key["keyPrefix"].as_str().unwrap()));
-    assert_eq!(with(&phone, "GET", "/users/me", ("x-api-key", secret), json!({})).await.0, 200);
-    let from_extension = |key: &str| {
-        let request = Request::get("/api/users/me").header("host", "localhost:3000").header("origin", "chrome-extension://abc");
-        request.header("x-api-key", key).body(Body::empty()).unwrap()
-    };
-    assert_eq!(send(&computer, from_extension(secret)).await.0, 200);
-    assert_eq!(send(&computer, from_extension("ntk_wrong")).await.0, 403);
-    let keys = get(&computer, "/api-keys").await;
-    assert!(keys[0]["lastUsedAt"].is_string() && keys[0].get("keyHash").is_none() && keys[0].get("key").is_none());
-    call(&computer, "DELETE", &format!("/api-keys/{}", key["_id"].as_str().unwrap()), json!({})).await;
-    assert_eq!(send(&computer, from_extension(secret)).await.0, 403);
-    let old = call(&computer, "POST", "/api-keys", json!({ "name": "Old", "expiresAt": "2020-01-01" })).await.1;
-    assert_eq!(send(&computer, from_extension(old["key"].as_str().unwrap())).await.0, 403);
 }

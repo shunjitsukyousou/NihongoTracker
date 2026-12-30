@@ -1,4 +1,4 @@
-//! The phone port, the pairing of phones, API keys, and the session that other programs share.
+//! The phone port and the pairing of phones.
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::{Arc, MutexGuard};
@@ -65,23 +65,15 @@ fn is_other_site(headers: &HeaderMap) -> bool {
     origin.is_some_and(|origin| text(header::HOST) != Some(origin))
 }
 
-/// An API key lets another program use the account.
-pub(super) fn has_key(app: &App, headers: &HeaderMap) -> bool {
-    let key = headers.get("x-api-key").and_then(|key| key.to_str().ok());
-    key.is_some_and(|key| devices::is_key(&mut app.store(), key))
-}
-
-/// Everybody in the network reaches the phone port, so all data needs the cookie of a paired phone
-/// or an API key. The files of the frontend contain no data, and they show the form for the code.
+/// Everybody in the network reaches the phone port, so all data needs the cookie of a paired phone.
+/// The files of the frontend contain no data, and they show the form for the code.
 pub(super) async fn only_paired(State(app): State<App>, mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
     let is_in = |folder: &str| path.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
     if !is_in("/api") && !is_in("/socket.io") {
         return next.run(request).await;
     }
-    let has_key = has_key(&app, request.headers());
-    // A program with a key has no page, or a page with another origin.
-    if !has_key && is_other_site(request.headers()) {
+    if is_other_site(request.headers()) {
         return ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response();
     }
     let is_session = path == "/api/phone/session";
@@ -91,16 +83,15 @@ pub(super) async fn only_paired(State(app): State<App>, mut request: Request, ne
     }
     let token = token(request.headers()).map(str::to_string);
     let phone = token.as_deref().and_then(|token| devices::phone(&mut app.store(), token));
-    if !is_session && phone.is_none() && !has_key {
+    if !is_session && phone.is_none() {
         return not_paired().into_response();
     }
     request.extensions_mut().insert(FromPhone);
-    let is_paired = phone.is_some();
     if let Some(id) = phone {
         request.extensions_mut().insert(PhoneId(id));
     }
     let response = next.run(request).await;
-    match token.filter(|_| is_paired && path == "/api/users/me") {
+    match token.filter(|_| path == "/api/users/me") {
         Some(token) => with_cookie(response, &token, COOKIE_DAYS),
         None => response,
     }
@@ -317,17 +308,4 @@ pub async fn leave(State(app): State<App>, phone: Option<Extension<PhoneId>>) ->
     devices::remove_phone(&mut app.store(), &id)?;
     app.close_phones(Some(&id));
     Ok(with_cookie(StatusCode::NO_CONTENT.into_response(), "", 0))
-}
-
-pub async fn keys(State(app): State<App>) -> Json<Value> {
-    Json(json!(devices::keys(&app.store())))
-}
-
-pub async fn create_key(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
-    Ok((StatusCode::CREATED, Json(devices::add_key(&mut app.store(), &body)?)))
-}
-
-pub async fn delete_key(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
-    devices::remove_key(&mut app.store(), &id)?;
-    Ok(Json(json!({ "message": "API key revoked successfully" })))
 }

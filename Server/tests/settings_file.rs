@@ -78,14 +78,15 @@ async fn only_the_app_on_this_computer_has_the_page() {
     let folder = folder();
     let app = with_file(&folder, &[], Config::default());
     let (computer, phone) = (router(app.clone(), None), phone_router(app));
-    let key = call(&computer, "POST", "/api-keys", json!({ "name": "script" })).await.1["key"].as_str().unwrap().to_string();
     let request = |origin: &str| {
         let request = Request::get("/api/settings-file").header("origin", origin).header("host", "127.0.0.1:3000");
-        request.header("x-api-key", &key).body(Body::empty()).unwrap()
+        request.body(Body::empty()).unwrap()
     };
     assert_eq!(send(&computer, request("http://127.0.0.1:3000")).await.0, 200);
     assert_eq!(send(&computer, request("chrome-extension://abc")).await.0, 403);
-    let on_phone = Request::get("/api/settings-file").header("x-api-key", &key).body(Body::empty()).unwrap();
+    let code = call(&computer, "POST", "/phone/code", json!({})).await.1["code"].as_str().unwrap().to_string();
+    let cookie = crate::texthooker::pair_phone(&phone, &code).await;
+    let on_phone = Request::get("/api/settings-file").header("cookie", cookie).body(Body::empty()).unwrap();
     let (status, answer) = send(&phone, on_phone).await;
     assert_eq!(status, 404, "{answer}");
 

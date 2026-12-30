@@ -8,12 +8,6 @@
     "notFound": "Deck not found",
     "tooMany": "You can attach up to {{max}} decks"
   },
-  "apiKey": {
-    "limitReached": "You can have a maximum of {{max}} API keys",
-    "nameRequired": "API key name is required",
-    "nameTooLong": "API key name must be 100 characters or less",
-    "notFound": "API key not found"
-  },
   "auth": {
     "forbidden": "You do not have permission to do that",
     "invalidToken": "Your session is no longer valid. Please sign in again."

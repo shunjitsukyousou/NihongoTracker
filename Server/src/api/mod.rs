@@ -39,7 +39,7 @@ use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, FromRequest, OriginalUri, Path, RawQuery, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
-use axum::middleware::{from_fn_with_state, Next};
+use axum::middleware::{from_fn, from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
@@ -495,10 +495,9 @@ fn is_local(name: &str) -> bool {
 }
 
 /// The app has no sign-in, so a web page on another site must not use the account. The check of
-/// the host also stops a site that points its own name at this computer. A program with
-/// another origin sends an API key.
-async fn only_local_pages(State(app): State<App>, request: Request, next: Next) -> Response {
-    if is_from_app(request.headers()) || devices::has_key(&app, request.headers()) {
+/// the host also stops a site that points its own name at this computer.
+async fn only_local_pages(request: Request, next: Next) -> Response {
+    if is_from_app(request.headers()) {
         next.run(request).await
     } else {
         ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response()
@@ -853,8 +852,6 @@ fn api() -> Router<App> {
         .route("/phone/code", post(devices::create_code))
         .route("/phone/{id}", delete(devices::remove_phone))
         .route("/phone/session", post(devices::pair).delete(devices::leave))
-        .route("/api-keys", get(devices::keys).post(devices::create_key))
-        .route("/api-keys/{id}", delete(devices::delete_key))
         .route("/problems", get(problems::read).post(problems::add))
         .route("/anki", get(anki::overview))
         .route("/anki/decks", post(anki::attach))
@@ -956,7 +953,7 @@ pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {
     router
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(app.socket_layer.clone())
-        .layer(from_fn_with_state(app.clone(), only_local_pages))
+        .layer(from_fn(only_local_pages))
         .with_state(app)
 }
 

@@ -1,5 +1,5 @@
 //! Programs that open titles, and the play sessions of the focus tracker.
-//! Only pages of the app on this computer use these routes. Phones and API keys cannot start programs.
+//! Only pages of the app on this computer use these routes. Phones cannot start programs.
 use std::time::{Duration, Instant};
 
 use axum::extract::{Path, Request, State};

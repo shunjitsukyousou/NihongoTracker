@@ -1,5 +1,5 @@
-//! Who can use the server from outside of this computer: paired phones, and programs with an API
-//! key. The database stores only hashes of their secrets.
+//! The paired phones, which can use the server from outside of this computer. The database stores only
+//! hashes of their tokens.
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -16,7 +16,6 @@ use crate::store::{Change, Kind, Store};
 const CODE_TIME: Duration = Duration::from_secs(10 * 60);
 const MAX_WRONG_CODES: u8 = 5;
 const MAX_NAME: usize = 100;
-const MAX_KEYS: usize = 10;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -97,21 +96,14 @@ pub fn add_phone(store: &mut Store, name: &str) -> Result<String> {
     Ok(token)
 }
 
-fn find(store: &Store, kind: Kind, field: &str, secret: &str) -> Option<String> {
-    let hash = hash(secret);
-    let found = store.documents(kind).find(|item| item[field].as_str() == Some(&hash))?;
-    let is_old = found["expiresAt"].as_str().and_then(parse_date).is_some_and(|end| end <= Utc::now());
-    found["_id"].as_str().filter(|_| !is_old).map(Into::into)
-}
-
-/// Remembers when a phone or a key was used. One save for each hour is enough.
-fn touch(store: &mut Store, kind: Kind, id: &str) {
+/// Remembers when a phone was used. One save for each hour is enough.
+fn touch(store: &mut Store, id: &str) {
     let now = Utc::now();
-    let Some(mut item) = store.document(kind, id).cloned() else { return };
+    let Some(mut item) = store.document(Kind::Phone, id).cloned() else { return };
     let last: Option<DateTime<Utc>> = item["lastUsedAt"].as_str().and_then(parse_date);
     if last.is_none_or(|last| now - last >= TimeDelta::hours(1)) {
         item["lastUsedAt"] = json!(date_text(&now));
-        if let Err(error) = store.apply(vec![Change::Put(kind, id.into(), item)]) {
+        if let Err(error) = store.apply(vec![Change::Put(Kind::Phone, id.into(), item)]) {
             crate::problems::report(format!("Could not save the last use: {error}"));
         }
     }
@@ -119,34 +111,23 @@ fn touch(store: &mut Store, kind: Kind, id: &str) {
 
 /// The ID of the phone that has this token.
 pub fn phone(store: &mut Store, token: &str) -> Option<String> {
-    let id = find(store, Kind::Phone, "tokenHash", token)?;
-    touch(store, Kind::Phone, &id);
+    let hash = hash(token);
+    let found = store.documents(Kind::Phone).find(|phone| phone["tokenHash"].as_str() == Some(&hash))?;
+    let id = found["_id"].as_str()?.to_string();
+    touch(store, &id);
     Some(id)
 }
 
-pub fn is_key(store: &mut Store, key: &str) -> bool {
-    let found = find(store, Kind::ApiKey, "keyHash", key);
-    if let Some(id) = &found {
-        touch(store, Kind::ApiKey, id);
-    }
-    found.is_some()
-}
-
-/// The phones or the keys without their hashes. The newest one comes first.
-fn list(store: &Store, kind: Kind) -> Vec<Value> {
-    let mut items: Vec<Value> = store.documents(kind).cloned().collect();
+/// The phones without their hashes. The newest one comes first.
+pub fn phones(store: &Store) -> Vec<Value> {
+    let mut items: Vec<Value> = store.documents(Kind::Phone).cloned().collect();
     for item in &mut items {
         if let Some(fields) = item.as_object_mut() {
             fields.shift_remove("tokenHash");
-            fields.shift_remove("keyHash");
         }
     }
     items.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
     items
-}
-
-pub fn phones(store: &Store) -> Vec<Value> {
-    list(store, Kind::Phone)
 }
 
 pub fn remove_phone(store: &mut Store, id: &str) -> Result<()> {
@@ -154,51 +135,6 @@ pub fn remove_phone(store: &mut Store, id: &str) -> Result<()> {
         return Err(ApiError::new("phone.notFound", 404, "Phone not found"));
     }
     store.apply(vec![Change::Delete(Kind::Phone, id.into())])
-}
-
-pub fn keys(store: &Store) -> Vec<Value> {
-    list(store, Kind::ApiKey)
-}
-
-/// Makes a key. Only this answer contains the key itself.
-pub fn add_key(store: &mut Store, body: &Value) -> Result<Value> {
-    let Some(name) = body["name"].as_str().map(str::trim).filter(|name| !name.is_empty()) else {
-        return Err(ApiError::new("apiKey.nameRequired", 400, "API key name is required"));
-    };
-    if name.chars().count() > MAX_NAME {
-        return Err(ApiError::new("apiKey.nameTooLong", 400, "API key name must be 100 characters or less"));
-    }
-    if store.documents(Kind::ApiKey).count() >= MAX_KEYS {
-        let message = format!("You can have a maximum of {MAX_KEYS} API keys");
-        return Err(ApiError::new("apiKey.limitReached", 400, message).params(json!({ "max": MAX_KEYS })));
-    }
-    let end = match &body["expiresAt"] {
-        Value::Null => None,
-        end => Some(end.as_str().and_then(parse_date).ok_or_else(|| ApiError::invalid("Invalid expiresAt"))?),
-    };
-    let (id, key) = (new_id(), format!("ntk_{}", secret()));
-    let mut item = json!({
-        "_id": id,
-        "name": name,
-        "keyPrefix": key[..12],
-        "keyHash": hash(&key),
-        "lastUsedAt": null,
-        "expiresAt": end.map(|end| date_text(&end)),
-        "createdAt": date_text(&Utc::now()),
-    });
-    store.apply(vec![Change::Put(Kind::ApiKey, id, item.clone())])?;
-    item["key"] = json!(key);
-    if let Some(fields) = item.as_object_mut() {
-        fields.shift_remove("keyHash");
-    }
-    Ok(item)
-}
-
-pub fn remove_key(store: &mut Store, id: &str) -> Result<()> {
-    if store.document(Kind::ApiKey, id).is_none() {
-        return Err(ApiError::new("apiKey.notFound", 404, "API key not found"));
-    }
-    store.apply(vec![Change::Delete(Kind::ApiKey, id.into())])
 }
 
 /// An address that a phone in the same network can reach. 100.64.0.0/10 is the range of VPNs
