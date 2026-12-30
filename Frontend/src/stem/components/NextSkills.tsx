@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Target } from 'lucide-react';
+import { Check, Dumbbell, Target } from 'lucide-react';
 import { setStemTargetsFn, updateStemSkillFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
@@ -62,7 +62,7 @@ export default function NextSkills() {
       {readyCount > 0 && (
         <SkillList title="Ready" count={readyCount}>
           {ready.map((skill) => (
-            <SkillRow key={skill._id} skill={skill} tree={tree} map={map} canMark />
+            <SkillRow key={skill._id} skill={skill} tree={tree} map={map} isNew />
           ))}
         </SkillList>
       )}
@@ -120,11 +120,11 @@ interface SkillRowProps {
   skill: NextSkill;
   tree: TopicTree;
   map: SkillMap;
-  /** Shows the button for a skill that the user knows already. */
-  canMark?: boolean;
+  /** A new skill has a button for the user who knows it already, and the others have one for practice. */
+  isNew?: boolean;
 }
 
-function SkillRow({ skill: { _id: id, section }, tree, map, canMark = false }: SkillRowProps) {
+function SkillRow({ skill: { _id: id, section }, tree, map, isNew = false }: SkillRowProps) {
   const mark = useSkillChange(() => updateStemSkillFn(id, { known: true }));
   const skill = map.get(id);
   const reason = skill && stateReason(skill);
@@ -145,10 +145,15 @@ function SkillRow({ skill: { _id: id, section }, tree, map, canMark = false }: S
         <p className="text-xs break-words text-base-content/70">{place}</p>
       </div>
       <div className="flex gap-2">
-        {canMark && (
+        {isNew ? (
           <Button size="sm" appearance="ghost" loading={mark.isPending} onClick={() => mark.mutate(undefined)}>
             {!mark.isPending && <Check className="h-4 w-4" />}I know this
           </Button>
+        ) : (
+          <Link to={`/stem/practice?topics=${id}`} className={BTN.action} aria-label={`Practice ${tree.get(id)?.name}`}>
+            <Dumbbell className="h-4 w-4" />
+            Practice
+          </Link>
         )}
         <StartTimerButton
           start={{ resourceId: section?.resourceId, sectionId: section?.sectionId, topicId: id }}

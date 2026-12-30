@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { useBlocker } from 'react-router-dom';
+import { useBlocker, type Location } from 'react-router-dom';
 import Button from './ui/Button';
 import Modal from './ui/Modal';
 
@@ -7,15 +7,18 @@ interface GuardProps {
   dirty: boolean;
   /** Set to true before a navigation that saves the draft, such as after a submit. */
   bypassRef?: RefObject<boolean>;
+  /** Without it, the same path is the same form. A change of query string stays on it. */
+  isSameForm?: (current: Location, next: Location) => boolean;
 }
 
-function WebUnsavedChangesGuard({ dirty, bypassRef }: GuardProps) {
-  // A change of query string stays on the same form, so compare only the path.
+const isSamePath = (current: Location, next: Location) => current.pathname === next.pathname;
+
+function WebUnsavedChangesGuard({ dirty, bypassRef, isSameForm = isSamePath }: GuardProps) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty &&
       !bypassRef?.current &&
-      currentLocation.pathname !== nextLocation.pathname,
+      !isSameForm(currentLocation, nextLocation),
   );
 
   // The router does not see a reload or a closed tab. The browser shows its own prompt.

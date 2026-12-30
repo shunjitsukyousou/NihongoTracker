@@ -18,6 +18,7 @@ mod mastery;
 mod matching;
 mod model;
 mod path;
+mod practice;
 mod problems;
 mod resources;
 mod reviews;

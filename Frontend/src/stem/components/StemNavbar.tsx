@@ -11,6 +11,9 @@ const TABS = [
   { path: '/stem/stats', label: 'Statistics' },
 ];
 
+/** The pages that belong to the reviews. */
+const REVIEW_PAGES = ['/stem/practice', '/stem/mistakes'];
+
 /** The second bar of the STEM screens, like `ProfileNavbar`. */
 export default function StemNavbar() {
   const { pathname } = useLocation();
@@ -30,7 +33,7 @@ export default function StemNavbar() {
       </span>
     );
   const isActive = (path: string) =>
-    pathname === path || (path !== '/stem' && pathname.startsWith(`${path}/`));
+    pathname === path || (path === '/stem/reviews' && REVIEW_PAGES.includes(pathname)) || (path !== '/stem' && pathname.startsWith(`${path}/`));
 
   return (
     <nav className="navbar min-h-12 w-full min-w-0 bg-base-100" aria-label="STEM">

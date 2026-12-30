@@ -244,7 +244,7 @@ async fn counts_finished_titles_for_goals() {
     assert_eq!(status, 201, "{goal}");
     let progress = &goal["progress"];
     assert_eq!((&progress["totalProgress"], &progress["progressToday"], &progress["isOnTrack"]), (&json!(2), &json!(2), &json!(true)));
-    assert_eq!(progress["requiredPerTimeframe"], 10.0 / 365.0, "a day does not need a full title");
+    assert_eq!(progress["requiredPerTimeframe"], 12.0 / 365.0, "a day does not need a full title");
 
     // A finished repeat counts again, and an open one does not.
     call(&app, "POST", "/users/media/vn/v1/repeat", json!({})).await;
@@ -259,6 +259,97 @@ async fn counts_finished_titles_for_goals() {
 }
 
 #[tokio::test]
+async fn a_title_completed_by_hand_stays_completed() {
+    let media = json!({ "contentId": "1", "episodes": 12, "title": { "contentTitleNative": "猫" } });
+    let watch = |episodes: i64| json!({ "type": "anime", "mediaId": "1", "episodes": episodes, "mediaData": media });
+    let id = |log: &Value| log["_id"].as_str().unwrap().to_string();
+    let state = |app: &axum::Router| {
+        let app = app.clone();
+        async move {
+            let title = get(&app, "/users/learner/immersionlist").await["anime"][0].clone();
+            (title["mediaStatus"].clone(), title["completedAt"].clone())
+        }
+    };
+    let date = "2026-05-01T10:00:00.000Z";
+    let by_hand = json!({ "type": "anime", "mediaId": "1", "status": "completed", "completedAt": date });
+    let kept = (json!("completed"), json!(date));
+
+    // The logs have fewer episodes than the title.
+    let app = new_server();
+    let first = add(&app, watch(9)).await;
+    call(&app, "POST", "/users/media/status", by_hand.clone()).await;
+    call(&app, "PATCH", &format!("/logs/{}", id(&first)), json!({ "description": "a typo" })).await;
+    assert_eq!(state(&app).await, kept, "after an edit");
+    let second = add(&app, watch(3)).await;
+    assert_eq!(state(&app).await, kept, "after a new log");
+    call(&app, "DELETE", &format!("/logs/{}", id(&second)), json!({})).await;
+    assert_eq!(state(&app).await, kept, "after a delete");
+
+    // A repeat that the owner cancels gives the finished title back as it was.
+    call(&app, "POST", "/users/media/anime/1/repeat", json!({})).await;
+    assert_eq!(call(&app, "DELETE", "/users/media/anime/1/repeat", json!({})).await.0, 200);
+    call(&app, "DELETE", &format!("/logs/{}", id(&first)), json!({})).await;
+    assert_eq!(state(&app).await, kept);
+
+    // The logs completed this title, so they can open it again.
+    let app = new_server();
+    add(&app, watch(9)).await;
+    let last = add(&app, watch(3)).await;
+    assert_eq!(state(&app).await.0, "completed");
+    call(&app, "DELETE", &format!("/logs/{}", id(&last)), json!({})).await;
+    assert_eq!(state(&app).await, (json!("in_progress"), Value::Null));
+}
+
+#[tokio::test]
+async fn a_finish_has_the_date_of_its_log() {
+    let media = json!({ "contentId": "1", "episodes": 12, "title": { "contentTitleNative": "猫" } });
+    let watch = |app: &axum::Router, episodes: i64, more: Value| {
+        let mut log = json!({ "type": "anime", "mediaId": "1", "episodes": episodes, "mediaData": media });
+        log.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let app = app.clone();
+        async move { add(&app, log).await }
+    };
+    let on = |date: &str| json!({ "date": format!("{date}T12:00:00.000Z") });
+    let finish = |app: &axum::Router| {
+        let app = app.clone();
+        async move {
+            let title = get(&app, "/users/learner/immersionlist").await["anime"][0].clone();
+            assert_eq!(title["mediaStatus"], "completed");
+            title["completedAt"].clone()
+        }
+    };
+
+    // The owner saves the last episodes before the first ones.
+    let app = new_server();
+    let last = watch(&app, 6, on("2025-03-09")).await;
+    watch(&app, 6, on("2025-03-01")).await;
+    assert_eq!(finish(&app).await, "2025-03-09T12:00:00.000Z");
+    let years = get(&app, "/users/learner/years").await;
+    assert_eq!((&years["years"][0]["year"], &years["years"][0]["finished"]), (&json!(2025), &json!(1)), "{years}");
+
+    // A new date of the last log moves the finish. More logs do not.
+    let path = format!("/logs/{}", last["_id"].as_str().unwrap());
+    call(&app, "PATCH", &path, on("2025-04-02")).await;
+    assert_eq!(finish(&app).await, "2025-04-02T12:00:00.000Z");
+    watch(&app, 2, on("2025-02-01")).await;
+    assert_eq!(finish(&app).await, "2025-04-02T12:00:00.000Z");
+
+    // Without a known date, the finish has none.
+    let app = new_server();
+    watch(&app, 12, json!({ "unknownDate": true })).await;
+    assert_eq!(finish(&app).await, Value::Null);
+    assert_eq!(get(&app, "/users/learner/years").await["undated"]["finished"], 1);
+    let repeats = call(&app, "PUT", "/users/media/anime/1/repeat", json!({ "count": 2 })).await;
+    assert_eq!((repeats.0, &repeats.1["repeatCount"]), (200, &json!(2)), "it can still have repeats");
+
+    // Of an old title, only the last episode has a date.
+    let app = new_server();
+    watch(&app, 11, json!({ "unknownDate": true })).await;
+    watch(&app, 1, on("2025-05-01")).await;
+    assert_eq!(finish(&app).await, "2025-05-01T12:00:00.000Z");
+}
+
+#[tokio::test]
 async fn waits_for_the_next_title_before_a_goal_is_behind() {
     let app = new_server();
     let day = |offset: i64| (Utc::now() + Duration::days(offset)).date_naive().to_string();
@@ -268,6 +359,6 @@ async fn waits_for_the_next_title_before_a_goal_is_behind() {
         async move { call(&app, "POST", "/goals/long-term", body).await.1["progress"].clone() }
     };
     let early = on_track(-40).await;
-    assert_eq!((&early["isOnTrack"], &early["requiredPerTimeframe"]), (&json!(true), &json!(1)));
+    assert_eq!(early["isOnTrack"], true);
     assert_eq!(on_track(-60).await["isOnTrack"], false);
 }

@@ -84,6 +84,74 @@ async fn exports_logs_and_reads_them_back() {
 }
 
 #[tokio::test]
+async fn an_import_skips_the_logs_that_the_app_has() {
+    let app = new_server();
+    let vn = json!({ "contentTitleNative": "猫" });
+    let own = call(&app, "POST", "/own-titles", json!({ "type": "vn", "name": "一人旅" })).await.1["contentId"].clone();
+    let podcast = json!({ "type": "audio", "time": 30, "description": " radio, \"1\"\nsecond line ", "date": "2026-01-02T10:15:00.123Z" });
+    for log in [
+        podcast.clone(),
+        podcast,
+        json!({ "type": "vn", "mediaId": "v11", "mediaData": vn, "time": 12.5, "chars": 5000.4 }),
+        json!({ "type": "vn", "mediaId": own, "chars": 300 }),
+        json!({ "type": "reading", "mediaTitle": "a blog", "chars": 700, "language": "zh" }),
+        json!({ "type": "video", "time": 0, "mediaTitle": "a stream" }),
+        json!({ "type": "audio", "time": 3, "unknownDate": true }),
+    ] {
+        add(&app, log).await;
+    }
+    let text = String::from_utf8(download(&app, "/users/export/csv", None).await.1).unwrap();
+    let (_, result) = import(&app, None, &text).await;
+    assert_eq!(result["message"], "0 logs imported successfully\n7 duplicate logs skipped");
+    assert_eq!(get(&app, "/users/learner/logs").await.as_array().unwrap().len(), 7);
+
+    // The app has two of these logs, so the third row is a new one.
+    let row = text.lines().skip(1).collect::<Vec<_>>().join("\n");
+    let equal = &row[row.find("2026-01-02T10:15").unwrap()..];
+    let one = &equal[..equal[1..].find("2026-01-02T10:15").unwrap() + 1];
+    let (_, result) = import(&app, None, &format!("{text}{one}\n")).await;
+    assert_eq!(result["message"], "1 log imported successfully\n7 duplicate logs skipped");
+}
+
+#[tokio::test]
+async fn an_import_brings_the_titles_that_the_owner_added() {
+    let app = new_server();
+    let own = async |kind: &str, name: &str| {
+        let body = json!({ "type": kind, "name": name, "characters": 1000 });
+        call(&app, "POST", "/own-titles", body).await.1["contentId"].as_str().unwrap().to_string()
+    };
+    let (vn, book) = (own("vn", "一人旅").await, own("book", "手作りの本").await);
+    add(&app, json!({ "type": "vn", "mediaId": vn, "chars": 300, "language": "zh" })).await;
+    add(&app, json!({ "type": "vn", "mediaId": vn, "chars": 400 })).await;
+    add(&app, json!({ "type": "book", "mediaId": book, "chars": 500 })).await;
+    let blog = add(&app, json!({ "type": "reading", "mediaTitle": "a blog", "chars": 700 })).await["mediaId"].clone();
+    let text = String::from_utf8(download(&app, "/users/export/csv", None).await.1).unwrap();
+
+    // The other copy of the app asks no source for these titles.
+    let (sources, config) = Sources::start().await;
+    let other = router(app_with(Store::in_memory().unwrap(), config, Catalogue::in_memory()), None);
+    let (_, result) = import(&other, None, &text).await;
+    assert_eq!(result["message"], "4 logs imported successfully");
+    assert_eq!(sources.all(), Vec::<String>::new());
+    let name = async |kind: &str, id: &str| {
+        get(&other, &format!("/media/{kind}/{id}")).await["title"]["contentTitleNative"].clone()
+    };
+    assert_eq!((name("vn", &vn).await, name("book", &book).await), (json!("一人旅"), json!("手作りの本")));
+    assert_eq!(name("reading", blog.as_str().unwrap()).await, "a blog");
+    let logs = get(&other, "/users/learner/logs?type=vn").await;
+    for log in logs.as_array().unwrap() {
+        assert_eq!((&log["mediaId"], &log["media"]["title"]["contentTitleNative"]), (&json!(vn), &json!("一人旅")), "{log}");
+    }
+    assert_eq!(get(&other, "/users/learner/immersionlist").await["vn"].as_array().unwrap().len(), 1);
+    // The title is one of the owner again, so its name can change.
+    let renamed = call(&other, "PUT", &format!("/own-titles/{vn}"), json!({ "name": "二人旅" })).await;
+    assert_eq!(renamed.0, 200, "{}", renamed.1);
+
+    let (_, again) = import(&other, None, &text).await;
+    assert_eq!(again["message"], "0 logs imported successfully\n4 duplicate logs skipped");
+}
+
+#[tokio::test]
 async fn exports_the_titles_of_the_list() {
     let app = new_server();
     let media = json!({ "contentTitleNative": "猫, \"犬\"", "contentTitleEnglish": "Cat", "episodes": 2, "episodeDuration": 24 });

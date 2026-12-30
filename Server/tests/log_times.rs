@@ -23,6 +23,22 @@ fn path(log: &Value) -> String {
 }
 
 #[tokio::test]
+async fn the_peak_hour_of_wrapped_counts_only_real_times() {
+    let app = new_server();
+    for day in 1..5 {
+        add(&app, json!({ "type": "audio", "time": 60, "dayOnly": true, "date": format!("2026-02-0{day}T12:00:00Z") })).await;
+    }
+    let peak = || async { get(&app, "/users/learner/wrapped?year=2026").await["peakHour"].clone() };
+    assert_eq!(peak().await, json!(null), "a chosen day has no hour");
+    add(&app, json!({ "type": "audio", "time": 60, "date": "2026-02-05T19:30:00Z" })).await;
+    assert_eq!(peak().await, 19);
+    // The save was at 23:10, and most of the session was in the hours from 21:00.
+    add(&app, timed()).await;
+    add(&app, timed()).await;
+    assert_eq!(peak().await, 21);
+}
+
+#[tokio::test]
 async fn a_log_keeps_its_moments_until_it_moves() {
     let app = new_server();
     let log = add(&app, timed()).await;

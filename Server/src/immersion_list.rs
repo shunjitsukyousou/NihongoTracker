@@ -43,11 +43,13 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
         number(logs.iter().filter(|log| log.pass() >= pass).filter_map(|log| value(log)).sum())
     };
     let mut entry = media.clone();
-    if let (Some(first), Some(last)) = (logs.iter().map(|log| log.date).min(), logs.iter().map(|log| log.date).max()) {
+    let dates = || logs.iter().filter_map(|log| log.known_date());
+    let last = dates().max();
+    if let (Some(first), Some(last)) = (dates().min(), last) {
         entry["firstLogDate"] = json!(date_text(&first));
         entry["lastLogDate"] = json!(date_text(&last));
     }
-    entry["logLanguage"] = json!(logs.iter().max_by_key(|log| (log.date, &log.id)).map(|log| languages::of_log(log)));
+    entry["logLanguage"] = json!(logs.iter().max_by_key(|log| log.place_in_time()).map(|log| languages::of_log(log)));
     entry["logCount"] = json!(logs.len());
     entry["totalXp"] = json!(logs.iter().map(|log| log.xp).sum::<i64>());
     entry["totalChars"] = sum(|log| log.chars);
@@ -63,7 +65,6 @@ fn entry(media: &Value, status: &Value, logs: &[&Log]) -> Value {
     entry["completedAt"] = status["completedAt"].clone();
     entry["mediaStatus"] = status["status"].clone();
     entry["score"] = status["score"].clone();
-    let last = logs.iter().map(|log| log.date).max();
     entry["quietSince"] = json!(status::quiet_since(status, last).as_ref().map(date_text));
     status::add_repeats(&mut entry, status);
     entry
@@ -119,7 +120,7 @@ pub fn without_length(store: &Store) -> Vec<Value> {
 pub fn stats(store: &Store, lengths: Value, now: DateTime<Utc>) -> Value {
     let since = now - Duration::days(WINDOW_DAYS);
     let speed = |since: Option<DateTime<Utc>>| {
-        speed(store.logs().filter(|log| since.is_none_or(|since| log.date >= since))).unwrap_or_default()
+        speed(store.logs().filter(|log| since.is_none() || log.known_date() >= since)).unwrap_or_default()
     };
     let mut window = Some(WINDOW_DAYS);
     let (mut chars, mut time) = speed(Some(since));
@@ -130,7 +131,7 @@ pub fn stats(store: &Store, lengths: Value, now: DateTime<Utc>) -> Value {
     let known = time >= MIN_SPEED_MINUTES;
 
     let (mut read, mut watched, mut first) = (0.0, 0.0, None);
-    for log in store.logs().filter(|log| log.date >= since) {
+    for log in store.logs().filter(|log| log.known_date() >= Some(since)) {
         if category(&log.kind) == Some(Category::Reading) {
             read += log.chars.unwrap_or(0.0);
         } else if WATCHED.contains(&log.kind.as_str()) {

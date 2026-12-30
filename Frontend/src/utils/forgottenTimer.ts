@@ -1,6 +1,6 @@
 import { median } from './median';
-import type { QuickLogInitialValues } from '../components/QuickLog';
 import type { ILog } from '../types';
+import type { LogValues } from './logStart';
 import { momentText } from './logTimes';
 import { sessionElapsedMs, type ImmersionSession } from './sessionTimer';
 
@@ -39,7 +39,7 @@ function endOfSession(session: ImmersionSession, minutes: number): number | unde
 }
 
 /** The form values of a paused session, with the time that the user gave for it. */
-export function sessionLogValues(session: ImmersionSession, minutes = sessionMinutes(session)): QuickLogInitialValues {
+export function sessionLogValues(session: ImmersionSession, minutes = sessionMinutes(session)): LogValues {
   return {
     hours: Math.floor(minutes / 60),
     minutes: minutes % 60,

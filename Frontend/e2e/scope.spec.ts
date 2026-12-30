@@ -62,8 +62,8 @@ test('logs a title again from Home, and hides it', async ({ page, request }) => 
   await expect(part('Activity').getByRole('article', { name: '猫の本' }).locator('img')).toHaveCount(1);
 
   await card.getByRole('button', { name: 'Log 猫の本' }).click();
-  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByPlaceholder('Search for media...')).toHaveValue('猫の本');
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await card.getByRole('button', { name: 'Options for 猫の本' }).click();
   await page.getByRole('menuitem', { name: 'Hide from Continue' }).click();

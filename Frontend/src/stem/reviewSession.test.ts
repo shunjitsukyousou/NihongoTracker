@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { answered, restoredRun, reviewGroups, sessionXp, skipped, startSession, undone, type Answer } from './reviewSession';
+import { answered, changed, conceptTopics, restoredRun, reviewGroups, sessionXp, skipped, startSession, undone, type Answer } from './reviewSession';
 import { pauseWatch, resumeWatch, setWatch, startWatch, watchMs } from './stopwatch';
-import type { StemExercise } from './types';
+import type { StemExercise, UntriedExercise } from './types';
 
 const exercise = (id: string, dueOn: string | null, resourceId: string | null = 'a') =>
-  ({ _id: id, dueOn, where: { resourceId }, resourceTitle: resourceId && `Book ${resourceId}` }) as StemExercise;
+  ({ _id: id, dueOn, lastResult: 'wrong', where: { resourceId }, resourceTitle: resourceId && `Book ${resourceId}` }) as StemExercise;
 const answer = (of: StemExercise): Answer => ({ exercise: of, result: 'right', seconds: 5, attemptId: 'x', xp: 4, date: '' });
 const ids = (list: { _id: string }[]) => list.map(({ _id }) => _id).join('');
 
@@ -37,6 +37,18 @@ it('continues a saved session with the exercises that are still due', () => {
   const other = restoredRun(run, [three], 9000)!;
   expect([ids(other.session.queue), other.session.answers.length, other.watch.since]).toEqual(['3', 1, 9000]);
   expect(restoredRun(run, [], 9000)).toBeNull();
+});
+
+it('keeps an exercise without a try apart', () => {
+  const untried = { _id: '2', tries: 0, note: '' } as UntriedExercise;
+  const session = changed(startSession([exercise('1', null), untried]), '1', { note: 'New' });
+  expect(session.queue.map(({ note }) => note)).toEqual(['New', '']);
+  expect(changed(session, '2', { note: 'New' }).queue[1]).toBe(untried);
+});
+
+it('gives the topics of the mistakes with a concept', () => {
+  const of = (topics: string[], cause: Answer['cause']) => ({ ...answer({ ...exercise('1', null), topics }), cause });
+  expect(conceptTopics([of(['a', 'b'], 'concept'), of(['b'], 'concept'), of(['c'], 'misread'), of(['d'], null)])).toEqual(['a', 'b']);
 });
 
 it('adds the XP', () => {

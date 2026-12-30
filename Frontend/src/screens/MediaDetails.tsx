@@ -38,6 +38,7 @@ import SavedLines from '../components/savedLines/SavedLines';
 import GamePictures from '../components/programs/GamePictures';
 import VnScreenshotGallery from '../components/VnScreenshotGallery';
 import { getDeckForVolume } from '../utils/volumes';
+import { placeInTime } from '../utils/logTimes';
 import { currentPassLogs } from '../utils/repeats';
 import { readingSpeed as speedOf } from '../utils/statsReport';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
@@ -48,6 +49,7 @@ function MediaDetails() {
   const { mediaDocument, username } =
     useOutletContext<OutletMediaContextType>();
   const { user: currentUser } = useUserDataStore();
+  const weekStartsOn = currentUser?.settings?.weekStartsOn ?? 1;
   const { getCurrentTime, getDayBounds, formatDateOnly } = useDateFormatting();
 
   const [visibleLogsCount, setVisibleLogsCount] = useState(10);
@@ -103,7 +105,7 @@ function MediaDetails() {
         const now = getCurrentTime();
         const todayBounds = getDayBounds(now);
         const weekStart = new Date(todayBounds.start);
-        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() - weekStartsOn + 7) % 7));
         weekStart.setHours(0, 0, 0, 0);
         const weekEnd = new Date(weekStart);
         weekEnd.setDate(weekStart.getDate() + 6);
@@ -229,6 +231,7 @@ function MediaDetails() {
         }
 
         if (startTimestamp || endTimestamp) {
+          if (log.unknownDate) return false;
           const logTime = new Date(log.date).getTime();
           if (startTimestamp && logTime < startTimestamp) return false;
           if (endTimestamp && logTime > endTimestamp) return false;
@@ -250,7 +253,7 @@ function MediaDetails() {
     const sortedLogs =
       logsArray.length > 0
         ? [...logsArray].sort(
-            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+            (a, b) => placeInTime(b) - placeInTime(a)
           )
         : [];
 

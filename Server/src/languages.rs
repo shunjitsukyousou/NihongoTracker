@@ -53,7 +53,7 @@ pub fn of_title(media: &Value) -> Option<String> {
 
 fn newest_log<'a>(store: &'a Store, media_id: &str) -> Option<&'a Log> {
     let logs = store.logs().filter(|log| log.media_id.as_deref() == Some(media_id));
-    logs.max_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)))
+    logs.max_by(|a, b| a.place_in_time().cmp(&b.place_in_time()))
 }
 
 /// The language for the font of a title in an answer: its original one, or else the one of its
