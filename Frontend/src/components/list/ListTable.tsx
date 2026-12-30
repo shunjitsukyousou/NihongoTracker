@@ -7,7 +7,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { getMediaStatus, mediaSelectionKey } from '../../utils/immersionList';
 import { LIST_COLUMNS, nextListSort, shownColumns, type ListColumn, type ListSort } from '../../utils/listTable';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
-import { repeatingLabel } from '../../utils/repeats';
+import { statusText } from '../../utils/repeats';
 
 /** A narrow window shows the first columns that fit, and always the sorted one. */
 const WIDTH_CLASSES: Record<ListColumn, string> = {
@@ -66,7 +66,7 @@ export default function ListTable({
       case 'type':
         return <span className={MEDIA_TYPE_CLASSES[item.type].color}>{MEDIA_TYPE_LABELS[item.type]}</span>;
       case 'status':
-        return repeatingLabel(item) ?? MEDIA_STATUS_LABELS[getMediaStatus(item)];
+        return statusText(item, MEDIA_STATUS_LABELS[getMediaStatus(item)]);
       case 'hours':
         return formatNumber(Number(value) / 60, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       case 'score':

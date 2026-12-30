@@ -11,6 +11,7 @@ use crate::log::{date_text, new_id, positive, Log};
 use crate::stats::number;
 use crate::status::{current_pass, pass_of};
 use crate::store::{Change, Kind, Store};
+use crate::tracks;
 use crate::user::{owner, owner_id};
 use crate::xp::{median, title_reading_speed};
 
@@ -130,9 +131,41 @@ fn logs_of<'a>(store: &'a Store, id: &'a str, kind: &'a str) -> impl Iterator<It
     store.logs().filter(move |log| log.kind == kind && log.media_id.as_deref() == Some(id))
 }
 
+/// The language of a plan. A plan from before the languages, or one whose language has no log, counts the
+/// language that started its pass.
+fn language_of(store: &Store, plan: &Value) -> Option<String> {
+    let field = |name: &str| plan[name].as_str().unwrap_or_default();
+    let logs = || logs_of(store, field("mediaId"), field("mediaType"));
+    let named = plan["language"].as_str();
+    if let Some(code) = named.filter(|code| logs().any(|log| languages::of_log(log) == *code)) {
+        return Some(code.into());
+    }
+    let of_pass = logs().filter(|log| log.pass() == pass_of(Some(plan)));
+    let first = of_pass.min_by_key(|log| (log.date, &log.id)).map(languages::of_log);
+    first.or(named).map(String::from)
+}
+
+/// The language of a new plan: the one of the request, or else the one that the owner reads or watches now.
+fn read_language(store: &Store, id: &str, kind: &str, body: &Value) -> Result<Option<String>> {
+    let now = || tracks::read(store, kind, id).and_then(|status| tracks::language(&status).map(String::from));
+    Ok(languages::read(body)?.or_else(now))
+}
+
+fn pass_in(store: &Store, id: &str, kind: &str, language: Option<&str>) -> i64 {
+    language.map_or(1, |language| current_pass(store, kind, id, language))
+}
+
 /// The amount of one pass of a title in the logs up to now. Volumes count the highest one.
-pub fn progress_total(store: &Store, id: &str, kind: &str, pass: i64, metric: &str, now: DateTime<Utc>) -> f64 {
-    let logs = logs_of(store, id, kind).filter(|log| log.date <= now && log.pass() == pass);
+pub fn progress_total(
+    store: &Store,
+    (id, kind): (&str, &str),
+    language: Option<&str>,
+    pass: i64,
+    metric: &str,
+    now: DateTime<Utc>,
+) -> f64 {
+    let logs = logs_of(store, id, kind)
+        .filter(|log| log.date <= now && log.pass() == pass && language.is_none_or(|code| languages::of_log(log) == code));
     let value = |log: &Log| match metric {
         "chars" => log.chars,
         "pages" => log.pages,
@@ -152,7 +185,7 @@ fn estimate_minutes(store: &Store, plan: &Value, remaining: f64) -> Option<f64> 
     }
     let id = plan["mediaId"].as_str().unwrap_or_default();
     let kind = plan["mediaType"].as_str().unwrap_or_default();
-    let language = languages::for_new_log(store, Some(id), store.known(id, kind));
+    let language = language_of(store, plan).unwrap_or_else(|| languages::for_new_log(store, Some(id), store.known(id, kind)));
     let in_language = |log: &&Log| languages::of_log(log) == language;
     let has_time = |log: &&Log| positive(log.time).is_some();
     let minutes = match plan["metric"].as_str() {
@@ -189,7 +222,8 @@ fn date(plan: &Value, field: &str) -> Option<DateTime<Utc>> {
 
 fn progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
     let field = |name: &str| plan[name].as_str().unwrap_or_default();
-    let current = progress_total(store, field("mediaId"), field("mediaType"), pass_of(Some(plan)), field("metric"), now);
+    let title = (field("mediaId"), field("mediaType"));
+    let current = progress_total(store, title, language_of(store, plan).as_deref(), pass_of(Some(plan)), field("metric"), now);
     let target = plan["targetTotal"].as_f64().unwrap_or(1.0);
     let remaining = (target - current).max(0.0);
     let estimated = estimate_minutes(store, plan, remaining);
@@ -257,9 +291,11 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
 pub fn preview(store: &Store, id: &str, kind: &str, target: &Target, body: &Value, now: DateTime<Utc>) -> Result<Value> {
     let zone = owner_time_zone(store);
     let target_date = read_target_date(&body["targetDate"], &zone, now)?;
-    let remaining = (target.total - progress_total(store, id, kind, current_pass(store, kind, id), &target.metric, now)).max(0.0);
+    let language = read_language(store, id, kind, body)?;
+    let pass = pass_in(store, id, kind, language.as_deref());
+    let remaining = (target.total - progress_total(store, (id, kind), language.as_deref(), pass, &target.metric, now)).max(0.0);
     let plan = json!({
-        "mediaId": id, "mediaType": kind, "metric": target.metric, "episodeDuration": target.episode_duration,
+        "mediaId": id, "mediaType": kind, "language": language, "metric": target.metric, "episodeDuration": target.episode_duration,
     });
     let days = (target_date.date_naive() - day_in(now, time_zone(&zone))).num_days().max(0);
     Ok(json!({
@@ -269,20 +305,22 @@ pub fn preview(store: &Store, id: &str, kind: &str, target: &Target, body: &Valu
     }))
 }
 
-pub fn find_of_title<'a>(store: &'a Store, id: &str, kind: &str) -> Option<&'a Value> {
-    store.documents(Kind::Forecast).find(|plan| plan["mediaId"] == id && plan["mediaType"] == kind)
+/// The plans of a title, at most one for each language.
+fn plans_of_title<'a>(store: &'a Store, id: &'a str, kind: &'a str) -> impl Iterator<Item = &'a Value> {
+    store.documents(Kind::Forecast).filter(move |plan| plan["mediaId"] == id && plan["mediaType"] == kind)
 }
 
 pub fn create(store: &mut Store, id: &str, kind: &str, media: &Value, target: Target, body: &Value) -> Result<Value> {
     let now = Utc::now();
     let zone = owner_time_zone(store);
     let target_date = read_target_date(&body["targetDate"], &zone, now)?;
-    let pass = current_pass(store, kind, id);
-    let existing = find_of_title(store, id, kind);
+    let language = read_language(store, id, kind, body)?;
+    let pass = pass_in(store, id, kind, language.as_deref());
+    let existing = plans_of_title(store, id, kind).find(|plan| language_of(store, plan) == language);
     if existing.is_some_and(|plan| pass_of(Some(plan)) == pass) {
         return Err(ApiError::new("forecast.alreadyExists", 409, "A forecast already exists for this media"));
     }
-    let starting = progress_total(store, id, kind, pass, &target.metric, now);
+    let starting = progress_total(store, (id, kind), language.as_deref(), pass, &target.metric, now);
     if starting >= target.total {
         return Err(ApiError::new("forecast.alreadyComplete", 400, "This media is already complete"));
     }
@@ -294,6 +332,7 @@ pub fn create(store: &mut Store, id: &str, kind: &str, media: &Value, target: Ta
         "mediaId": id,
         "mediaType": kind,
         "pass": pass,
+        "language": language,
         "metric": target.metric,
         "targetTotal": number(target.total),
         "targetSource": target.source,
@@ -338,10 +377,11 @@ pub fn update(store: &mut Store, plan_id: &str, body: &Value, media: Option<&Val
     }
     let field = |name: &str| plan[name].as_str().unwrap_or_default().to_string();
     let (id, kind, metric) = (field("mediaId"), field("mediaType"), field("metric"));
-    let pass = current_pass(store, &kind, &id);
+    let language = language_of(store, &plan);
+    let pass = pass_in(store, &id, &kind, language.as_deref());
     if is_new || pass != pass_of(Some(&plan)) {
         plan["pass"] = json!(pass);
-        plan["startingProgress"] = number(progress_total(store, &id, &kind, pass, &metric, now));
+        plan["startingProgress"] = number(progress_total(store, (&id, &kind), language.as_deref(), pass, &metric, now));
         plan["planStartedAt"] = json!(date_text(&now));
     }
     plan["updatedAt"] = json!(date_text(&now));
@@ -349,9 +389,13 @@ pub fn update(store: &mut Store, plan_id: &str, body: &Value, media: Option<&Val
     Ok(with_progress(store, &plan, now))
 }
 
-/// Gives the plan of a title its new length. A target that the owner typed stays.
-pub fn after_new_length(store: &Store, id: &str, kind: &str, media: &Value) -> Option<Change> {
-    let mut plan = find_of_title(store, id, kind).filter(|plan| plan["targetSource"] == "media")?.clone();
+/// Gives the plans of a title its new length. A target that the owner typed stays.
+pub fn after_new_length(store: &Store, id: &str, kind: &str, media: &Value) -> Vec<Change> {
+    plans_of_title(store, id, kind).filter_map(|plan| with_new_length(plan, kind, media)).collect()
+}
+
+fn with_new_length(plan: &Value, kind: &str, media: &Value) -> Option<Change> {
+    let mut plan = Some(plan).filter(|plan| plan["targetSource"] == "media")?.clone();
     let target = target_of(kind, media, None).filter(|target| target.source == "media" && plan["metric"] == target.metric.as_str())?;
     if plan["targetTotal"].as_f64() == Some(target.total) {
         return None;
@@ -363,8 +407,9 @@ pub fn after_new_length(store: &Store, id: &str, kind: &str, media: &Value) -> O
 }
 
 /// Moves the plan of a title when the user cancels a repeat.
-pub fn move_to_pass(store: &Store, id: &str, kind: &str, from: i64, to: i64) -> Option<Change> {
-    let mut plan = find_of_title(store, id, kind).filter(|plan| pass_of(Some(plan)) == from)?.clone();
+pub fn move_to_pass(store: &Store, id: &str, kind: &str, language: Option<&str>, from: i64, to: i64) -> Option<Change> {
+    let is_moved = |plan: &&Value| pass_of(Some(plan)) == from && language_of(store, plan).as_deref() == language;
+    let mut plan = plans_of_title(store, id, kind).find(is_moved)?.clone();
     plan["pass"] = json!(to);
     Some(Change::Put(Kind::Forecast, plan["_id"].as_str()?.into(), plan))
 }

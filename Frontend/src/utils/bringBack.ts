@@ -123,12 +123,19 @@ export function logChanges(now: BackupLogVersion, backup: BackupLogVersion, date
   return fieldChanges(now, backup, fields);
 }
 
+const statusName = (status?: string | null) => status && ((MEDIA_STATUS_LABELS as Record<string, string>)[status] ?? status);
+
+const trackTexts = (tracks: BackupStatus['tracks']) =>
+  Object.entries(tracks ?? {}).map(([code, { status, pass }]) =>
+    [`${languageName(code)}: ${statusName(status) || 'no status'}`, (pass ?? 1) > 1 && `repeat ${pass! - 1}`].filter(Boolean).join(', '));
+
 export function statusChanges(now: BackupStatus, backup: BackupStatus, dateText: DateText) {
   return fieldChanges(now, backup, [
-    ['Status', ({ status }) => status && ((MEDIA_STATUS_LABELS as Record<string, string>)[status] ?? status)],
+    ['Status', ({ status }) => statusName(status)],
     ['Started', ({ startedAt }) => startedAt && dateText(startedAt)],
     ['Completed', ({ completedAt }) => completedAt && dateText(completedAt)],
     ['Repeat', ({ pass }) => (pass ?? 1) - 1],
+    ['Other languages', ({ tracks }) => trackTexts(tracks).join('. ')],
     ['Your score', ({ score }) => score],
     ['Hidden from the list', ({ hiddenFromList }) => (hiddenFromList ? 'Yes' : 'No')],
   ]);

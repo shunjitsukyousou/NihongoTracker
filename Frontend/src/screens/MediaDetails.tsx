@@ -152,6 +152,7 @@ function MediaDetails() {
       type: IMediaDocument['type'];
       completed: boolean;
       source?: 'manual' | 'auto';
+      language?: string | null;
     }) => updateMediaCompletionStatusFn(payload),
     onSuccess: (data) => {
       queryClient.invalidateQueries({
@@ -177,7 +178,7 @@ function MediaDetails() {
   // Memoize arrays to prevent recalculation
   const logsArray = Array.isArray(logs) ? (logs as ILog[]) : [];
   // The progress counts only the current watch or read.
-  const passLogs = currentPassLogs(logsArray, mediaDocument?.pass);
+  const passLogs = currentPassLogs(logsArray, mediaDocument);
   const isLoading = logsLoading;
 
   const startTimestamp = dateRange?.startDate
@@ -278,7 +279,7 @@ function MediaDetails() {
     const totalCharCount = mediaDocument?.jiten?.mainDeck.characterCount || mediaDocument?.characters || 0;
     const totalSeriesVolumes =
       mediaDocument?.volumes ?? mediaDocument?.jiten?.subDecks?.length ?? 0;
-    const latestVolumeLog = currentPassLogs(sortedLogs, mediaDocument?.pass).find(
+    const latestVolumeLog = currentPassLogs(sortedLogs, mediaDocument).find(
       (log) => typeof log.volume === 'number' && log.volume > 0
     );
     const baseVolume = latestVolumeLog?.volume
@@ -459,7 +460,7 @@ function MediaDetails() {
       return;
     }
 
-    const mediaKey = `${mediaDocument.type}:${mediaDocument.contentId}:${mediaDocument.pass ?? 1}`;
+    const mediaKey = `${mediaDocument.type}:${mediaDocument.contentId}:${mediaDocument.trackLanguage ?? ''}:${mediaDocument.pass ?? 1}`;
     if (autoCompletionTriggerRef.current === mediaKey) {
       return;
     }
@@ -470,12 +471,14 @@ function MediaDetails() {
       type: mediaDocument.type,
       completed: true,
       source: 'auto',
+      language: mediaDocument.trackLanguage,
     });
   }, [
     autoCompleteMedia,
     mediaDocument?.contentId,
     mediaDocument?.type,
     mediaDocument?.pass,
+    mediaDocument?.trackLanguage,
     shouldAutoCompleteMedia,
   ]);
 

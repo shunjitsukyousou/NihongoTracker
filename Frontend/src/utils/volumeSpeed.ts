@@ -1,13 +1,14 @@
 import type { ILog } from '../types';
+import { logsByPass } from './repeats';
 import { readingSpeed } from './statsReport';
 
-type VolumeLog = Pick<ILog, 'volume' | 'chars' | 'time' | 'pass'>;
+type VolumeLog = Pick<ILog, 'volume' | 'chars' | 'time' | 'pass' | 'language'>;
 
 export interface VolumeSpeeds {
   /** The volumes with a speed, the first one first. */
   volumes: number[];
   /** The characters per hour of each volume in one pass. Null when that pass has none for the volume. */
-  passes: { pass: number; speeds: (number | null)[] }[];
+  passes: { pass: number; language?: string; speeds: (number | null)[] }[];
   /** The logs without a volume, characters, or a time. */
   missing: number;
 }
@@ -15,14 +16,12 @@ export interface VolumeSpeeds {
 /** How fast the owner read each volume, with a line for each pass. */
 export function speedByVolume(logs: VolumeLog[]): VolumeSpeeds {
   const counted = logs.filter(({ volume, chars, time }) => volume && volume > 0 && chars && chars > 0 && time && time > 0);
-  const unique = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
-  const passOf = (log: VolumeLog) => log.pass ?? 1;
-  const volumes = unique(counted.map(({ volume }) => volume!));
+  const volumes = [...new Set(counted.map(({ volume }) => volume!))].sort((a, b) => a - b);
   return {
     volumes,
-    passes: unique(counted.map(passOf)).map((pass) => ({
-      pass,
-      speeds: volumes.map((volume) => readingSpeed(counted.filter((log) => passOf(log) === pass && log.volume === volume))),
+    passes: logsByPass(counted).map(({ logs: own, ...pass }) => ({
+      ...pass,
+      speeds: volumes.map((volume) => readingSpeed(own.filter((log) => log.volume === volume))),
     })),
     missing: logs.length - counted.length,
   };

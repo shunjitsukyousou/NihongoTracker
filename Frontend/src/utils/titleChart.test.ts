@@ -33,6 +33,12 @@ describe('titleChart', () => {
   });
 });
 
+it('keeps the languages apart', () => {
+  const day = '2026-12-01T15:00:00Z';
+  const { passes } = chart([{ date: day, chars: 100 }, { date: day, chars: 50, language: 'zh' }]);
+  expect(passes.map(({ pass, language, days }) => [pass, language, days[0].chars])).toEqual([[1, 'ja', 100], [1, 'zh', 50]]);
+});
+
 describe('titleBuckets', () => {
   it('uses the smallest unit that fits', () => {
     const unit = (to: string) => titleBuckets({ from: '2026-01-01', to }, rule).unit;

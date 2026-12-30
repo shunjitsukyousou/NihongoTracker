@@ -29,7 +29,7 @@ import {
 import { useStartSession } from '../hooks/useStartSession';
 import { toast } from 'react-toastify';
 import { IMediaDocument, OutletMediaContextType } from '../types';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import { useOpenLog } from '../hooks/useLogStart';
@@ -40,13 +40,14 @@ import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
-import { repeatingLabel } from '../utils/repeats';
+import { repeatingLabel, withStatusAnswer, withTrack } from '../utils/repeats';
 import TitleAbout from './title/TitleAbout';
 import TitleMenu from './title/TitleMenu';
 import TitleScore from './TitleScore';
 import TitleRepeats from './TitleRepeats';
 import { dropdownKeys } from '../utils/menuKeys';
 import ModalBackdrop from './ui/ModalBackdrop';
+import TrackSwitch from './title/TrackSwitch';
 
 const getMediaTypeIcon = (type: string) => {
   switch (type.toLowerCase()) {
@@ -150,7 +151,7 @@ export default function MediaHeader() {
   }, [mediaId, mediaType]);
 
   const {
-    data: media,
+    data: loadedMedia,
     error: mediaError,
     isLoading: isLoadingMedia,
   } = useQuery({
@@ -164,6 +165,12 @@ export default function MediaHeader() {
     enabled: !!mediaId && !!mediaType,
     refetchOnMount: 'always',
   });
+  // A choice belongs to one title. Without one, the page shows the language that the owner logs now.
+  const titleKey = `${mediaType}:${mediaId}`;
+  const [chosenTrack, setChosenTrack] = useState<{ title: string; language: string } | null>(null);
+  const trackLanguage = chosenTrack?.title === titleKey ? chosenTrack.language : undefined;
+  const media = useMemo(() => loadedMedia && withTrack(loadedMedia, trackLanguage), [loadedMedia, trackLanguage]);
+  const chooseTrack = (language: string | null | undefined) => setChosenTrack(language ? { title: titleKey, language } : null);
 
   useEffect(() => {
     const completedAtValue = media?.completedAt ?? null;
@@ -204,6 +211,7 @@ export default function MediaHeader() {
           type: media.type,
           status,
           source: 'manual',
+          language: media.trackLanguage,
         });
       },
       onSuccess: (data) => {
@@ -217,19 +225,10 @@ export default function MediaHeader() {
           ['media', mediaId, mediaType, targetUsername],
           (prev) =>
             prev
-              ? {
-                  ...prev,
-                  isCompleted: data.isCompleted,
-                  completedAt: data.completedAt,
-                  autoCompleteSuppressed: data.autoCompleteSuppressed,
-                  mediaStatus: data.status,
-                  pass: data.pass,
-                  repeatCount: data.repeatCount,
-                  trackedRepeats: data.trackedRepeats,
-                  finishDates: data.finishDates,
-                }
+              ? withStatusAnswer(prev, data)
               : prev
         );
+        chooseTrack(data.trackLanguage);
         queryClient.invalidateQueries({ queryKey: ['ImmersionList'] });
         if (targetUsername) {
           queryClient.invalidateQueries({
@@ -295,6 +294,7 @@ export default function MediaHeader() {
                   completedAt: null,
                   autoCompleteSuppressed: false,
                   mediaStatus: null,
+                  tracks: undefined,
                 }
               : prev
         );
@@ -617,7 +617,7 @@ export default function MediaHeader() {
                   <div className="flex gap-2">
                     <button
                       className="btn btn-primary flex-1"
-                      onClick={() => media && openLog(titleStart(media))}
+                      onClick={() => media && openLog({ ...titleStart(media), values: { language: trackLanguage } })}
                     >
                       Log
                     </button>
@@ -647,6 +647,7 @@ export default function MediaHeader() {
                     media?.type &&
                     media.type !== 'video' && (
                     <div className="flex flex-col gap-3">
+                      <TrackSwitch media={media} onChoose={chooseTrack} />
                       <div
                         className={
                           completionStatus.completedAt
@@ -737,7 +738,7 @@ export default function MediaHeader() {
                         </div>
                       </div>
                       <TitleScore media={media} />
-                      <TitleRepeats media={media} />
+                      <TitleRepeats media={media} onChanged={() => chooseTrack(media.trackLanguage)} />
                     </div>
                   )}
                 </div>

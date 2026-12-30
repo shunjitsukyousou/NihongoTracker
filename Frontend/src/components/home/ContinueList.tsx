@@ -20,7 +20,7 @@ import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
 import type { ILog, IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { logLanguage } from '../../utils/immersionLanguages';
+import { languageName, logLanguage } from '../../utils/immersionLanguages';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { placeInTime } from '../../utils/logTimes';
 import { mixLogs } from '../../utils/mixLogs';
@@ -139,7 +139,8 @@ export default function ContinueList() {
             {entry.side === 'first' ? (
               <TitleCard
                 log={entry.item}
-                onLog={(media) => openLog(titleStart(media))}
+                hasLanguages={logs.some((log) => log !== entry.item && log.mediaId === entry.item.mediaId)}
+                onLog={(media, language) => openLog({ ...titleStart(media), values: { language } })}
                 onStart={session.start}
                 onHide={(id) => hide.mutate(id)}
                 onRepeated={() => void refreshUser()}
@@ -225,20 +226,25 @@ function WorkCard({ cover, title, lang, to, kind, last, menu, children }: WorkCa
 
 function TitleCard({
   log,
+  hasLanguages,
   onLog,
   onStart,
   onHide,
   onRepeated,
 }: {
   log: ILog;
-  onLog: (media: IMediaDocument) => void;
+  /** Another card has the same title in another language. */
+  hasLanguages: boolean;
+  onLog: (media: IMediaDocument, language: string) => void;
   onStart: (media: IMediaDocument) => void;
   onHide: (mediaId: string) => void;
   onRepeated: () => void;
 }) {
   const { formatRelativeDate } = useDateFormatting();
-  const media = toMedia(log.media!, logLanguage(log));
+  const language = logLanguage(log);
+  const media = toMedia(log.media!, language);
   const title = getMediaDisplayTitle(media, log.description);
+  const name = hasLanguages ? `${title} (${languageName(language)})` : title;
   const again = sameAgain(log, log.episodesDone, (log.media as Partial<IMediaDocument>).episodes);
   return (
     <WorkCard
@@ -246,7 +252,7 @@ function TitleCard({
       title={title}
       lang={titleLang(media)}
       to={`/${encodeURIComponent(media.type)}/${encodeURIComponent(media.contentId)}`}
-      kind={MEDIA_TYPE_LABELS[media.type]}
+      kind={[MEDIA_TYPE_LABELS[media.type], hasLanguages && languageName(language)].filter(Boolean).join(', ')}
       last={[amountText(log), log.unknownDate ? 'unknown date' : formatRelativeDate(log.date)].filter(Boolean).join(', ')}
       menu={
         <ActionMenu
@@ -256,7 +262,7 @@ function TitleCard({
         />
       }
     >
-      <Button size="sm" aria-label={`Log ${title}`} onClick={() => onLog(media)}>
+      <Button size="sm" aria-label={`Log ${name}`} onClick={() => onLog(media, language)}>
         Log
       </Button>
       {/* The computer measures the time of its own programs. */}

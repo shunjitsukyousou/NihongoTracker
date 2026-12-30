@@ -33,7 +33,7 @@ fn first_finishes(store: &Store) -> Vec<(DateTime<Utc>, Value)> {
         if (has_logs && logs.all(|log| log.unknown_date)) || (!has_logs && store.scope().is_some()) {
             continue;
         }
-        let (Some(date), Some(media)) = (finishes(status).into_iter().min(), store.known(id, kind)) else { continue };
+        let (Some(date), Some(media)) = (finishes(status, store.scope()).0.into_iter().min(), store.known(id, kind)) else { continue };
         if first.get(kind).is_none_or(|(best, _)| date < *best) {
             first.insert(kind, (date, media));
         }

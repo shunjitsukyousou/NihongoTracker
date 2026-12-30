@@ -12,7 +12,7 @@ export default function FinishCardHost() {
   if (!title || isCelebrating) return null;
   return (
     <Suspense fallback={null}>
-      <FinishCard key={`${title.type}:${title.contentId}`} title={title} onClose={() => drop(title.contentId)} />
+      <FinishCard key={`${title.type}:${title.contentId}:${title.language ?? ''}`} title={title} onClose={() => drop(title.contentId)} />
     </Suspense>
   );
 }

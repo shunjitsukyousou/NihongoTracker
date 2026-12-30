@@ -20,7 +20,7 @@ import { logLanguage } from '../utils/immersionLanguages';
 import { getLogTypeLabel } from '../utils/logTypes';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { plural } from '../utils/plural';
-import { passName } from '../utils/repeats';
+import { logsByPass, passName, withTrack } from '../utils/repeats';
 import { readTitleKeys, splitTitleKey, titleKeyPath } from '../utils/titleKeys';
 import { passNumbers, titleNumbers } from '../utils/titleNumbers';
 
@@ -62,14 +62,19 @@ export default function CompareScreen() {
   const columns = queries.flatMap(({ data }) => {
     if (!data) return [];
     // A reread that has no log yet leaves the read before it as the latest one.
-    const latest = passNumbers(data.logs, rule).pop();
-    const pass = latest?.pass ?? 1;
+    // Each language has a latest read, and the one with the newest log counts.
+    const passes = passNumbers(data.logs, rule);
+    const last = passes.filter(({ language }, index) => language !== passes[index + 1]?.language || index === passes.length - 1);
+    const latest = last.sort((a, b) => (a.lastDay ?? '').localeCompare(b.lastDay ?? '')).pop();
+    const { pass = 1, language } = latest ?? {};
+    const track = withTrack(data.media, language);
     return [{
       ...data,
       pass,
-      isOpen: !data.media.isCompleted && pass === (data.media.pass ?? 1),
+      language,
+      isOpen: !track.isCompleted && pass === (track.pass ?? 1),
       numbers: latest ?? titleNumbers([], rule),
-      languages: data.logs.filter((log) => (log.pass ?? 1) === pass).map(logLanguage),
+      languages: logsByPass(data.logs).filter((one) => one.pass === pass && one.language === language).flatMap(({ logs }) => logs.map(logLanguage)),
     }];
   });
   const failed = queries.filter(({ isError, data }) => isError && !data);
@@ -101,7 +106,7 @@ export default function CompareScreen() {
         <section className="surface p-4 sm:p-5" aria-label="Numbers">
           <NumbersTable
             label="Numbers of the titles"
-            columns={columns.map(({ key, media, pass, isOpen, numbers }) => ({
+            columns={columns.map(({ key, media, pass, language, isOpen, numbers }) => ({
               id: key,
               numbers,
               head: (
@@ -122,7 +127,7 @@ export default function CompareScreen() {
                     {getMediaDisplayTitle(media)}
                   </Link>
                   <p className="text-xs font-normal text-base-content/70">
-                    {[getLogTypeLabel(media.type), pass > 1 && passName(media.type, pass), isOpen && 'Not finished'].filter(Boolean).join(', ')}
+                    {[getLogTypeLabel(media.type), (pass > 1 || language) && passName(media.type, pass, language), isOpen && 'Not finished'].filter(Boolean).join(', ')}
                   </p>
                 </div>
               ),

@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { ChartColumn } from 'lucide-react';
+import { useLanguageColor } from '../../hooks/useLanguageColor';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { useTimezone } from '../../hooks/useTimezone';
 import { minutesText } from '../../stem/labels';
 import { addDays } from '../../stem/studyDays';
 import { useUserDataStore } from '../../store/userData';
 import type { ILog, IMediaDocument } from '../../types';
+import { languageName } from '../../utils/immersionLanguages';
 import { dayText, rangeText } from '../../utils/period';
 import { plural } from '../../utils/plural';
 import { passName, repeatWords } from '../../utils/repeats';
-import { bucketSums, runningTotal, titleBuckets, titleChart, type TitleBucket, type TitleMeasure } from '../../utils/titleChart';
+import { bucketSums, runningTotal, titleBuckets, titleChart, type TitleBucket, type TitleMeasure, type TitlePass } from '../../utils/titleChart';
 import { numberWithCommas } from '../../utils/utils';
 import BarChart from '../BarChart';
 import LineChart from '../LineChart';
@@ -63,6 +65,7 @@ export default function TitleChart({ logs, type, length }: TitleChartProps) {
   const { primary, accent, baseContent } = useThemeColors(1);
   const { baseContent: muted } = useThemeColors(0.5);
   const { baseContent: gridColor } = useThemeColors(0.16);
+  const languageColor = useLanguageColor();
   const [chosenView, setChosenView] = useState<View>();
   const [chosenMeasure, setChosenMeasure] = useState<TitleMeasure>();
   const [opened, setOpened] = useState<TitleBucket>();
@@ -80,7 +83,10 @@ export default function TitleChart({ logs, type, length }: TitleChartProps) {
   const canOpen = view === 'amount' && parts.unit !== 'day';
   const isRepeated = passes.some(({ pass }) => pass > 1);
   const words = repeatWords(type);
-  const colorOf = (pass: number) => (pass > 1 ? accent : primary);
+  const languages = [...new Set(passes.flatMap(({ language }) => language ?? []))];
+  const colorOf = ({ pass, language }: TitlePass) => (language ? languageColor(language) : pass > 1 ? accent : primary);
+  // With more languages, the color shows the language, so each repeat has a dashed line.
+  const isDashed = ({ pass, language }: TitlePass) => pass > (language ? 1 : 2);
   const measureName = MEASURE_NAMES[measure];
   const heading = view === 'amount' ? `${measureName} per ${parts.unit}` : `${measureName} in total`;
   const text = `${heading}, ${rangeText(range, range.to)}`;
@@ -91,27 +97,29 @@ export default function TitleChart({ logs, type, length }: TitleChartProps) {
   };
 
   const bars = () => {
-    const sumsOf = (isAgain: boolean) =>
-      bucketSums(passes.filter(({ pass }) => pass > 1 === isAgain).flatMap(({ days }) => days), measure, parts);
-    const [first, again] = [sumsOf(false), sumsOf(true)];
+    const sumsOf = (isShown: (pass: TitlePass) => boolean) =>
+      bucketSums(passes.filter(isShown).flatMap(({ days }) => days), measure, parts);
+    const series = languages.length
+      ? languages.map((code) => ({ label: languageName(code), backgroundColor: languageColor(code), data: sumsOf(({ language }) => language === code) }))
+      : [
+          { label: isRepeated ? words.first : measureName, backgroundColor: primary, data: sumsOf(({ pass }) => pass === 1) },
+          ...(isRepeated ? [{ label: words.done, backgroundColor: accent, data: sumsOf(({ pass }) => pass > 1) }] : []),
+        ];
     const look = { maxBarThickness: 24, borderRadius: 4 };
     return (
       <div className="h-72 min-w-0">
         <BarChart
           data={{
             labels: parts.buckets.map(({ label }) => label),
-            datasets: [
-              { ...look, label: isRepeated ? words.first : measureName, backgroundColor: primary, data: first },
-              ...(isRepeated ? [{ ...look, label: words.done, backgroundColor: accent, data: again }] : []),
-            ],
+            datasets: series.map((one) => ({ ...look, ...one })),
           }}
           compact
           label={text}
           valueText={(value) => valueText(measure, value)}
-          onOpen={canOpen ? (index) => (first[index] + again[index] > 0) && setOpened(parts.buckets[index]) : undefined}
+          onOpen={canOpen ? (index) => series.some(({ data }) => data[index] > 0) && setOpened(parts.buckets[index]) : undefined}
           options={{
             plugins: {
-              legend: { display: isRepeated },
+              legend: { display: series.length > 1 },
               tooltip: { callbacks: { title: ([item]) => parts.buckets[item.dataIndex].name } },
             },
             scales: {
@@ -130,7 +138,7 @@ export default function TitleChart({ logs, type, length }: TitleChartProps) {
   };
 
   const lines = () => {
-    const totals = passes.map(({ pass, days }) => ({ pass, values: runningTotal(days, measure, whole) }));
+    const totals = passes.map((pass) => ({ pass, values: runningTotal(pass.days, measure, whole) }));
     const highest = Math.max(...totals.flatMap(({ values }) => values.map((value) => value ?? 0)));
     const goal = measure === 'chars' || measure === 'episodes' ? length[measure] : 0;
     const showsGoal = goal > 0 && highest >= goal * LEAST_PROGRESS;
@@ -148,11 +156,11 @@ export default function TitleChart({ logs, type, length }: TitleChartProps) {
             labels: names,
             datasets: [
               ...totals.map(({ pass, values }) => ({
-                label: isRepeated ? passName(type, pass) : measureName,
+                label: isRepeated || languages.length ? passName(type, pass.pass, pass.language) : measureName,
                 data: values,
                 borderColor: colorOf(pass),
                 backgroundColor: colorOf(pass),
-                borderDash: pass > 2 ? [6, 4] : undefined,
+                borderDash: isDashed(pass) ? [6, 4] : undefined,
                 // A pass of one day has no line, so it needs its point.
                 pointRadius: values.filter((value) => value !== null).length > 1 ? 0 : 4,
                 pointHitRadius: 12,

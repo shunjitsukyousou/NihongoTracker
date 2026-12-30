@@ -4,6 +4,8 @@ import type { IMediaDocument } from '../types';
 export interface FinishedTitle {
   type: IMediaDocument['type'];
   contentId: string;
+  /** The language in which the owner finished it. */
+  language?: string | null;
 }
 
 interface FinishCardState {
@@ -22,6 +24,11 @@ export const useFinishCardStore = create<FinishCardState>((set) => ({
 }));
 
 /** Shows the card when the answer of the server says that a change finished the title. */
-export function offerFinishCard(isFinishedNow: boolean | undefined, type: string, contentId: string | undefined) {
-  if (isFinishedNow && contentId) useFinishCardStore.getState().add({ type: type as FinishedTitle['type'], contentId });
+export function offerFinishCard(
+  isFinishedNow: boolean | undefined,
+  type: string,
+  contentId: string | undefined,
+  language: string | null | undefined,
+) {
+  if (isFinishedNow && contentId) useFinishCardStore.getState().add({ type: type as FinishedTitle['type'], contentId, language });
 }
