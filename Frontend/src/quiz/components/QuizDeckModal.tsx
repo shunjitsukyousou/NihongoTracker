@@ -31,18 +31,24 @@ import {
   type CardTable,
   type TableChoice,
 } from '../cards';
+import type { DeckIndex } from '../deckTree';
 import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
+import DeckPicker from './DeckPicker';
 import { shrinkPhoto } from '../../utils/photos';
 
 interface QuizDeckModalProps {
   channel: QuizChannel;
   /** The quiz to edit. Without it, the form adds a new one. */
   deckId?: string;
+  /** The quiz that holds the new one. */
+  parentId?: string;
+  /** The quizzes of the channel. */
+  index: DeckIndex;
   onClose: () => void;
 }
 
-export default function QuizDeckModal({ channel, deckId, onClose }: QuizDeckModalProps) {
+export default function QuizDeckModal({ channel, deckId, parentId, index, onClose }: QuizDeckModalProps) {
   const query = useQuery({
     queryKey: quizKeys.deck(deckId ?? ''),
     queryFn: () => getQuizDeckFn(deckId!),
@@ -50,7 +56,7 @@ export default function QuizDeckModal({ channel, deckId, onClose }: QuizDeckModa
     // The form keeps its first values, so they must be the ones of now.
     gcTime: 0,
   });
-  if (!deckId || query.data) return <DeckForm channel={channel} deck={query.data} onClose={onClose} />;
+  if (!deckId || query.data) return <DeckForm channel={channel} deck={query.data} parentId={parentId} index={index} onClose={onClose} />;
   return (
     <Modal open onClose={onClose} title="Edit quiz" size="lg">
       {query.isError ? <QueryError error={query.error} onRetry={() => void query.refetch()} /> : <PageLoader />}
@@ -70,7 +76,9 @@ const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 const someNames = (names: string[]) =>
   names.length > 3 ? `${names.slice(0, 3).join(', ')}, and ${names.length - 3} more` : names.join(', ');
 
-function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: FullQuizDeck; onClose: () => void }) {
+type DeckFormProps = Omit<QuizDeckModalProps, 'deckId'> & { deck?: FullQuizDeck };
+
+function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [first] = useState(() => ({
@@ -78,6 +86,7 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
     title: deck?.title ?? '',
     instructions: deck?.instructions ?? '',
     cards: deck ? cardsText(deck.cards) : '',
+    parent: (deck ? deck.parent : parentId) ?? null,
   }));
   const [draft, setDraft] = useState(first);
   const [errors, setErrors] = useState<Errors>({});
@@ -197,14 +206,16 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
       title: draft.title.trim() ? undefined : 'Enter a title.',
       cards: badLine
         ? `Line ${badLine} needs a question and an answer.`
-        : cards.length ? undefined : 'Add at least one card.',
+        : undefined,
       files: filesOf(cards).filter(({ kind }) => kind === 'image').length > MAX_IMAGES
         ? `A quiz can have at most ${MAX_IMAGES} images.`
         : undefined,
     };
     setErrors(found);
     if (Object.values(found).some(Boolean)) return;
-    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, cards });
+    // The place can be gone since the form opened.
+    const parent = draft.parent && index.byId.has(draft.parent) ? draft.parent : null;
+    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, cards });
   };
 
   return (
@@ -252,6 +263,13 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
             )}
           </Field>
         </div>
+        {index.byId.size > (deck ? 1 : 0) && (
+          <Field label="Inside" aside="Optional">
+            {(id) => (
+              <DeckPicker id={id} index={index} deckId={deck?._id} value={draft.parent} onChange={(parent) => change({ parent })} />
+            )}
+          </Field>
+        )}
         <Field label="Instructions" aside="Optional">
           {(id) => (
             <input
@@ -267,9 +285,8 @@ function DeckForm({ channel, deck, onClose }: { channel: QuizChannel; deck?: Ful
         </Field>
         <Field
           label="Cards"
-          required
           error={errors.cards}
-          hint="One card on each line: question, answers, note. Put ; between answers."
+          hint="One card on each line: question, answers, note. Put ; between answers. A quiz that only holds others needs none."
         >
           {(id) => (
             <textarea

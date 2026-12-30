@@ -885,6 +885,7 @@ fn api() -> Router<App> {
             "/quiz/decks/{id}/files/{name}",
             get(quizzes::file).put(quizzes::add_audio).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
         )
+        .route("/quiz/cards", get(quizzes::cards))
         .route("/quiz/images", post(quizzes::add_image).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report))

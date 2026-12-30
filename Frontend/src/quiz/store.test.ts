@@ -16,7 +16,7 @@ const cards = ['駅', '後', '前'].map((question) => ({ deckId: 'd', question, 
 
 beforeEach(() => {
   useQuizStore.setState({ chats: {}, run: null });
-  beginRun(startRun({ id: 'r', channel: 'ja', title: 'N5', instructions: '', rule: 'ja', cards }, 1000), 1000);
+  beginRun(startRun({ id: 'r', channel: 'ja', title: 'N5', rule: 'ja', cards }, 1000), 1000);
 });
 
 it('counts the question on the screen as missed after a stop', () => {

@@ -24,6 +24,13 @@ pub async fn deck(State(app): State<App>, Path(id): Path<String>) -> Result<Json
     Ok(Json(deck))
 }
 
+/// The cards of one quiz: `?deck=<id>`, once for each deck of a mix.
+pub async fn cards(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let decks: Vec<&str> = params.all("deck").collect();
+    Ok(Json(quizzes::cards(&app.store(), &decks)?))
+}
+
 /// Goes to the file of a card. Each page finds it by the deck and the name, so a report needs no address.
 pub async fn file(State(app): State<App>, Path((id, name)): Path<(String, String)>) -> Result<Redirect> {
     Ok(Redirect::temporary(&quiz_files::address(&app.store(), &app.uploads, &id, &name)?))

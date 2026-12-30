@@ -13,6 +13,8 @@
       "A STEM section with more than one topic can give each topic its range of exercises.",
       "Browse can show only adult titles, now also anime and manga from AniList: turn on Adult titles only.",
       "The activity chart of a title fits the time that you spent on it: days for a short one, weeks or months for a long one. Press a week or a month to see its days.",
+      "Put quizzes inside other quizzes, such as Geometry, Plane, Square, Diagonal. A quiz asks its own cards and all cards of the quizzes in it.",
+      "Mix quizzes: check them in the list, or type !quiz square+circle. The chat suggests the names while you type.",
       "The activity chart also shows characters, episodes, and pages, your progress toward the length of the title, and the breaks. A reread has another color."
     ]
   },
