@@ -525,6 +525,13 @@ test('logs the time of the quizzes from Home', async ({ page, request }) => {
   const math = subjects.find(({ name }) => name === 'Math')!._id;
   await addReport(request, 'ja', 'Station words', 600);
   await addReport(request, math, 'Triangles', 300);
+  // The animation after a log covers the page, and a new level adds a second part to it.
+  await page.addLocatorHandler(page.getByRole('button', { name: 'Mute sounds' }), async (mute) => {
+    await expect(async () => {
+      await page.mouse.click(5, 5);
+      await expect(mute).toBeHidden({ timeout: 500 });
+    }).toPass();
+  });
   await page.goto('/');
   const words = page.getByRole('region', { name: 'Quiz time in Japanese' });
   await expect(words).toContainText('10 min in 1 quiz, not logged');
