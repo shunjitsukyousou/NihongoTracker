@@ -76,6 +76,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
         ranges.extend(range(params, field)?);
     }
     let sort = params.one("sortBy").unwrap_or("date");
+    let only_dated = params.one("onlyDated") == Some("true");
 
     let title_matches = |log: &Log, wanted: &Wanted| {
         let has = |text: &str| wanted.is_in(text);
@@ -85,6 +86,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
     let mut logs: Vec<&Log> = store
         .logs()
         .filter(|log| types.is_empty() || types.contains(&log.kind.as_str()))
+        .filter(|log| !only_dated || !log.unknown_date)
         // A log without a known date is in no period.
         .filter(|log| (start.is_none() && end.is_none()) || !log.unknown_date)
         .filter(|log| start.is_none_or(|start| log.date >= start) && end.is_none_or(|end| log.date <= end))

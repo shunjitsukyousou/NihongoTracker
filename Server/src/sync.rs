@@ -326,6 +326,14 @@ async fn run_languages<R: Remote>(
         }
     }
     let received = receive(store, remote, files, &device).await?;
+    if received > 0 {
+        // This comes after all files, because a later one can have a status that the owner chose.
+        let mut store = lock(store);
+        let completed = crate::status::after_sync(&store);
+        if !completed.is_empty() {
+            store.apply(completed)?;
+        }
+    }
     let pictures = pictures_of(&lock(store));
     sync_pictures(uploads, remote, files, pictures).await?;
     let sent = send(store, remote, &device).await?;
@@ -685,6 +693,50 @@ mod tests {
             assert!(store.log("b").is_some());
             assert!(store.title("m1", "anime").is_some(), "the log of the other computer keeps its title");
         }
+    }
+
+    #[tokio::test]
+    async fn the_newest_title_of_one_file_wins() {
+        for _ in 0..8 {
+            let remote = Memory::default();
+            let (one, two) = (computer(), computer());
+            add(&one, |store| vec![log(store, "a", 10.0, Some("m1")), Change::PutMedia(title("m1"))]);
+            let mut updated = title("m1");
+            updated["episodes"] = json!(24);
+            add(&one, |_| vec![Change::PutMedia(updated)]);
+            run(&one, &folder(), &remote).await.unwrap();
+            run(&two, &folder(), &remote).await.unwrap();
+            assert_eq!(lock(&two).title("m1", "anime").unwrap()["episodes"], 24);
+        }
+    }
+
+    #[tokio::test]
+    async fn completes_a_title_that_two_computers_finished_together() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let media = || {
+            let mut media = title("m1");
+            media["episodes"] = json!(3);
+            media
+        };
+        let watch = |store: &Store, id: &str| {
+            let Change::PutLog(log) = log(store, id, 24.0, Some("m1")) else { unreachable!() };
+            let status = crate::status::after_new_logs(store, std::slice::from_ref(&log), Some(&media()));
+            let mut changes = vec![Change::PutLog(log), Change::PutMedia(media())];
+            changes.extend(status);
+            changes
+        };
+        let status = |store: &Arc<Mutex<Store>>| lock(store).document(Kind::MediaStatus, "anime:m1").unwrap()["status"].clone();
+        add(&one, |store| watch(store, "a"));
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        add(&one, |store| watch(store, "b"));
+        add(&two, |store| watch(store, "c"));
+        assert_eq!((status(&one), status(&two)), (json!("in_progress"), json!("in_progress")));
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        run(&one, &folder(), &remote).await.unwrap();
+        assert_eq!((status(&one), status(&two)), (json!("completed"), json!("completed")));
     }
 
     fn imported(store: &Store, id: &str, key: &str) -> Change {

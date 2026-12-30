@@ -251,9 +251,13 @@ fn finish_date(log: &Log) -> Value {
 /// Completes a title or opens it again. `before` says if the logs finished it before the change. When
 /// they did not, the owner completed it by hand, so a later change of a log leaves it completed.
 /// When the log that finished the title gets another date, the finish moves with it.
+///
+/// The owner can also open a finished title again by hand. Its logs already reach the end then, so another
+/// log does not complete it.
 fn evaluate(mut status: Value, before: Finish, finished: Finish) -> Value {
     let manual = status["autoCompleteSuppressed"] == true;
-    let kept = manual && status["status"].as_str().is_some_and(|status| status != "in_progress");
+    let is_open_again = status["status"] == "in_progress" && before.flatten().is_some();
+    let kept = manual && (is_open_again || status["status"].as_str().is_some_and(|status| status != "in_progress"));
     match finished {
         Some(Some(last)) if !kept && status["completed"] != true => {
             status["status"] = json!("completed");
@@ -437,6 +441,24 @@ pub fn after_change(store: &Store, before: &[Log], after: &[Log]) -> Vec<Change>
         (result != *status).then(|| Change::Put(Kind::MediaStatus, key, result))
     };
     titles.into_iter().filter_map(recheck).collect()
+}
+
+/// The number of tracks that are completed now.
+fn completed_tracks(status: &Value) -> usize {
+    let tracks = tracks::languages_of(status).into_iter().filter_map(|code| tracks::of_language(status, &code));
+    tracks.filter(|track| track["completed"] == true).count().max(usize::from(status["completed"] == true))
+}
+
+/// Completes the titles whose logs reach the end only together with the ones of another computer.
+pub fn after_sync(store: &Store) -> Vec<Change> {
+    let recheck = |status: &Value| {
+        let (kind, id) = (status["type"].as_str()?, status["mediaId"].as_str()?);
+        let change = after_new_length(store, kind, id, store.media(id, kind)?)?;
+        // An older record can also get a new form here, which is no news for the other computers.
+        let is_completed = matches!(&change, Change::Put(_, _, new) if completed_tracks(new) > completed_tracks(status));
+        is_completed.then_some(change)
+    };
+    store.documents(Kind::MediaStatus).filter(|status| status["type"] != "video").filter_map(recheck).collect()
 }
 
 /// Checks the status of a title whose length changes. `media` has the new length.

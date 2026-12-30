@@ -59,3 +59,34 @@ async fn an_unknown_date_is_in_no_period_of_the_search() {
     assert_eq!(found.as_array().unwrap().len(), 1);
     assert_eq!(get(&app, "/users/learner/logs").await.as_array().unwrap().len(), 2);
 }
+
+#[tokio::test]
+async fn the_list_can_leave_out_the_unknown_dates() {
+    let app = new_server();
+    read_yesterday(&app).await;
+    read_long_ago(&app, "old").await;
+    read_long_ago(&app, "older").await;
+    let found = get(&app, "/users/learner/logs?limit=1&onlyDated=true").await;
+    assert_eq!((found.as_array().unwrap().len(), &found[0]["mediaId"]), (1, &json!("now")));
+}
+
+#[tokio::test]
+async fn an_unknown_date_is_in_no_wrapped() {
+    let app = new_server();
+    let yesterday = read_yesterday(&app).await;
+    let year = &yesterday[..4];
+    let summary = |report: &Value| {
+        ["totals", "daysActive", "mostActiveDay", "monthsActive", "minutes", "xp", "previous", "lastMedia"].map(|field| report[field].clone())
+    };
+    let read = async || {
+        let languages = get(&app, &format!("/users/learner/wrapped?year={year}")).await;
+        let both = get(&app, &format!("/study/wrapped?year={year}")).await;
+        (languages, both)
+    };
+    let before = read().await;
+    read_long_ago(&app, "old").await;
+    let after = read().await;
+    assert_eq!((summary(&before.0), summary(&before.1)), (summary(&after.0), summary(&after.1)));
+    let level = |report: &Value| report["level"]["start"].as_i64().unwrap();
+    assert!(level(&after.0) > level(&before.0) && level(&after.1) > level(&before.1), "the XP counts before all periods");
+}

@@ -1696,10 +1696,7 @@ function LogCard({
               <button
                 type="submit"
                 className="btn btn-primary w-full sm:w-auto order-2 sm:order-1"
-                disabled={
-                  loadingUpdateLog ||
-                  Object.keys(editErrors).length > 0
-                }
+                disabled={loadingUpdateLog}
               >
                 {loadingUpdateLog ? (
                   <>

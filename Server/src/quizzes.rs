@@ -587,6 +587,7 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
             let mut mistake = for_quiz(deck, card, variant.clone());
             mistake["deckId"] = json!(id);
             mistake["deckTitle"] = deck["title"].clone();
+            mistake["instructions"] = json!(instructions(store, deck));
             mistake["missed"] = json!(score.missed);
             mistake["lastMissedAt"] = json!(score.last_missed);
             found.push(mistake);

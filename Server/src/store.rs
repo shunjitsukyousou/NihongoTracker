@@ -1031,7 +1031,7 @@ impl Store {
             }
         }
         let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
-        let fresh: Vec<(String, &Value)> = newest
+        let mut fresh: Vec<(String, &Value)> = newest
             .into_iter()
             .filter(|(key, entry)| {
                 // An older change of the owner can still have the newest change of one field.
@@ -1042,6 +1042,8 @@ impl Store {
                 !self.stamp_of(key).is_some_and(|known| known.as_str() >= stamp)
             })
             .collect();
+        // A log brings its title as it was then, so the newest entry with the title must come last.
+        fresh.sort_by_key(|(_, entry)| entry["s"].as_str().unwrap_or_default());
         let deleted: HashSet<&str> = fresh
             .iter()
             .filter(|(_, entry)| entry["t"].as_str() == Some("log") && entry["b"].is_null())
