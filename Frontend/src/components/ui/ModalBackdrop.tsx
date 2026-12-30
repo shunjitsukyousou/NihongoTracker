@@ -18,7 +18,8 @@ function ModalBackdrop({ onClose, disabled = false }: ModalBackdropProps) {
   useEscape(() => !disabled && onClose(), true, ref);
 
   return (
-    <div ref={ref} className="modal-backdrop">
+    // The dialog has a button with this name, and Escape does the same.
+    <div ref={ref} className="modal-backdrop" aria-hidden="true">
       <button type="button" tabIndex={-1} onClick={onClose} disabled={disabled}>
         Close
       </button>
