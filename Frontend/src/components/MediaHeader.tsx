@@ -32,7 +32,8 @@ import { IMediaDocument, OutletMediaContextType } from '../types';
 import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
-import QuickLog from '../components/QuickLog';
+import { useOpenLog } from '../hooks/useLogStart';
+import { titleStart } from '../utils/logStart';
 import ProgramActions from './programs/ProgramActions';
 import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
@@ -106,7 +107,7 @@ export default function MediaHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [averageColor, setAverageColor] = useState<string>('#ffffff');
-  const [logModalOpen, setLogModalOpen] = useState(false);
+  const openLog = useOpenLog();
   const sessionStarter = useStartSession();
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
   const [removeWithLogs, setRemoveWithLogs] = useState(false);
@@ -457,11 +458,6 @@ export default function MediaHeader() {
 
   return (
     <div className="flex flex-col justify-center bg-base-200 text-base-content">
-      <QuickLog
-        open={logModalOpen}
-        onClose={() => setLogModalOpen(false)}
-        media={media}
-      />
       {sessionStarter.dialog}
       {removeModalOpen && media && (
         <dialog className="modal modal-bottom sm:modal-middle modal-open">
@@ -620,7 +616,7 @@ export default function MediaHeader() {
                   <div className="flex gap-2">
                     <button
                       className="btn btn-primary flex-1"
-                      onClick={() => setLogModalOpen(true)}
+                      onClick={() => media && openLog(titleStart(media))}
                     >
                       Log
                     </button>

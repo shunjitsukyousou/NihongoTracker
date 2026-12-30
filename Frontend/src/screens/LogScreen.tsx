@@ -1,6 +1,7 @@
 import FailedSources from '../components/FailedSources';
 import Spinner from '../components/ui/Spinner';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useLocation, type Location } from 'react-router-dom';
 import Field from '../components/ui/Field';
 import { MentionButton } from '../components/mentions/MentionPicker';
 import DatePickerInput from '../components/ui/DatePickerInput';
@@ -14,6 +15,7 @@ import {
 } from '../types';
 import {
   createLogFn,
+  createLogOnceFn,
   getMediaFn,
   getUserFn,
   getUserLogsFn,
@@ -29,6 +31,7 @@ import { isLink } from '../utils/readingLink';
 import { useBookSource } from '../hooks/useBookSource';
 import ImmersionLanguagePicker from '../components/ImmersionLanguagePicker';
 import { useLogLanguage } from '../hooks/useLogLanguage';
+import { useLeaveLog, useTakeMeasuredTime } from '../hooks/useLogStart';
 import VnRoutePicker from '../components/vn/VnRoutePicker';
 import {
   NO_VN_ROUTE,
@@ -57,6 +60,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import OwnTitleModal from '../components/OwnTitleModal';
+import Button from '../components/ui/Button';
 import PlaylistSelectorModal, {
   PlaylistVideoWithOverride,
 } from '../components/PlaylistSelectorModal';
@@ -64,6 +68,7 @@ import { LOG_TYPE_OPTIONS } from '../utils/logTypes';
 import { textLang, titleLang } from '../utils/mediaTitle';
 import { useTimezone } from '../hooks/useTimezone';
 import { momentOfLog } from '../utils/logTimes';
+import { hasMeasuredTime, readLogStart, type LogStart } from '../utils/logStart';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { plural } from '../utils/plural';
 import {
@@ -161,6 +166,9 @@ const createInitialLogState = (
   youtubeChannelInfo: null,
 });
 
+/** The length of an anime episode without a known length, as the server counts it. */
+const DEFAULT_EPISODE_MINUTES = 24;
+
 /** The fields that come from the chosen title, and not from the owner. */
 const TITLE_FIELDS = [
   'mediaId', 'titleNative', 'titleRomaji', 'titleEnglish', 'mediaDescription', 'episodes', 'duration', 'synonyms',
@@ -174,6 +182,44 @@ const withoutTitle = (data: logDataType): logDataType => {
   return { ...data, ...Object.fromEntries(TITLE_FIELDS.map((field) => [field, blank[field]])) };
 };
 
+/** Puts the name and the measured amounts of a start in the form. */
+const withValues = (data: logDataType, values: LogStart['values']): logDataType => ({
+  ...data,
+  mediaName: values?.description ?? data.mediaName,
+  hours: values?.hours ?? data.hours,
+  minutes: values?.minutes ?? data.minutes,
+  readChars: values?.chars ?? data.readChars,
+});
+
+const createStartedLogState = ({ title, values }: LogStart): logDataType => {
+  const blank = createInitialLogState(title?.type ?? values?.type);
+  if (!title) return withValues(blank, values);
+  const { contentId, type } = title;
+  const runtime = type === 'movie' ? (title.runtime ?? 0) : 0;
+  return withValues(
+    {
+      ...blank,
+      mediaId: contentId,
+      mediaName: title.title.contentTitleNative,
+      titleNative: title.title.contentTitleNative,
+      titleRomaji: title.title.contentTitleRomaji ?? '',
+      titleEnglish: title.title.contentTitleEnglish ?? '',
+      img: title.contentImage,
+      cover: title.coverImage,
+      isAdult: title.isAdult,
+      isAdultImage: title.isAdultImage ?? false,
+      episodes: title.episodes ?? 0,
+      duration: title.episodeDuration || (type === 'anime' ? DEFAULT_EPISODE_MINUTES : 0),
+      chapters: title.chapters,
+      volumes: title.volumes,
+      logVolume: type === 'manga' || type === 'light-novel' ? readLastLoggedVolume(type, contentId) : undefined,
+      hours: Math.floor(runtime / 60),
+      minutes: runtime % 60,
+    },
+    values
+  );
+};
+
 // Date, privacy, and tags are shared form settings. They apply to every
 // queued video at submit time.
 interface QueuedVideo {
@@ -183,17 +229,47 @@ interface QueuedVideo {
 
 const getVideoMinutes = (data: logDataType) => data.hours * 60 + data.minutes;
 
+/** A new start on the log page replaces the form, although the path stays. */
+const isSameLogForm = (current: Location, next: Location) =>
+  current.pathname === next.pathname && !readLogStart(next.state) && !readLogStart(current.state);
+
+/** The log form. A button of a title or of measured time opens it with a start. */
 function LogScreen() {
+  const location = useLocation();
+  const start = readLogStart(location.state);
+  // Another start is another form.
+  return <LogForm key={start ? location.key : 'empty'} start={start} />;
+}
+
+function LogForm({ start }: { start?: LogStart }) {
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   // Keep the route choice with its VN, so a change of media clears it.
   const [vnRouteState, setVnRouteState] = useState<{
     mediaId: string;
     choice: VnRouteChoice;
   }>({ mediaId: '', choice: NO_VN_ROUTE });
-  const [logData, setLogData] = useState<logDataType>(() =>
-    createInitialLogState()
-  );
-  const language = useLogLanguage(logData.mediaId || undefined, logData.type);
+  const [startData] = useState(() => (start ? createStartedLogState(start) : createInitialLogState()));
+  const [logData, setLogData] = useState<logDataType>(startData);
+  const language = useLogLanguage(logData.mediaId || undefined, logData.type, start?.values?.language);
+  const isMeasured = Boolean(start && hasMeasuredTime(start));
+  const measuredMinutes = (start?.values?.hours ?? 0) * 60 + (start?.values?.minutes ?? 0);
+  // A title and an Anki deck have one type.
+  const hasFixedType = Boolean(start?.title || start?.measuredBy?.kind === 'anki');
+  const leaveLog = useLeaveLog();
+  const takeMeasuredTime = useTakeMeasuredTime();
+  const formRef = useRef<HTMLFormElement>(null);
+  const isSavedRef = useRef(false);
+  const isOpenRef = useRef(true);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+  const focusAmount = start?.focusAmount;
+  useEffect(() => {
+    if (focusAmount) formRef.current?.querySelector<HTMLInputElement>('input[type="number"]')?.focus();
+  }, [focusAmount]);
   const [dateInput, setDateInput] = useState('');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [isAdvancedOptions, setIsAdvancedOptions] = useState<boolean>(false);
@@ -204,9 +280,11 @@ function LogScreen() {
   const videoQueueKeyRef = useRef(0);
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const hasDraft = Boolean(
-    logData.mediaId || logData.mediaName || logData.hours || logData.minutes ||
-    logData.watchedEpisodes || logData.readChars || logData.readPages || selectedTags.length ||
-    videoQueue.length
+    selectedTags.length || videoQueue.length ||
+    (start
+      ? JSON.stringify(logData) !== JSON.stringify(startData)
+      : logData.mediaId || logData.mediaName || logData.hours || logData.minutes ||
+        logData.watchedEpisodes || logData.readChars || logData.readPages)
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -282,6 +360,16 @@ function LogScreen() {
       return submittedVolume;
     }
   };
+  /** After the save of a log that another page started, goes back to that page. */
+  const finishStart = async () => {
+    if (!start) return;
+    if (start.measuredBy) await takeMeasuredTime(start.measuredBy);
+    // The user can leave the page before the server answers.
+    if (!isOpenRef.current) return;
+    isSavedRef.current = true;
+    leaveLog(start, true);
+  };
+
   // ── Playlist helpers ────────────────────────────────────────────────────────
   // queryClient is declared here so handlePlaylistConfirm can reference it
   const queryClient = useQueryClient();
@@ -327,106 +415,100 @@ function LogScreen() {
     []
   );
 
-  const handlePlaylistConfirm = useCallback(
-    async (selected: PlaylistVideoWithOverride[]) => {
-      if (!selected.length) return [];
-      const reasonsOf = ({ override }: PlaylistVideoWithOverride) =>
-        oddReasons({ type: 'video', time: override.durationMinutes });
-      const questions = selected.flatMap((row) =>
-        reasonsOf(row).map((reason) => `${row.playlistVideo.video.title.contentTitleNative}: ${oddText(reason)}`)
-      );
-      if (questions.length && !(await confirmOddLogs(questions))) return selected;
-      setIsBatchLogging(true);
-      setBatchProgress({ current: 0, total: selected.length });
-      // Another try of the failed videos belongs to the same playlist entry.
-      playlistBatchIdRef.current ??=
-        typeof crypto !== 'undefined' && 'randomUUID' in crypto
-          ? crypto.randomUUID()
-          : `playlist-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const playlistBatchId = playlistBatchIdRef.current;
-      const playlistBatchTitle =
-        playlistResult?.playlistTitle ?? 'YouTube playlist';
+  const handlePlaylistConfirm = async (selected: PlaylistVideoWithOverride[]) => {
+    if (!selected.length) return [];
+    const reasonsOf = ({ override }: PlaylistVideoWithOverride) =>
+      oddReasons({ type: 'video', time: override.durationMinutes });
+    const questions = selected.flatMap((row) =>
+      reasonsOf(row).map((reason) => `${row.playlistVideo.video.title.contentTitleNative}: ${oddText(reason)}`)
+    );
+    if (questions.length && !(await confirmOddLogs(questions))) return selected;
+    setIsBatchLogging(true);
+    setBatchProgress({ current: 0, total: selected.length });
+    // Another try of the failed videos belongs to the same playlist entry.
+    playlistBatchIdRef.current ??=
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `playlist-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const playlistBatchId = playlistBatchIdRef.current;
+    const playlistBatchTitle =
+      playlistResult?.playlistTitle ?? 'YouTube playlist';
 
-      const failed: PlaylistVideoWithOverride[] = [];
-      for (const row of selected) {
-        const { playlistVideo, override } = row;
-        const { video, channel } = playlistVideo;
-        const totalMinutes = override.durationMinutes;
-        const hours = Math.floor(totalMinutes / 60);
-        const minutes = totalMinutes % 60;
+    const failed: PlaylistVideoWithOverride[] = [];
+    for (const row of selected) {
+      const { playlistVideo, override } = row;
+      const { video, channel } = playlistVideo;
+      const totalMinutes = override.durationMinutes;
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
 
-        try {
-          await createLogFn({
-            type: 'video',
-            description: override.description || '',
-            playlistBatchId,
-            playlistBatchTitle,
-            language: language.chosen,
-            mediaId: channel.contentId,
-            mediaData: {
-              contentId: channel.contentId,
-              contentTitleNative: channel.title.contentTitleNative,
-              contentTitleEnglish:
-                channel.title.contentTitleEnglish ??
-                channel.title.contentTitleNative,
-              contentImage: channel.contentImage ?? null,
-              coverImage: channel.contentImage ?? null,
-              description: undefined,
-              isAdult: false,
-            },
-            time: hours * 60 + minutes || undefined,
-            checked: reasonsOf(row).length ? ['odd'] : undefined,
-            ...(override.unknownDate ? {} : momentOfLog(override.date, zone)),
-            unknownDate: override.unknownDate,
+      try {
+        await createLogFn({
+          type: 'video',
+          description: override.description || '',
+          playlistBatchId,
+          playlistBatchTitle,
+          language: language.chosen,
+          mediaId: channel.contentId,
+          mediaData: {
+            contentId: channel.contentId,
+            contentTitleNative: channel.title.contentTitleNative,
+            contentTitleEnglish:
+              channel.title.contentTitleEnglish ??
+              channel.title.contentTitleNative,
+            contentImage: channel.contentImage ?? null,
+            coverImage: channel.contentImage ?? null,
+            description: undefined,
             isAdult: false,
-          } as ICreateLog);
-        } catch (err) {
-          console.error(
-            'Playlist batch log error for video',
-            video.contentId,
-            err
-          );
-          failed.push(row);
-        }
-
-        setBatchProgress((prev) =>
-          prev ? { ...prev, current: prev.current + 1 } : null
+          },
+          time: hours * 60 + minutes || undefined,
+          checked: reasonsOf(row).length ? ['odd'] : undefined,
+          ...(override.unknownDate ? {} : momentOfLog(override.date, zone)),
+          unknownDate: override.unknownDate,
+          isAdult: false,
+        } as ICreateLog);
+      } catch (err) {
+        console.error(
+          'Playlist batch log error for video',
+          video.contentId,
+          err
         );
+        failed.push(row);
       }
 
-      setIsBatchLogging(false);
-      setBatchProgress(null);
-      if (!failed.length) {
-        setPlaylistModalOpen(false);
-        setPlaylistResult(null);
-      }
-      if (failed.length === selected.length) {
-        toast.error('No videos were logged. Try again.');
-        return failed;
-      }
+      setBatchProgress((prev) =>
+        prev ? { ...prev, current: prev.current + 1 } : null
+      );
+    }
 
-      void queryClient.invalidateQueries({
-        predicate: (q) =>
-          ['logs', user?.username, 'user', 'recentLogs', 'dailyGoals'].includes(
-            q.queryKey[0] as string
-          ),
-      });
-      invalidateProgressQueries(queryClient);
-      invalidateLogScreenQueries(queryClient, 'video', user?.username);
-
-      const message = `Logged ${selected.length - failed.length} of ${selected.length} playlist ${plural(selected.length, 'video', 'videos')}`;
-      if (failed.length) toast.warning(`${message}. The others stay in the list.`);
-      else toast.success(message);
+    setIsBatchLogging(false);
+    setBatchProgress(null);
+    if (!failed.length) {
+      setPlaylistModalOpen(false);
+      setPlaylistResult(null);
+    }
+    if (failed.length === selected.length) {
+      toast.error('No videos were logged. Try again.');
       return failed;
-    },
-    [
-      queryClient,
-      user?.username,
-      language.chosen,
-      playlistResult?.playlistTitle,
-      zone,
-    ]
-  );
+    }
+
+    void queryClient.invalidateQueries({
+      predicate: (q) =>
+        ['logs', user?.username, 'user', 'recentLogs', 'dailyGoals'].includes(
+          q.queryKey[0] as string
+        ),
+    });
+    invalidateProgressQueries(queryClient);
+    invalidateLogScreenQueries(queryClient, 'video', user?.username);
+
+    const message = `Logged ${selected.length - failed.length} of ${selected.length} playlist ${plural(selected.length, 'video', 'videos')}`;
+    if (failed.length) toast.warning(`${message}. The others stay in the list.`);
+    else {
+      toast.success(message);
+      await finishStart();
+    }
+    return failed;
+  };
 
   // ── End playlist helpers ────────────────────────────────────────────────────
 
@@ -500,7 +582,8 @@ function LogScreen() {
         readChars: logData.readChars,
         readPages: logData.readPages,
       },
-      videoTouched
+      videoTouched,
+      measuredMinutes
     );
     setErrors(validation.errors);
     return validation.isValid && !!logData.mediaName.trim();
@@ -612,6 +695,7 @@ function LogScreen() {
       toast.warning(message);
     } else {
       toast.success(message);
+      await finishStart();
     }
 
     await refreshStoredUser();
@@ -633,7 +717,7 @@ function LogScreen() {
   );
   const reading = useReadingPage(logData.type, logData.mediaName, searchResult, (title) => handleSuggestionClick(title));
   const { mutate: createLog, isPending: isLogCreating } = useMutation({
-    mutationFn: createLogFn,
+    mutationFn: (log: ICreateLog) => createLogOnceFn(log, start?.saveKey),
     onSuccess: async () => {
       const pendingVolume = pendingVolumeRef.current;
       if (
@@ -657,48 +741,16 @@ function LogScreen() {
       pendingVolumeRef.current = null;
 
       const currentType = logData.type;
-      reading.reset();
-      setLogData({
-        type: currentType,
-        titleNative: '',
-        titleRomaji: '',
-        titleEnglish: '',
-        description: '',
-        mediaDescription: [
-          {
-            description: '',
-            language: 'eng',
-          },
-        ],
-        mediaName: '',
-        mediaId: '',
-        episodes: 0,
-        duration: 0,
-        customDuration: undefined,
-        synonyms: [],
-        isAdult: false,
-        watchedEpisodes: 0,
-        time: 0,
-        chars: 0,
-        readChars: 0,
-        logVolume: undefined,
-        pages: 0,
-        readPages: 0,
-        chapters: undefined,
-        volumes: undefined,
-        hours: 0,
-        minutes: 0,
-        showTime: false,
-        showChars: false,
-        img: undefined,
-        cover: undefined,
-        unknownDate: false,
-        date: undefined,
-        youtubeChannelInfo: null,
-      });
-      setDateInput('');
-      setSelectedTags([]);
-      setTouched({});
+      if (start) {
+        await finishStart();
+      } else {
+        reading.reset();
+        setLogData(createInitialLogState(currentType));
+        setDateInput('');
+        setSelectedTags([]);
+        setTouched({});
+        setVnRouteState({ mediaId: '', choice: NO_VN_ROUTE });
+      }
       void queryClient.invalidateQueries({
         predicate: (query) =>
           ['logs', user?.username, 'user', 'recentLogs'].includes(
@@ -707,18 +759,11 @@ function LogScreen() {
       });
       invalidateProgressQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['vnRoutes'] });
-      setVnRouteState({ mediaId: '', choice: NO_VN_ROUTE });
       invalidateLogScreenQueries(queryClient, currentType, user?.username);
 
       await refreshStoredUser();
     },
-    onError: (error) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data.message
-          : 'An error occurred';
-      toast.error(errorMessage);
-    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
   // Real-time validation with touched state
@@ -733,11 +778,12 @@ function LogScreen() {
         readChars: logData.readChars,
         readPages: logData.readPages,
       },
-      touched
+      touched,
+      measuredMinutes
     );
 
     setErrors(validation.errors);
-  }, [logData, touched]);
+  }, [logData, touched, measuredMinutes]);
 
   const handleInputChange = (
     field: keyof typeof logData,
@@ -793,7 +839,7 @@ function LogScreen() {
       });
 
       // Auto-fill duration if available
-      if (group.episodeDuration) {
+      if (group.episodeDuration && !isMeasured) {
         const totalMinutes = group.episodeDuration;
         const hours = Math.floor(totalMinutes / 60);
         const minutes = totalMinutes % 60;
@@ -860,7 +906,7 @@ function LogScreen() {
       }
 
       // For movies, auto-populate time from runtime
-      if (logData.type === 'movie' && group.runtime) {
+      if (logData.type === 'movie' && group.runtime && !isMeasured) {
         const totalMinutes = group.runtime;
         const hours = Math.floor(totalMinutes / 60);
         const minutes = totalMinutes % 60;
@@ -913,7 +959,8 @@ function LogScreen() {
         readChars: logData.readChars,
         readPages: logData.readPages,
       },
-      allTouched
+      allTouched,
+      measuredMinutes
     );
 
     setErrors(validation.errors);
@@ -929,19 +976,25 @@ function LogScreen() {
     }
 
     const totalMinutes = logData.hours * 60 + logData.minutes;
-    const marks = await askAboutOddLog({
-      type: logData.type,
-      episodes: logData.watchedEpisodes,
-      chars: logData.readChars,
-      pages: logData.readPages,
-      time: totalMinutes,
-    });
+    const marks = await askAboutOddLog(
+      {
+        type: logData.type,
+        episodes: logData.watchedEpisodes,
+        chars: logData.readChars,
+        pages: logData.readPages,
+        time: totalMinutes,
+      },
+      undefined,
+      start?.values?.keptMinutes
+    );
     if (!marks) return;
 
     // Prepare media data based on log type
     let mediaData = undefined;
 
-    if (logData.type !== 'video' && logData.type !== 'audio' && logData.type !== 'anki') {
+    // The server knows the title of a start, or asks its source, so a part of its data must not replace it.
+    const isStartTitle = Boolean(logData.mediaId) && logData.mediaId === start?.title?.contentId;
+    if (!isStartTitle && logData.type !== 'video' && logData.type !== 'audio' && logData.type !== 'anki') {
       // Regular AniList content
       mediaData = {
         contentId: logData.mediaId,
@@ -1005,7 +1058,9 @@ function LogScreen() {
       time: totalMinutes || undefined,
       chars: logData.readChars || undefined,
       pages: logData.readPages || undefined,
-      ...(logData.unknownDate ? {} : momentOfLog(logData.date, zone)),
+      ...(logData.unknownDate ? {} : momentOfLog(logData.date, zone, start?.values)),
+      pace: start?.values?.pace,
+      lookups: start?.values?.lookups,
       unknownDate: logData.unknownDate,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
       ...marks,
@@ -1102,7 +1157,7 @@ function LogScreen() {
   };
 
   const showEpisodesInMain = isSeriesType;
-  const showTimeInMain = [
+  const showTimeInMain = isMeasured || [
     'vn',
     'game',
     'video',
@@ -1125,7 +1180,8 @@ function LogScreen() {
   const showPagesInMain = logData.type === 'manga' || logData.type === 'book';
 
   const autoCalculatedTime = (() => {
-    if (!isSeriesType) return null;
+    // A measured time is the real one.
+    if (!isSeriesType || isMeasured) return null;
     const durationPerEpisode =
       logData.customDuration && logData.customDuration > 0
         ? logData.customDuration
@@ -1156,61 +1212,64 @@ function LogScreen() {
     <>
       <div className="pt-28 pb-16 px-4 flex justify-center items-start bg-base-200 min-h-screen">
         <div className="w-full max-w-6xl">
-          <form onSubmit={logSubmit} className="space-y-8">
+          <form ref={formRef} onSubmit={logSubmit} className="space-y-8">
             <div className="text-center">
               <h1 className="text-4xl font-bold mb-2">Log Your Immersion</h1>
               <p className="text-base-content/70">Log what you read, watch, play, or hear</p>
             </div>
 
-            <div className="card surface">
-              <div className="card-body">
-                <h2 className="card-title">1. What did you immerse in today?</h2>
-                <div
-                  className={`grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 md:gap-4 p-2 rounded-lg ${
-                    errors.type ? 'border-2 border-error' : ''
-                  }`}
-                >
-                  {logTypeOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`btn btn-lg h-auto py-4 flex-col gap-2 transition-all duration-200 ${
-                        logData.type === option.value
-                          ? 'btn-primary scale-105'
-                          : 'btn-outline'
-                      }`}
-                      onClick={() => {
-                        const newType = option.value as ILog['type'];
-                        setLogData(createInitialLogState(newType));
-                        reading.reset();
-                        setDateInput('');
-                        setSelectedTags([]);
-                        setVideoQueue([]);
-                        setActiveVideoIndex(0);
-                        setTouched({});
-                        setErrors({});
-                        setIsSuggestionsOpen(false);
-                        setIsAdvancedOptions(false);
-                      }}
-                    >
-                      <span>{option.label}</span>
-                    </button>
-                  ))}
-                </div>
-                {errors.type && (
-                  <div className="text-error text-sm mt-2 flex items-center gap-1">
-                    <CircleX /> {errors.type}
+            {!hasFixedType && (
+              <div className="card surface">
+                <div className="card-body">
+                  <h2 className="card-title">1. What did you immerse in today?</h2>
+                  <div
+                    className={`grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 md:gap-4 p-2 rounded-lg ${
+                      errors.type ? 'border-2 border-error' : ''
+                    }`}
+                  >
+                    {logTypeOptions.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`btn btn-lg h-auto py-4 flex-col gap-2 transition-all duration-200 ${
+                          logData.type === option.value
+                            ? 'btn-primary scale-105'
+                            : 'btn-outline'
+                        }`}
+                        onClick={() => {
+                          const newType = option.value as ILog['type'];
+                          // A measured time stays, because the form logs it.
+                          setLogData(withValues(createInitialLogState(newType), start?.values));
+                          reading.reset();
+                          setDateInput('');
+                          setSelectedTags([]);
+                          setVideoQueue([]);
+                          setActiveVideoIndex(0);
+                          setTouched({});
+                          setErrors({});
+                          setIsSuggestionsOpen(false);
+                          setIsAdvancedOptions(false);
+                        }}
+                      >
+                        <span>{option.label}</span>
+                      </button>
+                    ))}
                   </div>
-                )}
+                  {errors.type && (
+                    <div className="text-error text-sm mt-2 flex items-center gap-1">
+                      <CircleX /> {errors.type}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {logData.type && (
               <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
                 <div className="lg:col-span-3 space-y-6">
                   <div className="card surface">
                     <div className="card-body">
-                      <h2 className="card-title">2. Fill in the details</h2>
+                      <h2 className="card-title">{hasFixedType ? 'Details' : '2. Fill in the details'}</h2>
                       {hasVideoQueue && activeVideoIndex > 0 && (
                         <ul className="space-y-2">
                           {videoQueue
@@ -1533,6 +1592,7 @@ function LogScreen() {
                               onChange={(e) => {
                                 const episodes = Number(e.target.value);
                                 handleFieldChange('watchedEpisodes', episodes);
+                                if (isMeasured) return;
                                 const effectiveDuration =
                                   logData.customDuration || logData.duration;
                                 if (effectiveDuration && episodes > 0) {
@@ -1575,7 +1635,7 @@ function LogScreen() {
                           </Field>
                         )}
 
-                        {logData.type === 'tv show' && !logData.duration && (
+                        {logData.type === 'tv show' && !logData.duration && !isMeasured && (
                           <Field
                             label="Episode Duration (minutes)"
                             aside="Needed to calculate time"
@@ -1624,7 +1684,7 @@ function LogScreen() {
                                 <input
                                   type="number"
                                   min="0"
-                                  max="24"
+                                  max={Math.max(24, start?.values?.hours ?? 0)}
                                   placeholder="Hours"
                                   className={`input w-full ${
                                     errors.hours || errors.time
@@ -1665,11 +1725,12 @@ function LogScreen() {
                             </div>
                             {(errors.time ||
                               errors.hours ||
-                              errors.minutes) && (
+                              errors.minutes ||
+                              errors.activity) && (
                               <label className="label">
                                 <span className="text-error flex items-center gap-1">
                                   <CircleX />
-                                  {errors.time || errors.hours || errors.minutes}
+                                  {errors.time || errors.hours || errors.minutes || errors.activity}
                                 </span>
                               </label>
                             )}
@@ -1839,6 +1900,7 @@ function LogScreen() {
                       <div className="collapse collapse-arrow surface-muted overflow-visible">
                         <input
                           type="checkbox"
+                          aria-label="Advanced Options"
                           checked={isAdvancedOptions}
                           onChange={() =>
                             setIsAdvancedOptions(!isAdvancedOptions)
@@ -1848,7 +1910,7 @@ function LogScreen() {
                           Advanced Options
                         </div>
                         <div className="collapse-content space-y-4">
-                          {isAdvancedOptions && isSeriesType && (
+                          {isAdvancedOptions && isSeriesType && !isMeasured && (
                             <Field label="Episode Duration (minutes)">
                               <input
                                 type="number"
@@ -2098,7 +2160,7 @@ function LogScreen() {
             {logData.type && (
               <div className="card surface">
                 <div className="card-body items-center text-center">
-                  <h2 className="card-title">3. Ready to log?</h2>
+                  <h2 className="card-title">{hasFixedType ? 'Ready to log?' : '3. Ready to log?'}</h2>
                   {hasVideoQueue ? (
                     <div className="flex flex-wrap justify-center gap-2">
                       <span className="badge badge-primary badge-soft badge-lg gap-1">
@@ -2130,6 +2192,11 @@ function LogScreen() {
                           ? `Log ${videoTotalCount} ${plural(videoTotalCount, 'video', 'videos')}`
                           : 'Create Log'}
                     </button>
+                    {start && (
+                      <Button appearance="ghost" onClick={() => leaveLog(start, false)}>
+                        Cancel
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2137,7 +2204,7 @@ function LogScreen() {
           </form>
         </div>
 
-        <UnsavedChangesGuard dirty={hasDraft && !isLogCreating} />
+        <UnsavedChangesGuard dirty={hasDraft && !isLogCreating} bypassRef={isSavedRef} isSameForm={isSameLogForm} />
 
         {addingTitle && (
           <OwnTitleModal

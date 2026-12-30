@@ -1,7 +1,8 @@
 import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
 import OwnTitleModal from './OwnTitleModal';
-import QuickLog from './QuickLog';
+import { useOpenLog } from '../hooks/useLogStart';
+import { titleStart } from '../utils/logStart';
 import { getApiErrorMessage } from '../utils/apiError';
 import {
   useState,
@@ -165,7 +166,7 @@ function SearchModal({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [keyboardSelectionVisible, setKeyboardSelectionVisible] =
     useState(false);
-  const [logging, setLogging] = useState<SearchResultType | null>(null);
+  const openLog = useOpenLog();
   /** The name for a new title by hand. */
   const [adding, setAdding] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -255,10 +256,10 @@ function SearchModal({
 
   const handleLog = useCallback(
     (media: SearchResultType) => {
-      setLogging(media);
+      openLog({ ...titleStart(media as IMediaDocument), focusAmount: true });
       onClose();
     },
-    [onClose]
+    [openLog, onClose]
   );
 
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
@@ -387,17 +388,6 @@ function SearchModal({
     selected?.scrollIntoView({ block: 'nearest' });
   }, [selectedIndex, hoveredIndex, keyboardSelectionVisible]);
 
-  // The form stays mounted below an open search, so its draft stays too.
-  const logForm = logging && (
-    <QuickLog
-      key={`${logging.type}-${logging.contentId}`}
-      open
-      focusAmount
-      media={logging as IMediaDocument}
-      onClose={() => setLogging(null)}
-    />
-  );
-
   const ownTitleForm = adding !== null && (
     <OwnTitleModal
       initialName={adding}
@@ -407,14 +397,13 @@ function SearchModal({
     />
   );
 
-  if (!isOpen) return <>{logForm}{ownTitleForm}</>;
+  if (!isOpen) return ownTitleForm || null;
 
   const hasResults = allResults.length > 0;
   const hasQuery = debouncedQuery.trim().length >= 2;
 
   return (
     <>
-    {logForm}
     {ownTitleForm}
     <dialog
       className="modal modal-bottom sm:modal-middle modal-open"

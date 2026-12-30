@@ -70,7 +70,7 @@ test('gives a log the title that was chosen last', async ({ page }) => {
   const typed = await create();
   expect([typed.mediaId || null, typed.mediaTitle]).toEqual([null, '鳥の話']);
 
-  // The quick form has the same rule. It opens with the title of the page.
+  // The form that opens with a title has the same rule.
   const search = page.getByPlaceholder('Search media...');
   await page.route('**/api/media/multi-search?*', (route) => route.fulfill({ json: titles.slice(0, 1) }));
   await page.goto('/check-up');
@@ -80,13 +80,12 @@ test('gives a log the title that was chosen last', async ({ page }) => {
   }).toPass();
   await search.fill('猫の話');
   await page.getByRole('button', { name: 'Log 猫の話' }).click();
-  const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Quick Log' }) });
-  await expect(form.getByPlaceholder('Description')).toHaveValue('猫の話');
-  await form.getByPlaceholder('Number of pages').fill('30');
-  await form.getByPlaceholder('Description').fill('犬');
-  await form.getByRole('listitem').filter({ hasText: '犬の話' }).click();
-  const quick = await save(() => form.getByRole('button', { name: 'Log', exact: true }).click());
-  expect([quick.mediaId, quick.pages]).toEqual(['2', 30]);
+  await expect(name).toHaveValue('猫の話');
+  await page.getByPlaceholder('Number of pages').fill('30');
+  await pick('犬', '犬の話');
+  const changed = await save(() => page.locator('form').getByRole('button', { name: 'Create Log' }).click());
+  expect([changed.mediaId, changed.pages]).toEqual(['2', 30]);
+  await expect(page).toHaveURL(/\/check-up$/);
 });
 
 test('edits a log', async ({ page, request }) => {

@@ -27,7 +27,8 @@ import { mixLogs } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
 import { sameAgain } from '../../utils/sameAgain';
-import QuickLog from '../QuickLog';
+import { useOpenLog } from '../../hooks/useLogStart';
+import { titleStart } from '../../utils/logStart';
 import SameAgainButton from '../SameAgainButton';
 import ActionMenu from '../ui/ActionMenu';
 import Button from '../ui/Button';
@@ -72,7 +73,7 @@ export default function ContinueList() {
   const queryClient = useQueryClient();
   const [limit, setLimit] = useState(readCardLimit);
   const [isManaging, setIsManaging] = useState(false);
-  const [logging, setLogging] = useState<IMediaDocument | null>(null);
+  const openLog = useOpenLog();
   const session = useStartSession();
   const problems = useStartTimer();
 
@@ -138,7 +139,7 @@ export default function ContinueList() {
             {entry.side === 'first' ? (
               <TitleCard
                 log={entry.item}
-                onLog={setLogging}
+                onLog={(media) => openLog(titleStart(media))}
                 onStart={session.start}
                 onHide={(id) => hide.mutate(id)}
                 onRepeated={() => void refreshUser()}
@@ -173,7 +174,6 @@ export default function ContinueList() {
       }
     >
       {content()}
-      <QuickLog open={logging !== null} onClose={() => setLogging(null)} media={logging ?? undefined} onLogged={refreshUser} />
       <HiddenMediaModal
         open={isManaging}
         onClose={() => setIsManaging(false)}

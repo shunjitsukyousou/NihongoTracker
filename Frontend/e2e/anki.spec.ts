@@ -5,14 +5,14 @@ test('logs the time of a deck with the options of the other logs', async ({ page
   expect(answer.ok()).toBe(true);
   await page.goto('/anki');
   await page.getByRole('button', { name: 'Log', exact: true }).click();
-  const form = page.getByRole('dialog').filter({ hasText: 'Quick Log' });
-  await expect(form.getByPlaceholder('Description').first()).toHaveValue('Mining');
-  await form.getByPlaceholder('Hours').fill('1');
-  await form.getByPlaceholder('Minutes').fill('5');
-  await form.getByRole('checkbox', { name: 'Advanced Options' }).check();
-  await form.getByRole('textbox', { name: 'Date' }).fill('2026-03-01');
-  await form.getByRole('button', { name: 'Log', exact: true }).click();
-  await expect(form).toBeHidden();
+  await expect(page).toHaveURL(/\/log$/);
+  await expect(page.getByPlaceholder('Search for media...')).toHaveValue('Mining');
+  await page.getByPlaceholder('Hours').fill('1');
+  await page.getByPlaceholder('Minutes').fill('5');
+  await page.getByRole('checkbox', { name: 'Advanced Options' }).check();
+  await page.getByRole('textbox', { name: 'Date' }).fill('2026-03-01');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
+  await expect(page).toHaveURL(/\/anki$/);
 
   const [saved] = await (await request.get('/api/users/learner/logs')).json();
   expect(saved).toMatchObject({ type: 'anki', time: 65, xp: 146, mediaTitle: 'Mining', dayOnly: true });
