@@ -774,7 +774,8 @@ test('counts a quiz of the app as one card of a conquest', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'By quiz' })).toContainText('N、Z、Q、R');
   await expect(page.getByRole('progressbar', { name: 'Conquest of N、Z、Q、R' })).toHaveAttribute('max', '1');
   await page.getByRole('region', { name: 'Conquests' }).getByRole('button', { name: 'Continue' }).click();
-  await expect(chat(page).getByText('正确吗？')).toHaveCount(2);
+  // The report shows the missed question too, so count only the questions of a quiz.
+  await expect(chat(page).getByText(/^N、Z、Q、R：.* 1 of 1$/)).toHaveCount(2);
   await say('!again');
   await expect(chat(page).getByText('A conquest asks each question once.')).toBeVisible();
 });
