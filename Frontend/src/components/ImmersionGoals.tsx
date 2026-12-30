@@ -48,6 +48,7 @@ import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import { dayText } from '../utils/period';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { dropdownKeys } from '../utils/menuKeys';
 
 const goalTypeConfig = {
   time: {
@@ -523,10 +524,11 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                         </div>
                       </div>
 
-                      <div className="dropdown dropdown-end">
+                      <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
+                          aria-label="Goal options"
                           className="btn btn-ghost btn-xs btn-square"
                         >
                           <EllipsisVertical className="w-4 h-4" />

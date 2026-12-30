@@ -285,6 +285,7 @@ Do not use removed v4 classes: `input-bordered`, `select-bordered`, `textarea-bo
 - New form controls use `<Field>`. Use `focus:input-primary`; set textarea height with `rows`.
 - For choice menus, prefer the shared `DropdownSelect` component, which uses the daisyUI dropdown pattern. Do not replace a requested dropdown with a native `<select>`.
 - Use `components/ui/ActionMenu.tsx` for a new menu of a row or a page.
+- Each menu must work with the keyboard. `utils/menuKeys.ts` has the keys: `moveInMenu` for a menu in a portal, and `dropdownKeys` as `onKeyDown` of a daisyUI `dropdown`. The items must be buttons or links with an address, because the keyboard cannot reach an `<a>` without one. `e2e/menu-keys.spec.ts` checks them.
 - Render dropdown menus in a portal with fixed viewport positioning. Menus inside cards must overflow beyond the card without clipping or making the card scrollable.
 - The navbar is fixed and 80 px high. Use `pt-20` when a child container supplies normal vertical padding (`PageContainer` does this), and `pt-28` when content begins directly below the offset.
 - `hooks/useAutoHideHeader.ts` hides the navbar while the page scrolls down and shows it after a short scroll up, near the top, or when it gets the focus. It sets `data-site-header` on the root element, and `--site-header-offset` is 5rem while the navbar shows and 0 while it hides. Sticky bars use `top-(--site-header-offset)` (add spacing with `calc`) and `follow-site-header` so they move with the navbar.

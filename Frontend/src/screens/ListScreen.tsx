@@ -84,6 +84,7 @@ import { downloadFile } from '../utils/downloadFile';
 import { plural } from '../utils/plural';
 import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { dropdownKeys } from '../utils/menuKeys';
 
 type ViewMode = 'grid' | 'list' | 'table';
 type SortOption = 'title' | 'type' | 'recent' | 'score';
@@ -843,7 +844,7 @@ function ListScreen() {
                       selectNoneLabel="Select None"
                     />
 
-                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]">
+                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]" onKeyDown={dropdownKeys}>
                       <div
                         tabIndex={0}
                         role="button"
@@ -1427,6 +1428,7 @@ function MediaCard({
       {!selectionMode && hasStatus && (
         <div
           className="dropdown dropdown-end absolute top-2 right-2 z-40"
+          onKeyDown={dropdownKeys}
           onClick={(e) => e.stopPropagation()}
           onFocusCapture={() => setIsStatusMenuOpen(true)}
           onBlurCapture={(event) => {

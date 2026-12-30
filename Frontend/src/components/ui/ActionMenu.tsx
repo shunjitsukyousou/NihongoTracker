@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { Ellipsis, type LucideIcon } from 'lucide-react';
 import { buttonClass, type ButtonSize } from './buttons';
+import { moveInMenu } from '../../utils/menuKeys';
 
 export interface MenuAction {
   label: string;
@@ -77,12 +78,7 @@ function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
       event.preventDefault();
       close();
     }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    event.preventDefault();
-    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:enabled') ?? [])];
-    const step = event.key === 'ArrowDown' ? 1 : -1;
-    const next = items.indexOf(document.activeElement as HTMLButtonElement) + step;
-    items[(next + items.length) % items.length]?.focus();
+    moveInMenu(event, menuRef.current);
   };
 
   const items = actions.map((action) => {

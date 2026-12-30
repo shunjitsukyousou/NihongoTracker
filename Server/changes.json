@@ -39,7 +39,8 @@
       "A weekly goal can be as big in the edit as in the form for a new one.",
       "\"This week\" starts on your first day of the week also in the quick periods of a goal and in the filters of the logs.",
       "The share image shows the days that you chose, also west of UTC.",
-      "\"Before\" of a personal record shows the record that it beat."
+      "\"Before\" of a personal record shows the record that it beat.",
+      "All dropdown menus work with the keyboard: the arrows, Home, and End move, Enter chooses, and Escape closes. In a list with one choice, type the first letters to find it."
     ]
   },
   {

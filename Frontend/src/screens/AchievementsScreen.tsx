@@ -28,6 +28,7 @@ import {
   CircleDot,
   Crown,
 } from 'lucide-react';
+import { dropdownKeys } from '../utils/menuKeys';
 
 const SCREEN_STATUS_LABELS = {
   earned: 'Earned',
@@ -288,7 +289,7 @@ export default function AchievementsScreen() {
         </label>
 
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="dropdown flex-1 sm:flex-none relative z-40">
+          <div className="dropdown flex-1 sm:flex-none relative z-40" onKeyDown={dropdownKeys}>
             <div
               tabIndex={0}
               role="button"
@@ -316,7 +317,7 @@ export default function AchievementsScreen() {
             </ul>
           </div>
 
-          <div className="dropdown flex-1 sm:flex-none relative z-40">
+          <div className="dropdown flex-1 sm:flex-none relative z-40" onKeyDown={dropdownKeys}>
             <div
               tabIndex={0}
               role="button"
@@ -362,7 +363,7 @@ export default function AchievementsScreen() {
             </ul>
           </div>
 
-          <div className="dropdown dropdown-end flex-1 sm:flex-none relative z-40">
+          <div className="dropdown dropdown-end flex-1 sm:flex-none relative z-40" onKeyDown={dropdownKeys}>
             <div
               tabIndex={0}
               role="button"
