@@ -49,6 +49,7 @@ import { dayText } from '../utils/period';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { dropdownKeys } from '../utils/menuKeys';
+import ModalBackdrop from './ui/ModalBackdrop';
 
 const goalTypeConfig = {
   time: {
@@ -1024,16 +1025,12 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               </div>
             </form>
           </div>
-          <form method="dialog" className="modal-backdrop">
-            <button
-              onClick={() => {
-                setIsEditModalOpen(false);
-                setEditingGoal(null);
-              }}
-            >
-              close
-            </button>
-          </form>
+          <ModalBackdrop
+            onClose={() => {
+              setIsEditModalOpen(false);
+              setEditingGoal(null);
+            }}
+          />
         </dialog>
       )}
 
@@ -1070,14 +1067,10 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               </button>
             </div>
           </div>
-          <form method="dialog" className="modal-backdrop">
-            <button
-              onClick={() => setGoalToDelete(null)}
-              disabled={deleteMutation.isPending}
-            >
-              close
-            </button>
-          </form>
+          <ModalBackdrop
+            onClose={() => setGoalToDelete(null)}
+            disabled={deleteMutation.isPending}
+          />
         </dialog>
       )}
     </>

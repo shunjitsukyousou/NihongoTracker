@@ -46,6 +46,7 @@ import TitleMenu from './title/TitleMenu';
 import TitleScore from './TitleScore';
 import TitleRepeats from './TitleRepeats';
 import { dropdownKeys } from '../utils/menuKeys';
+import ModalBackdrop from './ui/ModalBackdrop';
 
 const getMediaTypeIcon = (type: string) => {
   switch (type.toLowerCase()) {
@@ -557,14 +558,13 @@ export default function MediaHeader() {
               </button>
             </div>
           </div>
-          <div
-            className="modal-backdrop"
-            onClick={() => {
-              if (isRemovingFromList) return;
+          <ModalBackdrop
+            onClose={() => {
               setRemoveModalOpen(false);
               setRemoveWithLogs(false);
             }}
-          ></div>
+            disabled={isRemovingFromList}
+          />
         </dialog>
       )}
       <div

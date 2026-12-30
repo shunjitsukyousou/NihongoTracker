@@ -282,6 +282,7 @@ Do not use removed v4 classes: `input-bordered`, `select-bordered`, `textarea-bo
 - Surface radius comes from `rounded-box`, not `rounded-lg`.
 - Set radius tokens in the `:root, [data-theme]` rule of `index.css`, not in a daisyUI theme block.
 - Modals use `<dialog className="modal modal-bottom sm:modal-middle">`. Do not tint `modal-backdrop`.
+- Escape must close each dialog. The shared `Modal` and `showModal()` do this. A dialog with `modal-open` needs `ModalBackdrop`, or `useEscape` from `hooks/useEscape.ts` without a backdrop. `e2e/escape.spec.ts` checks them.
 - New form controls use `<Field>`. Use `focus:input-primary`; set textarea height with `rows`.
 - For choice menus, prefer the shared `DropdownSelect` component, which uses the daisyUI dropdown pattern. Do not replace a requested dropdown with a native `<select>`.
 - Use `components/ui/ActionMenu.tsx` for a new menu of a row or a page.

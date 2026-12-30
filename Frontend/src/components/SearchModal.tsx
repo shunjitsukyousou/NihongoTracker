@@ -32,6 +32,7 @@ import { KeyCaps } from './ui/KeyCaps';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 import { limitResults } from '../utils/searchResults';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
+import { useEscape } from '../hooks/useEscape';
 
 const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
   { value: 'all', label: 'All types' },
@@ -353,20 +354,17 @@ function SearchModal({
           }
           break;
         }
-        case 'Escape':
-          e.preventDefault();
-          if (typeMenuOpenRef.current) {
-            setTypeMenuOpen(false);
-          } else {
-            onClose();
-          }
-          break;
       }
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleSelect, handleLog, onClose]);
+  }, [isOpen, handleSelect, handleLog]);
+
+  useEscape(() => {
+    if (typeMenuOpenRef.current) setTypeMenuOpen(false);
+    else onClose();
+  }, isOpen);
 
   // Reset selection when results change
   useEffect(() => {

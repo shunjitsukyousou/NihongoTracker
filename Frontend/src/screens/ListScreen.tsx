@@ -85,6 +85,7 @@ import { plural } from '../utils/plural';
 import { repeatCountText, repeatingLabel } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { dropdownKeys } from '../utils/menuKeys';
+import ModalBackdrop from '../components/ui/ModalBackdrop';
 
 type ViewMode = 'grid' | 'list' | 'table';
 type SortOption = 'title' | 'type' | 'recent' | 'score';
@@ -741,10 +742,7 @@ function ListScreen() {
               </button>
             </div>
           </div>
-          <div
-            className="modal-backdrop"
-            onClick={() => !removeMediaMutation.isPending && closeRemoveModal()}
-          ></div>
+          <ModalBackdrop onClose={closeRemoveModal} disabled={removeMediaMutation.isPending} />
         </dialog>
       )}
 
