@@ -91,8 +91,11 @@ struct Period {
 }
 
 impl Period {
-    fn has(&self, date: DateTime<Utc>) -> bool {
-        self.from.is_none_or(|from| date >= from) && self.to.is_none_or(|to| date < to)
+    /// A log without a known date is only in the statistics of all time.
+    fn has(&self, log: &Log) -> bool {
+        let is_open = self.from.is_none() && self.to.is_none();
+        let is_inside = self.from.is_none_or(|from| log.date >= from) && self.to.is_none_or(|to| log.date < to);
+        is_open || (!log.unknown_date && is_inside)
     }
 }
 
@@ -100,7 +103,7 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
     let rule = query.rule;
     let today = rule.day_of(now);
     let count = |from: NaiveDate, to: NaiveDate| ((to - from).num_days() + 1).max(1);
-    let dates = || store.logs().filter(|log| query.titles.has(log)).map(|log| log.date);
+    let dates = || store.logs().filter(|log| !log.unknown_date && query.titles.has(log)).map(|log| log.date);
     let first_log = || dates().min().map(|date| rule.day_of(date));
     // Chosen titles can be finished long ago, so their days end with their last log.
     let last_log = || dates().max().filter(|_| query.titles.0.is_some()).map(|date| rule.day_of(date));
@@ -300,7 +303,7 @@ fn logs_of_all_types<'a>(store: &'a Store, query: &Query, period: &Period) -> Ve
     let tagged = |log: &Log, tags: &[String]| log.tags.iter().any(|tag| tags.contains(tag));
     let mut logs: Vec<&Log> = store
         .logs()
-        .filter(|log| period.has(log.date) && query.titles.has(log))
+        .filter(|log| period.has(log) && query.titles.has(log))
         .filter(|log| query.included_tags.is_empty() || tagged(log, &query.included_tags))
         .filter(|log| !tagged(log, &query.excluded_tags))
         .collect();
@@ -368,6 +371,8 @@ pub fn timeline(
     for log in store.logs() {
         let wanted = kind.is_none_or(|kind| kind == log.kind)
             && chosen.has(log)
+            // A log without a known date has no place on the line.
+            && !log.unknown_date
             && from.is_none_or(|from| log.date >= from)
             && to.is_none_or(|to| log.date < to);
         if let Some(id) = log.media_id.as_deref().filter(|_| wanted) {

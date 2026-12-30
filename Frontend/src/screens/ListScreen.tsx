@@ -47,7 +47,8 @@ import { convertBBCodeToHtml } from '../utils/utils';
 import ColdTitlesModal from '../components/list/ColdTitlesModal';
 import UpNextModal from '../components/list/UpNextModal';
 import ListTable from '../components/list/ListTable';
-import QuickLog from '../components/QuickLog';
+import { useOpenLog } from '../hooks/useLogStart';
+import { titleStart } from '../utils/logStart';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import Spinner from '../components/ui/Spinner';
@@ -225,9 +226,7 @@ function ListScreen() {
   const [randomPickOpen, setRandomPickOpen] = useState(false);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
 
-  const [selectedMediaForLog, setSelectedMediaForLog] =
-    useState<IMediaDocument | null>(null);
-  const [isQuickLogOpen, setIsQuickLogOpen] = useState(false);
+  const openLog = useOpenLog();
   const [mediaToRemove, setMediaToRemove] = useState<IMediaDocument | null>(
     null,
   );
@@ -554,15 +553,7 @@ function ListScreen() {
     setSelectedStatuses([...STATUS_FILTERS]);
   };
 
-  const handleOpenQuickLog = (media: IMediaDocument) => {
-    setSelectedMediaForLog(media);
-    setIsQuickLogOpen(true);
-  };
-
-  const handleCloseQuickLog = () => {
-    setIsQuickLogOpen(false);
-    setSelectedMediaForLog(null);
-  };
+  const logTitle = (media: IMediaDocument) => openLog(titleStart(media));
 
   const tierList = tierListText(filteredAndSortedMedia);
   const copyTierList = async () => {
@@ -764,22 +755,6 @@ function ListScreen() {
           onClose={() => setRandomPickOpen(false)}
           username={username}
           media={allMedia.filter((item) => selectedTypes.includes(item.type))}
-        />
-      )}
-
-      {selectedMediaForLog && (
-        <QuickLog
-          open={isQuickLogOpen}
-          onClose={handleCloseQuickLog}
-          media={selectedMediaForLog}
-          onLogged={() => {
-            queryClient.invalidateQueries({
-              queryKey: ['recentLogs', username],
-            });
-            queryClient.invalidateQueries({
-              queryKey: ['ImmersionList', username],
-            });
-          }}
         />
       )}
 
@@ -1127,7 +1102,7 @@ function ListScreen() {
                       {...selectionProps}
                       onSetStatus={handleSetStatus}
                       pendingToggleId={pendingToggleId}
-                      onLogMedia={handleOpenQuickLog}
+                      onLogMedia={logTitle}
                       onRemoveMedia={handleRemoveMedia}
                     />
                   ))}
@@ -1141,7 +1116,7 @@ function ListScreen() {
                       {...selectionProps}
                       onSetStatus={handleSetStatus}
                       pendingToggleId={pendingToggleId}
-                      onLogMedia={handleOpenQuickLog}
+                      onLogMedia={logTitle}
                       onRemoveMedia={handleRemoveMedia}
                     />
                   ))}
@@ -1181,7 +1156,7 @@ function ListScreen() {
                     count={mediaList.length}
                     onSetStatus={handleSetStatus}
                     pendingToggleId={pendingToggleId}
-                    onLogMedia={handleOpenQuickLog}
+                    onLogMedia={logTitle}
                     onRemoveMedia={handleRemoveMedia}
                   />
                 ))}
@@ -1558,12 +1533,12 @@ function MediaCard({
           <button
             type="button"
             className={`btn btn-primary btn-sm btn-circle absolute bottom-2 right-2 z-20 shadow-sm transition-opacity duration-300 ${isStatusMenuOpen ? 'pointer-events-none opacity-0' : 'opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100'}`}
-            aria-label="Quick Log"
+            aria-label="Log"
             onClick={(e) => {
               e.stopPropagation();
               onLogMedia(media);
             }}
-            title="Quick Log"
+            title="Log"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -1870,7 +1845,7 @@ function MediaListItem({
                   e.stopPropagation();
                   onLogMedia(media);
                 }}
-                title="Quick Log"
+                title="Log"
               >
                 <Plus className="h-4 w-4" />
                 <span className="lg:sr-only">Log</span>

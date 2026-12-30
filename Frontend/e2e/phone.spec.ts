@@ -78,11 +78,16 @@ test('times a session, and logs it', async ({ page, request }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: 'Open session' })).toBeVisible();
   await page.getByRole('link', { name: 'Log session' }).click();
-  // The form gets the title and the time after it opens, and its buttons move then.
-  const form = page.getByRole('dialog');
-  await expect(form.getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
-  await expect(form.getByRole('button', { name: 'Book', exact: true })).toBeVisible();
-  await form.getByRole('button', { name: 'Log', exact: true }).click();
+  const name = page.getByPlaceholder('Search for media...');
+  await expect(name).toHaveValue('猫の本');
+
+  // Cancel goes back to the timer, which still has the time.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/\/session$/);
+  await page.getByRole('button', { name: 'Log session' }).click();
+  await expect(name).toHaveValue('猫の本');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
+  await expect(page.getByRole('region', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(0);
   await expect.poll(async () => (await (await request.get('/api/users/learner/logs')).json()).length).toBe(2);
   const [log] = await (await request.get('/api/users/learner/logs')).json();
@@ -104,10 +109,9 @@ test('asks for the real time of a forgotten session', async ({ page, request }) 
   await expect(question).toContainText('It ran for 7 h');
   await expect(question).toContainText('Usually 50 min');
   await expect(question.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue('50');
-  const form = page.getByRole('dialog').filter({ hasText: 'Quick Log' });
   await question.getByRole('button', { name: 'Keep all' }).click();
-  await expect(form.getByPlaceholder('Hours')).toHaveValue('7');
-  await form.getByRole('button', { name: '✕' }).click();
+  await expect(page.getByPlaceholder('Hours')).toHaveValue('7');
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Log session' }).click();
   await question.getByRole('spinbutton', { name: 'Hours' }).fill('8');
@@ -116,9 +120,9 @@ test('asks for the real time of a forgotten session', async ({ page, request }) 
   await question.getByRole('spinbutton', { name: 'Hours' }).fill('1');
   await question.getByRole('spinbutton', { name: 'Minutes' }).fill('10');
   await question.getByRole('button', { name: 'Use this time' }).click();
-  await expect(form.getByPlaceholder('Minutes')).toHaveValue('10');
-  await expect(form.getByRole('textbox', { name: 'Description' })).toHaveValue('猫の本');
-  await form.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(page.getByPlaceholder('Minutes')).toHaveValue('10');
+  await expect(page.getByPlaceholder('Search for media...')).toHaveValue('猫の本');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
 
   const logs = async () => await (await request.get('/api/users/learner/logs')).json();
   await expect.poll(async () => (await logs()).length).toBe(4);
@@ -133,7 +137,7 @@ test('has no page that is wider than a phone', async ({ page, request }) => {
   await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
   await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
   await addLog(request, { type: 'vn', time: 60, chars: 90000, description: 'Odd' });
-  const paths = ['/', '/day', '/quiz', '/quiz?tab=quizzes', '/quiz?tab=reports', '/quiz?tab=mistakes', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back', '/user/learner', '/user/learner/stats', '/user/learner/stats?tab=years', '/user/learner/goals', '/user/learner/goals?tab=week', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/user/learner/list', '/user/learner/list?view=table', '/user/learner/list?view=table&order=speed.desc', '/settings', '/check-up', '/whats-new', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/topics/57e000000000010000000008', '/stem/topics/57e000000000010000000008/known', '/stem/logs', '/stem/reviews', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
+  const paths = ['/', '/day', '/quiz', '/quiz?tab=quizzes', '/quiz?tab=reports', '/quiz?tab=mistakes', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back', '/user/learner', '/user/learner/stats', '/user/learner/stats?tab=years', '/user/learner/goals', '/user/learner/goals?tab=week', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/user/learner/list', '/user/learner/list?view=table', '/user/learner/list?view=table&order=speed.desc', '/settings', '/check-up', '/whats-new', '/stem', '/stem/log', '/stem/resources', '/stem/topics', '/stem/topics/57e000000000010000000008', '/stem/topics/57e000000000010000000008/known', '/stem/logs', '/stem/reviews', '/stem/practice', '/stem/mistakes', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
   for (const path of paths) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');

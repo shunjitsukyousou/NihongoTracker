@@ -22,11 +22,13 @@ import type { ILog, IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { logLanguage } from '../../utils/immersionLanguages';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
+import { placeInTime } from '../../utils/logTimes';
 import { mixLogs } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
 import { sameAgain } from '../../utils/sameAgain';
-import QuickLog from '../QuickLog';
+import { useOpenLog } from '../../hooks/useLogStart';
+import { titleStart } from '../../utils/logStart';
 import SameAgainButton from '../SameAgainButton';
 import ActionMenu from '../ui/ActionMenu';
 import Button from '../ui/Button';
@@ -42,6 +44,8 @@ const COVER = 'h-26 w-18';
 function toMedia(media: NonNullable<ILog['media']>, language: string): IMediaDocument {
   const known = media as Partial<IMediaDocument>;
   return {
+    // The form needs the length of an episode or a movie, and the number of volumes.
+    ...known,
     contentId: media.contentId,
     title: { ...media.title, contentTitleNative: media.title?.contentTitleNative ?? media.contentId },
     originalLanguage: media.originalLanguage || language,
@@ -69,7 +73,7 @@ export default function ContinueList() {
   const queryClient = useQueryClient();
   const [limit, setLimit] = useState(readCardLimit);
   const [isManaging, setIsManaging] = useState(false);
-  const [logging, setLogging] = useState<IMediaDocument | null>(null);
+  const openLog = useOpenLog();
   const session = useStartSession();
   const problems = useStartTimer();
 
@@ -111,7 +115,8 @@ export default function ContinueList() {
     // Logs of a playlist have the channel as their title, and the channel is not what the user watched.
     const logs = (hasLanguages ? (recent.data ?? []) : []).filter((log) => log.media?.contentId && !log.playlistBatchId);
     const { items } = mixLogs(
-      { items: logs, dateOf: (log) => log.date, hasMore: false },
+      // The server puts the logs without a known date last.
+      { items: logs, dateOf: (log) => new Date(placeInTime(log)), hasMore: false },
       {
         items: hasStem ? activeResources(resources.data ?? [], limit) : [],
         dateOf: (resource) => resource.lastLogAt ?? resource.createdAt,
@@ -134,7 +139,7 @@ export default function ContinueList() {
             {entry.side === 'first' ? (
               <TitleCard
                 log={entry.item}
-                onLog={setLogging}
+                onLog={(media) => openLog(titleStart(media))}
                 onStart={session.start}
                 onHide={(id) => hide.mutate(id)}
                 onRepeated={() => void refreshUser()}
@@ -169,7 +174,6 @@ export default function ContinueList() {
       }
     >
       {content()}
-      <QuickLog open={logging !== null} onClose={() => setLogging(null)} media={logging ?? undefined} onLogged={refreshUser} />
       <HiddenMediaModal
         open={isManaging}
         onClose={() => setIsManaging(false)}
@@ -243,7 +247,7 @@ function TitleCard({
       lang={titleLang(media)}
       to={`/${encodeURIComponent(media.type)}/${encodeURIComponent(media.contentId)}`}
       kind={MEDIA_TYPE_LABELS[media.type]}
-      last={[amountText(log), formatRelativeDate(log.date)].filter(Boolean).join(', ')}
+      last={[amountText(log), log.unknownDate ? 'unknown date' : formatRelativeDate(log.date)].filter(Boolean).join(', ')}
       menu={
         <ActionMenu
           label={`Options for ${title}`}

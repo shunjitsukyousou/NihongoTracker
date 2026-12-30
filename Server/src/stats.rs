@@ -97,15 +97,17 @@ pub fn dashboard(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
     })
 }
 
-/// Totals for all time, today, this week from `weekStartsOn`, and this month.
+/// Totals for all time, today, this week from `weekStartsOn`, and this month. A log without a known
+/// date is only in the total for all time.
 fn periods(store: &Store, rule: DayRule, now: DateTime<Utc>, includes: impl Fn(&Log) -> bool) -> Value {
     let today = rule.day_of(now);
     let week = crate::goals::week_start(store, today);
     let month = today.with_day(1).expect("each month has a first day");
+    let is_since = |log: &Log, from: Option<DateTime<Utc>>| from.is_none_or(|from| !log.unknown_date && log.date >= from);
     let sum = |from: Option<DateTime<Utc>>| {
         let (mut logs, mut xp) = (0, 0);
         let (mut episodes, mut chars, mut pages, mut time) = (0.0, 0.0, 0.0, 0.0);
-        for log in store.logs().filter(|log| includes(log) && from.is_none_or(|from| log.date >= from)) {
+        for log in store.logs().filter(|log| includes(log) && is_since(log, from)) {
             logs += 1;
             xp += log.xp;
             episodes += log.episodes.unwrap_or(0.0);
@@ -137,7 +139,7 @@ pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTim
 pub fn of_title(store: &Store, rule: DayRule, kind: &str, media_id: &str, now: DateTime<Utc>) -> Value {
     let is_title = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(media_id);
     let mut totals = periods(store, rule, now, is_title);
-    let dates = || store.logs().filter(|log| is_title(log)).map(|log| log.date);
+    let dates = || store.logs().filter(|log| is_title(log)).filter_map(Log::known_date);
     totals["total"]["firstLogDate"] = json!(dates().min().map(|date| date_text(&date)));
     totals["total"]["lastLogDate"] = json!(dates().max().map(|date| date_text(&date)));
     totals["mediaId"] = json!(media_id);

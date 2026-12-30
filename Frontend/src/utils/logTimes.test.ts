@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { momentOfLog, momentOfMove, momentText } from './logTimes';
+import { momentOfLog, momentOfMove, momentText, placeInTime } from './logTimes';
 
 const zone = { timezone: 'America/Sao_Paulo', dayStartHour: 4 };
 const now = new Date('2026-03-10T15:00:00.000Z');
@@ -37,4 +37,9 @@ test('a saved log that moves to today gets no real time', () => {
 test('a timer of an older version has no end', () => {
   expect(momentText(undefined)).toBeUndefined();
   expect(momentText(now.getTime())).toBe(now.toISOString());
+});
+
+test('a log with an unknown date is older than each dated one', () => {
+  const [old, unknown] = [{ date: '2020-01-01T12:00:00Z' }, { date: now, unknownDate: true }];
+  expect([unknown, old].sort((a, b) => placeInTime(b) - placeInTime(a))).toEqual([old, unknown]);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSkillMap } from './skillMap';
+import { buildSkillMap, weakNeeds } from './skillMap';
 import type { StemSkill } from './types';
 
 const skill = (_id: string, needs: string[], known: StemSkill['known'] = null): StemSkill => ({
@@ -31,6 +31,18 @@ describe('buildSkillMap', () => {
 
   it('counts the longest way down', () => {
     expect(['numbers', 'algebra', 'limits'].map(map.depth)).toEqual([0, 1, 3]);
+  });
+
+  it('finds the needs that are not solid', () => {
+    const mixed = buildSkillMap([
+      { ...skill('algebra', []), state: 'solid' },
+      { ...skill('functions', ['algebra']), state: 'fading' },
+      skill('limits', ['functions', 'algebra']),
+      skill('series', ['limits', 'functions']),
+    ]);
+    expect(weakNeeds(mixed, ['limits'])).toEqual(['functions']);
+    expect(weakNeeds(mixed, ['limits', 'series', 'field'])).toEqual(['functions']);
+    expect(weakNeeds(mixed, ['functions'])).toEqual([]);
   });
 
   it('names the mark that covers a skill', () => {

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 
 import GoalsModal from './GoalsModal';
+import ActionMenu from './ui/ActionMenu';
 import DatePickerInput from './ui/DatePickerInput';
 import Field from './ui/Field';
 import GoalPeriodPresets from './GoalPeriodPresets';
@@ -44,6 +45,7 @@ import { daysPerTitle, goalTimeframePace } from '../utils/goalPace';
 import { useUserDataStore } from '../store/userData';
 import { languageName } from '../utils/immersionLanguages';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
+import { dayText } from '../utils/period';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -75,9 +77,13 @@ const goalTypeConfig = {
   }
 };
 
+/** The goals with dates that show before the user asks for all. */
+const FEW_GOALS = 3;
+
 function ImmersionGoals({ username }: { username: string | undefined }) {
   const languages = useImmersionLanguages();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showsAll, setShowsAll] = useState(false);
   const [editingGoal, setEditingGoal] = useState<ILongTermGoal | null>(null);
   const [editPeriod, setEditPeriod] = useState<GoalPeriod>({
     startDate: '',
@@ -132,13 +138,6 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
       setEditingGoal(null);
     }
   });
-
-  const handleDeleteGoal = (goalId: string | undefined) => {
-    if (!goalId) return;
-    const goal =
-      activeLongTermGoals.find((item) => item._id === goalId) || null;
-    setGoalToDelete(goal);
-  };
 
   const handleConfirmDeleteGoal = () => {
     if (!goalToDelete?._id) return;
@@ -202,6 +201,12 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     return value.toLocaleString();
   };
 
+  const longTermName = ({ type, totalTarget }: ILongTermGoal) => {
+    const amount = formatLongTermProgress(totalTarget, type);
+    const text = type === 'time' ? amount : `${amount} ${goalUnit(type, totalTarget)}`;
+    return type === 'titles' ? `Finish ${text}` : `${text} ${goalTypeConfig[type].label} Goal`;
+  };
+
   const getRemainingTimeText = (
     goal: {
       targetDate: string | Date;
@@ -241,6 +246,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
   const weeklyGoals = activeGoals.filter((goal) => goal.cadence === 'weekly');
   const activeLongTermGoals =
     longTermGoalsData?.goals.filter((goal) => goal.isActive) || [];
+  const pausedLongTermGoals =
+    longTermGoalsData?.goals.filter((goal) => !goal.isActive) || [];
   const hasAnyActiveGoals =
     activeGoals.length > 0 || activeLongTermGoals.length > 0;
 
@@ -256,10 +263,9 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     );
   }
 
-
-  if (!hasAnyActiveGoals) {
-    return (
-      <>
+  return (
+    <>
+      {!hasAnyActiveGoals && (
         <div className="card surface">
           <div className="card-body text-center py-10">
             <h3 className="text-xl font-bold text-base-content">
@@ -278,19 +284,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
             </div>
           </div>
         </div>
+      )}
 
-        <GoalsModal
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          goals={goalsData?.goals || []}
-          username={username}
-        />
-      </>
-    );
-  }
-
-  return (
-    <>
       {activeGoals.length > 0 && (
         <div className="card surface">
           <div className="card-body">
@@ -400,7 +395,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
           </div>
 
           <div className="grid grid-cols-1 gap-4">
-            {activeLongTermGoals.slice(0, 3).map((goal) => {
+            {activeLongTermGoals.slice(0, showsAll ? undefined : FEW_GOALS).map((goal) => {
               const progress = goal.progress;
               const config = goalTypeConfig[goal.type];
               const Icon = config.icon;
@@ -493,14 +488,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                         </div>
                         <div className="min-w-0">
                           <h4 className="font-bold text-sm sm:text-base leading-tight truncate">
-                            {goal.type === 'titles' && 'Finish '}
-                            {formatLongTermProgress(
-                              goal.totalTarget,
-                              goal.type
-                            )}
-                            {goal.type !== 'time' &&
-                              ` ${goalUnit(goal.type, goal.totalTarget)}`}
-                            {goal.type !== 'titles' && ` ${config.label} Goal`}
+                            {longTermName(goal)}
                           </h4>
                           <div className="text-xs text-base-content/70">
                             {goal.mediaType
@@ -558,7 +546,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                           </li>
                           <li>
                             <button
-                              onClick={() => handleDeleteGoal(goal._id)}
+                              onClick={() => setGoalToDelete(goal)}
                               className="flex items-center gap-2 text-sm text-error"
                             >
                               <Trash className="w-3.5 h-3.5" />
@@ -745,17 +733,47 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
             })}
           </div>
 
-          {activeLongTermGoals.length > 3 && (
+          {activeLongTermGoals.length > FEW_GOALS && (
             <div className="text-center pt-2">
               <button
-                onClick={() => setIsModalOpen(true)}
+                type="button"
+                aria-expanded={showsAll}
+                onClick={() => setShowsAll(!showsAll)}
                 className="btn btn-ghost btn-sm gap-2"
               >
-                View all {activeLongTermGoals.length} goals
+                {showsAll ? 'Show fewer goals' : `View all ${activeLongTermGoals.length} goals`}
               </button>
             </div>
           )}
         </div>
+      )}
+
+      {pausedLongTermGoals.length > 0 && (
+        <section className="mt-6 space-y-3" aria-label="Inactive goals">
+          <h3 className="px-1 text-xl font-bold">Inactive Goals</h3>
+          <ul className="surface divide-y divide-base-300 px-4">
+            {pausedLongTermGoals.map((goal) => {
+              const name = longTermName(goal);
+              return (
+                <li key={goal._id} className="flex items-center gap-3 py-2.5" aria-label={name}>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium break-words">{name}</p>
+                    <p className="text-sm text-base-content/70">
+                      {`${dayText(goalInputDate(goal.startDate))} to ${dayText(goalInputDate(goal.targetDate))}`}
+                    </p>
+                  </div>
+                  <ActionMenu
+                    label={`Options for the goal ${name}`}
+                    actions={[
+                      { label: 'Edit', icon: Pencil, onSelect: () => handleEditGoal(goal) },
+                      { label: 'Delete', icon: Trash, destructive: true, onSelect: () => setGoalToDelete(goal) }
+                    ]}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       <GoalsModal

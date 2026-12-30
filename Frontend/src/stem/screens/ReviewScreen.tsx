@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CalendarCheck, Settings } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CalendarCheck, Dumbbell, NotebookPen, Settings } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { plural } from '../../utils/plural';
@@ -18,14 +19,14 @@ export default function ReviewScreen() {
   const { query, today, groups, count } = useDueReviews();
   const [run, setRun] = useState<ReviewRunState | null>(null);
   // The session from before a reload. It starts again when the reviews are here.
-  const [saved, setSaved] = useState(() => readReviewRun(today));
+  const [saved, setSaved] = useState(() => readReviewRun('reviews', today));
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   if (query.data && saved) {
     setSaved(null);
     setRun(restoredRun(saved, groups.flatMap((group) => group.exercises), Date.now()));
   }
-  if (run) return <ReviewRun start={run} day={today} onEnd={() => setRun(null)} />;
+  if (run) return <ReviewRun kind="reviews" start={run} day={today} onEnd={() => setRun(null)} />;
   if (!query.data)
     return query.isError ? (
       <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
@@ -40,10 +41,20 @@ export default function ReviewScreen() {
   const total = shown.reduce((sum, group) => sum + group.exercises.length, 0);
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-3xl font-bold">
           {'Reviews'}
         </h1>
+        <div className="order-last flex w-full gap-2 sm:order-none sm:w-auto">
+          <Link to="/stem/practice" className={BTN.action}>
+            <Dumbbell className="h-4 w-4" />
+            Practice
+          </Link>
+          <Link to="/stem/mistakes" className={BTN.action}>
+            <NotebookPen className="h-4 w-4" />
+            Mistakes
+          </Link>
+        </div>
         <Button appearance="ghost" shape="square" aria-label="Review settings" onClick={() => setSettingsOpen(true)}>
           <Settings className="h-5 w-5" />
         </Button>

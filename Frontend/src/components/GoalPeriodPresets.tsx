@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Field from './ui/Field';
+import { useUserDataStore } from '../store/userData';
 import {
   goalPeriodFromPreset,
   type GoalPeriod,
@@ -16,12 +17,13 @@ export default function GoalPeriodPresets({
   timeZone,
   onSelect
 }: GoalPeriodPresetsProps) {
+  const weekStartsOn = useUserDataStore((state) => state.user?.settings?.weekStartsOn ?? 1);
   const [days, setDays] = useState('7');
   const dayCount = Number(days);
   const validDays = /^\d+$/.test(days) && dayCount >= 1 && dayCount <= 3650;
 
   const selectPreset = (preset: GoalPeriodPreset) => {
-    onSelect(goalPeriodFromPreset(preset, timeZone, dayCount));
+    onSelect(goalPeriodFromPreset(preset, timeZone, weekStartsOn, dayCount));
   };
 
   return (
