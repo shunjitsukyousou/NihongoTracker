@@ -8,13 +8,14 @@ use sha2::{Digest, Sha256};
 
 use crate::day::DayRule;
 use crate::error::{ApiError, Result};
-use crate::{languages, log_export};
 use crate::log::{date_text, is_id, new_id, Log, DIFFICULTY_PENDING, LOG_TYPES};
+use crate::reading_titles::READING;
 use crate::sources::jiten;
 use crate::status::LISTED;
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner_id};
 use crate::xp::{self, Amounts};
+use crate::{languages, log_export, own_titles};
 
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
 /// The name of the format in the requests of the old server. It is the only one.
@@ -120,7 +121,11 @@ fn read_row(row: &HashMap<String, String>, rule: &DayRule) -> Option<Row> {
     }
     let mut media_id = Some(cell(row, "mediaId").to_string()).filter(|id| !id.is_empty());
     if kind == "vn" {
-        media_id = media_id.map(|id| format!("v{}", id.strip_prefix(['v', 'V']).unwrap_or(&id)));
+        media_id = media_id.map(|id| {
+            let id = id.strip_prefix(['v', 'V']).unwrap_or(&id);
+            // Only an ID of VNDB starts with v.
+            if own_titles::is_own(id) { id.into() } else { format!("v{id}") }
+        });
     }
     let tags = cell(row, "tags").split(';').map(str::trim).filter(|tag| !tag.is_empty()).map(String::from).collect();
     Some(Row {
@@ -217,6 +222,19 @@ fn saved_rows(store: &Store) -> HashMap<String, usize> {
     saved
 }
 
+/// The titles that the owner added in another copy of the app.
+fn missing_own_titles(store: &Store, rows: &[Row]) -> Vec<Value> {
+    let mut found: BTreeMap<&str, Value> = BTreeMap::new();
+    for row in rows {
+        let Some(id) = row.media_id.as_deref().filter(|id| store.title(id, &row.kind).is_none()) else { continue };
+        let language = row.language.as_deref().unwrap_or(languages::JAPANESE);
+        if let Some(title) = own_titles::from_import(&row.kind, id, row.media_title.as_deref(), language) {
+            found.entry(id).or_insert(title);
+        }
+    }
+    found.into_values().collect()
+}
+
 /// Turns rows into new logs with XP, tags, and title statuses. Rows that an earlier import added, and
 /// rows of logs that the app has, are skipped. Rows without a valid date or amount fail. `titles` holds the titles that the store
 /// did not have, from the sources.
@@ -226,6 +244,7 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
     let saved = saved_rows(store);
     let mut tag_ids: HashMap<String, String> =
         store.documents(Kind::Tag).filter_map(|tag| Some((tag["name"].as_str()?.to_string(), tag["_id"].as_str()?.to_string()))).collect();
+    let titles: Vec<Value> = titles.iter().cloned().chain(missing_own_titles(store, &rows)).collect();
     let mut changes = Vec::new();
     let mut logs = Vec::new();
     let (mut skipped, mut failed) = (0, 0);
@@ -258,12 +277,15 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
             });
             tags.push(id.clone());
         }
+        let is_reading = row.kind == READING;
+        let is_own = row.media_id.as_deref().is_some_and(own_titles::is_own);
         let mut log = Log {
             id: new_id(),
             user: owner_id(store),
             kind: row.kind,
             media_id: row.media_id,
-            media_title: row.media_title,
+            // Only a log of free reading keeps the name beside its own title.
+            media_title: row.media_title.filter(|_| is_reading || !is_own),
             client_operation_id: Some(key),
             description: row.description,
             unknown_date: row.unknown_date,
