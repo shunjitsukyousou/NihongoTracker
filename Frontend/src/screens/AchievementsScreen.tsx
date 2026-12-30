@@ -18,6 +18,7 @@ import {
   ChevronDown,
   CircleCheck,
   Layers,
+  MessageCircleQuestionMark,
   Trophy,
   ListFilter,
   Star,
@@ -75,6 +76,7 @@ const CATEGORIES: {
   { value: 'milestone', label: 'Milestones' },
   { value: 'streaks', label: 'Streaks' },
   { value: 'immersion', label: 'Immersion' },
+  { value: 'quiz', label: 'Quizzes' },
   { value: 'secret', label: 'Secret' },
 ];
 
@@ -83,6 +85,7 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   milestone: <Star className="w-4 h-4" />,
   streaks: <Flame className="w-4 h-4" />,
   immersion: <Zap className="w-4 h-4" />,
+  quiz: <MessageCircleQuestionMark className="w-4 h-4" />,
   secret: <Eye className="w-4 h-4" />,
 };
 

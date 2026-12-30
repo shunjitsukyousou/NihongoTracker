@@ -9,7 +9,13 @@
       "The topics that come from the CSCA generators are now in the group CSCA, in Math and in Physics.",
       "Math has 135 more trigonometry quizzes: equations, inequalities, inverse functions, graphs, triangles, and polar coordinates. Try !quiz sin-equation-all, and answer with k, such as pi/6+2kpi.",
       "Type math in your own way: x<2 or x>5 is the same as (-inf,2)U(5,inf), and 3+2x the same as 2x+3.",
-      "Type !again (or !a) for one more question of the last kind."
+      "Type !again (or !a) for one more question of the last kind.",
+      "Add the cards that you missed in a quiz to Anki, one or all, and make a quiz from an Anki deck with its images and sounds.",
+      "The time of your quizzes waits on Home until you log or skip it, for languages and for STEM. A quiz of a language gives XP as Anki does.",
+      "Test yourself with !quiz name test: one try for each question, 80% to pass, and the next try after a day.",
+      "Conquer a quiz with !quiz name conquest: the cards that you get right at the first try stay out until you have all of them.",
+      "The new tab Stats of the quizzes shows your questions, right answers, and time, with all test scores and conquests.",
+      "25 new achievements for the quizzes, also for the ones of STEM."
     ]
   },
   {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IAnkiDeck } from '../api/ankiApi';
 import type { IPlaySession } from '../api/programsApi';
-import { deckToLog, newestDecks, sessionToLog, type WaitingDeck } from './timeToLog';
+import { deckToLog, newestDecks, quizToLog, sessionToLog, type WaitingDeck } from './timeToLog';
 
 const session = (change: Partial<IPlaySession> = {}): IPlaySession => ({
   _id: 's1',
@@ -88,5 +88,33 @@ describe('newestDecks', () => {
     expect(newestDecks([deck()], [closed({ loggedUntil: 300 })])).toEqual([]);
     expect(newestDecks([deck()], [deck({ loggedUntil: 300, pending: { reviews: 0, time: 0, until: 300 } })])).toEqual([]);
     expect(newestDecks([deck()], [])).toEqual([]);
+  });
+});
+
+describe('quizToLog', () => {
+  const time = {
+    channel: 'zh', day: '2026-12-26', reports: ['r1', 'r2'], titles: ['Words', 'Tones'], seconds: 700,
+  };
+  const zone = { timezone: 'America/Sao_Paulo', dayStartHour: 0 };
+
+  it('saves the quizzes of today in their language', () => {
+    const item = quizToLog(time, '2026-12-26', zone);
+    expect(item).toMatchObject({ key: 'quiz:r1', reports: ['r1', 'r2'], name: 'Words, Tones' });
+    expect('log' in item && item.log).toMatchObject({ type: 'quiz', description: 'Words, Tones', time: 12, language: 'zh' });
+  });
+
+  it('keeps the day of older quizzes, and the real moments of a single one', () => {
+    const item = quizToLog(time, '2026-12-28', zone);
+    expect('log' in item && item.log).toMatchObject({ date: new Date('2026-12-26T15:00:00Z'), dayOnly: true });
+    const moments = { startedAt: '2026-12-26T20:00:00.000Z', endedAt: '2026-12-26T20:12:00.000Z' };
+    const single = quizToLog({ ...time, reports: ['r1'], ...moments }, '2026-12-28', zone);
+    expect('log' in single && single.log).toMatchObject({ date: new Date(moments.startedAt), ...moments });
+  });
+
+  it('makes a STEM log for a subject', () => {
+    const item = quizToLog({ ...time, channel: '57e000000000000000000000' }, '2026-12-28', zone);
+    expect('stemLog' in item && item.stemLog).toEqual({
+      date: '2026-12-26T15:00:00.000Z', dayOnly: true, topics: ['57e000000000000000000000'], minutes: 12, note: 'Quiz: Words, Tones',
+    });
   });
 });

@@ -63,3 +63,13 @@ it('counts a typo of the last question as right in the report, and leaves earlie
   ]);
   expect(results()).toMatchObject([{ right: 0 }, { right: 1, isCorrected: true }, { right: 1 }]);
 });
+
+it('goes on after a wrong answer in a test, and a typo still counts as right', () => {
+  endQuestion('stopped', 2000);
+  beginRun(startRun({ id: 'test', channel: 'ja', title: 'N5', rule: 'ja', mode: 'test', decks: ['d'], cards }, 3000), 3000);
+  answerQuestion('えぎ', 4000);
+  const [result, question] = useQuizStore.getState().chats.ja.slice(-2);
+  expect(result).toMatchObject({ kind: 'result', outcome: 'wrong', right: 0, done: 1 });
+  expect(question).toMatchObject({ kind: 'question', title: 'Test: N5', number: 2 });
+  expect(countLastAsRight('ja')).toMatchObject({ answer: { question: '駅' }, reportId: null });
+});

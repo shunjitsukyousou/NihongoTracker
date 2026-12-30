@@ -102,6 +102,7 @@ const MEDIA_TYPE_KEYS: Record<string, string> = {
   'tv show': 'tvShow',
   audio: 'audio',
   anki: 'anki',
+  quiz: 'quiz',
   book: 'book',
   other: 'other',
 };

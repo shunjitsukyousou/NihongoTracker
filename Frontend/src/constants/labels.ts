@@ -11,6 +11,7 @@ export const MEDIA_TYPE_LABELS: Record<ILog['type'], string> = {
   manga: 'Manga',
   movie: 'Movie',
   other: 'Other',
+  quiz: 'Quiz',
   'light-novel': 'Light Novel',
   reading: 'Reading',
   'tv show': 'TV Show',

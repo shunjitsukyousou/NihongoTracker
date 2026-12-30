@@ -1,15 +1,17 @@
 //! The routes of the quizzes. `quizzes.rs` has the rules.
 use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Redirect;
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
+use chrono::{NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_files, quizzes};
+use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_stats, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -84,7 +86,90 @@ pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The tests of a channel, with their scores and the time of the next try.
+pub async fn tests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quizzes::tests(&app.store(), channel(&params)?, Utc::now())))
+}
+
+/// The open cards of a conquest: `?channel=<channel>&deck=<id>`, with `deck` once for each deck of a mix. `restart=true` opens all cards.
+pub async fn conquest(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let decks: Vec<&str> = params.all("deck").collect();
+    Ok(Json(quiz_conquest::conquest(&app.store(), channel(&params)?, &decks, params.one("restart") == Some("true"))?))
+}
+
+pub async fn conquests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quiz_conquest::conquests(&app.store(), channel(&params)?)?))
+}
+
+/// The numbers of a channel: `from` and `to` are the first and the last day, and both are optional.
+pub async fn stats(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let day = |name: &str| {
+        let day = params.one(name).map(|day| day.parse::<NaiveDate>()).transpose();
+        day.map_err(|_| ApiError::invalid(format!("Validation Error: {name}")))
+    };
+    let (from, to) = (day("from")?, day("to")?);
+    let store = app.store();
+    Ok(Json(quiz_stats::stats(&store, channel(&params)?, user::day_rule(&store), from, to)))
+}
+
+/// The time of the quizzes that no log has yet.
+pub async fn time(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(quizzes::time_to_log(&store, user::day_rule(&store)))
+}
+
+pub async fn mark_logged(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    quizzes::mark_logged(&mut app.store(), &body)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn mistakes(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     Ok(Json(quizzes::mistakes(&app.store(), channel(&params)?)))
+}
+
+/// The decks and the note types of Anki.
+pub async fn anki_places(State(app): State<App>) -> Result<Json<Value>> {
+    Ok(Json(app.anki.places().await?))
+}
+
+pub async fn anki_target(State(app): State<App>, Path(channel): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(quiz_anki::target(&app.store(), &quizzes::read_channel(&json!(channel))?)))
+}
+
+pub async fn set_anki_target(State(app): State<App>, Path(channel): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let channel = quizzes::read_channel(&json!(channel))?;
+    Ok(Json(quiz_anki::set_target(&mut app.store(), &channel, &body)?))
+}
+
+/// Adds cards to the deck of a channel. No store is locked while Anki answers.
+pub async fn add_to_anki(State(app): State<App>, Path(channel): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let cards = quiz_anki::read_cards(&body["cards"])?;
+    let (target, files) = {
+        let store = app.store();
+        let target = quiz_anki::target(&store, &quizzes::read_channel(&json!(channel))?);
+        (target, quiz_anki::files_of(&store, &app.uploads, &cards))
+    };
+    if target.is_null() {
+        return Err(ApiError::new("quiz.noAnkiTarget", 409, "Choose a deck of Anki first"));
+    }
+    Ok(Json(app.anki.add_cards(&target, &cards, &files).await?))
+}
+
+/// The notes of a deck of Anki: `?deck=<name>`.
+pub async fn anki_notes(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let deck = params.one("deck").ok_or_else(|| ApiError::invalid("Validation Error: deck"))?;
+    Ok(Json(app.anki.tables(deck).await?))
+}
+
+pub async fn anki_file(State(app): State<App>, Path(name): Path<String>) -> Result<Response> {
+    let file = app.anki.media_file(&name).await?.ok_or_else(|| ApiError::new("quiz.fileNotFound", 404, "Anki does not have the file"))?;
+    // A file of a shared deck can be a page with scripts, so the browser must not open it.
+    let headers = [(CONTENT_TYPE, "application/octet-stream"), (CONTENT_DISPOSITION, "attachment")];
+    Ok((headers, file).into_response())
 }

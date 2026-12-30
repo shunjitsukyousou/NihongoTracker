@@ -17,6 +17,7 @@ export const MEDIA_TYPE_COLORS: Record<string, string> = {
   book: '#7c6cf0',
   audio: '#f2a15a',
   anki: '#b8cc2e',
+  quiz: '#b08968',
   // Use grey for "other" because it means no category.
   // Teal looked too much like "video" on stacked charts.
   other: '#6b7280',
@@ -116,6 +117,12 @@ export const MEDIA_TYPE_CLASSES: Record<string, MediaTypeClasses> = {
     'bg-[#b8cc2e]/10',
     'border-[#b8cc2e]/30',
     'bg-[#b8cc2e]'
+  ),
+  quiz: classesFor(
+    'text-[#b08968]',
+    'bg-[#b08968]/10',
+    'border-[#b08968]/30',
+    'bg-[#b08968]'
   ),
   other: classesFor(
     'text-[#6b7280]',
