@@ -92,16 +92,16 @@ pub async fn tests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
     Ok(Json(quizzes::tests(&app.store(), channel(&params)?, Utc::now())))
 }
 
-/// The open cards of a conquest: `?deck=<id>`, once for each deck of a mix. `restart=true` opens all cards.
+/// The open cards of a conquest: `?channel=<channel>&deck=<id>`, with `deck` once for each deck of a mix. `restart=true` opens all cards.
 pub async fn conquest(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let decks: Vec<&str> = params.all("deck").collect();
-    Ok(Json(quiz_conquest::conquest(&app.store(), &decks, params.one("restart") == Some("true"))?))
+    Ok(Json(quiz_conquest::conquest(&app.store(), channel(&params)?, &decks, params.one("restart") == Some("true"))?))
 }
 
 pub async fn conquests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
-    Ok(Json(quiz_conquest::conquests(&app.store(), channel(&params)?)))
+    Ok(Json(quiz_conquest::conquests(&app.store(), channel(&params)?)?))
 }
 
 /// The numbers of a channel: `from` and `to` are the first and the last day, and both are optional.

@@ -10,6 +10,8 @@ export interface DeckNode {
   cards: number;
   /** The number of quizzes below it, on all levels. */
   quizzes: number;
+  /** The quizzes that make their problems: this one and the ones below it. */
+  generators: string[];
   /** The titles above it and its own words, for the search. */
   text: string;
 }
@@ -31,7 +33,9 @@ const searchable = (text: string) => text.normalize('NFKD').replace(/[\u0300-\u0
 export function buildDeckIndex(decks: QuizDeck[]): DeckIndex {
   const ids = new Set(decks.map(({ _id }) => _id));
   const below = new Map<string, QuizDeck[]>();
-  const sorted = [...decks].sort((a, b) => titles.compare(a.title, b.title));
+  // The quizzes of the app come last, in their own order, which goes from easy to hard.
+  const own = decks.filter(({ source }) => !source).sort((a, b) => titles.compare(a.title, b.title));
+  const sorted = [...own, ...decks.filter(({ source }) => source)];
   const tops: QuizDeck[] = [];
   for (const deck of sorted) {
     if (!deck.parent || !ids.has(deck.parent)) tops.push(deck);
@@ -41,7 +45,7 @@ export function buildDeckIndex(decks: QuizDeck[]): DeckIndex {
   const byId = new Map<string, DeckNode>();
   const nodeOf = (deck: QuizDeck, parent: DeckNode | null): DeckNode => {
     const text = `${parent?.text ?? ''} ${searchable(`${deck.title} ${deck.name}`)}`;
-    const node: DeckNode = { deck, parent, children: [], cards: deck.cards, quizzes: 0, text };
+    const node: DeckNode = { deck, parent, children: [], cards: deck.cards, quizzes: 0, generators: [], text };
     byId.set(deck._id, node);
     for (const child of below.get(deck._id) ?? []) {
       if (byId.has(child._id)) continue;
@@ -49,7 +53,9 @@ export function buildDeckIndex(decks: QuizDeck[]): DeckIndex {
       node.children.push(made);
       node.cards += made.cards;
       node.quizzes += made.quizzes + 1;
+      node.generators.push(...made.generators);
     }
+    if (deck.source && !node.children.length) node.generators.push(deck._id);
     return node;
   };
   const nodes = tops.map((deck) => nodeOf(deck, null));
@@ -65,6 +71,21 @@ export function nodesAbove(node: DeckNode): DeckNode[] {
 }
 
 export const cardCount = (cards: number) => `${cards.toLocaleString()} ${plural(cards, 'card', 'cards')}`;
+
+const quizCount = (quizzes: number) => `${quizzes.toLocaleString()} ${plural(quizzes, 'quiz', 'quizzes')}`;
+
+/** What is in a quiz: "20 cards", "20 cards in 3 quizzes", or "New problems each time". */
+export function sizeText({ cards, quizzes, generators }: DeckNode) {
+  if (generators.length) return quizzes ? quizCount(generators.length) : 'New problems each time';
+  return quizzes ? `${cardCount(cards)} in ${quizCount(quizzes)}` : cardCount(cards);
+}
+
+/** What is in a mix. */
+export function mixText(mix: DeckNode[]) {
+  const cards = mix.reduce((sum, node) => sum + node.cards, 0);
+  const generators = mix.reduce((sum, node) => sum + node.generators.length, 0);
+  return [cards || !generators ? cardCount(cards) : '', generators ? `${quizCount(generators)} with new problems` : ''].filter(Boolean).join(', ');
+}
 
 export const pathText = (nodes: DeckNode[]) => nodes.map(({ deck }) => deck.title).join(' › ');
 

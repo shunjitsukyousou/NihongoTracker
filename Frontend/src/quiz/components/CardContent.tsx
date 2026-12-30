@@ -3,6 +3,7 @@ import { Volume2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import MathText from '../../components/ui/MathText';
 import { fileUrl, splitFiles } from '../cardFiles';
+import Figure from './Figure';
 
 /** The audio that plays now, because two at once cannot be understood. */
 let playing: HTMLAudioElement | null = null;
@@ -80,13 +81,14 @@ interface CardContentProps {
 
 /** A text of a card with its images and its audio. */
 export default function CardContent({ text, deckId, lang, className, isSmall = false, isAsked = false }: CardContentProps) {
-  const { text: words, files } = splitFiles(text);
+  const { text: words, files, figures } = splitFiles(text);
   const firstSound = files.findIndex(({ kind }) => kind === 'sound');
   const shown = words && <span className={className} lang={lang}><MathText text={words} /></span>;
-  if (!files.length) return shown;
+  if (!files.length && !figures.length) return shown;
   return (
     <span className={isSmall ? 'inline-flex flex-wrap items-center gap-2 align-middle' : 'flex flex-col items-start gap-3'}>
       {shown}
+      {figures.map((spec) => <Figure key={spec} spec={spec} isSmall={isSmall} />)}
       {files.map(({ kind, name }, index) =>
         kind === 'image' ? (
           <Picture key={index} url={fileUrl(deckId, name)} isSmall={isSmall} />

@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashSet};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
-use crate::quizzes::{cards, deck_names, reports_of};
+use crate::quizzes::{cards, reports_of};
 use crate::store::{Kind, Store};
 
 /// The deck and the question of a card.
@@ -26,41 +26,56 @@ pub fn progress(report: &Value) -> (u64, u64) {
     (report["conquered"].as_u64().unwrap_or(0) + new, report["total"].as_u64().unwrap_or(1))
 }
 
-/// The cards that a round has already. `reports` are the ones of the same decks.
-fn conquered<'a>(reports: &[&'a Value], round: &Value) -> HashSet<Card<'a>> {
-    let own = reports.iter().filter(|report| report["round"] == *round);
-    own.flat_map(|report| report["answers"].as_array().into_iter().flatten()).filter(|answer| is_first_try(answer)).map(card).collect()
+/// What is right at the first try in the newest round of `reports`, which are the ones of the same decks.
+/// A quiz of the app makes new problems, so it counts as one card, by its ID.
+fn conquered<'a>(reports: &[&'a Value]) -> (HashSet<Card<'a>>, BTreeSet<&'a str>) {
+    let own = reports.iter().filter(|report| report["round"] == reports[0]["round"]);
+    let answers = own.flat_map(|report| report["answers"].as_array().into_iter().flatten()).filter(|answer| is_first_try(answer));
+    let (generated, saved): (Vec<&Value>, Vec<&Value>) = answers.partition(|answer| answer["generated"] == true);
+    (saved.into_iter().map(card).collect(), generated.into_iter().filter_map(|answer| answer["deckId"].as_str()).collect())
 }
 
-fn state(store: &Store, ids: &[&str], reports: &[&Value]) -> Result<(usize, Vec<Value>)> {
-    let Value::Array(all) = cards(store, ids)? else { return Ok((0, Vec::new())) };
-    let total = all.len();
-    let done = reports.first().map(|newest| conquered(reports, &newest["round"])).unwrap_or_default();
-    Ok((total, all.into_iter().filter(|value| !done.contains(&card(value))).collect()))
+/// The state of a round. Only the page knows the quizzes of the app, so it adds them to the numbers.
+struct State<'a> {
+    total: usize,
+    open: Vec<Value>,
+    generators: BTreeSet<&'a str>,
+}
+
+fn state<'a>(store: &Store, ids: &[&str], reports: &[&'a Value]) -> Result<State<'a>> {
+    let own: Vec<&str> = ids.iter().copied().filter(|id| store.document(Kind::QuizDeck, id).is_some()).collect();
+    let mut open = match cards(store, &own)? {
+        Value::Array(cards) => cards,
+        _ => Vec::new(),
+    };
+    let total = open.len();
+    let (done, generators) = conquered(reports);
+    open.retain(|value| !done.contains(&card(value)));
+    Ok(State { total, open, generators })
 }
 
 fn conquest_reports<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
     reports_of(store, channel).into_iter().filter(|report| report["kind"] == "conquest").collect()
 }
 
-/// The open cards of the round of some decks. `round` is null when the next quiz starts a new one, which
-/// `is_restart` asks for.
-pub fn conquest(store: &Store, ids: &[&str], is_restart: bool) -> Result<Value> {
+/// The open cards of the round of some decks, and the quizzes of the app that are done. `round` is null
+/// when the next quiz starts a new one, which `is_restart` asks for.
+pub fn conquest(store: &Store, channel: &str, ids: &[&str], is_restart: bool) -> Result<Value> {
     // The order of the decks decides which one gives a card that two decks have.
     let ids: BTreeSet<&str> = ids.iter().copied().collect();
     let ids: Vec<&str> = ids.into_iter().collect();
-    let first = ids.first().ok_or_else(|| ApiError::invalid("Validation Error: deck"))?;
-    let channel = store.document(Kind::QuizDeck, first).and_then(|deck| deck["channel"].as_str()).unwrap_or_default();
+    if ids.is_empty() {
+        return Err(ApiError::invalid("Validation Error: deck"));
+    }
     let mut reports = if is_restart { Vec::new() } else { conquest_reports(store, channel) };
     reports.retain(|report| report["decks"] == json!(ids));
-    let (total, open) = state(store, &ids, &reports)?;
+    let State { total, open, generators } = state(store, &ids, &reports)?;
     let round = reports.first().map(|newest| &newest["round"]);
-    Ok(json!({ "round": round, "total": total, "conquered": total - open.len(), "cards": open }))
+    Ok(json!({ "round": round, "total": total, "cards": open, "generators": generators }))
 }
 
-/// The newest round of each conquest of a channel, the last played one first. One without its decks or
-/// without cards is left out.
-pub fn conquests(store: &Store, channel: &str) -> Value {
+/// The newest round of each conquest of a channel, the last played one first.
+pub fn conquests(store: &Store, channel: &str) -> Result<Value> {
     let mut groups: Vec<(&Value, Vec<&Value>)> = Vec::new();
     for report in conquest_reports(store, channel) {
         match groups.iter_mut().find(|(decks, _)| **decks == report["decks"]) {
@@ -69,13 +84,13 @@ pub fn conquests(store: &Store, channel: &str) -> Value {
         }
     }
     let view = |(decks, reports): (&Value, Vec<&Value>)| {
-        let ids: Vec<&str> = decks.as_array()?.iter().filter_map(Value::as_str).collect();
-        let (total, open) = state(store, &ids, &reports).ok().filter(|(total, _)| *total > 0)?;
+        let ids: Vec<&str> = decks.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let State { total, open, generators } = state(store, &ids, &reports)?;
         let newest = reports[0];
-        Some(json!({
-            "decks": ids, "names": deck_names(store, &ids), "title": newest["title"], "total": total,
-            "conquered": total - open.len(), "lastAt": newest["endedAt"],
+        Ok(json!({
+            "decks": ids, "title": newest["title"], "total": total, "conquered": total - open.len(), "generators": generators,
+            "lastAt": newest["endedAt"],
         }))
     };
-    groups.into_iter().filter_map(view).collect()
+    groups.into_iter().map(view).collect()
 }

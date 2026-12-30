@@ -14,6 +14,8 @@ import { rangeText } from '../../utils/period';
 import { plural } from '../../utils/plural';
 import { hoursText } from '../../utils/statsText';
 import type { QuizChannel } from '../channels';
+import type { DeckIndex } from '../deckTree';
+import { quizLang } from '../language';
 import { quizBuckets, rightPercent, sumDays, type QuizMetric } from '../quizStats';
 
 const PAGE = 10;
@@ -26,7 +28,7 @@ const valueText = (metric: QuizMetric, value: number) =>
   metric === 'time' ? hoursText(value) : metric === 'right' ? `${value}%` : numberText(value);
 
 /** The numbers of a channel in a period, with a chart, and the ones of each quiz. */
-export default function QuizNumbers({ channel }: { channel: QuizChannel }) {
+export default function QuizNumbers({ channel, index }: { channel: QuizChannel; index: DeckIndex }) {
   const { today, period, range, requested, typed, setPeriod } = usePeriod();
   const [metric, setMetric] = useState<QuizMetric>('answers');
   const query = useQuery({
@@ -64,7 +66,7 @@ export default function QuizNumbers({ channel }: { channel: QuizChannel }) {
             <NumbersChart metric={metric} days={days} from={range.from ?? days[0].day} to={range.to ?? today} />
           )}
         </MetricTiles>
-        {decks.length > 0 && <DeckNumbers decks={decks} />}
+        {decks.length > 0 && <DeckNumbers channel={channel} index={index} decks={decks} />}
       </section>
     </PictureDetails>
   );
@@ -99,15 +101,18 @@ function NumbersChart({ metric, days, from, to }: { metric: QuizMetric; days: Qu
   );
 }
 
-function DeckNumbers({ decks }: { decks: DeckTotals[] }) {
+function DeckNumbers({ channel, index, decks }: { channel: QuizChannel; index: DeckIndex; decks: DeckTotals[] }) {
   const [shown, setShown] = useState(PAGE);
+  const titleOf = ({ id, title }: DeckTotals) => title ?? (id && index.byId.get(id)?.deck.title);
   return (
     <div>
       <h2 className="text-lg font-semibold">By quiz</h2>
       <ul className="divide-y divide-base-content/10" aria-label="By quiz">
         {decks.slice(0, shown).map((deck) => (
           <li key={deck.id ?? 'gone'} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-2.5">
-            <span className="min-w-40 flex-1 font-medium break-words">{deck.title ?? 'Deleted quizzes'}</span>
+            <span className="min-w-40 flex-1 font-medium break-words" lang={quizLang(titleOf(deck) ?? '', channel.rule)}>
+              {titleOf(deck) ?? 'Deleted quizzes'}
+            </span>
             <span className="text-sm text-base-content/70 tabular-nums">
               {numberText(deck.answers)} {plural(deck.answers, 'question', 'questions')}, {(deck.seconds / deck.answers).toFixed(1)} s each
             </span>

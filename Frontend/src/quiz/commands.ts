@@ -15,6 +15,8 @@ export interface StartCommand {
 export type Command =
   /** `right` counts the last missed question as right. */
   | { kind: 'list' | 'reports' | 'mistakes' | 'right' }
+  /** Asks one more question of the last kind. */
+  | { kind: 'again' }
   | StartCommand
   | { kind: 'unknown'; text: string };
 
@@ -30,6 +32,7 @@ export function readCommand(message: string): Command | null {
   if (command === '!mistakes' && !name) return { kind: 'mistakes' };
   // The short form costs less of the time of the next question.
   if ((command === '!right' || command === '!r') && !name) return { kind: 'right' };
+  if ((command === '!again' || command === '!a') && !name) return { kind: 'again' };
   if (command !== '!quiz') return { kind: 'unknown', text: command };
   const names = [...new Set((name ?? '').split('+').filter(Boolean))];
   if (!names.length) return { kind: 'list' };

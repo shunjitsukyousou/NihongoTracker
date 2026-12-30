@@ -14,6 +14,7 @@ import { logStartState, quizStart } from '../../utils/logStart';
 import { formatPlayTime } from '../../utils/playTime';
 import { plural } from '../../utils/plural';
 import { isLanguageChannel } from '../../utils/quizChannel';
+import { quizLang } from '../language';
 import { quizNames } from '../../utils/timeToLog';
 
 /** The time of the quizzes that no log has yet, for each day and channel. */
@@ -51,7 +52,7 @@ export default function QuizTimes({ times }: { times: QuizTime[] }) {
         <MessageCircleQuestionMark className="size-6 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <Link to={`/quiz?channel=${channel}&tab=reports`} className="link-hover block truncate font-medium" title={quizNames(time)}>
-            {name}: {quizNames(time)}
+            {name}: <span lang={quizLang(quizNames(time), isLanguageChannel(channel) ? channel : 'stem')}>{quizNames(time)}</span>
           </Link>
           <p className="text-xs text-base-content/70">
             {formatPlayTime(seconds)} in {reports.length} {plural(reports.length, 'quiz', 'quizzes')}, not logged

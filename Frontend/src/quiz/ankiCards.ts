@@ -7,6 +7,9 @@ import type { CardTable } from './cards';
 /** A card with the quiz that has its files. */
 export type AnkiCard = QuizCard & { deckId: string };
 
+/** The cards that Anki can have. A generated problem never comes back with the same numbers, so it is no card. */
+export const forAnki = <Card extends { generated?: boolean }>(cards: Card[]) => cards.filter(({ generated }) => !generated);
+
 const PARTS = { text: ['', ''], inline: ['\\(', '\\)'], block: ['\\[', '\\]'] } as const;
 
 /** Writes the formulas with the marks that Anki knows. */

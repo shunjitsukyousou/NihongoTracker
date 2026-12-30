@@ -20,10 +20,12 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { textLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
-import { cardsOfAnswers } from '../ankiCards';
+import { cardsOfAnswers, forAnki } from '../ankiCards';
 import type { QuizChannel } from '../channels';
+import type { AnswerRule } from '../answers';
+import { readMistakes } from '../generators';
+import { quizLang } from '../language';
 import { conquestOf, scoreOf, totalSeconds } from '../run';
 import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
@@ -32,8 +34,6 @@ import QuizTimes from './QuizTimes';
 
 const PAGE = 20;
 const PLACE = 'min-h-0 flex-1 overflow-y-auto p-4';
-
-const languageOf = ({ rule }: QuizChannel) => (rule === 'stem' ? null : rule);
 
 /** Changes the deck of Anki of the channel. Before the first choice, the first card asks for it. */
 function AnkiDeckButton({ anki }: { anki: ReturnType<typeof useAddToAnki> }) {
@@ -48,25 +48,25 @@ function AnkiDeckButton({ anki }: { anki: ReturnType<typeof useAddToAnki> }) {
 
 interface AnswerRowProps {
   answer: QuizAnswer;
-  language: string | null;
+  rule: AnswerRule;
   onCountAsRight: () => void;
   isSaving: boolean;
   onAddToAnki: () => void;
   isAdding: boolean;
 }
 
-function AnswerRow({ answer, language, onCountAsRight, isSaving, onAddToAnki, isAdding }: AnswerRowProps) {
+function AnswerRow({ answer, rule, onCountAsRight, isSaving, onAddToAnki, isAdding }: AnswerRowProps) {
   const missed = answer.typed ? `You typed ${answer.typed}` : 'No answer';
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
       <span className="min-w-24 text-xl break-words">
-        <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={textLang(answer.question, language)} />
+        <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={quizLang(answer.question, rule)} />
       </span>
       <span className="min-w-32 flex-1">
         <MathText text={answer.answer} />
         {answer.note && (
           <span className="block text-sm text-base-content/70">
-            <CardContent isSmall text={answer.note} deckId={answer.deckId} />
+            <CardContent isSmall text={answer.note} deckId={answer.deckId} lang={quizLang(answer.note, rule)} />
           </span>
         )}
       </span>
@@ -77,9 +77,11 @@ function AnswerRow({ answer, language, onCountAsRight, isSaving, onAddToAnki, is
           <Button size="sm" appearance="ghost" disabled={isSaving} onClick={onCountAsRight}>
             Count as right
           </Button>
-          <Button size="sm" appearance="ghost" disabled={isAdding} onClick={onAddToAnki}>
-            Add to Anki
-          </Button>
+          {!answer.generated && (
+            <Button size="sm" appearance="ghost" disabled={isAdding} onClick={onAddToAnki}>
+              Add to Anki
+            </Button>
+          )}
         </>
       )}
     </li>
@@ -132,13 +134,13 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
       {reports.map((report, index) => {
         const { right, total: asked, percent, isPassed } = scoreOf(report);
         const conquest = conquestOf(report);
-        const missed = report.answers.filter((answer) => !answer.right);
+        const missed = forAnki(report.answers.filter((answer) => !answer.right));
         return (
           <details key={report._id} open={index === 0} className="border-b border-base-content/10">
             <summary className="cursor-pointer py-3">
               <span className="inline-flex w-[calc(100%-1.5rem)] flex-wrap gap-x-4 align-top">
                 <span className="min-w-40 flex-1 font-medium">
-                  {report.title}
+                  <span lang={quizLang(report.title, channel.rule)}>{report.title}</span>
                   {isPassed !== undefined && (
                     <span className={isPassed ? 'badge badge-success badge-sm ml-2' : 'badge badge-error badge-sm ml-2'}>
                       {isPassed ? 'Test passed' : 'Test not passed'}
@@ -162,7 +164,7 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
                 <AnswerRow
                   key={place}
                   answer={answer}
-                  language={languageOf(channel)}
+                  rule={channel.rule}
                   isSaving={correct.isPending}
                   onCountAsRight={() => correct.mutate({ id: report._id, place })}
                   isAdding={anki.isAdding}
@@ -204,7 +206,8 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
   const anki = useAddToAnki(channel);
   if (query.isPending) return <PageLoader />;
   if (query.isError) return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
-  const mistakes = query.data;
+  const mistakes = readMistakes(query.data);
+  const cards = forAnki(mistakes);
   return (
     <section className={PLACE}>
       {anki.dialog}
@@ -213,10 +216,12 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
         <AnkiDeckButton anki={anki} />
         {mistakes.length > 0 && (
           <>
-            <Button size="sm" disabled={anki.isAdding} onClick={() => anki.add(() => mistakes)}>
-              <SquareStack className="h-4 w-4" />
-              Add all to Anki
-            </Button>
+            {cards.length > 0 && (
+              <Button size="sm" disabled={anki.isAdding} onClick={() => anki.add(() => cards)}>
+                <SquareStack className="h-4 w-4" />
+                Add all to Anki
+              </Button>
+            )}
             <Button size="sm" variant="primary" onClick={onStart}>
               <Play className="h-4 w-4" />
               Quiz these
@@ -233,21 +238,23 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
         {mistakes.map((card) => (
           <li key={`${card.deckId} ${card.question}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
             <span className="min-w-24 text-xl break-words">
-              <CardContent isSmall text={card.question} deckId={card.deckId} lang={textLang(card.question, languageOf(channel))} />
+              <CardContent isSmall text={card.question} deckId={card.deckId} lang={quizLang(card.question, channel.rule)} />
             </span>
             <span className="min-w-32 flex-1">
               <MathText text={card.answers.join(', ')} />
               <span className="block text-sm text-base-content/70">
-                {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} /> · </>}
-                {card.deckTitle}
+                {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} lang={quizLang(card.note, channel.rule)} /> · </>}
+                <span lang={quizLang(card.deckTitle ?? '', channel.rule)}>{card.deckTitle}</span>
               </span>
             </span>
             <span className="text-error">
               Missed {card.missed} {plural(card.missed, 'time', 'times')}
             </span>
-            <Button size="sm" appearance="ghost" disabled={anki.isAdding} onClick={() => anki.add(() => [card])}>
-              Add to Anki
-            </Button>
+            {!card.generated && (
+              <Button size="sm" appearance="ghost" disabled={anki.isAdding} onClick={() => anki.add(() => [card])}>
+                Add to Anki
+              </Button>
+            )}
           </li>
         ))}
       </ul>

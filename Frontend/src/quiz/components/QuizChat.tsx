@@ -4,7 +4,7 @@ import Button from '../../components/ui/Button';
 import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
 import { fileUrl, splitFiles } from '../cardFiles';
-import { QUESTION_MS, questionMs, type QuizRun } from '../run';
+import { limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
 import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
@@ -21,12 +21,13 @@ function TimeBar({ run }: { run: QuizRun | null }) {
     const timer = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(timer);
   }, [isTiming]);
+  const limit = run ? limitMs(run) : QUESTION_MS;
   return (
     <progress
       className="progress progress-primary block h-1 rounded-none"
       aria-label="Time left"
-      max={QUESTION_MS}
-      value={run ? QUESTION_MS - questionMs(run, now) : QUESTION_MS}
+      max={limit}
+      value={run ? limit - questionMs(run, now) : limit}
     />
   );
 }
@@ -60,6 +61,9 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const answer = answers[answers.length - 1];
   if (run?.since === null) return 'The quiz is paused.';
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
+  // A test and a conquest ask no more than their own questions.
+  const canAskMore = !run?.mode || run.mode === 'practice';
+  if (answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
   if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';

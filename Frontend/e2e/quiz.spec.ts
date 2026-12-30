@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { choose, expect, test } from './test';
 
 const chat = (page: Page) => page.getByRole('list', { name: 'Messages' });
@@ -390,6 +390,7 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   expect(JSON.stringify(subjects)).toContain('Math');
   await page.goto('/quiz');
   await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
   await page.getByRole('button', { name: 'Add a quiz' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
   await form.getByLabel('Name').fill('triangle');
@@ -402,6 +403,7 @@ test('shows formulas, and takes them from a keyboard', async ({ page }) => {
   await expect(preview.getByRole('term')).toHaveText(['Question', 'Answer', 'Note']);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Message #math' });
   await input.fill('!quiz triangle');
   await input.press('Enter');
@@ -650,4 +652,129 @@ test('leaves the first right answers out of a conquest, and shows the numbers', 
   await expect(page.getByRole('img', { name: 'Right by day' })).toBeVisible();
   await page.getByRole('button', { name: 'Start again' }).click();
   await expect(lastNumber(page, 2)).toContainText('1 of 2');
+});
+
+test('runs a quiz of the app that makes its problems', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  const math = page.getByRole('textbox', { name: 'Message #math' });
+  const say = async (text: string) => {
+    await math.fill(text);
+    await math.press('Enter');
+  };
+  /** The number of x in the question on the screen, as "x+3=10". */
+  const solution = async (number: string, title = '') => {
+    await expect(chat(page).getByText(`${title}输入 x。 ${number}`, { exact: true }).last()).toBeVisible();
+    const latex = await chat(page).getByRole('listitem').filter({ hasText: `${title}输入 x。 ${number}` }).last().locator('annotation').textContent();
+    const [, added, right] = /^x([+-]\d+)=(-?\d+)$/.exec(latex ?? '')!;
+    return Number(right) - Number(added);
+  };
+  await say('!quiz linear equations');
+  await expect(chat(page).getByText('I do not know equations')).toBeVisible();
+  await say('!quiz linear-add 2');
+  await say(String((await solution('1 of 2')) + 1));
+  await expect(page.getByText('Not that one.')).toBeVisible();
+  await say(`x = ${await solution('1 of 2')}`);
+  await solution('2 of 2');
+  await say('s');
+  await expect(chat(page).getByText('Report: 移项')).toBeVisible();
+  await say('!again');
+  await solution('1 of 10');
+  await say('s');
+  await solution('2 of 10');
+  await say('!again');
+  await say('s');
+  await solution('3 of 11');
+  await say('stop');
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByText('Missed 4 times')).toBeVisible();
+  await expect(page.getByText('移项')).toBeVisible();
+  await page.getByRole('button', { name: 'Quiz these' }).click();
+  await say(String(await solution('1 of 1', '移项：')));
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // A Chinese word finds a quiz, takes a Chinese answer, and a mix says what each problem asks for.
+  await say('!quiz number-sets 1');
+  await expect(chat(page).getByText('正确吗？')).toBeVisible();
+  await say('是');
+  await say('否');
+  await expect(chat(page).getByText('Report: N、Z、Q、R')).toBeVisible();
+  await math.fill('!quiz 移项');
+  await expect(page.getByRole('option', { name: /^移项 CSCA › 代数/ })).toBeVisible();
+  // An answer can have two parts, with their names in Chinese.
+  await say('!quiz arithmetic-both 1');
+  await expect(chat(page).getByText(/^输入 a_1 和 d/)).toBeVisible();
+  const known = await chat(page).getByRole('listitem').last().locator('annotation').allTextContents();
+  const [[m, first], [n, second]] = known.flatMap((latex) => [...latex.matchAll(/^a_\{(\d+)\}=(-?\d+)$/g)].map((match) => [Number(match[1]), Number(match[2])]));
+  const step = (second - first) / (n - m);
+  await say(`公差d=${step}，首项a1=${first - (m - 1) * step}`);
+  await expect(chat(page).getByText('Report: 由两项求首项与公差')).toBeVisible();
+  await say('!quiz linear-add+minus-square 2');
+  await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
+  await say('stop');
+
+  // A general solution can start at each of its angles.
+  await say('!quiz sin-equation-all 1');
+  await expect(chat(page).getByText(/^输入所有解，用 k 表示整数/)).toBeVisible();
+  const equation = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
+  const value = equation!.split('=')[1].replace(/\\frac\{(.*)\}\{2\}/, '($1)/2').replace(/\\sqrt\{(\d)\}/, 'sqrt($1)');
+  await say(`arcsin(${value})+2kpi, 3pi-arcsin(${value})+2kpi`);
+  await expect(chat(page).getByText('1 of 1 (100%)').last()).toBeVisible();
+
+  // A physics answer takes another unit of the same kind.
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'physics' }).click();
+  const physics = page.getByRole('textbox', { name: 'Message #physics' });
+  await physics.fill('!quiz speed-units 1');
+  await physics.press('Enter');
+  await expect(chat(page).getByText(/^输入数值，单位为 m\/s。/)).toBeVisible();
+  const speed = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
+  await physics.fill(`${/^[\d.]+/.exec(speed ?? '')![0]} km/h`);
+  await physics.press('Enter');
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // A problem can have a picture, which the report and the mistakes show too.
+  const picture = (place: Locator) => place.getByRole('img', { name: 'Picture of the problem' });
+  await physics.fill('!quiz vt-distance 1');
+  await physics.press('Enter');
+  await expect(picture(chat(page))).toHaveCount(1);
+  await physics.fill('s');
+  await physics.press('Enter');
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await expect(chat(page).getByText('[figure')).toHaveCount(0);
+  await chat(page).getByRole('button', { name: 'Open reports' }).last().click();
+  await expect(picture(page.locator('body')).last()).toBeVisible();
+  await expect(page.getByText('[figure')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+
+  // The quizzes of the app are a list to open, without a menu to change them.
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open 三角函数（进阶）' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open CSCA' }).click();
+  await page.getByRole('button', { name: 'Open 代数' }).click();
+  await page.getByRole('button', { name: 'Open 一次方程' }).click();
+  await expect(page.getByText('New problems each time').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0);
+});
+
+test('counts a quiz of the app as one card of a conquest', async ({ page }) => {
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  const math = page.getByRole('textbox', { name: 'Message #math' });
+  const say = async (text: string) => {
+    await math.fill(text);
+    await math.press('Enter');
+  };
+  await say('!quiz number-sets conquest');
+  await expect(chat(page).getByText('正确吗？')).toHaveCount(1);
+  await say('s');
+  await expect(chat(page).getByText('0 of 1 card', { exact: true })).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Add missed to Anki' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'By quiz' })).toContainText('N、Z、Q、R');
+  await expect(page.getByRole('progressbar', { name: 'Conquest of N、Z、Q、R' })).toHaveAttribute('max', '1');
+  await page.getByRole('region', { name: 'Conquests' }).getByRole('button', { name: 'Continue' }).click();
+  await expect(chat(page).getByText('正确吗？')).toHaveCount(2);
+  await say('!again');
+  await expect(chat(page).getByText('A conquest asks each question once.')).toBeVisible();
 });

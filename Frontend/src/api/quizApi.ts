@@ -1,3 +1,4 @@
+import type { Check } from '../quiz/checks';
 import { checkRewards } from '../utils/checkRewards';
 import type { DayRange } from '../utils/period';
 import api from './axiosConfig';
@@ -8,6 +9,12 @@ export interface QuizCard {
   /** Each of them is right. The first one is shown. */
   answers: string[];
   note: string;
+  /** How an answer to a generated problem is compared. The cards of a deck have none. */
+  check?: Check;
+  /** The time for the question, when it is not the one of all cards. */
+  seconds?: number;
+  /** A problem that a quiz of the app made. It comes back with other numbers. */
+  generated?: boolean;
 }
 
 export interface QuizDeckFields {
@@ -27,6 +34,8 @@ export interface QuizDeck extends QuizDeckFields {
   cards: number;
   createdAt: string;
   updatedAt: string;
+  /** `app` for a quiz that comes with the app and makes its problems. The server does not know it. */
+  source?: 'app';
 }
 
 export type FullQuizDeck = Omit<QuizDeck, 'cards'> & {
@@ -49,6 +58,7 @@ export interface QuizAnswer {
   right: boolean;
   tries: number;
   seconds: number;
+  generated?: boolean;
 }
 
 /** Without a kind, a report is of a practice. A test and a conquest name their quizzes. */
@@ -72,7 +82,8 @@ export type QuizReport = QuizReportInput & { _id: string };
 
 export interface QuizMistake extends QuizCard {
   deckId: string;
-  deckTitle: string;
+  /** Null for a quiz of the app, because the server does not know it. */
+  deckTitle: string | null;
   missed: number;
   lastMissedAt: string;
 }
@@ -104,8 +115,6 @@ export interface QuizScore {
 export interface QuizTest {
   /** The IDs of its quizzes, in the order of the IDs. */
   decks: string[];
-  /** The words that start it. Empty when a quiz is gone. */
-  names: string[];
   title: string;
   /** The time of the next try, or null when it can start now. */
   nextAt: string | null;
@@ -118,18 +127,21 @@ type DeckCard = QuizCard & { deckId: string; instructions: string };
 /** The open cards of a conquest. `round` is null before its first report. */
 export interface QuizConquest {
   round: string | null;
+  /** All cards of the own quizzes. The page adds the quizzes of the app, each one as one card. */
   total: number;
-  conquered: number;
   cards: DeckCard[];
+  /** The quizzes of the app that are right at the first try. */
+  generators: string[];
 }
 
 /** The newest round of a conquest. */
 export interface ConquestState {
   decks: string[];
-  names: string[];
   title: string;
+  /** The numbers have only the cards of the own quizzes, as in `QuizConquest`. */
   total: number;
   conquered: number;
+  generators: string[];
   lastAt: string;
 }
 
@@ -146,7 +158,7 @@ export interface QuizDay extends QuizTotals {
   firstTry: number;
 }
 
-/** A null ID joins the answers of deleted quizzes. */
+/** A null ID joins the answers of deleted quizzes. A quiz of the app has no title here. */
 export type DeckTotals = QuizTotals & { id: string | null; title: string | null };
 
 export interface QuizStatsAnswer {
@@ -236,8 +248,8 @@ export async function getQuizTestsFn(channel: string) {
 }
 
 /** The cards that are open in the conquest of some quizzes. A restart opens all of them. */
-export async function getConquestFn(deckIds: string[], isRestart = false) {
-  const params = new URLSearchParams(deckIds.map((id) => ['deck', id]));
+export async function getConquestFn(channel: string, deckIds: string[], isRestart = false) {
+  const params = new URLSearchParams([['channel', channel], ...deckIds.map((id) => ['deck', id])]);
   if (isRestart) params.set('restart', 'true');
   return (await api.get<QuizConquest>('quiz/conquest', { params })).data;
 }

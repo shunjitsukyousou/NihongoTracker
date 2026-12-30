@@ -35,7 +35,8 @@ impl Totals {
     }
 }
 
-/// The numbers of the days from `from` to `to`. The answers of deleted quizzes are together, without a title.
+/// The numbers of the days from `from` to `to`. The answers of deleted quizzes are together,
+/// without an ID. A quiz of the app has no title, because only the page knows it.
 pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Value {
     let mut days: BTreeMap<NaiveDate, Totals> = BTreeMap::new();
     let mut decks: HashMap<Option<&str>, Totals> = HashMap::new();
@@ -48,7 +49,7 @@ pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate
         totals.quizzes += 1;
         for answer in report["answers"].as_array().into_iter().flatten() {
             totals.add(answer);
-            let deck = answer["deckId"].as_str().filter(|id| store.document(Kind::QuizDeck, id).is_some());
+            let deck = answer["deckId"].as_str().filter(|id| answer["generated"] == true || store.document(Kind::QuizDeck, id).is_some());
             decks.entry(deck).or_default().add(answer);
         }
     }

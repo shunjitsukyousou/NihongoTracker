@@ -6,6 +6,11 @@ it('reads the correction of a typo', () => {
   expect(readCommand('right')).toBeNull();
 });
 
+it('reads the wish for one more of the same kind', () => {
+  for (const typed of ['!again', '!a']) expect(readCommand(typed)).toEqual({ kind: 'again' });
+  expect(readCommand('!again twice')).toEqual({ kind: 'unknown', text: '!again' });
+});
+
 it('reads a mix of quizzes', () => {
   const mix = { kind: 'start', names: ['square', 'circle'], count: null, mode: 'practice' };
   expect(readCommand('!quiz square+circle')).toEqual(mix);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readCommand, readOrder } from './commands';
+import { GENERATED_DECKS, isGenerator, makeProblem } from './generators';
 import {
-  answered, conquestOf, currentCard, isOver, pausedForBreak, pausedRun, pickCards, questionMs, reportOf, resumedRun, scoreOf, settled, startRun,
+  answered, conquestOf, conquestQuestions, currentCard, isOver, limitMs, pausedForBreak, pausedRun, pickCards, pickQuestions, questionMs, reportOf, resumedRun,
+  scoreOf, settled, startRun, withAgain,
 } from './run';
 
 const cards = ['駅', '後', '電車', '友達', '天気', '学生'].map((question) => ({
@@ -126,4 +128,55 @@ it('keeps the state of a conquest in its report', () => {
   expect(conquestOf({ ...report, conquered: 4 })?.isOver).toBe(true);
   expect(scoreOf(report).isPassed).toBeUndefined();
   expect(conquestOf(reportOf(start(), 2000))).toBeNull();
+});
+
+describe('a run of generated problems', () => {
+  const [first, second] = GENERATED_DECKS.filter(({ _id }) => isGenerator(_id)).map(({ _id }) => _id);
+
+  it('asks each quiz, and at least ten problems without a number', () => {
+    expect(pickQuestions([], [first, second], null).map(({ deckId }) => deckId).sort()).toEqual([...Array(5).fill(first), ...Array(5).fill(second)].sort());
+    expect(pickQuestions([], [first, second], 3)).toHaveLength(3);
+    for (let run = 0; run < 20; run += 1) expect(new Set(pickQuestions([], [first, second], 2).map(({ deckId }) => deckId)).size).toBe(2);
+    expect(pickQuestions(cards, [first], null)).toHaveLength(cards.length + 10);
+    expect(pickQuestions(cards, [], null)).toHaveLength(cards.length);
+  });
+
+  it('says in a mix what each problem asks for', () => {
+    const { title, instructions } = GENERATED_DECKS.find(({ _id }) => _id === first)!;
+    const ofFirst = (run: ReturnType<typeof pickQuestions>) => run.find(({ deckId }) => deckId === first)!.instructions;
+    expect(ofFirst(pickQuestions([], [first], null))).toBe(instructions);
+    expect(ofFirst(pickQuestions([], [first, second], null))).toBe(`${title}：${instructions}`);
+  });
+
+  it('gives a problem its own time', () => {
+    const problem = { ...makeProblem(first)!, seconds: 90 };
+    const run = startRun({ id: 'r', channel: 'm', title: 'Add', rule: 'stem', cards: Array(8).fill(problem) }, 0);
+    expect([limitMs(run), questionMs(run, 40_000), questionMs(run, 95_000)]).toEqual([90_000, 40_000, 90_000]);
+    let silent = run;
+    for (let question = 1; question <= 5; question += 1) silent = settled(silent, 'timeout', question * 90_000);
+    expect(isOver(silent)).toBe(true);
+    expect(silent.answers[0]).toMatchObject({ generated: true, deckId: first });
+  });
+
+  it('asks the last kind again after the question on the screen', () => {
+    const run = startRun({ id: 'r', channel: 'm', title: 'Add', rule: 'stem', cards: [makeProblem(first)!, ...cards.slice(0, 2)] }, 0);
+    expect(withAgain(run)).toBeNull();
+    const longer = withAgain(settled(run, 'skipped', 10))!;
+    expect(longer.cards.map(({ deckId }) => deckId)).toEqual([first, 'd', first, 'd']);
+    const card = withAgain(settled(settled(run, 'skipped', 10), 'skipped', 20))!;
+    expect(card.cards[3]).toEqual(cards[0]);
+  });
+
+  it('asks each open quiz of a conquest once', () => {
+    const run = conquestQuestions(cards.slice(0, 2), [first, second], null);
+    expect(run.map(({ deckId }) => deckId).sort()).toEqual(['d', 'd', first, second].sort());
+    expect(conquestQuestions([], [first, second], 1)).toHaveLength(1);
+    expect(conquestQuestions([], [], null)).toEqual([]);
+  });
+
+  it('gives one try in a test, also with a problem', () => {
+    const problem = makeProblem(first)!;
+    const run = startRun({ id: 'r', channel: 'm', title: 'Add', rule: 'stem', mode: 'test', decks: [first], cards: [problem, problem] }, 0);
+    expect(answered(run, 'no', 10).run.answers).toMatchObject([{ right: false, tries: 1, generated: true }]);
+  });
 });
