@@ -37,6 +37,8 @@ export interface QuizRun {
   cards: RunCard[];
   answers: QuizAnswer[];
   startedAt: number;
+  /** The end of the last pause. */
+  resumedAt?: number;
   /** The time of the question before the last pause. */
   spentMs: number;
   /** The start of the time that runs now, or null in a pause. */
@@ -72,7 +74,11 @@ export const questionMs = (run: QuizRun, now: number) =>
 export const pausedRun = (run: QuizRun, now: number): QuizRun =>
   run.since === null ? run : { ...run, spentMs: questionMs(run, now), since: null };
 
-export const resumedRun = (run: QuizRun, now: number): QuizRun => (run.since === null ? { ...run, since: now } : run);
+export const resumedRun = (run: QuizRun, now: number): QuizRun => (run.since === null ? { ...run, since: now, resumedAt: now } : run);
+
+/** Pauses at the start of a break. A quiz that started or continued after it goes on. */
+export const pausedForBreak = (run: QuizRun, at: number): QuizRun =>
+  (run.resumedAt ?? run.startedAt) < at ? pausedRun(run, at) : run;
 
 /** Ends the question on the screen. The time of the next one starts at the same moment. */
 export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {

@@ -7,6 +7,7 @@ import {
   currentCard,
   isOver,
   lastMissed,
+  pausedForBreak,
   pausedRun,
   reportOf,
   resumedRun,
@@ -120,6 +121,10 @@ export function setRunVisible(isVisible: boolean, now = Date.now()) {
     const run = isVisible ? resumedRun(state.run, now) : pausedRun(state.run, now);
     return run === state.run ? state : { run };
   });
+}
+
+export function pauseRunForBreak(at: number) {
+  useQuizStore.setState(({ run }) => (run ? { run: pausedForBreak(run, at) } : {}));
 }
 
 /**

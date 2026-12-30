@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { reportTimerFn } from '../../api/breaksApi';
 import { BREAKS_KEY, useBreaks } from '../../hooks/useBreaks';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
-import { setRunVisible, useQuizStore } from '../../quiz/store';
+import { pauseRunForBreak, useQuizStore } from '../../quiz/store';
 import { pauseForBreak, useSessionTimerStore } from '../../store/sessionTimer';
 import { isTimerRunning } from '../../utils/sessionTimer';
 
@@ -29,7 +29,7 @@ export default function BreakSync() {
     if (!running || !restingSince) return;
     const at = Date.parse(restingSince);
     pauseForBreak(at);
-    setRunVisible(false, at);
+    pauseRunForBreak(at);
   }, [running, restingSince]);
 
   return null;

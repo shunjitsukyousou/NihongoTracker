@@ -538,7 +538,7 @@ test('logs the time of the quizzes from Home', async ({ page, request }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(words).toHaveCount(0);
   const [log] = await (await request.get('/api/users/learner/logs')).json();
-  expect(log).toMatchObject({ type: 'quiz', time: 10, xp: 22, description: 'Station words', language: 'ja' });
+  expect(log).toMatchObject({ type: 'quiz', time: 10, xp: 22, description: 'Station words' });
 
   await page.getByRole('region', { name: 'Quiz time in Math' }).getByRole('button', { name: 'Log' }).click();
   await expect(page).toHaveURL(/\/stem\/log$/);

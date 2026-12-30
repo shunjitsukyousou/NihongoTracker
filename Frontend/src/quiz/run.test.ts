@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readCommand, readOrder } from './commands';
-import { answered, currentCard, isOver, pausedRun, pickCards, questionMs, reportOf, resumedRun, scoreOf, settled, startRun } from './run';
+import {
+  answered, conquestOf, currentCard, isOver, pausedForBreak, pausedRun, pickCards, questionMs, reportOf, resumedRun, scoreOf, settled, startRun,
+} from './run';
 
 const cards = ['駅', '後', '電車', '友達', '天気', '学生'].map((question) => ({
   deckId: 'd', question, answers: ['えき'], note: '',
@@ -34,6 +36,16 @@ describe('a run', () => {
     expect(questionMs(paused, 90_000)).toBe(2000);
     expect(pausedRun(paused, 90_000)).toBe(paused);
     expect(questionMs(resumedRun(paused, 90_000), 91_000)).toBe(3000);
+  });
+
+  it('pauses for a break that starts after it, also during a later question', () => {
+    const { run } = answered(start(), 'eki', 3000);
+    expect(pausedForBreak(run, 2000).since).toBeNull();
+    expect(pausedForBreak(run, 500)).toBe(run);
+    // The old start of the break still arrives after the owner continues.
+    const resumed = resumedRun(pausedForBreak(run, 4000), 9000);
+    expect(pausedForBreak(resumed, 4000)).toBe(resumed);
+    expect(pausedForBreak(resumed, 9500).since).toBeNull();
   });
 
   it('ends after the last card, or when nobody answers', () => {
@@ -101,4 +113,17 @@ it('reads commands', () => {
   expect(readCommand('!reports')).toEqual({ kind: 'reports' });
   expect(readCommand('!help')).toEqual({ kind: 'unknown', text: '!help' });
   expect([readOrder('S'), readOrder('stop'), readOrder('sa')]).toEqual(['skip', 'stop', null]);
+});
+
+it('keeps the state of a conquest in its report', () => {
+  const conquest = { round: 'one', conquered: 3, total: 5 };
+  let run = startRun({ id: 'r', channel: 'ja', title: 'N5', rule: 'ja', mode: 'conquest', decks: ['d'], conquest, cards: cards.slice(0, 2) }, 1000);
+  run = answered(answered(run, 'えぎ', 2000).run, 'えき', 3000).run;
+  expect(conquestOf(reportOf(run, 3000))).toEqual({ done: 3, total: 5, isOver: false });
+  const report = reportOf(answered(run, 'えき', 4000).run, 4000);
+  expect(report).toMatchObject({ kind: 'conquest', decks: ['d'], ...conquest });
+  expect(conquestOf(report)).toEqual({ done: 4, total: 5, isOver: false });
+  expect(conquestOf({ ...report, conquered: 4 })?.isOver).toBe(true);
+  expect(scoreOf(report).isPassed).toBeUndefined();
+  expect(conquestOf(reportOf(start(), 2000))).toBeNull();
 });
