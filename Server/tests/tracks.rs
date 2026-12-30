@@ -133,6 +133,25 @@ async fn gives_the_status_to_the_new_language_of_all_logs() {
 }
 
 #[tokio::test]
+async fn a_finish_counts_while_another_language_is_open() {
+    let app = new_server();
+    watch(&app, "zh", 2).await;
+    watch(&app, "ja", 12).await;
+    assert_eq!(entry(&app).await["trackLanguage"], "zh", "the open watch shows");
+    let done = page(&app).await["tracks"][0]["completedAt"].clone();
+    for (language, is_completed) in [("", true), ("?language=ja", true), ("?language=zh", false)] {
+        let timeline = get(&app, &format!("/users/learner/gantt{language}")).await;
+        assert_eq!(timeline[0]["isCompleted"], is_completed, "{language}");
+        assert_eq!(timeline[0].get("completedAt"), is_completed.then_some(&done), "{language}");
+    }
+    assert_eq!(get(&app, "/users/up-next").await["finished"]["contentId"], "7");
+
+    // The same title in one more language is a new start, so Home suggests nothing.
+    watch(&app, "ko", 1).await;
+    assert_eq!(get(&app, "/users/up-next").await["finished"], Value::Null);
+}
+
+#[tokio::test]
 async fn plans_each_language() {
     let app = new_server();
     watch(&app, "ja", 3).await;

@@ -95,7 +95,7 @@ pub fn items(store: &Store) -> Vec<Item> {
             id: text("_id"),
             path: text("path"),
             folder: folder_of(program),
-            is_finished: status.is_some_and(|status| status["completed"] == true),
+            is_finished: status.is_some_and(|status| status::finished_track(store, status).is_some()),
         }
     };
     store.documents(Kind::Program).map(read).collect()

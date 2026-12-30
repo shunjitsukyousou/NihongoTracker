@@ -133,6 +133,18 @@ pub fn finishes(status: &Value, language: Option<&str>) -> (Vec<DateTime<Utc>>, 
     (dates, counted.iter().map(finished_passes).sum())
 }
 
+/// The finished track of a record, in the language that the store shows. With all languages, it is the one
+/// with the newest finish, also while the owner still watches or reads the title in another language.
+pub fn finished_track(store: &Store, status: &Value) -> Option<Value> {
+    let tracks = match store.scope() {
+        // A record without a language belongs to the only language of its logs.
+        Some(code) if tracks::language(status).is_some() => tracks::of_language(status, code).into_iter().collect(),
+        _ => tracks::each(status),
+    };
+    let done = tracks.into_iter().filter(|track| track["completed"] == true);
+    done.max_by_key(|track| track["completedAt"].as_str().and_then(parse_date))
+}
+
 /// A title with the dates on which the user finished it.
 pub struct Finished<'a> {
     pub kind: &'a str,

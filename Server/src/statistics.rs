@@ -9,6 +9,7 @@ use crate::languages;
 use crate::log::{category, date_text, positive, Category, Log, ANKI, QUIZ};
 use crate::media;
 use crate::stats::{has_episode_time, minutes, number, user_stats};
+use crate::status::finished_track;
 use crate::store::{Kind, Store};
 use crate::study_day::Moments;
 use crate::user::day_rule;
@@ -385,6 +386,7 @@ pub fn timeline(
         let dates = || logs.iter().map(|log| log.date);
         let (Some(first), Some(last)) = (dates().min(), dates().max()) else { continue };
         let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}")).filter(|_| kind != "video");
+        let finished = status.and_then(|status| finished_track(store, status));
         let days: BTreeSet<NaiveDate> = dates().map(|date| rule.day_of(date)).collect();
         let mut row = json!({
             "mediaId": id,
@@ -393,7 +395,7 @@ pub fn timeline(
             "originalLanguage": languages::to_show(store, kind, id),
             "firstLogDate": date_text(&first),
             "lastLogDate": date_text(&last),
-            "isCompleted": status.is_some_and(|status| status["completed"] == true),
+            "isCompleted": finished.is_some(),
             "logCount": logs.len(),
             "totalTime": number(logs.iter().map(|log| minutes(log)).sum()),
             "totalXp": logs.iter().map(|log| log.xp).sum::<i64>(),
@@ -402,7 +404,7 @@ pub fn timeline(
         let optional = [
             ("titleEnglish", &media["title"]["contentTitleEnglish"]),
             ("contentImage", &media["contentImage"]),
-            ("completedAt", status.map_or(&Value::Null, |status| &status["completedAt"])),
+            ("completedAt", finished.as_ref().map_or(&Value::Null, |track| &track["completedAt"])),
         ];
         for (field, value) in optional {
             if !value.is_null() {
