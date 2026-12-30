@@ -297,6 +297,14 @@ fn check(saved: &Value, media: Option<&Value>, change: &LogChange, are_new: bool
     if tracks::language(saved).is_none() && has_left && !after.is_empty() {
         status = tracks::open(saved, after);
     }
+    // The language that a changed log had before.
+    let old_language = |log: &Log| before.iter().find(|old| old.id == log.id).map(|old| languages::of_log(old));
+    let corrected = |log: &&&Log| old_language(log).is_some_and(|old| old != languages::of_log(log));
+    for log in changed.iter().filter(corrected) {
+        if let Some(old) = old_language(log).filter(|old| !has(after, old)) {
+            tracks::hand_over(&mut status, old, languages::of_log(log));
+        }
+    }
     let same: BTreeSet<&str> = after.iter().map(|log| log.id.as_str()).collect();
     let edited: BTreeSet<&str> = changed.iter().map(|log| log.id.as_str()).collect();
     let is_touched = |log: &&&Log| !same.contains(log.id.as_str()) || edited.contains(log.id.as_str());
@@ -311,8 +319,12 @@ fn check(saved: &Value, media: Option<&Value>, change: &LogChange, are_new: bool
             if is_left || (!are_new && has(before, code)) {
                 continue;
             }
-            let pass = changed.iter().filter(|log| languages::of_log(log) == code).map(|log| log.pass()).min();
-            tracks::add(&mut status, code, tracks::new_track(pass.unwrap_or(1)));
+            let mut own = changed.iter().filter(|log| languages::of_log(log) == code);
+            let mut track = tracks::new_track(own.clone().map(|log| log.pass()).min().unwrap_or(1));
+            if let Some(old) = own.find(corrected).and_then(|log| old_language(log)) {
+                track[tracks::SPLIT_FROM] = json!(old);
+            }
+            tracks::add(&mut status, code, track);
             tracks::turn(&mut status, code);
         }
         if are_new && (status["status"].is_null() || status["status"] == "planning") && status["completed"] != true {
