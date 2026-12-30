@@ -20,8 +20,6 @@ export type HomeBlockId = 'today' | 'waiting' | 'continue' | 'activity' | 'chall
 
 export interface IUser {
   _id: string;
-  /** Free text shown instead of the username. It is not unique. */
-  displayName?: string | null;
   avatar?: string;
   banner?: string;
   about?: string;
@@ -93,7 +91,6 @@ export interface ISocialActivity {
   actor: {
     _id: string;
     username: string;
-    displayName?: string | null;
     avatar?: string;
     deleted?: boolean;
   };
@@ -205,7 +202,6 @@ export type ILoginResponse = Pick<
   IUser,
   | '_id'
   | 'username'
-  | 'displayName'
   | 'email'
   | 'verified'
   | 'about'
@@ -496,6 +492,8 @@ export interface ICurrentMediaItem {
     | 'movie'
     | 'tv show'
     | 'book';
+  /** A title in two languages is there once for each of them. */
+  language: string;
   title: IMediaTitle;
   originalLanguage?: string | null;
   contentImage?: string;
@@ -871,6 +869,10 @@ export interface IMediaDocument {
     | 'planning'
     | 'in_progress'
     | null;
+  /** The language of the status, the pass, and the dates here. Null for a title without a log. */
+  trackLanguage?: string | null;
+  /** The status in each language, when the user watches or reads the title in more than one. */
+  tracks?: IMediaTrack[];
   /** 1 for the first watch or read, and 2 for the first repeat. */
   pass?: number;
   /** Finished repeats, with the ones from before the app. */
@@ -879,6 +881,15 @@ export interface IMediaDocument {
   trackedRepeats?: number;
   /** All dates on which the user finished the title, oldest first. */
   finishDates?: string[];
+}
+
+/** The watch or read of a title in one language. */
+export interface IMediaTrack
+  extends Required<
+    Pick<IMediaDocument, 'mediaStatus' | 'isCompleted' | 'autoCompleteSuppressed' | 'pass' | 'repeatCount' | 'trackedRepeats' | 'finishDates'>
+  > {
+  language: string;
+  completedAt: string | null;
 }
 
 /** Entry in the dashboard's manage-hidden-media modal. */
@@ -1125,6 +1136,8 @@ export interface IImmersionForecast {
   _id: string;
   mediaId: string;
   mediaType: IMediaDocument['type'];
+  /** The language that the plan counts. */
+  language?: string | null;
   metric: ImmersionForecastMetric;
   targetTotal: number;
   targetSource: 'media' | 'jiten' | 'google_books' | 'manual';

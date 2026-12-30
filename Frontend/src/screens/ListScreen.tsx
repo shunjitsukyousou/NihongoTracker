@@ -82,8 +82,10 @@ import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { tierListText } from '../utils/tierList';
 import { downloadFile } from '../utils/downloadFile';
 import { plural } from '../utils/plural';
-import { repeatCountText, repeatingLabel } from '../utils/repeats';
+import { repeatCountText, statusText } from '../utils/repeats';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
+import { dropdownKeys } from '../utils/menuKeys';
+import ModalBackdrop from '../components/ui/ModalBackdrop';
 
 type ViewMode = 'grid' | 'list' | 'table';
 type SortOption = 'title' | 'type' | 'recent' | 'score';
@@ -740,10 +742,7 @@ function ListScreen() {
               </button>
             </div>
           </div>
-          <div
-            className="modal-backdrop"
-            onClick={() => !removeMediaMutation.isPending && closeRemoveModal()}
-          ></div>
+          <ModalBackdrop onClose={closeRemoveModal} disabled={removeMediaMutation.isPending} />
         </dialog>
       )}
 
@@ -843,7 +842,7 @@ function ListScreen() {
                       selectNoneLabel="Select None"
                     />
 
-                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]">
+                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]" onKeyDown={dropdownKeys}>
                       <div
                         tabIndex={0}
                         role="button"
@@ -1427,6 +1426,7 @@ function MediaCard({
       {!selectionMode && hasStatus && (
         <div
           className="dropdown dropdown-end absolute top-2 right-2 z-40"
+          onKeyDown={dropdownKeys}
           onClick={(e) => e.stopPropagation()}
           onFocusCapture={() => setIsStatusMenuOpen(true)}
           onBlurCapture={(event) => {
@@ -1509,7 +1509,7 @@ function MediaCard({
         {statusCfg && (
           <div className="absolute bottom-2 left-2">
             <div className={`badge ${statusCfg.badgeClass} badge-sm gap-1`}>
-              <statusCfg.icon className="w-3 h-3" /> {repeatingLabel(media) ?? statusCfg.label}
+              <statusCfg.icon className="w-3 h-3" /> {statusText(media, statusCfg.label)}
             </div>
           </div>
         )}
@@ -1769,7 +1769,7 @@ function MediaListItem({
                     className={`badge ${statusCfg.badgeClass} badge-sm shrink-0 gap-1`}
                   >
                     <statusCfg.icon className="h-3 w-3" />{' '}
-                    {repeatingLabel(media) ?? statusCfg.label}
+                    {statusText(media, statusCfg.label)}
                   </span>
                 )}
                 {media.repeatCount ? (

@@ -23,7 +23,7 @@ use crate::reading_titles::{self, READING};
 use crate::sources::{jiten, youtube, Related};
 use crate::store::{media_type, Change, Kind};
 use crate::title_match::Wanted;
-use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, up_next, uploads, user};
+use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, tracks, up_next, uploads, user};
 use crate::user::hides_adult;
 
 /// The fields of a search result. A stored title has more, such as its description.
@@ -233,7 +233,7 @@ pub async fn read(
     let owner = user::owner(&store)["username"].as_str().map(str::to_lowercase);
     // A YouTube channel has no status.
     let is_shown = username.is_some() && username == owner && kind != "video";
-    let status = store.document(Kind::MediaStatus, &format!("{kind}:{id}")).filter(|_| is_shown).unwrap_or(&Value::Null);
+    let status = &tracks::read(&store, kind, &id).filter(|_| is_shown).unwrap_or(Value::Null);
     media["isCompleted"] = json!(status["completed"] == true);
     media["completedAt"] = status["completedAt"].clone();
     media["autoCompleteSuppressed"] = json!(status["autoCompleteSuppressed"] == true);
@@ -507,9 +507,14 @@ pub async fn set_status(State(app): State<App>, Body(body): Body) -> Result<Json
     Ok(Json(status::set(&mut app.store(), &body)?))
 }
 
-pub async fn keep_title(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+pub async fn keep_title(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
-    Ok(Json(status::keep(&mut app.store(), &kind, &id)?))
+    let params = Params::new(query);
+    Ok(Json(status::keep(&mut app.store(), &kind, &id, params.one("language"))?))
 }
 
 pub async fn up_next(State(app): State<App>) -> Json<Value> {
@@ -534,23 +539,35 @@ pub async fn set_score(
     Ok(Json(status::set_score(&mut app.store(), &kind, &id, &body["score"])?))
 }
 
-pub async fn start_again(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+pub async fn start_again(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
-    Ok(Json(status::start_again(&mut app.store(), &kind, &id)?))
+    let params = Params::new(query);
+    Ok(Json(status::start_again(&mut app.store(), &kind, &id, params.one("language"))?))
 }
 
-pub async fn cancel_repeat(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+pub async fn cancel_repeat(
+    State(app): State<App>,
+    Path((kind, id)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
-    Ok(Json(status::cancel_repeat(&mut app.store(), &kind, &id)?))
+    let params = Params::new(query);
+    Ok(Json(status::cancel_repeat(&mut app.store(), &kind, &id, params.one("language"))?))
 }
 
 pub async fn set_repeats(
     State(app): State<App>,
     Path((kind, id)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
     Body(body): Body,
 ) -> Result<Json<Value>> {
     let (kind, id) = status::read_title(&json!(kind), &json!(id))?;
-    Ok(Json(status::set_repeats(&mut app.store(), &kind, &id, &body["count"])?))
+    let params = Params::new(query);
+    Ok(Json(status::set_repeats(&mut app.store(), &kind, &id, params.one("language"), &body["count"])?))
 }
 
 /// Takes a title off the immersion list. `deleteLogs=true` also deletes its logs.

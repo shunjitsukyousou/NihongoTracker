@@ -12,6 +12,7 @@ import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 import TagModal from './TagModal';
 import { useUserDataStore } from '../store/userData';
+import ModalBackdrop from './ui/ModalBackdrop';
 
 export default function TagManager() {
   const [editingTag, setEditingTag] = useState<ITag | null>(null);
@@ -245,14 +246,10 @@ export default function TagManager() {
               </button>
             </div>
           </div>
-          <form method="dialog" className="modal-backdrop">
-            <button
-              onClick={() => setTagToDelete(null)}
-              disabled={deleteMutation.isPending}
-            >
-              close
-            </button>
-          </form>
+          <ModalBackdrop
+            onClose={() => setTagToDelete(null)}
+            disabled={deleteMutation.isPending}
+          />
         </dialog>
       )}
     </>

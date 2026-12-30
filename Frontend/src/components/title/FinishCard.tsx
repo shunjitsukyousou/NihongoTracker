@@ -8,7 +8,7 @@ import { useTimezone } from '../../hooks/useTimezone';
 import type { FinishedTitle } from '../../store/finishCard';
 import { useUserDataStore } from '../../store/userData';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
-import { currentPassLogs, passName } from '../../utils/repeats';
+import { currentPassLogs, passName, withTrack } from '../../utils/repeats';
 import { numberRows, titleNumbers } from '../../utils/titleNumbers';
 import MediaCover from '../home/MediaCover';
 import NextTitles from './NextTitles';
@@ -16,17 +16,18 @@ import { StatsFacts } from '../stats/StatsParts';
 import Button from '../ui/Button';
 
 /** The cover of a title that the owner finished, with the numbers of this read. */
-export default function FinishCard({ title: { type, contentId }, onClose }: { title: FinishedTitle; onClose: () => void }) {
+export default function FinishCard({ title: { type, contentId, language }, onClose }: { title: FinishedTitle; onClose: () => void }) {
   const { timezone, dayStartHour } = useTimezone();
   const username = useUserDataStore((state) => state.user?.username);
   const { data, isError } = useQuery({
-    queryKey: ['finishCard', type, contentId],
+    queryKey: ['finishCard', type, contentId, language],
     queryFn: async () => {
-      const [media, logs] = await Promise.all([
+      const [loaded, logs] = await Promise.all([
         getMediaFn(contentId, type, username),
         getUserLogsFn(username!, { mediaId: contentId, type, limit: 0, page: 1 }),
       ]);
-      return { media, logs: currentPassLogs(logs, media.pass) };
+      const media = withTrack(loaded, language);
+      return { media, logs: currentPassLogs(logs, media) };
     },
     enabled: Boolean(username),
     // The numbers must have the log that finished the title.
@@ -50,6 +51,8 @@ export default function FinishCard({ title: { type, contentId }, onClose }: { ti
   const { media, logs } = data;
   const rows = numberRows([titleNumbers(logs, { timezone, dayStartHour, weekStartsOn: 1 })]);
   const { pass = 1 } = media;
+  const shownLanguage = media.tracks && media.trackLanguage;
+  const read = pass > 1 || shownLanguage ? passName(type, pass, shownLanguage ?? undefined) : null;
   return (
     // This is not a native dialog, because the Undo button of a new log must stay on top of it.
     <div
@@ -68,7 +71,7 @@ export default function FinishCard({ title: { type, contentId }, onClose }: { ti
             <div>
               <p className="flex items-center gap-1.5 text-sm font-medium text-success">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {pass > 1 ? `Finished, ${passName(type, pass).toLowerCase()}` : 'Finished'}
+                {read ? `Finished, ${read[0].toLowerCase()}${read.slice(1)}` : 'Finished'}
               </p>
               <p className="text-xl font-bold break-words" lang={titleLang(media)}>{getMediaDisplayTitle(media)}</p>
             </div>

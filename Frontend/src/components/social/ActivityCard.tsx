@@ -23,7 +23,6 @@ import UserAvatar from "../UserAvatar";
 import FeedCard from "./FeedCard";
 import { useUserDataStore } from "../../store/userData";
 import { useDateFormatting } from "../../hooks/useDateFormatting";
-import { displayNameOf } from '../../utils/displayName';
 import { plural } from "../../utils/plural";
 
 interface ActivityCardProps {
@@ -319,14 +318,14 @@ export default function ActivityCard({
                   ))}
                 {activity.actor.deleted ? (
                   <span className="min-w-0 truncate text-sm font-semibold text-base-content/70">
-                    {displayNameOf(activity.actor)}
+                    {activity.actor.username}
                   </span>
                 ) : (
                   <Link
                     to={`/user/${encodeURIComponent(activity.actor.username)}`}
                     className="link link-hover min-w-0 truncate text-sm font-semibold text-primary"
                   >
-                    {displayNameOf(activity.actor)}
+                    {activity.actor.username}
                   </Link>
                 )}
               </div>

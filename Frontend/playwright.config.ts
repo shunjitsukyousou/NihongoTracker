@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// The tests, the browser, and the server must agree on the day. The owner lives in this time zone.
+const TIME_ZONE = 'America/Sao_Paulo';
+process.env.TZ = TIME_ZONE;
+
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/buildServer.ts',
@@ -10,6 +14,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
+    timezoneId: TIME_ZONE,
     trace: 'retain-on-failure',
   },
 });

@@ -1,6 +1,7 @@
 import { addDays, weekStart, type DayRule } from '../stem/studyDays';
 import type { ILog } from '../types';
 import { chartBuckets, countDays, dayText, type Bucket, type DayRange } from './period';
+import { logsByPass } from './repeats';
 import { titleDays, type TitleDay } from './titleDays';
 
 export type TitleMeasure = 'chars' | 'episodes' | 'pages' | 'time' | 'xp';
@@ -17,17 +18,18 @@ export const amountOf = (day: TitleDay, measure: TitleMeasure) => (measure === '
 
 export interface TitlePass {
   pass: number;
+  /** Only when the logs have more than one language. */
+  language?: string;
   days: TitleDay[];
 }
 
-/** The days of a title for each pass, with the range of all of them. Null without a day. */
+/** The days of a title for each pass of each language, with the range of all of them. Null without a day. */
 export function titleChart(logs: ILog[], rule: DayRule) {
   const { days, undated } = titleDays(logs, rule);
   if (!days.length) return null;
-  const numbers = [...new Set(days.flatMap(({ passes }) => passes))].sort((a, b) => a - b);
-  const passes: TitlePass[] = numbers.map((pass) => ({
-    pass,
-    days: titleDays(logs.filter((log) => (log.pass ?? 1) === pass), rule).days,
+  const passes: TitlePass[] = logsByPass(logs.filter((log) => !log.unknownDate)).map(({ logs: own, ...pass }) => ({
+    ...pass,
+    days: titleDays(own, rule).days,
   }));
   const daysWith = (measure: TitleMeasure) => days.filter((day) => amountOf(day, measure) > 0).length;
   const measures = MEASURES.filter((measure) => daysWith(measure) > 0);

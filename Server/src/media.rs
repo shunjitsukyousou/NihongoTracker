@@ -103,7 +103,7 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
 
 /// The person who wrote a review or a comment.
 pub fn author(store: &Store) -> Value {
-    let mut author = pick(owner(store), &["_id", "username", "displayName", "avatar"]);
+    let mut author = pick(owner(store), &["_id", "username", "avatar"]);
     author["avatar"] = json!(author["avatar"].as_str().unwrap_or_default());
     author
 }

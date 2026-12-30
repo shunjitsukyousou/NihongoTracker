@@ -17,7 +17,11 @@
       "Test yourself with !quiz name test: one try for each question, 80% to pass, and the next try after a day.",
       "Conquer a quiz with !quiz name conquest: the cards that you get right at the first try stay out until you have all of them.",
       "The new tab Stats of the quizzes shows your questions, right answers, and time, with all test scores and conquests.",
-      "25 new achievements for the quizzes, also for the ones of STEM."
+      "25 new achievements for the quizzes, also for the ones of STEM.",
+      "All dropdown menus work with the keyboard: the arrows, Home, and End move, Enter chooses, and Escape closes. In a list with one choice, type the first letters to find it.",
+      "Escape closes every dialog, and only the one on top.",
+      "Change your username in the Profile settings. The Account settings and the display name are gone.",
+      "Watch or read a title in two languages at once. A log in another language starts its own progress, status, and rewatches, and the page of the title lets you choose the language."
     ]
   },
   {

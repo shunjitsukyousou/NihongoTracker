@@ -4,8 +4,6 @@ use std::path::Path;
 
 use chrono::Utc;
 use serde_json::{json, Map, Value};
-use unicode_normalization::UnicodeNormalization;
-use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
 use crate::day::MAX_DAY_START_HOUR;
 use crate::error::{ApiError, Result};
@@ -16,7 +14,6 @@ use crate::store::Store;
 use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
 
-const MAX_DISPLAY_NAME: usize = 32;
 const MAX_ABOUT: usize = 2000;
 const STATS_GROUPS: [&str; 7] = [
     "totals", "streaks", "timeBreakdown", "readingMetrics", "chartDistribution", "chartProgress", "chartReading",
@@ -67,26 +64,6 @@ fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-/// Removes characters that hide text or reverse its direction. `None` removes the name.
-fn display_name(text: &str) -> Result<Option<String>> {
-    const JOINER: char = '\u{200d}';
-    let hidden = |letter: &char| {
-        // Emoji sequences need the joiner.
-        *letter != JOINER && matches!(letter.general_category(), GeneralCategory::Control | GeneralCategory::Format)
-    };
-    let text: String = text
-        .nfc()
-        .map(|letter| if letter.is_whitespace() { ' ' } else { letter })
-        .filter(|letter| !hidden(letter))
-        .collect();
-    let name = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if name.chars().count() > MAX_DISPLAY_NAME {
-        let message = format!("Display name must be {MAX_DISPLAY_NAME} characters or less");
-        return fail("user.displayNameTooLong", message);
-    }
-    Ok((!name.is_empty()).then_some(name))
-}
-
 fn username(text: &str) -> Result<()> {
     if !text.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_') {
         return fail("user.usernameInvalid", "Username can only contain letters, numbers and underscores");
@@ -133,9 +110,6 @@ fn edit(user: &mut Value, form: &Form) -> Result<()> {
             let number = value.parse().ok().filter(|number: &i64| (0..=max).contains(number));
             user["settings"][field] = json!(number.ok_or_else(|| ApiError::invalid(message))?);
         }
-    }
-    if let Some(name) = form.text("displayName") {
-        user["displayName"] = json!(display_name(name)?);
     }
     if let Some(about) = form.text("about") {
         if length(about) > MAX_ABOUT {

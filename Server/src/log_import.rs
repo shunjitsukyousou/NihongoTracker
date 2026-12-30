@@ -306,11 +306,6 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
         if !log.unknown_date {
             log.set_moments(row.started_at, row.ended_at);
         }
-        if let Some(id) = log.media_id.as_deref() {
-            let status = store.document(Kind::MediaStatus, &crate::status::key(&log.kind, id));
-            let pass = crate::status::pass_on(status, date);
-            log.set_pass(pass);
-        }
         if log.validate().is_err() {
             failed += 1;
             continue;
@@ -320,6 +315,11 @@ pub fn build(store: &Store, rows: Vec<Row>, titles: &[Value]) -> Built {
         });
         let language = row.language.unwrap_or_else(|| languages::for_new_log(store, log.media_id.as_deref(), media));
         log.language = languages::stored(language);
+        if let Some(id) = log.media_id.as_deref() {
+            let track = crate::status::track(store, &log.kind, id, languages::of_log(&log));
+            let pass = crate::status::pass_on(track.as_ref(), date);
+            log.set_pass(pass);
+        }
         log.is_adult = media.is_some_and(|media| media["isAdult"] == true);
         let difficulty = xp::normalize_jiten(media.and_then(|media| media["jitenDifficulty"].as_f64()));
         // XP uses the history before the import, as the TypeScript server did.

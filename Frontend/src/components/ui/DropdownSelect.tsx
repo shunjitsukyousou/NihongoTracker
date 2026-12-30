@@ -11,10 +11,15 @@ import { createPortal } from 'react-dom';
 import type {
   ButtonHTMLAttributes,
   ChangeEvent,
+  KeyboardEvent,
   ReactElement,
   ReactNode,
 } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { findTyped, menuItems, moveInMenu } from '../../utils/menuKeys';
+
+/** After this pause, a letter starts a new search in the list. */
+const TYPING_PAUSE = 700;
 
 interface DropdownOption {
   value: string;
@@ -110,6 +115,8 @@ export default function DropdownSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
+  const typed = useRef({ text: '', at: 0 });
+  const isPlaced = menuPosition !== null;
   const selectedValue = value === undefined ? internalValue : String(value);
   const selectedOption =
     options.find((option) => option.value === selectedValue) ?? options[0];
@@ -205,10 +212,55 @@ export default function DropdownSelect({
     };
   }, [isOpen, options.length]);
 
+  useEffect(() => {
+    if (!isPlaced) return;
+    const items = menuItems(menuRef.current);
+    const selected = items.find((item) => item.getAttribute('aria-selected') === 'true');
+    (selected ?? items[0])?.focus();
+  }, [isPlaced]);
+
+  const close = () => {
+    setIsOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const handleTriggerKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      close();
+    }
+    if (!isOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      setIsOpen(true);
+    }
+  };
+
+  const handleMenuKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      // Escape also closes the dialog around the list.
+      event.preventDefault();
+      close();
+      return;
+    }
+    // The browser then moves from the button to the next field.
+    if (event.key === 'Tab') return close();
+    if (moveInMenu(event, menuRef.current)) return;
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const text = event.timeStamp - typed.current.at < TYPING_PAUSE ? typed.current.text : '';
+    // Space selects the option, except in the middle of a typed name.
+    if (event.key === ' ' && !text) return;
+    event.preventDefault();
+    typed.current = { text: text + event.key, at: event.timeStamp };
+    const items = menuItems(menuRef.current);
+    const place = items.indexOf(document.activeElement as HTMLElement);
+    items[findTyped(items.map((item) => item.textContent ?? ''), typed.current.text, place)]?.focus();
+  };
+
   const handleSelect = (nextValue: string) => {
     if (disabled) return;
     if (value === undefined) setInternalValue(nextValue);
-    setIsOpen(false);
+    close();
     onChange?.({
       target: { value: nextValue },
     } as ChangeEvent<HTMLSelectElement>);
@@ -229,11 +281,7 @@ export default function DropdownSelect({
         disabled={disabled}
         className={`btn btn-outline list-none justify-between ${normalizeButtonClasses(className)} ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
         onClick={() => setIsOpen((open) => !open)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            setIsOpen(false);
-          }
-        }}
+        onKeyDown={handleTriggerKey}
       >
         <span className="truncate">{selectedOption?.label}</span>
         <ChevronDown className="h-4 w-4 shrink-0" />
@@ -241,7 +289,7 @@ export default function DropdownSelect({
       {isOpen && menuPosition && createPortal(
         <ul
           ref={menuRef}
-          tabIndex={0}
+          tabIndex={-1}
           role="listbox"
           className="menu menu-vertical flex-nowrap surface-raised z-[1000] overflow-x-hidden overflow-y-auto p-2"
           style={{
@@ -251,12 +299,10 @@ export default function DropdownSelect({
             width: menuPosition.width,
             maxHeight: menuPosition.maxHeight,
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setIsOpen(false);
-          }}
+          onKeyDown={handleMenuKey}
         >
           {options.map((option) => (
-            <li key={option.value}>
+            <li key={option.value} role="none">
               <button
                 type="button"
                 role="option"

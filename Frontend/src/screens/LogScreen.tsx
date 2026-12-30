@@ -76,7 +76,7 @@ import {
   readLastLoggedVolume,
   writeLastLoggedVolume,
 } from '../utils/volumes';
-import { currentPassLogs } from '../utils/repeats';
+import { passLogsIn } from '../utils/repeats';
 
 interface logDataType {
   type: ILog['type'] | null;
@@ -338,7 +338,7 @@ function LogForm({ start }: { start?: LogStart }) {
         }),
       ]);
 
-      const logsArray = currentPassLogs(Array.isArray(userLogs) ? userLogs : [], mediaData?.pass);
+      const logsArray = passLogsIn(Array.isArray(userLogs) ? userLogs : [], mediaData, language.value);
       const subDecks = mediaData?.jiten?.subDecks;
       const currentDeck = getDeckForVolume(subDecks, submittedVolume);
       const currentVolumeCharCount = currentDeck?.characterCount ?? 0;

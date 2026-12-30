@@ -18,6 +18,7 @@ import 'react-day-picker/style.css';
 import { plural } from '../utils/plural';
 import { textLang, titleLang } from '../utils/mediaTitle';
 import { remainingRows } from '../utils/playlistRows';
+import { useEscape } from '../hooks/useEscape';
 
 // ─── Per-video overrides ──────────────────────────────────────────────────────
 
@@ -314,6 +315,8 @@ export default function PlaylistSelectorModal({
 
   const selectedCount = rows.filter((r) => r.selected).length;
   const allSelected = rows.length > 0 && rows.every((r) => r.selected);
+
+  useEscape(() => !isSubmitting && onClose(), isOpen);
 
   if (!isOpen) return null;
 

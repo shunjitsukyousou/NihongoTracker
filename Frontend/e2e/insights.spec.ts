@@ -19,7 +19,7 @@ test('compares two periods of STEM, and shows the trend', async ({ page, request
   await expect(page.getByRole('img', { name: 'Speed' }).locator('canvas')).toBeVisible();
 
   await choose(page, 'Comparison', 'Custom periods');
-  const days = [daysAgo(1), daysAgo(0), daysAgo(11), daysAgo(9)].map((day) => day.slice(0, 10));
+  const days = [1, 0, 11, 9].map((ago) => new Date(daysAgo(ago)).toLocaleDateString('sv'));
   for (const [index, name] of ['Start date', 'End date', 'Start date', 'End date'].entries()) {
     const field = page.getByLabel(name, { exact: true }).nth(index < 2 ? 0 : 1);
     await field.fill(days[index]);

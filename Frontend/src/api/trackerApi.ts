@@ -4,6 +4,7 @@ import { checkRewards } from '../utils/checkRewards';
 import { offerFinishCard } from '../store/finishCard';
 import { celebrateLog } from '../store/logCelebration';
 import type { LanguageColor } from '../utils/languageColors';
+import { logLanguage } from '../utils/immersionLanguages';
 import { offerTitle } from '../utils/untitledLog';
 import {
   ILoginResponse,
@@ -12,6 +13,7 @@ import {
   IUser,
   ILogsParams,
   IMediaDocument,
+  IMediaTrack,
   IImmersionList,
   ICurrentMediaItem,
   IWrappedStats,
@@ -244,7 +246,7 @@ export async function createLogOnceFn(logValues: ICreateLog, key?: string) {
   // Celebrate/reveal here rather than per-caller so every log entry point
   // (log screen, playlist batches) gets the full feedback sequence.
   celebrateLog(data?.celebration);
-  offerFinishCard(data?.justFinished, data.type, data.mediaId);
+  offerFinishCard(data?.justFinished, data.type, data.mediaId, logLanguage(data));
   checkRewards();
   offerTitle(data);
   return data;
@@ -321,6 +323,9 @@ export interface MediaStatusAnswer {
   isCompleted: boolean;
   completedAt: string | null;
   autoCompleteSuppressed: boolean;
+  /** The language that changed. */
+  trackLanguage: string | null;
+  tracks?: IMediaTrack[];
   pass: number;
   repeatCount: number;
   trackedRepeats: number;
@@ -336,12 +341,14 @@ interface StatusChange {
   completed?: boolean;
   status?: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress';
   source?: 'manual' | 'auto';
+  /** The active one when it is missing. */
+  language?: string | null;
 }
 
 /** Changes the status of one title, and shows its card when this finishes it. */
 export async function updateMediaCompletionStatusFn(payload: StatusChange) {
   const data = await setMediaStatusFn(payload);
-  offerFinishCard(data?.justFinished, payload.type, payload.mediaId);
+  offerFinishCard(data?.justFinished, payload.type, payload.mediaId, data?.trackLanguage);
   return data;
 }
 
@@ -367,16 +374,16 @@ const repeatPath = (type: IMediaDocument['type'], mediaId: string) =>
   `users/media/${encodeURIComponent(type)}/${encodeURIComponent(mediaId)}/repeat`;
 
 /** Starts a completed title again. The logs stay, and the progress starts from zero. */
-export async function startAgainFn(type: IMediaDocument['type'], mediaId: string) {
-  return (await api.post<MediaStatusAnswer>(repeatPath(type, mediaId))).data;
+export async function startAgainFn(type: IMediaDocument['type'], mediaId: string, language?: string | null) {
+  return (await api.post<MediaStatusAnswer>(repeatPath(type, mediaId), undefined, { params: { language } })).data;
 }
 
-export async function cancelRepeatFn(type: IMediaDocument['type'], mediaId: string) {
-  return (await api.delete<MediaStatusAnswer>(repeatPath(type, mediaId))).data;
+export async function cancelRepeatFn(type: IMediaDocument['type'], mediaId: string, language?: string | null) {
+  return (await api.delete<MediaStatusAnswer>(repeatPath(type, mediaId), { params: { language } })).data;
 }
 
-export async function setRepeatCountFn(type: IMediaDocument['type'], mediaId: string, count: number) {
-  return (await api.put<MediaStatusAnswer>(repeatPath(type, mediaId), { count })).data;
+export async function setRepeatCountFn(type: IMediaDocument['type'], mediaId: string, count: number, language?: string | null) {
+  return (await api.put<MediaStatusAnswer>(repeatPath(type, mediaId), { count }, { params: { language } })).data;
 }
 
 export async function removeMediaFromImmersionListFn(payload: {
@@ -730,6 +737,7 @@ export async function getImmersionForecastTargetAvailabilityFn(
 export async function createImmersionForecastFn(payload: {
   mediaId: string;
   mediaType: IMediaDocument['type'];
+  language?: string | null;
   targetDate: string;
   metric?: IImmersionForecast['metric'];
   targetTotal?: number;
@@ -744,6 +752,7 @@ export async function createImmersionForecastFn(payload: {
 export async function previewImmersionForecastFn(payload: {
   mediaId: string;
   mediaType: IMediaDocument['type'];
+  language?: string | null;
   targetDate: string;
   metric?: IImmersionForecast['metric'];
   targetTotal?: number;

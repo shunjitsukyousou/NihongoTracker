@@ -44,7 +44,6 @@ import MediaListFormModal, {
   MediaListFormValues,
 } from '../components/MediaListFormModal';
 import Loader from '../components/Loader';
-import { displayNameOf } from '../utils/displayName';
 import { confirmDialog } from '../utils/confirmDialog';
 import { filterTexts } from '../utils/listFilter';
 import { plural } from '../utils/plural';
@@ -322,7 +321,7 @@ function MediaListDetailScreen() {
               to={`/user/${list.user?.username}`}
               className="font-medium hover:underline"
             >
-              {displayNameOf(list.user)}
+              {list.user?.username}
             </Link>
             <span className="text-sm text-base-content/70">
               · {`${list.entryCount} ${plural(list.entryCount, 'item', 'items')}`}

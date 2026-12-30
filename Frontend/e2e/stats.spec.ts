@@ -162,7 +162,7 @@ test('shows the makers with the most time', async ({ page, request }) => {
 });
 
 test('races this year against the last one', async ({ page, request }) => {
-  const lastYear = new Date().getUTCFullYear() - 1;
+  const lastYear = new Date().getFullYear() - 1;
   await addLog(request, { type: 'audio', time: 180, description: 'Podcast' });
   await page.goto('/user/learner/stats?tab=years');
   // Without study in the last year, there is nothing to race against.
@@ -181,7 +181,7 @@ test('races this year against the last one', async ({ page, request }) => {
 });
 
 test('shows a row for each year', async ({ page, request }) => {
-  const year = new Date().getUTCFullYear();
+  const year = new Date().getFullYear();
   await addLog(request, { type: 'reading', time: 60, chars: 9000, description: 'Novel', date: `${year - 1}-03-04T12:00:00Z` });
   await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
   await addLog(request, { type: 'audio', time: 120, description: 'Tape', unknownDate: true });

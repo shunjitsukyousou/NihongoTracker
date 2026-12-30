@@ -70,12 +70,12 @@ import {
   resolveVnRouteChoice,
   type VnRouteChoice,
 } from '../utils/vnRoutes';
-import { displayNameOf } from '../utils/displayName';
 import { invalidateChangedLogs } from '../utils/logQueryInvalidation';
 import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS, typeOptions } from '../utils/logTypes';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { dropdownKeys } from '../utils/menuKeys';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -622,7 +622,7 @@ function LogCard({
             <div className="min-w-0 flex-1">
               {actor?.deleted && (
                 <span className="mb-1 block truncate text-sm font-semibold text-base-content/70">
-                  {displayNameOf(actor)}
+                  {actor.username}
                 </span>
               )}
               {actor && !actor.deleted && (
@@ -641,7 +641,7 @@ function LogCard({
                     />
                   )}
                   <span className="link-hover truncate text-sm font-semibold text-primary">
-                    {displayNameOf(actor)}
+                    {actor.username}
                   </span>
                 </Link>
               )}
@@ -692,7 +692,7 @@ function LogCard({
                 </time>
               </div>
               {!selectionMode && (
-                <div className="dropdown dropdown-end">
+                <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
                   <button
                     tabIndex={0}
                     className="btn btn-ghost btn-sm btn-square"
