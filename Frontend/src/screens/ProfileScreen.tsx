@@ -103,6 +103,7 @@ const achievementCategoryOptions: Array<{
   { value: 'streaks', label: 'Streaks' },
   { value: 'immersion', label: 'Immersion' },
   { value: 'milestone', label: 'Milestone' },
+  { value: 'quiz', label: 'Quizzes' },
   { value: 'secret', label: 'Secret' },
 ];
 

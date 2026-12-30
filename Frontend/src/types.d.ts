@@ -1313,6 +1313,7 @@ export type AchievementCategory =
   | 'streaks'
   | 'immersion'
   | 'milestone'
+  | 'quiz'
   | 'secret';
 
 /** Keep it equal to `Server/src/achievements.rs`. The texts and the icon come from the key. */

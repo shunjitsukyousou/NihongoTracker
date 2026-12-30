@@ -30,7 +30,7 @@ const PASS_MARK: usize = 80;
 /// A test can start again this long after the start of the last one.
 const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
-const LEARNED: usize = 3;
+pub const LEARNED: usize = 3;
 
 fn deck_not_found() -> ApiError {
     ApiError::new("quiz.deckNotFound", 404, "Quiz not found")
@@ -330,11 +330,11 @@ fn right_answers(report: &Value) -> usize {
 }
 
 /// The right answers and the questions of a test.
-fn score(report: &Value) -> (usize, usize) {
+pub fn score(report: &Value) -> (usize, usize) {
     (right_answers(report), report["total"].as_u64().unwrap_or(1).max(1) as usize)
 }
 
-fn is_passed((right, total): (usize, usize)) -> bool {
+pub fn is_passed((right, total): (usize, usize)) -> bool {
     right * 100 >= total * PASS_MARK
 }
 

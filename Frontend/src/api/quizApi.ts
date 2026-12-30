@@ -1,3 +1,4 @@
+import { checkRewards } from '../utils/checkRewards';
 import api from './axiosConfig';
 
 /** Keep the fields equal to Server/src/quizzes.rs. */
@@ -164,12 +165,16 @@ export async function getQuizReportsFn(channel: string, limit: number) {
 
 /** The same key again gives the same report. */
 export async function addQuizReportFn(report: QuizReportInput, key: string) {
-  return (await api.post<QuizReport>('quiz/reports', report, { headers: { 'Idempotency-Key': key } })).data;
+  const { data } = await api.post<QuizReport>('quiz/reports', report, { headers: { 'Idempotency-Key': key } });
+  checkRewards();
+  return data;
 }
 
 /** Counts missed answers of a saved report as right, by their places. */
 export async function countAsRightFn(reportId: string, right: number[]) {
-  return (await api.patch<QuizReport>(`quiz/reports/${reportId}`, { right })).data;
+  const { data } = await api.patch<QuizReport>(`quiz/reports/${reportId}`, { right });
+  checkRewards();
+  return data;
 }
 
 export async function deleteQuizReportFn(id: string) {
