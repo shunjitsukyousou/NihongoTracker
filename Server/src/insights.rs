@@ -132,7 +132,7 @@ fn compare_speed(logs: &[&Log], now: DateTime<Utc>, months_ago: u32) -> Value {
 }
 
 fn reading_speed(store: &Store, months: &[Month], now: DateTime<Utc>, months_ago: u32) -> Value {
-    let logs: Vec<&Log> = store.logs().filter(|log| has_speed(log)).collect();
+    let logs: Vec<&Log> = store.logs().filter(|log| !log.unknown_date && has_speed(log)).collect();
     let mut types: BTreeMap<&str, Vec<&Log>> = BTreeMap::new();
     // Band 0 holds the Jiten difficulties from 0 to 1. Band 4 also holds 5.
     let mut bands: BTreeMap<i64, Vec<&Log>> = BTreeMap::new();
@@ -172,7 +172,9 @@ fn reading_speed(store: &Store, months: &[Month], now: DateTime<Utc>, months_ago
 
 /// Rebuilds the comfort at the end of each month with the rules of the XP formula.
 fn comfort(store: &Store, wanted: Category, months: &[Month], now: DateTime<Utc>) -> Value {
-    let logs: Vec<&Log> = store.logs().filter(|log| category(&log.kind) == Some(wanted)).collect();
+    // The XP of a log without a known date counts before the first month.
+    let logs: Vec<&Log> =
+        store.logs().filter(|log| !log.unknown_date && category(&log.kind) == Some(wanted)).collect();
     let samples: Vec<(DateTime<Utc>, f64, f64)> = logs
         .iter()
         .filter_map(|log| {
@@ -242,11 +244,13 @@ pub fn report(store: &Store, months_ago: Option<f64>, now: DateTime<Utc>) -> Val
     })
 }
 
-/// The summary of a period. The first and the last day are included.
+/// The summary of a period. The first and the last day are included. A log without a known date is in
+/// no period.
 pub fn summary(store: &Store, first: NaiveDate, last: NaiveDate) -> Value {
     let rule = day_rule(store);
     let (start, end) = (rule.start_of(first), rule.start_of(last + Days::new(1)));
-    let logs: Vec<&Log> = store.logs().filter(|log| log.date >= start && log.date < end).collect();
+    let logs: Vec<&Log> =
+        store.logs().filter(|log| !log.unknown_date && log.date >= start && log.date < end).collect();
     let sum = |logs: &[&Log], value: fn(&Log) -> f64| number(logs.iter().map(|log| value(log)).sum());
     let time = |logs: &[&Log], wanted: Option<Category>| {
         let logs = logs.iter().filter(|log| wanted.is_none() || category(&log.kind) == wanted);
