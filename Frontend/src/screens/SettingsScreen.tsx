@@ -103,6 +103,7 @@ import { usePhoneAccess } from '../hooks/usePhoneAccess';
 import { buttonClass } from '../components/ui/buttons';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../utils/displayName';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
+import ModalBackdrop from '../components/ui/ModalBackdrop';
 
 const ABOUT_MAX_LENGTH = 2000;
 const DAY_START_HOURS = Array.from({ length: 13 }, (_, hour) => hour);
@@ -2391,9 +2392,7 @@ function SettingsScreen() {
             </button>
           </div>
         </div>
-        <form method="dialog" className="modal-backdrop cursor-default">
-          <button className="cursor-default">close</button>
-        </form>
+        {isImageModalOpen && <ModalBackdrop onClose={() => setIsImageModalOpen(false)} />}
       </dialog>
 
       <dialog

@@ -36,7 +36,7 @@ The repository had a TypeScript server in `Backend/`, an Electron app in `Deskto
 - The tests of `Server/` are one program, because each test program links the whole server again. Add a `mod` line to `Server/tests/main.rs` for a new test file. Only `stem.rs` is a program of its own, because it changes the environment.
 - Keep the release profiles of `App/` and `Server/` fast to build, without full LTO. Commit `App/Cargo.lock` when a change of `Server/` or `Stem/` changes it.
 - Frontend tests run with Vitest (`npm test` in `Frontend/`). They cover functions, in `*.test.ts` files beside the code.
-- Browser tests run with Playwright (`npm run test:browser` in `Frontend/`, after `npx playwright install chromium` once). They are in `Frontend/e2e/`. Each test starts the real server with an empty database and without the internet, and fails when the page throws. Run them after a change of a main flow, and add a flow when a new screen has one. Verify UI behavior manually when appropriate.
+- Browser tests run with Playwright (`npm run test:browser` in `Frontend/`, after `npx playwright install chromium` once). They are in `Frontend/e2e/`. Each test starts the real server with an empty database and without the internet, and fails when the page throws. The tests, the browser, and the server use the time zone of São Paulo (`playwright.config.ts`), so read a day in a test in local time, not in UTC. Run them after a change of a main flow, and add a flow when a new screen has one. Verify UI behavior manually when appropriate.
 - Report a problem that no answer shows with `problems::report` in `Server/`, not `eprintln!`, because the desktop app has no console.
 - When adding a setting of the server, add it to the settings table of `Server/README.md`.
 - Each server error code needs a text in `Frontend/src/text/errors.json`. A test of the server checks this, and a test of `Stem/` checks the `stem.` codes.
@@ -286,9 +286,11 @@ Do not use removed v4 classes: `input-bordered`, `select-bordered`, `textarea-bo
 - Surface radius comes from `rounded-box`, not `rounded-lg`.
 - Set radius tokens in the `:root, [data-theme]` rule of `index.css`, not in a daisyUI theme block.
 - Modals use `<dialog className="modal modal-bottom sm:modal-middle">`. Do not tint `modal-backdrop`.
+- Escape must close each dialog. The shared `Modal` and `showModal()` do this. A dialog with `modal-open` needs `ModalBackdrop`, or `useEscape` from `hooks/useEscape.ts` without a backdrop. `e2e/escape.spec.ts` checks them.
 - New form controls use `<Field>`. Use `focus:input-primary`; set textarea height with `rows`.
 - For choice menus, prefer the shared `DropdownSelect` component, which uses the daisyUI dropdown pattern. Do not replace a requested dropdown with a native `<select>`.
 - Use `components/ui/ActionMenu.tsx` for a new menu of a row or a page.
+- Each menu must work with the keyboard. `utils/menuKeys.ts` has the keys: `moveInMenu` for a menu in a portal, and `dropdownKeys` as `onKeyDown` of a daisyUI `dropdown`. The items must be buttons or links with an address, because the keyboard cannot reach an `<a>` without one. `e2e/menu-keys.spec.ts` checks them.
 - Render dropdown menus in a portal with fixed viewport positioning. Menus inside cards must overflow beyond the card without clipping or making the card scrollable.
 - The navbar is fixed and 80 px high. Use `pt-20` when a child container supplies normal vertical padding (`PageContainer` does this), and `pt-28` when content begins directly below the offset.
 - `hooks/useAutoHideHeader.ts` hides the navbar while the page scrolls down and shows it after a short scroll up, near the top, or when it gets the focus. It sets `data-site-header` on the root element, and `--site-header-offset` is 5rem while the navbar shows and 0 while it hides. Sticky bars use `top-(--site-header-offset)` (add spacing with `calc`) and `follow-site-header` so they move with the navbar.

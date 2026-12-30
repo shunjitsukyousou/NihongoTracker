@@ -5,11 +5,13 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as MenuKeyEvent,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import Button from './Button';
+import { moveInMenu } from '../../utils/menuKeys';
 
 interface MultiSelectDropdownProps {
   label: ReactNode;
@@ -98,6 +100,20 @@ export default function MultiSelectDropdown({
     };
   }, [open, options.length]);
 
+  useEffect(() => {
+    if (open) menuRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+  }, [open]);
+
+  const handleMenuKey = (event: MenuKeyEvent) => {
+    if (event.key === 'Tab') {
+      // The browser then moves from the button to the next field.
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    moveInMenu(event, menuRef.current);
+  };
+
   return (
     <div className="dropdown flex-1 sm:flex-none">
       <button
@@ -111,6 +127,11 @@ export default function MultiSelectDropdown({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((previous) => !previous)}
+        onKeyDown={(event) => {
+          if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
       >
         <span className="flex items-center gap-2">{label}</span>
         <ChevronDown className="w-4 h-4 shrink-0" />
@@ -122,6 +143,7 @@ export default function MultiSelectDropdown({
             ref={menuRef}
             className="dropdown-content surface-raised z-[1000] overflow-y-auto p-3"
             style={{ position: 'fixed', ...position }}
+            onKeyDown={handleMenuKey}
           >
             <div className="mb-3 flex gap-2 border-b border-base-300 pb-3">
               <Button

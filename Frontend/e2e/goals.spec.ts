@@ -241,8 +241,8 @@ test('splits the week between a language and STEM', async ({ page, request }) =>
 test('plans the days of the week and shows what the day had', async ({ page, request }) => {
   const topics = await (await request.get('/api/stem/topics')).json();
   const math = topics.find((topic: { name: string }) => topic.name === 'Math')._id;
-  const end = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
-  const start = new Date().toISOString().slice(0, 10);
+  const end = new Date(Date.now() + 9 * 86_400_000).toLocaleDateString('sv');
+  const start = new Date().toLocaleDateString('sv');
   await request.post('/api/stem/goals', { data: { metric: 'minutes', period: 'dated', topic: math, target: 200, start, end } });
   await addLog(request, { type: 'vn', time: 50, mediaId: 'v1', mediaData: { contentTitleNative: '本v1' } });
 

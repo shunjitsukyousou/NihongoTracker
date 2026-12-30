@@ -76,6 +76,7 @@ import { askAboutOddLog } from '../utils/oddLog';
 import { LOG_TYPE_OPTIONS, typeOptions } from '../utils/logTypes';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { dropdownKeys } from '../utils/menuKeys';
 
 /**
  * Module scope, so the label is a key into `common:mediaTypes` rather than
@@ -692,7 +693,7 @@ function LogCard({
                 </time>
               </div>
               {!selectionMode && (
-                <div className="dropdown dropdown-end">
+                <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
                   <button
                     tabIndex={0}
                     className="btn btn-ghost btn-sm btn-square"

@@ -75,6 +75,7 @@ import AchievementGlyph from '../components/achievements/AchievementGlyph';
 import { getLogTypeLabel, typeOptions } from '../utils/logTypes';
 import PictureButton from '../components/PictureButton';
 import { useShownLanguage } from '../hooks/useShownLanguage';
+import { dropdownKeys } from '../utils/menuKeys';
 
 const NO_STEM_LOGS: StemLog[] = [];
 
@@ -914,7 +915,7 @@ function ProfileScreen() {
                     Check logs
                   </Link>
                 </div>
-                <div className="dropdown dropdown-end">
+                <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
                   <div
                     tabIndex={0}
                     role="button"
@@ -937,7 +938,8 @@ function ProfileScreen() {
                       const Icon = option.icon;
                       return (
                         <li key={option.value}>
-                          <a
+                          <button
+                            type="button"
                             className={
                               feedKind === option.value ? 'active' : ''
                             }
@@ -945,7 +947,7 @@ function ProfileScreen() {
                           >
                             <Icon className="w-4 h-4" />
                             {option.label}
-                          </a>
+                          </button>
                         </li>
                       );
                     })}
@@ -971,7 +973,7 @@ function ProfileScreen() {
                   <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
                     {/* Type Filter Dropdown (logs only) */}
                     {showsLogs && (
-                      <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none">
+                      <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
@@ -992,7 +994,8 @@ function ProfileScreen() {
                             ...FILTER_TYPES,
                           ].map((option) => (
                             <li key={option.value}>
-                              <a
+                              <button
+                                type="button"
                                 className={
                                   filterType === option.value ? 'active' : ''
                                 }
@@ -1007,7 +1010,7 @@ function ProfileScreen() {
                                 }}
                               >
                                 {option.label}
-                              </a>
+                              </button>
                             </li>
                           ))}
                         </ul>
@@ -1016,7 +1019,7 @@ function ProfileScreen() {
 
                     {/* Category Filter Dropdown (achievements only) */}
                     {showsAchievements && (
-                      <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none">
+                      <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
@@ -1034,7 +1037,8 @@ function ProfileScreen() {
                         >
                           {achievementCategoryOptions.map((option) => (
                             <li key={option.value}>
-                              <a
+                              <button
+                                type="button"
                                 className={
                                   achievementCategory === option.value
                                     ? 'active'
@@ -1045,14 +1049,14 @@ function ProfileScreen() {
                                 }
                               >
                                 {option.label}
-                              </a>
+                              </button>
                             </li>
                           ))}
                         </ul>
                       </div>
                     )}
 
-                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none">
+                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none" onKeyDown={dropdownKeys}>
                       <div
                         tabIndex={0}
                         role="button"
@@ -1085,7 +1089,8 @@ function ProfileScreen() {
                           { value: 'custom', label: 'Custom Range' },
                         ].map((option) => (
                           <li key={option.value}>
-                            <a
+                            <button
+                              type="button"
                               className={
                                 dateFilter === option.value ? 'active' : ''
                               }
@@ -1100,7 +1105,7 @@ function ProfileScreen() {
                               }}
                             >
                               {option.label}
-                            </a>
+                            </button>
                           </li>
                         ))}
                         <li className="mt-1">
@@ -1122,7 +1127,7 @@ function ProfileScreen() {
                       </ul>
                     </div>
 
-                    <div className="dropdown dropdown-end flex-1 sm:flex-none">
+                    <div className="dropdown dropdown-end flex-1 sm:flex-none" onKeyDown={dropdownKeys}>
                       <div
                         tabIndex={0}
                         role="button"
@@ -1148,7 +1153,8 @@ function ProfileScreen() {
                         </li>
                         {sortFieldOptions.map((option) => (
                           <li key={option.value}>
-                            <a
+                            <button
+                              type="button"
                               className={
                                 sortBy === option.value ? 'active' : ''
                               }
@@ -1157,7 +1163,7 @@ function ProfileScreen() {
                               }}
                             >
                               {option.label}
-                            </a>
+                            </button>
                           </li>
                         ))}
                         <div className="divider my-1"></div>
@@ -1165,7 +1171,8 @@ function ProfileScreen() {
                           <span>Sort Direction</span>
                         </li>
                         <li>
-                          <a
+                          <button
+                            type="button"
                             className={sortDirection === 'desc' ? 'active' : ''}
                             onClick={() => setSortDirection('desc')}
                           >
@@ -1173,10 +1180,11 @@ function ProfileScreen() {
                             {sortBy === 'date'
                               ? 'Newest First'
                               : 'Highest to Lowest'}
-                          </a>
+                          </button>
                         </li>
                         <li>
-                          <a
+                          <button
+                            type="button"
                             className={sortDirection === 'asc' ? 'active' : ''}
                             onClick={() => setSortDirection('asc')}
                           >
@@ -1184,7 +1192,7 @@ function ProfileScreen() {
                             {sortBy === 'date'
                               ? 'Oldest First'
                               : 'Lowest to Highest'}
-                          </a>
+                          </button>
                         </li>
                       </ul>
                     </div>

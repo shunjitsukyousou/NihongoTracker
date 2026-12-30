@@ -3,7 +3,7 @@ import { addLog, expect, test } from './test';
 
 test.use({ celebrations: true });
 
-const noon = (daysAgo: number) => new Date(new Date().setUTCHours(12, 0, 0, 0) - daysAgo * 86_400_000).toISOString();
+const noon = (daysAgo: number) => new Date(new Date().setHours(12, 0, 0, 0) - daysAgo * 86_400_000).toISOString();
 
 /** Opens Home and waits until the server knows what the owner saw. */
 async function openHome(page: Page) {
