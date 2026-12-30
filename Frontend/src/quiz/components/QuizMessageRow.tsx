@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { MessageCircleQuestionMark, Plus, RotateCw } from 'lucide-react';
 import type { QuizReportInput } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
+import MathText from '../../components/ui/MathText';
 import UserAvatar from '../../components/UserAvatar';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { useUserDataStore } from '../../store/userData';
+import { hasMath, plainMath } from '../../utils/mathText';
 import { textLang } from '../../utils/mediaTitle';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
@@ -112,7 +114,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   }
   if (message.kind === 'question') {
     // A short question is a word or a formula, and a long one is a sentence.
-    const { length } = splitFiles(message.question).text;
+    const { length } = plainMath(splitFiles(message.question).text);
     const size = length <= 12 ? 'text-5xl' : length <= 40 ? 'text-2xl' : 'text-lg';
     return (
       <Embed title={message.title}>
@@ -136,7 +138,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
       <Embed tone={message.outcome === 'right' ? 'success' : 'error'} title={RESULT_TITLE[message.outcome]}>
         <Fields
           fields={[
-            ['Answer', message.answer],
+            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined}><MathText text={message.answer} /></span>],
             ...(message.note
               ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} />] as [string, ReactNode]]
               : []),
@@ -166,7 +168,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             <ul>
               {answers.filter((answer) => !answer.right).map((answer, index) => (
                 <li key={index}>
-                  <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={lang(answer.question)} />: {answer.answer}
+                  <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={lang(answer.question)} />: <MathText text={answer.answer} />
                   {answer.typed && <span className="text-error"> (you typed {answer.typed})</span>}
                 </li>
               ))}

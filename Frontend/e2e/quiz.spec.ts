@@ -384,3 +384,31 @@ test('shows thousands of quizzes in pages, and finds one', async ({ page }) => {
   await expect(page.getByRole('checkbox')).toHaveCount(1);
   await expect(page.getByText('Word 7, 3 cards')).toBeVisible();
 });
+
+test('shows formulas, and takes them from a keyboard', async ({ page }) => {
+  const subjects = await (await page.request.get('/api/stem/topics')).json();
+  expect(JSON.stringify(subjects)).toContain('Math');
+  await page.goto('/quiz');
+  await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
+  await form.getByLabel('Name').fill('triangle');
+  await form.getByLabel('Title').fill('Triangle');
+  const cards = form.getByRole('textbox', { name: /^Cards/ });
+  await cards.fill('Area for the side $a$, $\\frac{\\sqrt{3}}{4}a^2$, From $f(a, b)$');
+  await cards.press('End');
+  await expect(form.getByRole('group', { name: 'Preview' }).locator('.katex')).toHaveCount(3);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  const input = page.getByRole('textbox', { name: 'Message #math' });
+  await input.fill('!quiz triangle');
+  await input.press('Enter');
+  await expect(chat(page).locator('.katex')).toHaveCount(1);
+  await input.fill('sqrt(3)/4 a^2');
+  await input.press('Enter');
+  await expect(chat(page).getByText('Right!')).toBeVisible();
+  await expect(chat(page).locator('.katex')).toHaveCount(3);
+  expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some(({ family, status }) => family.includes('KaTeX') && status === 'loaded')))).toBe(true);
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await expect(page.locator('.katex')).toHaveCount(3);
+});

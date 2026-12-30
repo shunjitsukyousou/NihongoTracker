@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import MathText from '../../components/ui/MathText';
 import { Check, ChevronDown, CircleHelp, Trash2, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
@@ -169,7 +170,7 @@ export default function ExerciseRow({
       )}
       {hints.length > 0 && <p className="text-xs text-base-content/70">{hints.join(' ')}</p>}
       {!open && hasOwnTopics && <TopicChips tree={tree} topics={topics} />}
-      {!open && view.note && <p className="truncate text-xs text-base-content/70">{view.note}</p>}
+      {!open && view.note && <p className="truncate text-xs text-base-content/70"><MathText text={view.note} /></p>}
       {subjects.length > 1 && (
         <SubjectRatio label={label} subjects={subjects} shares={view.shares} tree={tree} onChange={(shares) => change({ shares })} />
       )}

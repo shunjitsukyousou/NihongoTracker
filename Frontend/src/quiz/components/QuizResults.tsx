@@ -11,6 +11,7 @@ import {
   type QuizReport,
 } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
+import MathText from '../../components/ui/MathText';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
@@ -36,7 +37,7 @@ function AnswerRow({ answer, language }: { answer: QuizAnswer; language: string 
         <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={textLang(answer.question, language)} />
       </span>
       <span className="min-w-32 flex-1">
-        {answer.answer}
+        <MathText text={answer.answer} />
         {answer.note && (
           <span className="block text-sm text-base-content/70">
             <CardContent isSmall text={answer.note} deckId={answer.deckId} />
@@ -143,7 +144,7 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
               <CardContent isSmall text={card.question} deckId={card.deckId} lang={textLang(card.question, languageOf(channel))} />
             </span>
             <span className="min-w-32 flex-1">
-              {card.answers.join(', ')}
+              <MathText text={card.answers.join(', ')} />
               <span className="block text-sm text-base-content/70">
                 {card.note && <><CardContent isSmall text={card.note} deckId={card.deckId} /> · </>}
                 {card.deckTitle}

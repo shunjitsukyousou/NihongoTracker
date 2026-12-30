@@ -17,6 +17,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Feedback | Right or missed after each question, also in a test, and a report at the end |
 | Stop | A stop counts the question on the screen as missed, so a report always has at least one question |
 | Files | The owner chooses the columns of a CSV or TSV file for the question, the answers, and the note. The app suggests them from their names. A row without a question or an answer is left out, and the form says how many |
+| Formulas | LaTeX in the question, the answers, and the note, as `$\frac{a}{b}$`. The owner types an answer without LaTeX, as `a/b`. The app compares the writing and not the value, because a card can ask for one of two equal forms |
 | Images and audio | A card names its files in the question or the note: `[image:eki.jpg]` or `[sound:eki.mp3]`. The audio of a question plays by itself. Images sync. Audio stays on the computer where the owner adds it, because the sync repository never deletes a file. The backups leave it out too, because each one would have a copy |
 | Pace | No pause. The next question comes at the same moment as the answer |
 | Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |
@@ -47,4 +48,4 @@ Defaults that were not discussed: 16 seconds for each question (the time of Koto
 6. **Conquest and more:** a saved session for each deck, so the cards that were right at the first try stay out until the owner starts the deck again. A report already keeps the number of tries of each question. Then Inferno (less time after each miss) and the quiz statistics.
 7. **Built-in decks:** when there is a list with a clear license.
 
-"Formula cards" in [later.md](later.md) can become STEM decks. Formulas in questions wait for "Proper formulas".
+"Formula cards" in [later.md](later.md) can become STEM decks.

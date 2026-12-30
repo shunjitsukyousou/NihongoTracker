@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
+import { MathPreview } from '../../components/ui/MathText';
 import Modal from '../../components/ui/Modal';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { exerciseName } from '../labels';
@@ -36,7 +37,11 @@ export default function ExerciseTextModal({ exercise, field, onClose, onSaved }:
         </>
       }
     >
-      <Field label={field === 'note' ? 'Note' : 'Problem'} error={save.error ? getApiErrorMessage(save.error) : undefined}>
+      <Field
+        label={field === 'note' ? 'Note' : 'Problem'}
+        hint={'Write a formula in LaTeX: $\\frac{a}{b}$.'}
+        error={save.error ? getApiErrorMessage(save.error) : undefined}
+      >
         {(id) => (
           <textarea
             id={id}
@@ -47,6 +52,7 @@ export default function ExerciseTextModal({ exercise, field, onClose, onSaved }:
           />
         )}
       </Field>
+      <MathPreview text={text} />
     </Modal>
   );
 }

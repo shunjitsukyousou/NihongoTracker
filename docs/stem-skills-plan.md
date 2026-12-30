@@ -152,7 +152,7 @@ The results of the CSCA app would be the largest source without typing. It stays
 | Mistake notebook | Part of this plan (step 4), by skill and cause |
 | Knowledge map | Part of this plan (step 5). The color is the state, not the part of right answers |
 | Notes on a topic | After this plan. The note belongs to the skill |
-| Proper formulas, formula cards | After this plan. A card names its skill |
+| Formula cards | After this plan. A card names its skill |
 | Exam countdown | After this plan. An exam can be a set of target skills with a date |
 | The others | No change |
 

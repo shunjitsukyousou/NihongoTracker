@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import MathText from '../../components/ui/MathText';
 import { Check, Pause, Pencil, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { answerReviewFn, deleteStemAttemptFn, updateStemAttemptFn, updateStemExerciseFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
@@ -168,7 +169,7 @@ export default function ReviewRun({ start, day, onEnd }: { start: ReviewRunState
         </p>
         <ExercisePhotos exercise={exercise} kind="problem" title="Problem" onChanged={update} />
         <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-line">{note || 'No note'}</p>
+          <p className="min-w-0 flex-1 text-sm overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={note || 'No note'} /></p>
           <Button size="sm" appearance="ghost" onClick={() => setNoteOpen(true)}>
             <Pencil className="h-4 w-4" />
             {note ? 'Edit note' : 'Add note'}

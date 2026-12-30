@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import MathText from '../../components/ui/MathText';
 import { Pencil } from 'lucide-react';
 import { addStemPhotoFn, deleteStemPhotoFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
@@ -50,7 +51,7 @@ export default function ExercisePhotos({ exercise, kind, title, onChanged }: {
         )}
         <AddPhotoButton label={`Add photo: ${title}`} loading={add.isPending} onAdd={add.mutate} />
       </div>
-      {text && <p className="break-words whitespace-pre-line">{text}</p>}
+      {text && <p className="overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={text} /></p>}
       <PhotoList photos={photos.filter((photo) => photo.kind === kind)} onDelete={(photo) => void askDelete(photo)} />
       {isWriting && (
         <ExerciseTextModal
