@@ -29,6 +29,7 @@ mod move_logs;
 mod nicknames;
 mod own_titles;
 mod programs;
+mod quiz_anki;
 mod quizzes;
 mod release_alerts;
 mod releases;

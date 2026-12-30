@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { MessageCircleQuestionMark, Plus, RotateCw } from 'lucide-react';
-import type { QuizReportInput } from '../../api/quizApi';
+import { MessageCircleQuestionMark, Plus, RotateCw, SquareStack } from 'lucide-react';
+import { getQuizDeckFn, type QuizReportInput } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
 import MathText from '../../components/ui/MathText';
 import UserAvatar from '../../components/UserAvatar';
@@ -8,10 +8,12 @@ import { formatSessionTime } from '../../hooks/useSessionElapsed';
 import { useUserDataStore } from '../../store/userData';
 import { hasMath, plainMath } from '../../utils/mathText';
 import { textLang } from '../../utils/mediaTitle';
+import { cardsOfAnswers } from '../ankiCards';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
 import type { QuizMessage } from '../store';
+import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
 import type { DeckIndex } from '../deckTree';
 import DeckBrowser from './DeckBrowser';
@@ -180,9 +182,12 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
         )}
       </Embed>
       {state === 'saved' && (
-        <Button size="sm" className="mt-2" onClick={onOpenReports}>
-          Open reports
-        </Button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" onClick={onOpenReports}>
+            Open reports
+          </Button>
+          {right < answers.length && <MissedToAnki channel={channel} report={report} />}
+        </div>
       )}
       {state === 'failed' && (
         <div className="mt-2 flex flex-wrap items-center gap-3" role="alert">
@@ -193,6 +198,20 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
           </Button>
         </div>
       )}
+    </>
+  );
+}
+
+function MissedToAnki({ channel, report }: { channel: QuizChannel; report: QuizReportInput }) {
+  const anki = useAddToAnki(channel);
+  const missed = report.answers.filter((answer) => !answer.right);
+  return (
+    <>
+      <Button size="sm" disabled={anki.isAdding} onClick={() => anki.add(() => cardsOfAnswers(missed, getQuizDeckFn))}>
+        <SquareStack className="h-4 w-4" />
+        Add missed to Anki
+      </Button>
+      {anki.dialog}
     </>
   );
 }

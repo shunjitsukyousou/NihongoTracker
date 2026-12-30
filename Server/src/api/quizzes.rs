@@ -1,15 +1,16 @@
 //! The routes of the quizzes. `quizzes.rs` has the rules.
 use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Redirect;
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
 use serde_json::{json, Value};
 
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_files, quizzes};
+use crate::{quiz_anki, quiz_files, quizzes};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -87,4 +88,46 @@ pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Re
 pub async fn mistakes(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     Ok(Json(quizzes::mistakes(&app.store(), channel(&params)?)))
+}
+
+/// The decks and the note types of Anki.
+pub async fn anki_places(State(app): State<App>) -> Result<Json<Value>> {
+    Ok(Json(app.anki.places().await?))
+}
+
+pub async fn anki_target(State(app): State<App>, Path(channel): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(quiz_anki::target(&app.store(), &quizzes::read_channel(&json!(channel))?)))
+}
+
+pub async fn set_anki_target(State(app): State<App>, Path(channel): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let channel = quizzes::read_channel(&json!(channel))?;
+    Ok(Json(quiz_anki::set_target(&mut app.store(), &channel, &body)?))
+}
+
+/// Adds cards to the deck of a channel. No store is locked while Anki answers.
+pub async fn add_to_anki(State(app): State<App>, Path(channel): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+    let cards = quiz_anki::read_cards(&body["cards"])?;
+    let (target, files) = {
+        let store = app.store();
+        let target = quiz_anki::target(&store, &quizzes::read_channel(&json!(channel))?);
+        (target, quiz_anki::files_of(&store, &app.uploads, &cards))
+    };
+    if target.is_null() {
+        return Err(ApiError::new("quiz.noAnkiTarget", 409, "Choose a deck of Anki first"));
+    }
+    Ok(Json(app.anki.add_cards(&target, &cards, &files).await?))
+}
+
+/// The notes of a deck of Anki: `?deck=<name>`.
+pub async fn anki_notes(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    let deck = params.one("deck").ok_or_else(|| ApiError::invalid("Validation Error: deck"))?;
+    Ok(Json(app.anki.tables(deck).await?))
+}
+
+pub async fn anki_file(State(app): State<App>, Path(name): Path<String>) -> Result<Response> {
+    let file = app.anki.media_file(&name).await?.ok_or_else(|| ApiError::new("quiz.fileNotFound", 404, "Anki does not have the file"))?;
+    // A file of a shared deck can be a page with scripts, so the browser must not open it.
+    let headers = [(CONTENT_TYPE, "application/octet-stream"), (CONTENT_DISPOSITION, "attachment")];
+    Ok((headers, file).into_response())
 }

@@ -136,3 +136,70 @@ export async function deleteQuizReportFn(id: string) {
 export async function getQuizMistakesFn(channel: string) {
   return (await api.get<QuizMistake[]>('quiz/mistakes', { params: { channel } })).data;
 }
+
+/** The deck, the note type, and the fields of Anki for the cards of a channel. */
+export interface AnkiTarget {
+  deck: string;
+  noteType: string;
+  question: string;
+  answers: string;
+  /** Without a field, the note of a card goes below its answers. */
+  note: string | null;
+}
+
+export interface AnkiPlaces {
+  decks: string[];
+  noteTypes: { name: string; fields: string[] }[];
+}
+
+export interface AddedToAnki {
+  added: number;
+  /** The cards that Anki had already. */
+  known: number;
+  failed: number;
+  /** The files of the cards that this computer does not have. */
+  missingFiles: number;
+  /** What Anki says about the first card that failed. */
+  error: string | null;
+}
+
+/** The notes of one type in a deck of Anki. */
+export interface AnkiTable {
+  noteType: string;
+  fields: string[];
+  rows: string[][];
+}
+
+export const ankiKeys = {
+  places: ['quizAnki', 'places'],
+  target: (channel: string) => ['quizAnki', 'target', channel],
+} as const;
+
+export async function getAnkiPlacesFn() {
+  return (await api.get<AnkiPlaces>('quiz/anki')).data;
+}
+
+/** Null until the owner chooses. */
+export async function getAnkiTargetFn(channel: string) {
+  return (await api.get<AnkiTarget | null>(`quiz/channels/${channel}/anki`)).data;
+}
+
+export async function setAnkiTargetFn(channel: string, target: AnkiTarget) {
+  return (await api.put<AnkiTarget>(`quiz/channels/${channel}/anki`, target)).data;
+}
+
+export async function addToAnkiFn(channel: string, cards: (QuizCard & { deckId: string })[]) {
+  return (await api.post<AddedToAnki>(`quiz/channels/${channel}/anki/cards`, { cards })).data;
+}
+
+/** The notes of a deck, by note type. The largest table is the first one. */
+export async function getAnkiTablesFn(deck: string) {
+  return (await api.get<AnkiTable[]>('quiz/anki/notes', { params: { deck } })).data;
+}
+
+/** A file of the media folder of Anki. */
+export async function getAnkiFileFn(name: string) {
+  const path = `quiz/anki/files/${encodeURIComponent(name)}`;
+  const { data } = await api.get<Blob>(path, { responseType: 'blob' });
+  return new File([data], name);
+}

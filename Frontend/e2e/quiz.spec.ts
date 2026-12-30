@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, test } from './test';
+import { choose, expect, test } from './test';
 
 const chat = (page: Page) => page.getByRole('list', { name: 'Messages' });
 const field = (page: Page) => page.getByRole('textbox', { name: 'Message #japanese' });
@@ -442,4 +442,68 @@ test('counts a typo as right, also after the end of the quiz', async ({ page, re
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: 'Count as right' }).click();
   await expect(page.getByText('1 of 1 (100%)')).toBeVisible();
+});
+
+const PLACES = { decks: ['Default', 'Mining'], noteTypes: [{ name: 'Basic', fields: ['Front', 'Back'] }, { name: 'Words', fields: ['Id', 'Word', 'Reading', 'Meaning'] }] };
+
+test('adds missed cards to Anki after one choice of the deck', async ({ page, request }) => {
+  await addDeck(request, [{ question: '駅', answers: ['えき', 'eki'], note: 'Station' }]);
+  // The tests have no Anki.
+  await page.route('**/api/quiz/anki', (route) => route.fulfill({ json: PLACES }));
+  const sent: object[] = [];
+  await page.route('**/api/quiz/channels/ja/anki/cards', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: { added: sent.length === 1 ? 1 : 0, known: sent.length === 1 ? 0 : 1, failed: 0, missingFiles: 0, error: null } });
+  });
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect(chat(page).getByText('1 of 1')).toBeVisible();
+  await send(page, 'stop');
+  await chat(page).getByRole('button', { name: 'Add missed to Anki' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Anki deck for #japanese' });
+  await choose(page, 'Deck', 'Mining');
+  await choose(page, 'Note type', 'Words');
+  await expect(form.getByRole('button', { name: 'Question' })).toHaveText('Word');
+  await expect(form.getByRole('button', { name: 'Answers' })).toHaveText('Reading');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByText('Anki needs a text in the field Id.')).toBeVisible();
+  await choose(page, 'Note type', 'Basic');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('1 card added to Anki.')).toBeVisible();
+  const [deck] = await (await request.get('/api/quiz/decks')).json();
+  expect(sent).toEqual([{ cards: [{ deckId: deck._id, question: '駅', answers: ['えき', 'eki'], note: 'Station' }] }]);
+
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anki: Mining' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add to Anki' }).click();
+  await expect(page.getByText('Anki has 1 card already.')).toBeVisible();
+});
+
+test('makes a quiz from an Anki deck, with its files', async ({ page, request }) => {
+  await page.route('**/api/quiz/anki', (route) => route.fulfill({ json: PLACES }));
+  await page.route('**/api/quiz/anki/notes*', (route) =>
+    route.fulfill({
+      json: [
+        { noteType: 'Words', fields: ['Id', 'Word', 'Reading', 'Meaning'], rows: [['1', '<b>駅</b><img src="eki.png">', 'えき', 'Station'], ['2', '後[sound:gone.mp3]', 'あと<br>のち', 'After']] },
+        { noteType: 'Basic', fields: ['Front', 'Back'], rows: [['a', 'b']] },
+      ],
+    }));
+  await page.route('**/api/quiz/anki/files/*', (route) =>
+    route.request().url().endsWith('eki.png') ? route.fulfill({ body: PNG, contentType: 'application/octet-stream' }) : route.fulfill({ status: 404, json: { code: 'quiz.fileNotFound' } }));
+  await page.goto('/quiz');
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
+  await form.getByLabel('Name').fill('mining');
+  await form.getByLabel('Title').fill('Mining');
+  await form.getByRole('button', { name: 'Read an Anki deck' }).click();
+  await choose(page, 'Anki deck', 'Mining');
+  const cards = form.getByRole('textbox', { name: /^Cards/ });
+  await expect(cards).toHaveValue('駅[image:eki.png], えき, Station\n後[sound:gone.mp3], あと; のち, After');
+  await expect(form.getByText('Save also copies 2 files from Anki.')).toBeVisible();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByText('Anki could not give 1 file: gone.mp3')).toBeVisible();
+  const [deck] = await (await request.get('/api/quiz/decks')).json();
+  const saved = await (await request.get(`/api/quiz/decks/${deck._id}`)).json();
+  expect([Object.keys(saved.images), saved.missingAudio]).toEqual([['eki.png'], ['gone.mp3']]);
 });

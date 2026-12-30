@@ -890,6 +890,14 @@ fn api() -> Router<App> {
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report).patch(quizzes::correct_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
+        .route("/quiz/anki", get(quizzes::anki_places))
+        .route("/quiz/anki/notes", get(quizzes::anki_notes))
+        .route("/quiz/anki/files/{name}", get(quizzes::anki_file))
+        .route("/quiz/channels/{channel}/anki", get(quizzes::anki_target).put(quizzes::set_anki_target))
+        .route(
+            "/quiz/channels/{channel}/anki/cards",
+            post(quizzes::add_to_anki).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
+        )
         .merge(game_pictures::routes())
         .merge(saved_lines::routes())
         .merge(series::routes())

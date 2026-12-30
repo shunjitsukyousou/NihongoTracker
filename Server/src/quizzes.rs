@@ -31,7 +31,7 @@ fn deck_not_found() -> ApiError {
 
 /// A channel is the code of a language or the ID of a STEM subject. This crate does not know the
 /// subjects, so it checks only the form of the ID.
-fn read_channel(value: &Value) -> Result<String> {
+pub fn read_channel(value: &Value) -> Result<String> {
     let text = value.as_str().unwrap_or_default();
     if is_id(text) {
         return Ok(text.into());
