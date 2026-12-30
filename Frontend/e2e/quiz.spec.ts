@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 
 const chat = (page: Page) => page.getByRole('list', { name: 'Messages' });
@@ -515,6 +515,19 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await physics.fill(`${/^[\d.]+/.exec(speed ?? '')![0]} km/h`);
   await physics.press('Enter');
   await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // A problem can have a picture, which the report and the mistakes show too.
+  const picture = (place: Locator) => place.getByRole('img', { name: 'Picture of the problem' });
+  await physics.fill('!quiz vt-distance 1');
+  await physics.press('Enter');
+  await expect(picture(chat(page))).toHaveCount(1);
+  await physics.fill('s');
+  await physics.press('Enter');
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await expect(chat(page).getByText('[figure')).toHaveCount(0);
+  await chat(page).getByRole('button', { name: 'Open reports' }).last().click();
+  await expect(picture(page.locator('body')).last()).toBeVisible();
+  await expect(page.getByText('[figure')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'math' }).click();
 
   // The quizzes of the app are a list to open, without a menu to change them.

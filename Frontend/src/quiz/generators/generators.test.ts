@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { keyboardForm, splitMath } from '../../utils/mathText';
 import { isCardRight } from '../answers';
 import { passes, readSet } from '../checks';
+import { splitFigures } from '../figures';
 import { readExpression, valueOf, variablesOf, type Expression } from '../expression';
 import { GENERATED_DECKS, generatorOf, idOf, isGenerator, makeProblem, makeProblems } from '.';
 
@@ -72,7 +73,7 @@ describe('the quizzes of the app', () => {
     const allowed = /^(?:sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
     const words = (text: string) => (text.replace(/\$[^$]*\$/g, ' ').match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !allowed.test(word));
     const texts = GENERATED_DECKS.flatMap(({ _id, title, instructions }) => {
-      const made = isGenerator(_id) ? problems(_id).slice(0, 40).flatMap(({ question, note }) => [question, note]) : [];
+      const made = isGenerator(_id) ? problems(_id).slice(0, 40).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];
       return [title, instructions, ...made];
     });
     expect([...new Set(texts.flatMap(words))]).toEqual([]);
@@ -97,6 +98,7 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
     const cards = problems(id);
     const checked = new Set<string>();
     for (const { question, answers, note, seconds, check } of cards) {
+      expect(splitFigures(question).text, 'a picture that cannot be drawn').not.toContain('[figure');
       expect(seconds).toBeGreaterThan(0);
       for (const text of [question, note, ...answers]) {
         expect(text.length, text).toBeLessThanOrEqual(MAX_TEXT);
