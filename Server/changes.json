@@ -9,6 +9,7 @@
       "Set a STEM skill or a field as a target. The STEM page then shows what to fix first and what you are ready to start.",
       "The bulk edit gives a date also to logs with an unknown date.",
       "Browse can show only adult titles, now also anime and manga from AniList: turn on Adult titles only.",
+      "An import of your own CSV export skips the logs that you still have, and no longer doubles them.",
       "The page of a title that you logged opens at once, also without internet.",
       "A title that you mark as completed stays completed when you add, change, or delete its logs.",
       "Match skills on the page of a STEM book suggests the skills of its sections from their names, in English, Portuguese, or Chinese.",
