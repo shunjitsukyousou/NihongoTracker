@@ -13,10 +13,11 @@ export const goalMediaTypes: GoalMediaType[] = [
   'game',
   'book',
   'anki',
+  'quiz',
 ];
 
 /** The types without an end, so a goal in titles cannot count them. */
-const ENDLESS: GoalMediaType[] = ['reading', 'video', 'audio', 'anki'];
+const ENDLESS: GoalMediaType[] = ['reading', 'video', 'audio', 'anki', 'quiz'];
 
 /** The media types that a goal of this type can count. */
 export const mediaTypesForGoal = (type: GoalType): GoalMediaType[] =>

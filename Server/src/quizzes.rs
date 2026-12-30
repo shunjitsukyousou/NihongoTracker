@@ -1,10 +1,11 @@
 //! The decks of the quizzes, the reports of finished quizzes, and the cards that the owner misses.
 //! The page runs a quiz and checks the answers. The rules are in `Frontend/src/quiz/`.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
+use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::quiz_files;
@@ -22,6 +23,8 @@ const MAX_TEXT: usize = 600;
 const MAX_SECONDS: f64 = 600.0;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
 const RESERVED: [&str; 5] = ["mistakes", "all", "test", "conquest", "inferno"];
+/// Less time than this gives no log, because the shortest log has a minute.
+const MIN_LOG_SECONDS: f64 = 30.0;
 /// The right answers in a row that take a card from the list of mistakes.
 const LEARNED: usize = 3;
 
@@ -320,6 +323,48 @@ pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
         return Err(ApiError::new("quiz.reportNotFound", 404, "Report not found"));
     }
     store.apply(vec![Change::Delete(Kind::QuizReport, id.into())])
+}
+
+/// The time of the quizzes that no log has yet, for each channel and each day, the oldest day first. Only
+/// a day with one quiz has its real moments, because the others have pauses between them.
+pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
+    let mut days: BTreeMap<(NaiveDate, &str), Vec<&Value>> = BTreeMap::new();
+    for report in store.documents(Kind::QuizReport).filter(|report| report["isLogged"] != true) {
+        let (Some(ended), Some(channel)) = (read_moment(&report["endedAt"]), report["channel"].as_str()) else { continue };
+        days.entry((rule.day_of(ended), channel)).or_default().push(report);
+    }
+    let view = |((day, channel), mut reports): ((NaiveDate, &str), Vec<&Value>)| {
+        reports.sort_by_key(|report| (report["endedAt"].as_str(), report["_id"].as_str()));
+        let answers = reports.iter().flat_map(|report| report["answers"].as_array().into_iter().flatten());
+        let seconds: f64 = answers.filter_map(|answer| answer["seconds"].as_f64()).sum();
+        let mut titles: Vec<&Value> = Vec::new();
+        for report in &reports {
+            if !titles.contains(&&report["title"]) {
+                titles.push(&report["title"]);
+            }
+        }
+        let ids: Vec<&Value> = reports.iter().map(|report| &report["_id"]).collect();
+        let mut view = json!({ "channel": channel, "day": day.to_string(), "reports": ids, "titles": titles, "seconds": seconds.round() });
+        if let [report] = reports.as_slice() {
+            view["startedAt"] = report["startedAt"].clone();
+            view["endedAt"] = report["endedAt"].clone();
+        }
+        (seconds >= MIN_LOG_SECONDS).then_some(view)
+    };
+    days.into_iter().filter_map(view).collect()
+}
+
+/// Takes the time of reports off the list, after a log or a skip. A report can be gone.
+pub fn mark_logged(store: &mut Store, body: &Value) -> Result<()> {
+    let ids = body["reports"].as_array().ok_or_else(|| ApiError::invalid("Validation Error: reports"))?;
+    let reports = ids.iter().filter_map(|id| store.document(Kind::QuizReport, id.as_str()?));
+    let changes = reports.map(|report| {
+        let mut report = report.clone();
+        report["isLogged"] = json!(true);
+        Change::Put(Kind::QuizReport, report["_id"].as_str().unwrap_or_default().into(), report)
+    });
+    let changes = changes.collect();
+    store.apply(changes)
 }
 
 /// The cards that the owner missed and did not learn since, the most missed first. A card that its

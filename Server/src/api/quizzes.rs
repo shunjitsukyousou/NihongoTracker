@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_anki, quiz_files, quizzes};
+use crate::{quiz_anki, quiz_files, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -82,6 +82,17 @@ pub async fn correct_report(State(app): State<App>, Path(id): Path<String>, Body
 
 pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     quizzes::delete_report(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The time of the quizzes that no log has yet.
+pub async fn time(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(quizzes::time_to_log(&store, user::day_rule(&store)))
+}
+
+pub async fn mark_logged(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    quizzes::mark_logged(&mut app.store(), &body)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

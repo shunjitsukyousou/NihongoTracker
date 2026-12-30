@@ -1,8 +1,13 @@
 import type { IAnkiDeck, IAnkiPending } from '../api/ankiApi';
 import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
+import type { QuizTime } from '../api/quizApi';
+import type { LogChange } from '../stem/types';
 import type { ICreateLog } from '../types';
+import { parseDateValue } from './dateInput';
 import type { LogValues } from './logStart';
+import { momentOfLog, type LogMoment } from './logTimes';
 import { measuredMinutes } from './playTime';
+import { isLanguageChannel } from './quizChannel';
 import { readLastLoggedVolume } from './volumes';
 
 /** Measured time that has no log yet, with the log that saves it as it is. */
@@ -13,8 +18,16 @@ export interface TimeToLog {
   id: string;
   /** The newest review that the log covers. Only Anki has one. */
   until?: number;
+  /** The reports of quizzes that the log covers. */
+  reports?: string[];
   name: string;
   log: ICreateLog;
+}
+
+/** The time of STEM quizzes, which goes to a STEM log. */
+export interface StemTimeToLog extends Pick<TimeToLog, 'key' | 'name'> {
+  reports: string[];
+  stemLog: LogChange & { minutes: number };
 }
 
 /** An Anki deck with review time to log. */
@@ -109,3 +122,38 @@ export function newestDecks(shown: WaitingDeck[], now: IAnkiDeck[]): WaitingDeck
     return [{ ...newest, pending }].filter(hasReviewTime);
   });
 }
+
+/** The first quiz names the time, so the key stays the same when another quiz comes before a second save. */
+export const quizLogKey = ({ reports }: QuizTime) => `quiz:${reports[0]}`;
+
+const MAX_NAMES = 100;
+
+/** The titles of the quizzes, as the name of their log. */
+export function quizNames({ titles }: QuizTime) {
+  const names = titles.join(', ');
+  return names.length > MAX_NAMES ? `${names.slice(0, MAX_NAMES - 3)}...` : names;
+}
+
+/** The moment of a log for a day of quizzes. */
+const quizMoment = (time: QuizTime, today: string, zone: Zone): LogMoment =>
+  momentOfLog(time.day === today ? undefined : parseDateValue(time.day), zone, time);
+
+type Zone = Parameters<typeof momentOfLog>[1];
+
+export function quizToLog(time: QuizTime, today: string, zone: Zone): TimeToLog | StemTimeToLog {
+  const item = { key: quizLogKey(time), reports: time.reports, name: quizNames(time) };
+  const moment = quizMoment(time, today, zone);
+  const minutes = measuredMinutes(time.seconds);
+  if (!isLanguageChannel(time.channel)) {
+    const { date = new Date(), dayOnly = false, ...times } = moment;
+    return { ...item, stemLog: { ...times, date: date.toISOString(), dayOnly, topics: [time.channel], minutes, note: quizNote(time) } };
+  }
+  const log: ICreateLog = {
+    type: 'quiz', description: item.name, mediaTitle: item.name, time: minutes, language: time.channel, isAdult: false,
+    ...moment, date: moment.date ?? new Date(),
+  };
+  return { ...item, id: time.reports[0], log };
+}
+
+/** A STEM log has no name, so its note says what it was. */
+export const quizNote = (time: QuizTime) => `Quiz: ${quizNames(time)}`;

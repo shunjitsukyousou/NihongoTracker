@@ -507,3 +507,85 @@ test('makes a quiz from an Anki deck, with its files', async ({ page, request })
   const saved = await (await request.get(`/api/quiz/decks/${deck._id}`)).json();
   expect([Object.keys(saved.images), saved.missingAudio]).toEqual([['eki.png'], ['gone.mp3']]);
 });
+
+/** Adds the report of a quiz that ended this many minutes ago. */
+async function addReport(request: APIRequestContext, channel: string, title: string, seconds: number, minutesAgo = 1) {
+  const ended = Date.now() - minutesAgo * 60_000;
+  const answer = { deckId: '57e000000000000000000001', question: '駅', answer: 'えき', note: '', typed: '', right: true, tries: 1, seconds: 15 };
+  const data = {
+    channel, title, startedAt: new Date(ended - seconds * 1000).toISOString(), endedAt: new Date(ended).toISOString(),
+    answers: Array.from({ length: seconds / 15 }, () => answer),
+  };
+  const saved = await request.post('/api/quiz/reports', { data });
+  expect(saved.ok(), await saved.text()).toBe(true);
+}
+
+test('logs the time of the quizzes from Home', async ({ page, request }) => {
+  const subjects: { _id: string; name: string }[] = await (await request.get('/api/stem/topics')).json();
+  const math = subjects.find(({ name }) => name === 'Math')!._id;
+  await addReport(request, 'ja', 'Station words', 600);
+  await addReport(request, math, 'Triangles', 300);
+  await page.goto('/');
+  const words = page.getByRole('region', { name: 'Quiz time in Japanese' });
+  await expect(words).toContainText('10 min in 1 quiz, not logged');
+  await expect(page.getByRole('region', { name: 'Time to log' })).toContainText('2 not logged, 15 min');
+
+  await words.getByRole('button', { name: 'Log' }).click();
+  await expect(page).toHaveURL(/\/log$/);
+  await expect(page.getByPlaceholder('Search for media...')).toHaveValue('Station words');
+  await expect(page.getByPlaceholder('Minutes')).toHaveValue('10');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(words).toHaveCount(0);
+  const [log] = await (await request.get('/api/users/learner/logs')).json();
+  expect(log).toMatchObject({ type: 'quiz', time: 10, xp: 22, description: 'Station words', language: 'ja' });
+
+  await page.getByRole('region', { name: 'Quiz time in Math' }).getByRole('button', { name: 'Log' }).click();
+  await expect(page).toHaveURL(/\/stem\/log$/);
+  await expect(page.getByRole('textbox', { name: 'Minutes' })).toHaveValue('5');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('region', { name: 'Quiz time in Math' })).toHaveCount(0);
+  const { logs } = await (await request.get('/api/stem/logs')).json();
+  expect(logs[0]).toMatchObject({ minutes: 5, topics: [math], note: 'Quiz: Triangles' });
+
+  // "Log all" saves both kinds. A skip only takes the time off the list.
+  await addReport(request, 'ja', 'Numbers', 120);
+  await addReport(request, math, 'Circles', 180);
+  await page.reload();
+  await page.getByRole('region', { name: 'Time to log' }).getByRole('button', { name: 'Log all' }).click();
+  await expect(page.getByText('2 logs saved, 5 min')).toBeVisible();
+  await addReport(request, 'ja', 'Colors', 60);
+  await page.goto('/quiz?tab=reports');
+  await page.getByRole('region', { name: 'Quiz time in Japanese' }).getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('region', { name: 'Quiz time in Japanese' })).toHaveCount(0);
+  await expect(page.getByText('Colors')).toBeVisible();
+  expect(await (await request.get('/api/users/learner/logs')).json()).toHaveLength(2);
+});
+
+test('counts a quiz for the breaks, and a break pauses it', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき')]);
+  let restingSince: string | null = null;
+  const states: boolean[] = [];
+  const breaks = () => ({ json: { minutes: 50, studiedSeconds: 0, isDue: false, restingSince } });
+  await page.route('**/api/programs/status', (route) => route.fulfill({ json: { tracking: true, canPick: false } }));
+  await page.route('**/api/breaks', (route) => route.fulfill(breaks()));
+  await page.route('**/api/breaks/timer', (route) => {
+    const { running } = route.request().postDataJSON();
+    states.push(running);
+    if (running) restingSince = null;
+    return route.fulfill(breaks());
+  });
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  await expect.poll(() => states[states.length - 1]).toBe(true);
+  restingSince = new Date().toISOString();
+  await expect(page.getByText('The quiz is paused.')).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => states[states.length - 1]).toBe(false);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('The quiz is paused.')).toHaveCount(0);
+  await expect.poll(() => states[states.length - 1]).toBe(true);
+  await send(page, 'eki');
+  await expect(chat(page).getByText('Right!')).toBeVisible();
+});

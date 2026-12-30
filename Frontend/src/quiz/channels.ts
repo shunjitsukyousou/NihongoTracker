@@ -4,6 +4,7 @@ import { getQuizDecksFn, quizKeys, type QuizDeck } from '../api/quizApi';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import { useStemTopics } from '../stem/queries';
 import { languageName } from '../utils/immersionLanguages';
+import { isLanguageChannel } from '../utils/quizChannel';
 import type { AnswerRule } from './answers';
 
 export interface QuizChannel {
@@ -13,8 +14,6 @@ export interface QuizChannel {
   name: string;
   rule: AnswerRule;
 }
-
-const isLanguage = (id: string) => id.length <= 3;
 
 const channelName = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '-');
 
@@ -29,11 +28,11 @@ export function useQuizChannels(decks: QuizDeck[]) {
   const { tree, isPending } = useStemTopics();
   const channels = useMemo(() => {
     const used = decks.map(({ channel }) => channel);
-    const languages = [...new Set([...codes, ...used.filter(isLanguage)])].map(
+    const languages = [...new Set([...codes, ...used.filter(isLanguageChannel)])].map(
       (code): QuizChannel => ({ id: code, name: channelName(languageName(code)), rule: code }),
     );
     const subjects = tree.below(null).filter(({ archived }) => !archived).map(({ _id }) => _id);
-    const stem = [...new Set([...subjects, ...used.filter((id) => !isLanguage(id))])].map(
+    const stem = [...new Set([...subjects, ...used.filter((id) => !isLanguageChannel(id))])].map(
       (id): QuizChannel => ({ id, name: channelName(tree.get(id)?.name ?? 'removed subject'), rule: 'stem' }),
     );
     return { languages, stem };

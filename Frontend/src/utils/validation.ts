@@ -56,7 +56,7 @@ export const validateLogData = (
 
   if (
     (touched.hours || touched.minutes) &&
-    ['video', 'movie', 'audio', 'anki', 'other', 'game'].includes(logData.type || '')
+    ['video', 'movie', 'audio', 'anki', 'quiz', 'other', 'game'].includes(logData.type || '')
   ) {
     if (totalMinutes <= 0) {
       errors.time = 'Please enter the time spent (must be greater than 0)';
@@ -67,7 +67,7 @@ export const validateLogData = (
 
   if (
     (touched.hours || touched.minutes) &&
-    ['video', 'audio', 'anki'].includes(logData.type || '') &&
+    ['video', 'audio', 'anki', 'quiz'].includes(logData.type || '') &&
     totalMinutes <= 0
   ) {
     errors.time = 'Please enter the time spent (must be greater than 0)';

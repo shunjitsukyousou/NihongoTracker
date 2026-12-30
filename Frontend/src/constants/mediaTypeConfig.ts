@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Ellipsis,
   GamepadDirectional,
+  MessageCircleQuestionMark,
   MonitorPlay,
   Play,
   SquareStack,
@@ -30,6 +31,7 @@ const ICONS: Record<LogType, LucideIcon> = {
   'tv show': MonitorPlay,
   book: BookOpen,
   anki: SquareStack,
+  quiz: MessageCircleQuestionMark,
   other: Ellipsis,
 };
 

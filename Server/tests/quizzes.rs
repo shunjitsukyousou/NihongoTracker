@@ -1,5 +1,5 @@
 //! The decks of the quizzes, their reports, and the cards that the owner misses.
-use crate::common::{call, get, new_server, send};
+use crate::common::{add, call, get, new_server, send};
 use axum::body::Body;
 use axum::http::{header, Request};
 use axum::Router;
@@ -286,4 +286,50 @@ async fn keeps_the_images_and_the_audio_of_cards() {
     // An older version of the app sends no images.
     assert_eq!(call(&app, "PATCH", &path, json!({ "title": "Words" })).await.0, 200);
     assert_eq!(get(&app, &path).await["images"]["a.png"], image["url"]);
+}
+
+#[tokio::test]
+async fn gives_the_time_of_each_day_until_it_is_logged() {
+    let app = new_server();
+    let deck = create(&app, deck("n5")).await;
+    let time = |minute: usize, day: usize, channel: &str, count: usize| {
+        let mut body = report(&deck, minute, &vec![("駅", true); count]);
+        for field in ["startedAt", "endedAt"] {
+            body[field] = json!(body[field].as_str().unwrap().replace("-26T", &format!("-{day}T")));
+        }
+        body["channel"] = json!(channel);
+        body
+    };
+    let first = finish(&app, time(1, 26, "ja", 20)).await;
+    let mut other = time(9, 26, "ja", 4);
+    other["title"] = json!("Mix");
+    let other = finish(&app, other).await;
+    finish(&app, time(20, 26, "ja", 4)).await;
+    finish(&app, time(1, 26, MATH, 11)).await;
+    let alone = finish(&app, time(1, 27, "ja", 12)).await;
+
+    let waiting = get(&app, "/quiz/time").await;
+    let waiting = waiting.as_array().unwrap();
+    assert_eq!(waiting.len(), 2, "27 seconds are too short for a log: {waiting:?}");
+    assert_eq!((&waiting[0]["channel"], &waiting[0]["day"], &waiting[0]["seconds"]), (&json!("ja"), &json!("2026-12-26"), &json!(70.0)));
+    assert_eq!((&waiting[0]["titles"], &waiting[0]["reports"][0]), (&json!(["Station words", "Mix"]), &first["_id"]));
+    assert_eq!(waiting[0]["startedAt"], Value::Null, "there are pauses between the quizzes");
+    assert_eq!((&waiting[1]["day"], &waiting[1]["startedAt"]), (&json!("2026-12-27"), &alone["startedAt"]));
+
+    let reports = json!({ "reports": [first["_id"], other["_id"], "gone"] });
+    assert_eq!(call(&app, "POST", "/quiz/time", reports).await.0, 204);
+    let left = get(&app, "/quiz/time").await;
+    assert_eq!(left.as_array().unwrap().len(), 1, "the quiz that is left has only 10 seconds: {left}");
+    assert_eq!(get(&app, "/quiz/reports?channel=ja").await["total"], 4, "the reports stay");
+}
+
+#[tokio::test]
+async fn a_quiz_log_gives_xp_as_anki_does() {
+    let app = new_server();
+    assert_eq!(call(&app, "POST", "/logs", json!({ "type": "quiz", "description": "Words" })).await.0, 400, "the time is required");
+    let log = add(&app, json!({ "type": "quiz", "time": 60, "description": "Words" })).await;
+    assert_eq!(log["xp"], 135);
+    let levels = get(&app, "/levels").await;
+    let xp = ["reading", "listening"].map(|part| levels["languages"][part]["xp"].as_f64().unwrap());
+    assert_eq!((levels["languages"]["xp"].as_f64(), xp), (Some(135.0), [0.0, 0.0]));
 }

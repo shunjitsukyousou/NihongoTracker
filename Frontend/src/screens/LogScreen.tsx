@@ -189,6 +189,7 @@ const withValues = (data: logDataType, values: LogStart['values']): logDataType 
   hours: values?.hours ?? data.hours,
   minutes: values?.minutes ?? data.minutes,
   readChars: values?.chars ?? data.readChars,
+  date: parseDateValue(values?.day) ?? data.date,
 });
 
 const createStartedLogState = ({ title, values }: LogStart): logDataType => {
@@ -253,8 +254,8 @@ function LogForm({ start }: { start?: LogStart }) {
   const language = useLogLanguage(logData.mediaId || undefined, logData.type, start?.values?.language);
   const isMeasured = Boolean(start && hasMeasuredTime(start));
   const measuredMinutes = (start?.values?.hours ?? 0) * 60 + (start?.values?.minutes ?? 0);
-  // A title and an Anki deck have one type.
-  const hasFixedType = Boolean(start?.title || start?.measuredBy?.kind === 'anki');
+  // A title, an Anki deck, and a quiz have one type.
+  const hasFixedType = Boolean(start?.title || ['anki', 'quiz'].includes(start?.measuredBy?.kind ?? ''));
   const leaveLog = useLeaveLog();
   const takeMeasuredTime = useTakeMeasuredTime();
   const formRef = useRef<HTMLFormElement>(null);
@@ -270,9 +271,9 @@ function LogForm({ start }: { start?: LogStart }) {
   useEffect(() => {
     if (focusAmount) formRef.current?.querySelector<HTMLInputElement>('input[type="number"]')?.focus();
   }, [focusAmount]);
-  const [dateInput, setDateInput] = useState('');
+  const [dateInput, setDateInput] = useState(start?.values?.day ?? '');
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
-  const [isAdvancedOptions, setIsAdvancedOptions] = useState<boolean>(false);
+  const [isAdvancedOptions, setIsAdvancedOptions] = useState<boolean>(Boolean(start?.values?.day));
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [videoQueue, setVideoQueue] = useState<QueuedVideo[]>([]);
   // Position of the form video between the saved videos.
@@ -994,7 +995,7 @@ function LogForm({ start }: { start?: LogStart }) {
 
     // The server knows the title of a start, or asks its source, so a part of its data must not replace it.
     const isStartTitle = Boolean(logData.mediaId) && logData.mediaId === start?.title?.contentId;
-    if (!isStartTitle && logData.type !== 'video' && logData.type !== 'audio' && logData.type !== 'anki') {
+    if (!isStartTitle && logData.type !== 'video' && logData.type !== 'audio' && logData.type !== 'anki' && logData.type !== 'quiz') {
       // Regular AniList content
       mediaData = {
         contentId: logData.mediaId,
@@ -1165,6 +1166,7 @@ function LogForm({ start }: { start?: LogStart }) {
     'reading',
     'audio',
     'anki',
+    'quiz',
     'manga',
     'movie',
     'book',
@@ -1670,7 +1672,7 @@ function LogForm({ start }: { start?: LogStart }) {
                           <Field
                             label="Time Spent"
                             aside={
-                              ['video', 'audio', 'anki', 'movie'].includes(
+                              ['video', 'audio', 'anki', 'quiz', 'movie'].includes(
                                 logData.type || ''
                               ) && (
                                 <span className="text-warning">

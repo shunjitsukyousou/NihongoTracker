@@ -25,8 +25,10 @@ import { plural } from '../../utils/plural';
 import { cardsOfAnswers } from '../ankiCards';
 import type { QuizChannel } from '../channels';
 import { rightCount, totalSeconds } from '../run';
+import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
+import QuizTimes from './QuizTimes';
 
 const PAGE = 20;
 const PLACE = 'min-h-0 flex-1 overflow-y-auto p-4';
@@ -88,6 +90,7 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
   const queryClient = useQueryClient();
   const { formatRelativeDate } = useDateFormatting();
   const [limit, setLimit] = useState(PAGE);
+  const times = useQuizTime().filter((time) => time.channel === channel.id);
   const anki = useAddToAnki(channel);
   const addToAnki = (answers: QuizAnswer[]) => anki.add(() => cardsOfAnswers(answers, getQuizDeckFn));
   const query = useQuery({
@@ -120,6 +123,11 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
         <h2 className="text-lg font-semibold">Reports</h2>
         <AnkiDeckButton anki={anki} />
       </div>
+      {times.length > 0 && (
+        <div className="my-3 grid gap-2">
+          <QuizTimes times={times} />
+        </div>
+      )}
       {!reports.length && <p className="py-8 text-center text-base-content/70">No reports yet.</p>}
       {reports.map((report, index) => {
         const right = rightCount(report.answers);

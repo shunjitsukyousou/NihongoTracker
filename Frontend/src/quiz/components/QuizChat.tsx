@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { SendHorizontal } from 'lucide-react';
+import { Play, SendHorizontal } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
 import { fileUrl, splitFiles } from '../cardFiles';
 import { QUESTION_MS, questionMs, type QuizRun } from '../run';
-import type { QuizMessage } from '../store';
+import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
 import { useSuggestions } from '../useSuggestions';
@@ -58,6 +58,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const last = messages[messages.length - 1];
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
+  if (run?.since === null) return 'The quiz is paused.';
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
   return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
@@ -77,6 +78,8 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const shown = messages.length ? messages : [FIRST];
+  // A break pauses the quiz while the chat still shows.
+  const isPaused = run !== null && run.since === null;
   const isWrong = Boolean(run?.tries);
   const asked = run ? [...shown].reverse().find(({ kind }) => kind === 'question')?.id : undefined;
   useNextFiles(run);
@@ -159,9 +162,17 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
           <SendHorizontal className="h-5 w-5" />
         </Button>
       </form>
-      <p id="quiz-hint" className={`px-4 pt-1 pb-3 text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
-        {hintOf(run, messages)}
-      </p>
+      <div className="flex items-center gap-3 px-4 pt-1 pb-3">
+        <p id="quiz-hint" className={`text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
+          {hintOf(run, messages)}
+        </p>
+        {isPaused && (
+          <Button size="sm" onClick={() => setRunVisible(true)}>
+            <Play className="h-4 w-4" />
+            Continue
+          </Button>
+        )}
+      </div>
     </>
   );
 }

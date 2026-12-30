@@ -66,6 +66,20 @@ export interface QuizMistake extends QuizCard {
   lastMissedAt: string;
 }
 
+/** The time of the quizzes of one day in one channel, before the log. */
+export interface QuizTime {
+  channel: string;
+  /** YYYY-MM-DD */
+  day: string;
+  /** The IDs of the reports, the oldest one first. */
+  reports: string[];
+  titles: string[];
+  seconds: number;
+  /** The real moments, only for a day with one quiz. */
+  startedAt?: string;
+  endedAt?: string;
+}
+
 export const quizKeys = {
   decks: ['quiz', 'decks'],
   deck: (id: string) => ['quiz', 'deck', id],
@@ -73,6 +87,7 @@ export const quizKeys = {
   results: ['quiz', 'results'],
   reports: (channel: string, limit: number) => ['quiz', 'results', 'reports', channel, limit],
   mistakes: (channel: string) => ['quiz', 'results', 'mistakes', channel],
+  time: ['quiz', 'results', 'time'],
 } as const;
 
 export async function getQuizDecksFn() {
@@ -131,6 +146,16 @@ export async function countAsRightFn(reportId: string, right: number[]) {
 
 export async function deleteQuizReportFn(id: string) {
   await api.delete(`quiz/reports/${id}`);
+}
+
+/** The time of the quizzes without a log, by day and channel. */
+export async function getQuizTimeFn() {
+  return (await api.get<QuizTime[]>('quiz/time')).data;
+}
+
+/** Takes the time of these reports off the list. */
+export async function markQuizTimeFn(reports: string[]) {
+  await api.post('quiz/time', { reports });
 }
 
 export async function getQuizMistakesFn(channel: string) {
