@@ -392,24 +392,3 @@ async fn lets_a_program_in_with_an_api_key() {
     let old = call(&computer, "POST", "/api-keys", json!({ "name": "Old", "expiresAt": "2020-01-01" })).await.1;
     assert_eq!(send(&computer, from_extension(old["key"].as_str().unwrap())).await.0, 403);
 }
-
-#[tokio::test]
-async fn shows_the_session_of_another_program() {
-    let app = new_server();
-    let path = "/users/me/immersion-presence";
-    let session = json!({
-        "sharing": true, "active": true, "source": "extension", "mediaTitle": "Anime", "mediaType": "anime",
-        "mediaId": "21", "startedAt": "2026-12-17T10:00:00Z", "elapsedSeconds": 12.7,
-    });
-    assert_eq!(call(&app, "PUT", path, session.clone()).await, (200, json!({ "active": true })));
-    let shown = get(&app, "/users/learner/immersion-presence").await;
-    assert_eq!((&shown["mediaTitle"], &shown["mediaId"], &shown["elapsedSeconds"]), (&json!("Anime"), &json!("21"), &json!(12)));
-    call(&app, "PUT", path, json!({ "active": false })).await;
-    assert_eq!(get(&app, "/users/learner/immersion-presence").await["active"], true, "the desktop program is another source");
-
-    let mut hidden = session;
-    hidden["titleHidden"] = json!(true);
-    call(&app, "PUT", path, hidden).await;
-    let shown = get(&app, "/users/learner/immersion-presence").await;
-    assert_eq!((&shown["mediaTitle"], &shown["mediaId"]), (&Value::Null, &Value::Null));
-}

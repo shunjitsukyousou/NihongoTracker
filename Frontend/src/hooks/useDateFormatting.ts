@@ -2,8 +2,6 @@ import { useTimezone } from './useTimezone';
 import {
   formatDateInTimezone,
   formatRelativeDateInTimezone,
-  convertToUserTimezone,
-  isSameDayInTimezone,
   getCurrentTimeInTimezone,
   getDayBoundsInTimezone,
   getLocale,
@@ -19,12 +17,6 @@ export function useDateFormatting() {
 
   const formatRelativeDate = (date: Date | string) =>
     formatRelativeDateInTimezone(date, timezone);
-
-  const convertToUserTime = (date: Date | string) =>
-    convertToUserTimezone(date, timezone);
-
-  const isSameDay = (date1: Date | string, date2: Date | string) =>
-    isSameDayInTimezone(date1, date2, timezone);
 
   const getCurrentTime = () => getCurrentTimeInTimezone(timezone);
 
@@ -69,8 +61,6 @@ export function useDateFormatting() {
     formatNumber,
     formatDate,
     formatRelativeDate,
-    convertToUserTime,
-    isSameDay,
     getCurrentTime,
     getDayBounds,
     formatDateOnly,

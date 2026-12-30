@@ -2,7 +2,6 @@ import {
   Award,
   Bell,
   CalendarCheck,
-  Flag,
   Flame,
   Target,
   TrendingUp,
@@ -14,8 +13,6 @@ import { INotificationListItem, NotificationType } from '../types';
 type NotificationKind = NotificationType;
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
-  vn_ending_approved: Flag,
-  vn_ending_rejected: Flag,
   achievement_unlocked: Trophy,
   level_up: Award,
   goal_completed: Target,
@@ -30,8 +27,6 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
   achievement_unlocked: 'text-warning bg-warning/10',
   level_up: 'text-warning bg-warning/10',
   goal_completed: 'text-success bg-success/10',
-  vn_ending_approved: 'text-success bg-success/10',
-  vn_ending_rejected: 'text-error bg-error/10',
   streak_lost: 'text-error bg-error/10',
   insights_digest: 'text-accent bg-accent/10',
   new_release: 'text-info bg-info/10',
@@ -45,8 +40,6 @@ const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
   achievement_unlocked: 'bg-warning text-warning-content',
   level_up: 'bg-warning text-warning-content',
   goal_completed: 'bg-success text-success-content',
-  vn_ending_approved: 'bg-success text-success-content',
-  vn_ending_rejected: 'bg-error text-error-content',
   streak_lost: 'bg-error text-error-content',
   insights_digest: 'bg-accent text-accent-content',
   new_release: 'bg-info text-info-content',

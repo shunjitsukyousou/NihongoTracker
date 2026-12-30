@@ -85,16 +85,8 @@
     "rowMissingFields": "Each row must have at least a \"date\" and \"type\" field"
   },
   "layout": {
-    "cardMustBeObject": "Each card must be an object",
-    "cardNeedsVisible": "Each card needs a visible flag",
     "duplicateWidgetId": "Widget listed twice: {{id}}",
-    "groupMustBeObject": "Each group must be an object",
-    "groupNeedsCards": "Each group must have a list of cards",
-    "groupNeedsVisible": "Each group needs a visible flag",
-    "invalidCardId": "Unknown card: {{id}}",
-    "invalidGroupId": "Unknown group: {{id}}",
     "invalidWidgetId": "Unknown widget: {{id}}",
-    "mustBeArrayOfGroups": "The layout must be a list of groups",
     "mustBeArrayOfWidgets": "The layout must be a list of widgets",
     "widgetMustBeObject": "Each widget must be an object",
     "widgetNeedsVisible": "Each widget needs a visible flag"
@@ -225,7 +217,6 @@
   },
   "user": {
     "aboutTooLong": "Your bio must be 2000 characters or less",
-    "invalidDiscordId": "That Discord ID is not valid",
     "invalidLanguages": "Choose between 1 and 12 languages",
     "invalidTimezone": "That timezone is not valid",
     "invalidWeekSplit": "The parts must be whole numbers that add up to 100%",

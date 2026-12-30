@@ -27,7 +27,6 @@ pub fn default_settings() -> Value {
         "weekSplit": {},
         "timetable": [],
         "hiddenRecentMedia": [],
-        "statsLayout": [],
         "profileLayout": [],
         "homeLayout": [],
         "notificationsLastViewedAt": null,
@@ -40,12 +39,10 @@ fn default_user(username: &str) -> Value {
     json!({
         "_id": new_id(),
         "username": username,
-        "verified": false,
         "avatar": "",
         "banner": "",
         "about": "",
         "titles": [],
-        "roles": ["user", "admin"],
         "favorites": [],
         "createdAt": now,
         "updatedAt": now,
@@ -130,9 +127,6 @@ pub fn authenticated(store: &Store, stem_xp: i64) -> Value {
     user["stats"] = stats::user_stats(store, day_rule(store), Utc::now(), stem_xp);
     user["favorites"] = json!(settings::favorites(store));
     user["customization"] = customization::saved(store);
-    if user["discordId"].is_null() {
-        user["discordId"] = json!("");
-    }
     user
 }
 
@@ -140,20 +134,11 @@ pub fn profile(store: &Store, stem_xp: i64) -> Value {
     let mut user = authenticated(store, stem_xp);
     let signature = customization::signature(store, &user["stats"]);
     let id = user["_id"].clone();
-    let layouts = [user["settings"]["statsLayout"].clone(), user["settings"]["profileLayout"].clone()];
+    let profile_layout = user["settings"]["profileLayout"].clone();
     let fields: &mut Map<String, Value> = user.as_object_mut().expect("user is an object");
-    let [stats_layout, profile_layout] = layouts;
     fields.insert("id".into(), id);
     fields.insert("signature".into(), signature);
-    fields.insert("statsLayout".into(), stats_layout);
     fields.insert("profileLayout".into(), profile_layout);
-    fields.insert(
-        "social".into(),
-        json!({
-            "followerCount": 0, "followingCount": 0,
-            "isFollowing": false, "isFollowedBy": false, "mutualFollow": false
-        }),
-    );
     user
 }
 

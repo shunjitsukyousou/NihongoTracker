@@ -128,13 +128,6 @@ fn periods(store: &Store, rule: DayRule, now: DateTime<Utc>, includes: impl Fn(&
     })
 }
 
-/// Totals next to the log form.
-pub fn log_screen(store: &Store, rule: DayRule, kind: Option<&str>, now: DateTime<Utc>) -> Value {
-    let mut totals = periods(store, rule, now, |log| kind.is_none_or(|kind| kind == log.kind));
-    totals["type"] = json!(kind.unwrap_or("all"));
-    totals
-}
-
 /// Totals of one title.
 pub fn of_title(store: &Store, rule: DayRule, kind: &str, media_id: &str, now: DateTime<Utc>) -> Value {
     let is_title = |log: &Log| log.kind == kind && log.media_id.as_deref() == Some(media_id);

@@ -212,7 +212,7 @@ const formatTimezoneOffset = (offsetMinutes: number): string => {
 };
 
 // Convert a UTC date to user's timezone
-export const convertToUserTimezone = (
+const convertToUserTimezone = (
   date: Date | string,
   timezone?: string
 ): Date => {
@@ -496,22 +496,6 @@ export const getCurrentTimeInTimezone = (timezone?: string): Date => {
   } catch (error) {
     return new Date();
   }
-};
-
-// Check if two dates are on the same day in a given timezone
-export const isSameDayInTimezone = (
-  date1: Date | string,
-  date2: Date | string,
-  timezone?: string
-): boolean => {
-  const d1 = convertToUserTimezone(date1, timezone);
-  const d2 = convertToUserTimezone(date2, timezone);
-
-  return (
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate()
-  );
 };
 
 // Get start and end of day in user's timezone

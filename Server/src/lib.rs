@@ -69,7 +69,6 @@ pub mod quiz_conquest;
 pub mod quiz_files;
 pub mod quiz_stats;
 pub mod quizzes;
-pub mod presence;
 pub mod reading_titles;
 pub mod saved_lines;
 pub mod screen;

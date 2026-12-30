@@ -160,16 +160,13 @@ async fn stores_a_title_with_its_difficulty_only_for_a_log() {
     assert_eq!((&page["isCompleted"], &page["mediaStatus"], page.get("_id")), (&json!(false), &Value::Null, None));
 
     let body = json!({ "type": "anime", "episodes": 1, "mediaId": "1" });
-    let (_, preview) = call(&app, "POST", "/logs/preview-xp", body.clone()).await;
     let log = add(&app, body).await;
-    assert_eq!(preview["xp"], log["xp"], "the preview knows the difficulty of a new title");
     assert_eq!(log["xpBreakdown"]["multiplier"], 1.3, "the difficulty gives the first log its bonus");
     let page = get(&app, "/media/anime/1?username=learner").await;
     assert!(page["_id"].is_string());
     assert_eq!((&page["mediaStatus"], &page["episodes"], &page["genres"]), (&json!("in_progress"), &json!(4), &json!(["Drama"])));
     let stats = get(&app, "/logs/stats/media?mediaId=1&type=anime").await;
     assert_eq!((&stats["total"]["episodes"], &stats["today"]["logs"], &stats["total"]["minutes"]), (&json!(1), &json!(1), &json!(24)));
-    assert_eq!(get(&app, "/logs/media/recent?mediaId=1&type=anime").await[0]["user"]["username"], "learner");
 
     add(&app, json!({ "type": "anime", "episodes": 3, "mediaId": "1" })).await;
     assert_eq!(get(&app, "/media/anime/1?username=learner").await["isCompleted"], true);
@@ -473,8 +470,8 @@ async fn shows_logs_in_the_feed() {
     assert_eq!((&entry["metadata"]["mediaTitle"], &entry["log"]["media"]["contentId"]), (&json!("Monogatari"), &json!("v1")));
     assert_eq!((&entry["actor"]["username"], &entry["type"]), (&json!("learner"), &json!("immersion_log")));
     assert_eq!(get(&app, "/activities?scope=global").await["activities"].as_array().unwrap().len(), 3);
-    assert_eq!(get(&app, "/activities?types=media_review").await["activities"], json!([]));
-    assert_eq!(get(&app, "/activities?excludeTypes=media_review,post").await["activities"].as_array().unwrap().len(), 3);
+    assert_eq!(get(&app, "/activities?types=notable_immersion_session").await["activities"], json!([]));
+    assert_eq!(get(&app, "/activities?excludeTypes=notable_immersion_session").await["activities"].as_array().unwrap().len(), 3);
 
     let first = get(&app, "/activities?limit=2").await;
     let cursor = first["nextCursor"].as_str().unwrap().replace('|', "%7C");

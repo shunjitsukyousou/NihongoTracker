@@ -15,18 +15,9 @@ use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
 
 const MAX_ABOUT: usize = 2000;
-const STATS_GROUPS: [&str; 7] = [
-    "totals", "streaks", "timeBreakdown", "readingMetrics", "chartDistribution", "chartProgress", "chartReading",
-];
-const STATS_CARDS: [&str; 19] = [
-    "totalXp", "timeSpent", "logCount", "dailyAverage", "currentStreak", "longestStreak", "readingHours",
-    "listeningHours", "readingListeningBalance", "episodeTotals", "avgReadingSpeed", "dailyAvgChars", "charsRead",
-    "pagesRead", "logCountChart", "timeDistributionChart", "xpDistributionChart", "readingSpeedChart",
-    "progressTimelineChart",
-];
-const PROFILE_WIDGETS: [&str; 10] = [
+const PROFILE_WIDGETS: [&str; 9] = [
     "profileStats", "about", "favorites", "favoriteCharacters", "currentMedia", "progressStats", "immersionActivity",
-    "immersionGoals", "duels", "achievements",
+    "immersionGoals", "achievements",
 ];
 /// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
 const HOME_BLOCKS: [&str; 8] =
@@ -83,12 +74,6 @@ fn edit(user: &mut Value, form: &Form) -> Result<()> {
     if let Some(name) = form.text("username").filter(|name| !name.is_empty()) {
         username(name)?;
         user["username"] = json!(name);
-    }
-    if let Some(id) = form.text("discordId").map(str::trim) {
-        if !id.is_empty() && !((17..=19).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_digit())) {
-            return fail("user.invalidDiscordId", "Invalid Discord ID format");
-        }
-        user["discordId"] = json!(id);
     }
     for field in ["blurAdultContent", "hideAdultFromSearch"] {
         if let Some(value) = form.text(field) {
@@ -194,39 +179,6 @@ pub fn update_profile(store: &mut Store, folder: &Path, form: &Form) -> Result<(
 pub fn set(store: &mut Store, field: &str, value: Value) -> Result<()> {
     let change = user::change(store, |user| user["settings"][field] = value);
     store.apply(vec![change])
-}
-
-pub fn stats_layout(store: &mut Store, body: &Value) -> Result<Value> {
-    let Some(groups) = body["layout"].as_array() else {
-        return fail("layout.mustBeArrayOfGroups", "Layout must be an array of groups");
-    };
-    let mut layout = Vec::new();
-    for group in groups {
-        if !group.is_object() {
-            return fail("layout.groupMustBeObject", "Each group must be an object");
-        }
-        known_id(group, &STATS_GROUPS, "layout.invalidGroupId")?;
-        if !group["visible"].is_boolean() {
-            return fail("layout.groupNeedsVisible", "Each group must have a boolean visible field");
-        }
-        let Some(cards) = group["cards"].as_array() else {
-            return fail("layout.groupNeedsCards", "Each group must have a cards array");
-        };
-        for card in cards {
-            if !card.is_object() {
-                return fail("layout.cardMustBeObject", "Each card must be an object");
-            }
-            known_id(card, &STATS_CARDS, "layout.invalidCardId")?;
-            if !card["visible"].is_boolean() {
-                return fail("layout.cardNeedsVisible", "Each card must have a boolean visible field");
-            }
-        }
-        let mut group = pick(group, &["id", "visible"]);
-        group["cards"] = cards.iter().map(|card| pick(card, &["id", "visible"])).collect();
-        layout.push(group);
-    }
-    set(store, "statsLayout", json!(layout))?;
-    Ok(json!({ "message": "Stats layout updated successfully", "statsLayout": layout }))
 }
 
 fn known_id(item: &Value, known: &[&str], code: &'static str) -> Result<()> {

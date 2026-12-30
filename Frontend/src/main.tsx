@@ -76,9 +76,6 @@ const MediaListDetailScreen = lazy(
   () => import('./screens/MediaListDetailScreen.tsx'),
 );
 const UserListsScreen = lazy(() => import('./screens/UserListsScreen.tsx'));
-const ExtensionConnectScreen = lazy(
-  () => import('./screens/ExtensionConnectScreen.tsx'),
-);
 const RecommendationsScreen = lazy(
   () => import('./screens/RecommendationsScreen.tsx'),
 );
@@ -119,7 +116,6 @@ const router = createBrowserRouter(
         <Route path="compare" element={<CompareScreen />} />
         <Route path="series/:mediaType/:mediaId" element={<SeriesScreen />} />
         <Route path="makers/:makerId" element={<MakerScreen />} />
-        <Route path="extension/connect" element={<ExtensionConnectScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
           <Route index element={<ProfileScreen />} />
           {/* The Overview shows all activity. Keep old links working. */}
