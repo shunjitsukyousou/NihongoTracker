@@ -40,6 +40,9 @@ export const group = (name: string, title: string, parts: Group['parts']): Group
 /** A topic with more groups at its end, as the problems that combine its concepts. */
 export const withMore = (topic: Group, ...more: Group[]): Group => ({ ...topic, parts: [...topic.parts, ...more] });
 
+/** The topics that come from the generators of `pack-csca`, apart from the ones that the app adds. */
+export const csca = (...topics: Group[]) => group('csca', 'CSCA', topics);
+
 export const quiz = (
   name: string, title: string, ask: string, kind: AnswerKind, make: Generator['make'], seconds = 30,
 ): Generator => ({ name, title, ask, kind, seconds, make });

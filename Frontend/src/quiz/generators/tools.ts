@@ -148,6 +148,17 @@ export const rootOf = (value: Real) => {
   return surd(fr(1, d), n * d);
 };
 
+/** A sum of roots with fractions before them: [[1/2, 1], [1/2, 3]] is \frac{1+\sqrt{3}}{2}. */
+export function sumOfRoots(terms: [Fraction, number][]) {
+  const all = new Map<number, Fraction>();
+  for (const [factor, inside] of terms) all.set(inside, (all.get(inside) ?? fr(0)).plus(factor));
+  const kept = [...all].filter(([, factor]) => factor.n).sort(([a], [b]) => a - b);
+  if (!kept.length) return '0';
+  const below = kept.reduce((most, [, factor]) => (most * factor.d) / gcd(most, factor.d), 1);
+  const top = sum(...kept.map(([inside, factor]): [Fraction, string] => [factor.times(below), inside === 1 ? '' : `\\sqrt{${inside}}`]));
+  return below === 1 ? top : `\\frac{${top}}{${below}}`;
+}
+
 export const point = (...values: (Real | string)[]) => `(${values.join(',')})`;
 
 /** A multiple of pi: angle(3, 4) is \frac{3\pi}{4}. */

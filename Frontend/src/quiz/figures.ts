@@ -130,6 +130,36 @@ function wave(xName: string, yName: string, periodText: string, amplitudeText: s
   return { width: WIDTH, height: HEIGHT, shapes };
 }
 
+/** A wave between two values. It starts at an angle in degrees. A mark such as `1:π/6` is in quarters of the wave after a rising place in the middle, with its x. */
+function sine(highText: string, lowText: string, startText: string, ...marks: string[]): Drawing {
+  const [high, low, start] = [Number(highText), Number(lowText), Number(startText) / 90];
+  const places = marks.map((mark) => ({ quarter: Number(mark.split(':')[0]), name: mark.split(':')[1] }));
+  const end = places[places.length - 1].quarter + 0.6;
+  const [most, least] = [Math.max(high, 0), Math.min(low, 0)];
+  const toY = (value: number) => BOX.bottom - 8 - ((value - least) / (most - least)) * (BOX.bottom - BOX.top - 16);
+  const at = (quarter: number): Spot => [
+    BOX.left + ((quarter - start) / (end - start)) * (BOX.right - BOX.left - 16),
+    toY((high + low) / 2 + ((high - low) / 2) * Math.sin((quarter * Math.PI) / 2)),
+  ];
+  const shapes = axes('x', 'y', toY(0));
+  for (const value of distinct([high, low])) {
+    shapes.push(line([[BOX.left, toY(value)], [BOX.right, toY(value)]], 'guide'));
+    if (value) shapes.push(text([BOX.left - 6, toY(value) + 5], plain(value), 'end'));
+  }
+  shapes.push(text([BOX.left - 6, toY(0) + 5], '0', 'end'), line(Array.from({ length: 73 }, (_, step) => at(start + ((end - start) * step) / 72)), 'curve', true));
+  for (const { quarter, name } of places) {
+    const spot = at(quarter);
+    shapes.push(line([[spot[0], toY(0)], spot], 'guide'), { kind: 'dot', at: spot, size: 3.5 });
+    const isAbove = spot[1] > toY(0) + 1;
+    const isOnAxis = Math.abs(spot[1] - toY(0)) < 1;
+    // On the axis, the curve leaves two free places. One of them can have the text of the next place.
+    const isRight = !places.some((other) => other.quarter === quarter + 1);
+    const isUp = isOnAxis ? (quarter % 4 === 2) === isRight : isAbove;
+    shapes.push(text([spot[0] + (isOnAxis ? (isRight ? 8 : -8) : 0), toY(0) + (isUp ? -7 : 17)], name, isOnAxis ? (isRight ? 'start' : 'end') : 'middle'));
+  }
+  return { width: WIDTH, height: HEIGHT, shapes };
+}
+
 /** The states a, b, and c of a gas, with values from 0 to 1 and without numbers. */
 function gas(xName: string, yName: string, list: string, kind = ''): Drawing {
   const [wide, tall] = [BOX.right - BOX.left - 20, BOX.bottom - BOX.top - 10];
@@ -333,7 +363,7 @@ function thrown(stage: string, velocity: string, acceleration: string): Drawing 
   };
 }
 
-const KINDS = new Map<string, (...parts: string[]) => Drawing>(Object.entries({ plot, wave, gas, bundle, rays, source, path, bend, thrown }));
+const KINDS = new Map<string, (...parts: string[]) => Drawing>(Object.entries({ plot, wave, sine, gas, bundle, rays, source, path, bend, thrown }));
 
 const spotsIn = (shape: Shape) => (shape.kind === 'line' ? shape.points : shape.kind === 'arrow' ? [shape.from, shape.to] : [shape.at]);
 
