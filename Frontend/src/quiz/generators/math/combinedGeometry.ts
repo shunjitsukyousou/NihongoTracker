@@ -1,5 +1,5 @@
 import { facts, group, POINT, quiz, VALUE, YES_NO, yes } from '../quiz';
-import { fr, gcd, interval, isSquare, piTimes, point, root, rootOf, signed, sum, surd, TRIPLES, type Dice, type Fraction } from '../tools';
+import { fr, interval, isSquare, piTimes, point, root, rootOf, signed, sum, sumOfRoots, surd, TRIPLES, type Dice, type Fraction } from '../tools';
 import { circle, degrees, ellipse, generalCircle, LINE, line, over } from './geometry';
 import { anyAngle, exact, inQuadrant, signOf } from './trigonometry';
 
@@ -112,17 +112,6 @@ export const combinedConics = group('conics-combined', '圆锥曲线的综合', 
     return { q: `方程 $${equation}$ 表示${name}，$m$、$n$ 满足什么条件？`, a: isBelow ? below : factors, note: isBelow ? '分母大的对应椭圆的长轴；双曲线的焦点在分母为正的轴上' : '先化为 $\\frac{x^2}{1/m}+\\frac{y^2}{1/n}=1$：分母是 $\\frac{1}{m}$ 与 $\\frac{1}{n}$，大小关系与 $m$、$n$ 相反' };
   }, 45),
 ]);
-
-/** A sum of roots with fractions before them: [[1/2, 1], [1/2, 3]] is \frac{1+\sqrt{3}}{2}. */
-function sumOfRoots(terms: [Fraction, number][]) {
-  const all = new Map<number, Fraction>();
-  for (const [factor, inside] of terms) all.set(inside, (all.get(inside) ?? fr(0)).plus(factor));
-  const kept = [...all].filter(([, factor]) => factor.n).sort(([a], [b]) => a - b);
-  if (!kept.length) return '0';
-  const below = kept.reduce((most, [, factor]) => (most * factor.d) / gcd(most, factor.d), 1);
-  const top = sum(...kept.map(([inside, factor]): [Fraction, string] => [factor.times(below), inside === 1 ? '' : `\\sqrt{${inside}}`]));
-  return below === 1 ? top : `\\frac{${top}}{${below}}`;
-}
 
 /** The exact values in the first quadrant, as a factor and the number below the root. */
 const FIRST: [string, Fraction, number][] = ([30, 45, 60] as const).flatMap((angle): [string, Fraction, number][] => [

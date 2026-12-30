@@ -2,8 +2,8 @@ import { group, INTERVAL, NUMBER, quiz, VALUE } from '../quiz';
 import { fr, interval, piTimes, root, rootOf, signed, sum, surd, term, TRIPLES, type Dice } from '../tools';
 import { degrees } from './geometry';
 
-type Name = 'sin' | 'cos' | 'tan';
-const NAMES: Name[] = ['sin', 'cos', 'tan'];
+export type Name = 'sin' | 'cos' | 'tan';
+export const NAMES: Name[] = ['sin', 'cos', 'tan'];
 const DEGREES = '输入角度（度）。';
 const RADIANS = '输入弧度，例如 2pi/3。';
 
@@ -22,9 +22,9 @@ export function exact(name: Name, angle: number): string | null {
   return `${turned > 180 ? '-' : ''}${text}`;
 }
 
-const ALL = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
+export const ALL = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
 const quadrantOf = (angle: number) => Math.floor((((angle % 360) + 360) % 360) / 90) + 1;
-const inRadians = (angle: number) => piTimes(angle, 180);
+export const inRadians = (angle: number) => piTimes(angle, 180);
 const written = (d: Dice, angle: number) => (d.is() ? `${angle}^\\circ` : inRadians(angle));
 
 const special = (name: string, title: string, fn: Name, angles: number[], note: string) =>

@@ -15,9 +15,10 @@ import { factorCount, isExpanded, readExpression, valueOf, variablesOf, type Exp
  * - `vector`: the same vector from vectors between points, as "2/3 OA + 1/3 OB".
  * - `quantity`: an equal number with or without its unit, as "54 km/h" for 15 m/s. It can be rounded to three digits.
  * - `ratio`: the same ratio, as "2:6" for 1:3.
+ * - `periodic`: the same numbers or intervals for all whole k, as "5pi/6+2kpi" with each other start.
  * - `letters`: the same letters in any order, as the names of points.
  */
-export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'quantity' | 'ratio' | 'letters';
+export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'quantity' | 'ratio' | 'letters' | 'periodic';
 
 const POWERS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
@@ -347,6 +348,39 @@ function isSameRatio(typed: string, answer: string) {
   return given.length === b.length && given.every((value, place) => value !== 0 && isClose(value * b[0], given[0] * b[place]));
 }
 
+/** The values of k, and the numbers that are compared. No multiple of pi/12 is near this limit. */
+const WHOLE = Array.from({ length: 401 }, (_, place) => place - 200);
+const FAR = 12.1;
+
+/** The numbers, or the intervals with their brackets, that a text with k has between the limits. */
+function repeatedOf(input: string): Set<string> | null {
+  const text = input.replace(/[,(]?\s*\b[kn]\s*(?:∈|in\b)\s*(?:Z|ℤ)\s*\)?/gi, '').trim();
+  const pieces = text.split(/\s*(?:∪|\bor\b|\band\b|\bcup\b)\s*/i).flatMap((piece) => {
+    const isOne = /^[[(].*[\])]$/s.test(piece) && parts(piece.slice(1, -1)).length === 2;
+    return isOne ? [piece] : parts(piece);
+  }).filter(Boolean);
+  const found = new Set<string>();
+  for (const piece of pieces.flatMap((each) => (each.includes('±') ? [each.replace('±', '+'), each.replace('±', '-')] : [each]))) {
+    const between = /^([^<>=]+)(<=?)\s*x\s*(<=?)([^<>=]+)$/i.exec(piece);
+    const isOne = /^[[(].*[\])]$/s.test(piece) && parts(piece.slice(1, -1)).length === 2;
+    const ends = between ? [between[1], between[4]] : isOne ? parts(piece.slice(1, -1)) : [piece.replace(/^\s*x\s*=/i, '')];
+    const marks = between ? `${between[2] === '<' ? '(' : '['}${between[3] === '<' ? ')' : ']'}` : isOne ? piece[0] + piece[piece.length - 1] : '';
+    const read = ends.map(readExpression);
+    if (!read.length || read.some((end) => end === null || variablesOf(end).some((name) => !/^[kn]$/i.test(name)))) return null;
+    for (const k of WHOLE) {
+      const values = read.map((end) => valueOf(end!, () => k));
+      if (!values.every(Number.isFinite) || (values.length === 2 && values[0] >= values[1])) return null;
+      if (Math.abs(values[0]) < FAR) found.add(marks + values.map((value) => (Math.round(value * 1e6) / 1e6 || 0).toFixed(6)).join(' '));
+    }
+  }
+  return found;
+}
+
+function isSameRepeated(typed: string, answer: string) {
+  const [a, b] = [repeatedOf(typed), repeatedOf(answer)];
+  return a !== null && b !== null && a.size === b.size && [...a].every((value) => b.has(value));
+}
+
 const lettersOf = (text: string) => (text.toLowerCase().match(/[a-z]/g) ?? []).sort().join('');
 
 /** Compares a typed answer with the answer of a generated problem, by what both mean. */
@@ -362,6 +396,7 @@ export function passes(check: Check, typed: string, answer: string): boolean {
   if (check === 'parts') return answer.includes('\\mathrm') ? hasSameQuantities(typed, answer) : hasSameParts(a, b);
   if (check === 'condition') return isSameCondition(a, b);
   if (check === 'vector') return isSameValue(fromPoints(a), fromPoints(b));
+  if (check === 'periodic') return isSameRepeated(a, b);
   if (check === 'letters') return lettersOf(a) === lettersOf(b);
   const [left, right] = [tupleOf(a), tupleOf(b)];
   return left !== null && right !== null && isSameTuple(left, right);

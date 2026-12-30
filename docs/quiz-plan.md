@@ -63,12 +63,14 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 | 1b | The problems of `pack-csca` with several steps, with an answer of several parts, or about statements: 67 quizzes in 10 groups | Built (2026-12-30) |
 | 2 | Physics of `pack-csca`, split by formula: 360 quizzes in 69 groups. All kinds of question without a picture | Built (2026-12-30) |
 | 2b | The questions of physics with a picture, and new ones around them: 44 quizzes in 9 groups. Graphs of motion, force, waves, and gases, field lines, and curved paths | Built (2026-12-30) |
-| 3 | Math that `pack-csca` does not have, such as calculus and matrices | Open |
+| 3a | Trigonometry that `pack-csca` does not have, by the skills of the map: equations, inequalities, inverse functions, graphs, more formulas, triangles, and polar coordinates. 135 quizzes in 14 groups | Built (2026-12-30) |
+| 3b | Other Math that `pack-csca` does not have, such as calculus and matrices | Open |
 
 - `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
+- The group `csca` of each channel has the topics that come from `pack-csca`. New topics are beside it, as the owner asked (2026-12-30).
 - The name gives the ID, and the reports have the ID. So never change a name.
 - A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find.
-- `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. It also has `parts` (a centre and a radius), `condition` (m>n>0), `vector` (2/3 OA + 1/3 OB), `quantity` (a number with or without its unit, `units.ts`), `ratio` (1:3:5), and `letters` (three points). `expression.ts` reads the formula.
+- `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. It also has `parts` (a centre and a radius), `condition` (m>n>0), `vector` (2/3 OA + 1/3 OB), `quantity` (a number with or without its unit, `units.ts`), `ratio` (1:3:5), `letters` (three points), and `periodic` (π/6+2kπ, or an interval with k). `periodic` compares the values for many k, so each start of the same solution is right. `expression.ts` reads the formula.
 - A quiz for one combination of steps is in a group that ends with `-combined`, so the owner can train the combination alone. Its note numbers the steps.
 - A question with four statements became one statement with yes or no, so a mistake shows the fact that the owner does not know.
 - A picture is a mark in the question, such as `[figure:plot t/s x/m 0,0;3,12]`, and `figures.ts` draws it. So the reports, the mistakes, and the sync keep it as a text. `drawFigure` gives null for a mark that it cannot draw. Never change what an old mark means.

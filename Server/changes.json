@@ -6,6 +6,8 @@
       "Each topic of Math ends with problems of several steps, such as !quiz conics-combined. After a miss, the rule shows the steps.",
       "The Physics channel has 404 quizzes that make their problems, such as !quiz safe-distance. Type a number alone or with its unit: 54 km/h is the same as 15 m/s.",
       "Some Physics quizzes draw a picture for each problem: graphs of motion, waves, gases, and field lines. Try !quiz vt-distance.",
+      "The topics that come from the CSCA generators are now in the group CSCA, in Math and in Physics.",
+      "Math has 135 more trigonometry quizzes: equations, inequalities, inverse functions, graphs, triangles, and polar coordinates. Try !quiz sin-equation-all, and answer with k, such as pi/6+2kpi.",
       "Type math in your own way: x<2 or x>5 is the same as (-inf,2)U(5,inf), and 3+2x the same as 2x+3.",
       "Type !again (or !a) for one more question of the last kind."
     ]

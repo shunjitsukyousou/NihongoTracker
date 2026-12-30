@@ -492,7 +492,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('否');
   await expect(chat(page).getByText('Report: N、Z、Q、R')).toBeVisible();
   await math.fill('!quiz 移项');
-  await expect(page.getByRole('option', { name: /移项/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^移项 CSCA › 代数/ })).toBeVisible();
   // An answer can have two parts, with their names in Chinese.
   await say('!quiz arithmetic-both 1');
   await expect(chat(page).getByText(/^输入 a_1 和 d/)).toBeVisible();
@@ -504,6 +504,14 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('!quiz linear-add+minus-square 2');
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
+
+  // A general solution can start at each of its angles.
+  await say('!quiz sin-equation-all 1');
+  await expect(chat(page).getByText(/^输入所有解，用 k 表示整数/)).toBeVisible();
+  const equation = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
+  const value = equation!.split('=')[1].replace(/\\frac\{(.*)\}\{2\}/, '($1)/2').replace(/\\sqrt\{(\d)\}/, 'sqrt($1)');
+  await say(`arcsin(${value})+2kpi, 3pi-arcsin(${value})+2kpi`);
+  await expect(chat(page).getByText('1 of 1 (100%)').last()).toBeVisible();
 
   // A physics answer takes another unit of the same kind.
   await page.getByRole('navigation', { name: 'Channels' }).getByRole('button', { name: 'physics' }).click();
@@ -532,6 +540,8 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
 
   // The quizzes of the app are a list to open, without a menu to change them.
   await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open 三角函数（进阶）' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open CSCA' }).click();
   await page.getByRole('button', { name: 'Open 代数' }).click();
   await page.getByRole('button', { name: 'Open 一次方程' }).click();
   await expect(page.getByText('New problems each time').first()).toBeVisible();

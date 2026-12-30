@@ -70,7 +70,7 @@ describe('the quizzes of the app', () => {
   });
 
   it('have Chinese texts, and only names of functions in Latin letters', () => {
-    const allowed = /^(?:sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
+    const allowed = /^(?:arcsin|arccos|arctan|sec|csc|cot|rho|kpi|CSCA|BC|sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
     const words = (text: string) => (text.replace(/\$[^$]*\$/g, ' ').match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !allowed.test(word));
     const texts = GENERATED_DECKS.flatMap(({ _id, title, instructions }) => {
       const made = isGenerator(_id) ? problems(_id).slice(0, 40).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];

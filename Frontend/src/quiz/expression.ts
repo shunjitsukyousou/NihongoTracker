@@ -6,8 +6,8 @@ export type Expression =
   | { kind: 'call'; name: string; of: Expression; base?: Expression }
   | { kind: '+' | '*' | '/' | '^'; left: Expression; right: Expression };
 
-const FUNCTIONS = ['sqrt', 'cbrt', 'sin', 'cos', 'tan', 'log', 'ln', 'lg'];
-const NAMES = ['alpha', 'beta', 'gamma', 'theta', 'omega', 'phi'];
+const FUNCTIONS = ['arcsin', 'arccos', 'arctan', 'sqrt', 'cbrt', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'log', 'ln', 'lg'];
+const NAMES = ['alpha', 'beta', 'gamma', 'theta', 'omega', 'phi', 'rho'];
 const TOKEN = new RegExp(`\\s*(?:(\\d+(?:\\.\\d+)?|\\.\\d+)|(${[...FUNCTIONS, ...NAMES, 'pi'].join('|')})|([a-z])|([-+*/^()_°|]))`, 'iy');
 
 const number = (value: number): Expression => ({ kind: 'number', value });
@@ -153,6 +153,12 @@ function callValue(name: string, value: number, base: number) {
   if (name === 'sin') return Math.sin(value);
   if (name === 'cos') return Math.cos(value);
   if (name === 'tan') return Math.tan(value);
+  if (name === 'sec') return 1 / Math.cos(value);
+  if (name === 'csc') return 1 / Math.sin(value);
+  if (name === 'cot') return Math.cos(value) / Math.sin(value);
+  if (name === 'arcsin') return Math.asin(value);
+  if (name === 'arccos') return Math.acos(value);
+  if (name === 'arctan') return Math.atan(value);
   // Without this, one over the logarithm of 0 would have a value.
   if (value <= 0) return NaN;
   if (name === 'ln') return Math.log(value);

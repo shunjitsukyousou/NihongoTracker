@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { passes, type Check } from './checks';
 
 const RIGHT: [Check, string, string][] = [
+  ['value', 'arcsin(1/2)', '$\\frac{\\pi}{6}$'],
+  ['value', '1/cos x', '$\\sec x$'],
+  ['value', 'ρ = 4cosθ', '$\\rho=4\\cos\\theta$'],
+  ['periodic', 'x = 13pi/6 + 2kpi 或 5π/6+2kπ (k∈Z)', '$\\frac{\\pi}{6}+2k\\pi,\\frac{5\\pi}{6}+2k\\pi$'],
+  ['periodic', '30°+360°k, 150°+360°k', '$\\frac{\\pi}{6}+2k\\pi,\\frac{5\\pi}{6}+2k\\pi$'],
+  ['periodic', '±pi/3+2npi', '$\\pm\\frac{\\pi}{3}+2k\\pi$'],
+  ['periodic', 'kpi/2', '$k\\pi,\\frac{\\pi}{2}+k\\pi$'],
+  ['periodic', '-5pi/6+kpi < x < -pi/3+kpi', '$\\left(\\frac{\\pi}{6}+k\\pi,\\frac{2\\pi}{3}+k\\pi\\right)$'],
   ['value', '3+2x', '$2x+3$'],
   ['value', '2*x + 3', '$2x+3$'],
   ['value', '1/sqrt2', '$\\frac{\\sqrt{2}}{2}$'],
@@ -115,6 +123,9 @@ const RIGHT: [Check, string, string][] = [
 ];
 
 const WRONG: [Check, string, string][] = [
+  ['periodic', 'pi/6+kpi', '$\\frac{\\pi}{6}+2k\\pi$'],
+  ['periodic', 'pi/6', '$\\frac{\\pi}{6}+2k\\pi$'],
+  ['periodic', '[kpi, pi/2+kpi]', '$\\left(k\\pi,\\frac{\\pi}{2}+k\\pi\\right)$'],
   ['value', '2x-3', '$2x+3$'],
   ['value', '0.7071', '$\\frac{\\sqrt{2}}{2}$'],
   ['value', '', '$2$'],

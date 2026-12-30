@@ -1,4 +1,4 @@
-import { withMore, type Group } from '../quiz';
+import { csca, type Group, withMore } from '../quiz';
 import { circuits, electrostatics } from './electricity';
 import { circular, energy, momentum } from './energy';
 import { forces, newton } from './forces';
@@ -8,17 +8,19 @@ import { curvePictures, energyGraphs, fieldGraphs, forceGraphs, gasGraphs, oscil
 import { optics, thermal, waves } from './waves';
 
 export const physics: Group[] = [
-  withMore(motion, positionGraphs, velocityGraphs),
-  forces,
-  newton,
-  withMore(circular, curvePictures),
-  withMore(energy, energyGraphs),
-  withMore(momentum, forceGraphs),
-  withMore(waves, oscillationGraphs, waveGraphs),
-  optics,
-  withMore(thermal, gasGraphs),
-  withMore(electrostatics, fieldGraphs),
-  circuits,
-  magnetism,
-  induction,
+  csca(
+    withMore(motion, positionGraphs, velocityGraphs),
+    forces,
+    newton,
+    withMore(circular, curvePictures),
+    withMore(energy, energyGraphs),
+    withMore(momentum, forceGraphs),
+    withMore(waves, oscillationGraphs, waveGraphs),
+    optics,
+    withMore(thermal, gasGraphs),
+    withMore(electrostatics, fieldGraphs),
+    circuits,
+    magnetism,
+    induction,
+  ),
 ];
