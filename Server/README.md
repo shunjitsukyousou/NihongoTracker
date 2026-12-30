@@ -123,6 +123,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - `tracks.rs` keeps the languages of a title apart. The first log in another language starts a track with its own status, passes, and finish dates, so the owner can finish a title in Japanese and still watch it in Chinese. The score, the list, and the XP belong to the title or the log as before.
     - The record has the active track at its top level, with its `language`, and the others in `tracks` by their language. The track in progress with the newest log is the active one. Open a record with `tracks::read` or `tracks::open`, and save it with `tracks::close`. A title with one language has neither field, and its logs give the language.
     - Logs in two languages from before the tracks get their tracks when the app reads them. The status goes to the language that started the current pass.
+    - A correction of the language can come log by log. The new track keeps the old language in `splitFrom`, and gets its status when the last log leaves it.
     - An answer has `trackLanguage`, and `tracks` when the title has more than one. The routes for the status and the repeats take a `language`. The active track changes without one.
     - The recent logs and the current media have a title once for each language in progress. A plan of the Immersion Planner counts one language.
     - The last log that leaves a language, by an edit or a delete, removes its track. A log that comes back brings the track back.

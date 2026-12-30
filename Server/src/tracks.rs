@@ -13,10 +13,12 @@ use crate::status::pass_of;
 use crate::store::{Kind, Store};
 
 /// The fields that each track has for itself. The others, such as the score, belong to the title.
-const FIELDS: [&str; 10] = [
+const FIELDS: [&str; 11] = [
     "status", "completed", "completedAt", "autoCompleteSuppressed", "pass", "startedAt", "finished", "untrackedRepeats",
-    "plannedAt", "keptAt",
+    "plannedAt", "keptAt", SPLIT_FROM,
 ];
+/// The language that the first log of a track had before an edit.
+pub const SPLIT_FROM: &str = "splitFrom";
 
 pub fn language(status: &Value) -> Option<&str> {
     status["language"].as_str()
@@ -120,6 +122,18 @@ pub fn remove(status: &mut Value, code: &str) -> bool {
     status["tracks"].as_object_mut().is_some_and(|tracks| tracks.remove(code).is_some())
 }
 
+/// Gives the track of `from` to `to`, when an edit made `to` from it and nothing else happened there since.
+/// The owner corrected the language of the logs one after another, so the status goes with the last one.
+pub fn hand_over(status: &mut Value, from: &str, to: &str) {
+    let (Some(old), Some(new)) = (of_language(status, from), of_language(status, to)) else { return };
+    let is_new = new["status"] == "in_progress" && new["autoCompleteSuppressed"] != true && new["finished"].is_null();
+    if new[SPLIT_FROM] != from || !is_new || !turn(status, to) {
+        return;
+    }
+    FIELDS.iter().for_each(|field| status[*field] = old[*field].clone());
+    remove(status, from);
+}
+
 /// Makes the track in progress with the newest log the active one, or the one with the newest log.
 pub fn settle(status: &mut Value, logs: &[&Log]) {
     let codes = languages_of(status);
@@ -144,6 +158,7 @@ pub fn close(mut status: Value, logs: &[&Log]) -> Value {
         if let Some(record) = status.as_object_mut() {
             record.remove("tracks");
             record.remove("language");
+            record.remove(SPLIT_FROM);
         }
     }
     status

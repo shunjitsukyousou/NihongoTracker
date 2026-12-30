@@ -132,6 +132,44 @@ async fn gives_the_status_to_the_new_language_of_all_logs() {
     assert_eq!((&title["trackLanguage"], &title["mediaStatus"], title.get("tracks")), (&json!("zh"), &json!("paused"), None));
 }
 
+/// The owner corrects the language of the logs one after another.
+#[tokio::test]
+async fn gives_the_status_to_the_new_language_with_the_last_log() {
+    let status = |app: &Router, status: &str, language: &str| {
+        let body = json!({ "type": "anime", "mediaId": "7", "status": status, "language": language });
+        let app = app.clone();
+        async move { assert_eq!(call(&app, "POST", "/users/media/status", body).await.0, 200) }
+    };
+    for wanted in ["completed", "dropped"] {
+        let app = new_server();
+        let logs = [watch(&app, "zh", 2).await, watch(&app, "zh", 3).await, watch(&app, "zh", 1).await];
+        status(&app, wanted, "zh").await;
+        let before = page(&app).await;
+        for log in &logs {
+            call(&app, "PATCH", &path(log), json!({ "language": "ja" })).await;
+        }
+        let title = page(&app).await;
+        assert_eq!((&title["trackLanguage"], &title["mediaStatus"], title.get("tracks")), (&json!("ja"), &json!(wanted), None));
+        assert_eq!(title["completedAt"], before["completedAt"]);
+    }
+
+    // A status that the new language got in the meantime stays, and so does one with logs of its own.
+    let app = new_server();
+    let logs = [watch(&app, "ja", 2).await, watch(&app, "ja", 3).await];
+    status(&app, "completed", "ja").await;
+    call(&app, "PATCH", &path(&logs[0]), json!({ "language": "zh" })).await;
+    status(&app, "paused", "zh").await;
+    call(&app, "PATCH", &path(&logs[1]), json!({ "language": "zh" })).await;
+    assert_eq!(page(&app).await["mediaStatus"], "paused");
+
+    let app = new_server();
+    watch(&app, "zh", 2).await;
+    let log = watch(&app, "ja", 3).await;
+    status(&app, "completed", "ja").await;
+    call(&app, "PATCH", &path(&log), json!({ "language": "zh" })).await;
+    assert_eq!(page(&app).await["mediaStatus"], "in_progress");
+}
+
 #[tokio::test]
 async fn plans_each_language() {
     let app = new_server();
