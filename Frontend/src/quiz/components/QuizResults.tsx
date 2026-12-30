@@ -24,7 +24,7 @@ import { textLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { cardsOfAnswers } from '../ankiCards';
 import type { QuizChannel } from '../channels';
-import { rightCount, totalSeconds } from '../run';
+import { scoreOf, totalSeconds } from '../run';
 import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
@@ -130,15 +130,22 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
       )}
       {!reports.length && <p className="py-8 text-center text-base-content/70">No reports yet.</p>}
       {reports.map((report, index) => {
-        const right = rightCount(report.answers);
+        const { right, total: asked, percent, isPassed } = scoreOf(report);
         const missed = report.answers.filter((answer) => !answer.right);
         return (
           <details key={report._id} open={index === 0} className="border-b border-base-content/10">
             <summary className="cursor-pointer py-3">
               <span className="inline-flex w-[calc(100%-1.5rem)] flex-wrap gap-x-4 align-top">
-                <span className="min-w-40 flex-1 font-medium">{report.title}</span>
+                <span className="min-w-40 flex-1 font-medium">
+                  {report.title}
+                  {isPassed !== undefined && (
+                    <span className={isPassed ? 'badge badge-success badge-sm ml-2' : 'badge badge-error badge-sm ml-2'}>
+                      {isPassed ? 'Test passed' : 'Test not passed'}
+                    </span>
+                  )}
+                </span>
                 <span>
-                  {right} of {report.answers.length} ({Math.round((right / report.answers.length) * 100)}%)
+                  {right} of {asked} ({percent}%)
                 </span>
                 <span className="tabular-nums">{formatSessionTime(Math.round(totalSeconds(report.answers)))}</span>
                 <span className="text-base-content/70">{formatRelativeDate(report.endedAt)}</span>

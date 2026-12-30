@@ -5,6 +5,7 @@ use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
+use chrono::Utc;
 use serde_json::{json, Value};
 
 use super::params::Params;
@@ -83,6 +84,12 @@ pub async fn correct_report(State(app): State<App>, Path(id): Path<String>, Body
 pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     quizzes::delete_report(&mut app.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The tests of a channel, with their scores and the time of the next try.
+pub async fn tests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quizzes::tests(&app.store(), channel(&params)?, Utc::now())))
 }
 
 /// The time of the quizzes that no log has yet.

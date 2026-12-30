@@ -10,6 +10,7 @@ import { buildDeckIndex } from '../quiz/deckTree';
 import QuizChat from '../quiz/components/QuizChat';
 import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
+import QuizStats from '../quiz/components/QuizStats';
 import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
 import { MISTAKES } from '../quiz/commands';
 import { useQuizChat } from '../quiz/useQuizChat';
@@ -20,6 +21,7 @@ const TABS = [
   ['quizzes', 'Quizzes'],
   ['reports', 'Reports'],
   ['mistakes', 'Mistakes'],
+  ['stats', 'Stats'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -152,6 +154,7 @@ function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
           chat={chat}
           onAddDeck={() => edit('new')}
           onOpenReports={() => onOpen('reports')}
+          onOpenStats={() => onOpen('stats')}
         />
       )}
       {tab === 'quizzes' && (
@@ -164,6 +167,7 @@ function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
       )}
       {tab === 'reports' && <QuizReports channel={channel} />}
       {tab === 'mistakes' && <QuizMistakes channel={channel} onStart={() => start(MISTAKES)} />}
+      {tab === 'stats' && <QuizStats channel={channel} onStart={start} />}
       {editing && (
         <QuizDeckModal
           channel={channel}

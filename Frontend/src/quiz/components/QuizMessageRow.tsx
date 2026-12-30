@@ -10,7 +10,7 @@ import { hasMath, plainMath } from '../../utils/mathText';
 import { textLang } from '../../utils/mediaTitle';
 import { cardsOfAnswers } from '../ankiCards';
 import type { QuizChannel } from '../channels';
-import { rightCount, totalSeconds } from '../run';
+import { PASS_MARK, scoreOf, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
 import type { QuizMessage } from '../store';
 import { useAddToAnki } from '../useAddToAnki';
@@ -50,7 +50,7 @@ function Fields({ fields }: { fields: [string, ReactNode][] }) {
   );
 }
 
-const RESULT_TITLE = { right: 'Right!', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
+const RESULT_TITLE = { right: 'Right!', wrong: 'Wrong', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
 
 interface QuizMessageRowProps {
   message: QuizMessage;
@@ -60,6 +60,7 @@ interface QuizMessageRowProps {
   onSend: (text: string) => void;
   onAddDeck: () => void;
   onOpenReports: () => void;
+  onOpenStats: () => void;
   onRetry: (id: string, report: QuizReportInput) => void;
   /** Whether this is the question on the screen. */
   isAsked: boolean;
@@ -89,7 +90,7 @@ export default function QuizMessageRow(props: QuizMessageRowProps) {
   );
 }
 
-function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onRetry, isAsked }: QuizMessageRowProps) {
+function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onOpenStats, onRetry, isAsked }: QuizMessageRowProps) {
   const lang = (text: string) => textLang(text, channel.rule === 'stem' ? null : channel.rule);
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
@@ -102,7 +103,8 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
           <div className="mt-2">
             <DeckBrowser index={index} pageSize={LIST_PAGE} onStart={(names) => onSend(`!quiz ${names}`)} />
             <p className="mt-3 text-sm text-base-content/70">
-              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions: <code>!quiz {index.tops[0].deck.name} 20</code>
+              Type <code>!quiz</code> and a word to find one. Add a number for fewer questions, or test for a test:{' '}
+              <code>!quiz {index.tops[0].deck.name} test 20</code>
             </p>
           </div>
         ) : (
@@ -155,14 +157,19 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   }
   const { report, state } = message;
   const { answers } = report;
-  const right = rightCount(answers);
+  const { right, total, percent, isPassed } = scoreOf(report);
+  const isTest = isPassed !== undefined;
   const seconds = totalSeconds(answers);
   return (
     <>
-      <Embed tone="warning" title={`Report: ${report.title}`}>
+      <Embed
+        tone={!isTest ? 'warning' : isPassed ? 'success' : 'error'}
+        title={isTest ? `Test ${isPassed ? 'passed' : 'not passed'}: ${report.title}` : `Report: ${report.title}`}
+      >
         <Fields
           fields={[
-            ['Right', `${right} of ${answers.length} (${Math.round((right / answers.length) * 100)}%)`],
+            ['Right', `${right} of ${total} (${percent}%)`],
+            ...(isTest ? ([['Needed', `${PASS_MARK}%`]] as [string, ReactNode][]) : []),
             ['Time', formatSessionTime(Math.round(seconds))],
             ['Per question', `${(seconds / answers.length).toFixed(1)} s`],
           ]}
@@ -186,6 +193,11 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
           <Button size="sm" onClick={onOpenReports}>
             Open reports
           </Button>
+          {isTest && (
+            <Button size="sm" onClick={onOpenStats}>
+              All scores
+            </Button>
+          )}
           {right < answers.length && <MissedToAnki channel={channel} report={report} />}
         </div>
       )}

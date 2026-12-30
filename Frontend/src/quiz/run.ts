@@ -1,10 +1,13 @@
 import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
 import { isRight, type AnswerRule } from './answers';
+import type { QuizMode } from './commands';
 
 /** The time for one question. */
 export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
+/** The part of the questions that a test needs, in percent. Server/src/quizzes.rs has the same one. */
+export const PASS_MARK = 80;
 
 /** A card can come from any deck of the channel, as in a mix, so it has the instructions of its deck. */
 export type RunCard = QuizCard & { deckId: string; instructions?: string };
@@ -16,6 +19,10 @@ export interface QuizRun {
   channel: string;
   title: string;
   rule: AnswerRule;
+  /** Missing in a practice. */
+  mode?: QuizMode;
+  /** The IDs of the chosen quizzes, which name a test. */
+  decks?: string[];
   cards: RunCard[];
   answers: QuizAnswer[];
   startedAt: number;
@@ -28,7 +35,8 @@ export interface QuizRun {
   typed: string;
 }
 
-export type Outcome = 'right' | 'timeout' | 'skipped' | 'stopped';
+/** Only a test ends a question with a wrong answer. */
+export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped' | 'stopped';
 
 /** `cards` in a random order, at most `count` of them. */
 export function pickCards<T>(cards: T[], count: number | null, random = Math.random): T[] {
@@ -41,7 +49,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'cards'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'cards'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 
@@ -72,12 +80,14 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
   return { ...run, answers: [...run.answers, answer], spentMs: 0, since: now, tries: 0, typed: '' };
 }
 
-/** Reads one answer. A wrong one leaves the question on the screen until its time ends. */
+/** Reads one answer. A wrong one leaves the question on the screen until its time ends, but a test gives one try. */
 export function answered(run: QuizRun, typed: string, now: number): { run: QuizRun; isRight: boolean } {
   const card = currentCard(run);
   if (!card) return { run, isRight: false };
   const tried = { ...run, typed, tries: run.tries + 1 };
-  if (!isRight(typed, card.answers, run.rule)) return { run: tried, isRight: false };
+  if (!isRight(typed, card.answers, run.rule)) {
+    return { run: run.mode === 'test' ? settled(tried, 'wrong', now) : tried, isRight: false };
+  }
   return { run: settled(tried, 'right', now), isRight: true };
 }
 
@@ -108,4 +118,18 @@ export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   startedAt: new Date(run.startedAt).toISOString(),
   endedAt: new Date(Math.max(now, run.startedAt)).toISOString(),
   answers: run.answers,
+  ...(run.mode === 'test' ? { kind: run.mode, decks: run.decks, total: run.cards.length } : {}),
 });
+
+/** The score of a report. Only a test has a pass mark, and it counts the questions after a stop as missed. */
+export function scoreOf({ answers, kind, total }: QuizReportInput) {
+  const right = rightCount(answers);
+  const isTest = kind === 'test';
+  const asked = (isTest && total) || answers.length;
+  return {
+    right,
+    total: asked,
+    percent: Math.round((right / asked) * 100),
+    ...(isTest ? { isPassed: right * 100 >= asked * PASS_MARK } : {}),
+  };
+}

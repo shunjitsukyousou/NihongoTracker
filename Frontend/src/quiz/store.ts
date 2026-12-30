@@ -68,7 +68,8 @@ export const say = (channel: string, ...messages: NewMessage[]) =>
 function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
   const card = currentCard(run);
   if (card && !isStopped && !isOver(run)) {
-    const { title, cards, answers } = run;
+    const { cards, answers } = run;
+    const title = run.mode === 'test' ? `Test: ${run.title}` : run.title;
     const { instructions = '' } = card;
     return [
       { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, number: answers.length + 1, total: cards.length },
@@ -99,11 +100,12 @@ export function answerQuestion(text: string, now = Date.now()) {
     const typed: NewMessage = { kind: 'user', text };
     const { run, isRight } = answered(state.run, text, now);
     if (isRight) return finishQuestion(state, run, 'right', now, [typed]);
+    if (run.answers.length > state.run.answers.length) return finishQuestion(state, run, 'wrong', now, [typed]);
     return { run, chats: withMessages(state, run.channel, [typed]) };
   });
 }
 
-export function endQuestion(outcome: Exclude<Outcome, 'right'>, now = Date.now()) {
+export function endQuestion(outcome: Exclude<Outcome, 'right' | 'wrong'>, now = Date.now()) {
   useQuizStore.setState((state) =>
     state.run ? finishQuestion(state, settled(state.run, outcome, now), outcome, now) : state,
   );

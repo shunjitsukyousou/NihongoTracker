@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readCommand, readOrder } from './commands';
-import { answered, currentCard, isOver, pausedRun, pickCards, questionMs, reportOf, resumedRun, settled, startRun } from './run';
+import { answered, currentCard, isOver, pausedRun, pickCards, questionMs, reportOf, resumedRun, scoreOf, settled, startRun } from './run';
 
 const cards = ['駅', '後', '電車', '友達', '天気', '学生'].map((question) => ({
   deckId: 'd', question, answers: ['えき'], note: '',
@@ -56,6 +56,32 @@ describe('a run', () => {
   });
 });
 
+describe('a test', () => {
+  const test = () => ({ ...start(), mode: 'test' as const, decks: ['b', 'a'] });
+
+  it('gives one try for each question', () => {
+    const { run, isRight } = answered(test(), 'えぎ', 2000);
+    expect(isRight).toBe(false);
+    expect(run.answers).toMatchObject([{ right: false, typed: 'えぎ', tries: 1, seconds: 1 }]);
+    expect(currentCard(run)?.question).toBe('後');
+  });
+
+  it('counts the questions after a stop as missed', () => {
+    const run = settled(answered(test(), 'えき', 2000).run, 'stopped', 3000);
+    const report = reportOf(run, 3000);
+    expect(report).toMatchObject({ kind: 'test', decks: ['b', 'a'], total: 6 });
+    expect(scoreOf(report)).toEqual({ right: 1, total: 6, percent: 17, isPassed: false });
+    expect(scoreOf(reportOf(settled(start(), 'skipped', 2000), 2000)), 'a practice has no pass mark').toEqual({ right: 0, total: 1, percent: 0 });
+  });
+
+  it('passes with 80 percent', () => {
+    const answers = Array.from({ length: 5 }, (_, index) => ({ right: index > 0 }) as never);
+    const report = { channel: 'ja', title: '', startedAt: '', endedAt: '', answers, kind: 'test' as const, total: 5 };
+    expect(scoreOf(report).isPassed).toBe(true);
+    expect(scoreOf({ ...report, total: 6 }).isPassed).toBe(false);
+  });
+});
+
 it('picks each card at most once', () => {
   const numbers = Array.from({ length: 50 }, (_, index) => index);
   expect([...pickCards(numbers, null)].sort((a, b) => a - b)).toEqual(numbers);
@@ -67,9 +93,9 @@ it('picks each card at most once', () => {
 it('reads commands', () => {
   expect(readCommand('えき')).toBeNull();
   expect(readCommand('!quiz')).toEqual({ kind: 'list' });
-  expect(readCommand('！ＱＵＩＺ　N5')).toEqual({ kind: 'start', names: ['n5'], count: null });
-  expect(readCommand('!quiz n5 20')).toEqual({ kind: 'start', names: ['n5'], count: 20 });
-  expect(readCommand('!quiz mistakes all')).toEqual({ kind: 'start', names: ['mistakes'], count: null });
+  expect(readCommand('！ＱＵＩＺ　N5')).toEqual({ kind: 'start', names: ['n5'], count: null, mode: 'practice' });
+  expect(readCommand('!quiz n5 20')).toEqual({ kind: 'start', names: ['n5'], count: 20, mode: 'practice' });
+  expect(readCommand('!quiz mistakes all')).toEqual({ kind: 'start', names: ['mistakes'], count: null, mode: 'practice' });
   expect(readCommand('!quiz n5 0')).toEqual({ kind: 'unknown', text: '0' });
   expect(readCommand('!quiz n5 conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
   expect(readCommand('!reports')).toEqual({ kind: 'reports' });

@@ -61,6 +61,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   if (run?.since === null) return 'The quiz is paused.';
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
   return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
 }
 
@@ -70,9 +71,10 @@ interface QuizChatProps {
   chat: ReturnType<typeof useQuizChat>;
   onAddDeck: () => void;
   onOpenReports: () => void;
+  onOpenStats: () => void;
 }
 
-export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports }: QuizChatProps) {
+export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports, onOpenStats }: QuizChatProps) {
   const { messages, run, isLoading, send, retry } = chat;
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -123,6 +125,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
               onSend={sendText}
               onAddDeck={onAddDeck}
               onOpenReports={onOpenReports}
+              onOpenStats={onOpenStats}
               onRetry={(id, report) => void retry(id, report)}
               isAsked={message.id === asked}
             />

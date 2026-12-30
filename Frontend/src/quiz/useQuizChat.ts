@@ -5,15 +5,17 @@ import {
   countAsRightFn,
   getQuizCardsFn,
   getQuizMistakesFn,
+  getQuizTestsFn,
   quizKeys,
   type QuizDeck,
   type QuizReportInput,
 } from '../api/quizApi';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../utils/apiError';
 import { newOperationId } from '../utils/operationId';
 import { isRight } from './answers';
 import type { QuizChannel } from './channels';
-import { MISTAKES, readCommand, readOrder } from './commands';
+import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import { currentCard, pickCards, QUESTION_MS, questionMs, startRun, type RunCard } from './run';
 import {
   answerQuestion,
@@ -35,6 +37,8 @@ function mixTitle(decks: QuizDeck[]) {
   const title = decks.map((deck) => deck.title).join(' + ');
   return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 3)}...` : title;
 }
+
+const isSameSet = (a: string[], b: string[]) => a.length === new Set(b).size && a.every((item) => b.includes(item));
 
 const NO_MESSAGES: QuizMessage[] = [];
 
@@ -59,6 +63,7 @@ interface ChatOptions {
 /** The chat of one channel: what the owner sends, and what the bot does with it. */
 export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
   const queryClient = useQueryClient();
+  const { formatDateTime } = useDateFormatting();
   const messages = useQuizStore((state) => state.chats[channel.id]) ?? NO_MESSAGES;
   const anyRun = useQuizStore((state) => state.run);
   const run = anyRun?.channel === channel.id ? anyRun : null;
@@ -116,7 +121,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
 
   const note = (text: string) => say(channel.id, { kind: 'note', text });
 
-  const start = async (names: string[], count: number | null) => {
+  const start = async ({ names, count, mode }: StartCommand) => {
     if (useQuizStore.getState().run) return note('A quiz is running already. Type stop in its channel to end it.');
     const isMistakes = names.length === 1 && names[0] === MISTAKES;
     const chosen = names.flatMap((name) => decks.filter((deck) => deck.channel === channel.id && deck.name === name));
@@ -125,12 +130,20 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
       if (unknown === MISTAKES) return note('The mistakes cannot be part of a mix. Type !quiz mistakes for them.');
       return note(`#${channel.name} has no quiz with the name ${unknown}. Type !quiz for the list.`);
     }
+    if (isMistakes && mode !== 'practice') return note(`The mistakes have no ${mode}. Type !quiz mistakes for them.`);
     setIsLoading(true);
     try {
+      const ids = chosen.map(({ _id }) => _id);
       const title = isMistakes ? `Mistakes in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
       let cards: RunCard[];
+      if (mode === 'test') {
+        const test = (await getQuizTestsFn(channel.id)).find(({ decks: tested }) => isSameSet(tested, ids));
+        if (test?.nextAt) {
+          return note(`The next test of ${title} can start on ${formatDateTime(test.nextAt)}. Until then, practice with !quiz ${names.join('+')}.`);
+        }
+      }
       if (!isMistakes) {
-        cards = pickCards(await getQuizCardsFn(chosen.map(({ _id }) => _id)), count);
+        cards = pickCards(await getQuizCardsFn(ids), count);
         if (!cards.length) return note(`${title} has no cards yet.`);
       } else {
         // The list has the most missed cards first, so the number takes them before the mix.
@@ -142,7 +155,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
       }
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
-      beginRun(startRun({ id: newOperationId(), channel: channel.id, title, rule: channel.rule, cards }, Date.now()));
+      beginRun(startRun({ id: newOperationId(), channel: channel.id, title, rule: channel.rule, mode, decks: ids, cards }, Date.now()));
     } catch (error) {
       note(getApiErrorMessage(error));
     } finally {
@@ -181,7 +194,7 @@ export function useQuizChat({ channel, decks, isOpen, onOpen }: ChatOptions) {
     say(channel.id, { kind: 'user', text });
     if (command.kind === 'list') return say(channel.id, { kind: 'list' });
     if (command.kind === 'right') return countAsRight();
-    if (command.kind === 'start') return void start(command.names, command.count);
+    if (command.kind === 'start') return void start(command);
     if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !right, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };

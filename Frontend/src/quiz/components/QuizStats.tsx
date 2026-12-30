@@ -1,0 +1,84 @@
+import { useQuery } from '@tanstack/react-query';
+import { GraduationCap } from 'lucide-react';
+import { getQuizTestsFn, quizKeys, type QuizScore, type QuizTest } from '../../api/quizApi';
+import Button from '../../components/ui/Button';
+import QueryError from '../../components/ui/QueryError';
+import { PageLoader } from '../../components/ui/Spinner';
+import { useDateFormatting } from '../../hooks/useDateFormatting';
+import type { QuizChannel } from '../channels';
+import { PASS_MARK } from '../run';
+
+/** The scores of a test that show. An older one is in the reports. */
+const SHOWN = 12;
+
+const percentOf = ({ right, total }: QuizScore) => Math.round((right / total) * 100);
+
+interface QuizStatsProps {
+  channel: QuizChannel;
+  /** Starts a quiz with its names and options, such as "square+circle test". */
+  onStart: (text: string) => void;
+}
+
+export default function QuizStats({ channel, onStart }: QuizStatsProps) {
+  const tests = useQuery({ queryKey: quizKeys.tests(channel.id), queryFn: () => getQuizTestsFn(channel.id) });
+  if (tests.isPending) return <PageLoader />;
+  if (tests.isError) return <QueryError error={tests.error} onRetry={() => void tests.refetch()} />;
+  return (
+    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+      <section aria-label="Tests">
+        <h2 className="text-lg font-semibold">Tests</h2>
+        {tests.data.length ? (
+          <>
+            <p className="text-sm text-base-content/70">A test passes with {PASS_MARK}%. It can start again after a day.</p>
+            <ul className="divide-y divide-base-content/10">
+              {tests.data.map((test) => (
+                <TestRow key={test.decks.join(' ')} test={test} onStart={() => onStart(`${test.names.join('+')} test`)} />
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="py-4 text-base-content/70">
+            No tests yet. Type <code>!quiz name test</code> to take one.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function TestRow({ test: { title, names, nextAt, scores }, onStart }: { test: QuizTest; onStart: () => void }) {
+  const { formatDateTime, formatDateOnly } = useDateFormatting();
+  const best = Math.max(...scores.map(percentOf));
+  // From the oldest to the newest one, as a chart reads.
+  const shown = scores.slice(0, SHOWN).reverse();
+  return (
+    <li className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+      <div className="min-w-40 flex-1">
+        <p className="font-medium break-words">{title}</p>
+        <p className="text-sm text-base-content/70">
+          Last {percentOf(scores[0])}%, best {best}%
+        </p>
+      </div>
+      <ol aria-label={`Scores of ${title}`} className="flex flex-wrap gap-1">
+        {shown.map((score) => (
+          <li
+            key={score.report}
+            title={`${score.right} of ${score.total}, ${formatDateOnly(score.endedAt)}`}
+            className={score.isPassed ? 'badge badge-success badge-soft' : 'badge badge-error badge-soft'}
+          >
+            {percentOf(score)}%
+          </li>
+        ))}
+      </ol>
+      {names.length > 0 &&
+        (nextAt ? (
+          <p className="text-sm text-base-content/70">Next try from {formatDateTime(nextAt)}</p>
+        ) : (
+          <Button size="sm" onClick={onStart}>
+            <GraduationCap className="h-4 w-4" />
+            Take the test
+          </Button>
+        ))}
+    </li>
+  );
+}

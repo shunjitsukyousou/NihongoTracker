@@ -3,6 +3,7 @@ use crate::common::{add, call, get, new_server, send};
 use axum::body::Body;
 use axum::http::{header, Request};
 use axum::Router;
+use chrono::{Duration, Utc};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 use serde_json::{json, Value};
@@ -332,4 +333,53 @@ async fn a_quiz_log_gives_xp_as_anki_does() {
     let levels = get(&app, "/levels").await;
     let xp = ["reading", "listening"].map(|part| levels["languages"][part]["xp"].as_f64().unwrap());
     assert_eq!((levels["languages"]["xp"].as_f64(), xp), (Some(135.0), [0.0, 0.0]));
+}
+
+fn test_report(decks: &[&Value], minutes_ago: i64, right: usize, total: usize) -> Value {
+    let answers: Vec<(&str, bool)> = (0..total.min(right + 1)).map(|index| ("駅", index < right)).collect();
+    let mut body = report(decks[0], 0, &answers);
+    let started = Utc::now() - Duration::minutes(minutes_ago);
+    body["startedAt"] = json!(started.to_rfc3339());
+    body["endedAt"] = json!((started + Duration::minutes(5)).to_rfc3339());
+    body["kind"] = json!("test");
+    body["decks"] = decks.iter().map(|deck| deck["_id"].clone()).collect();
+    body["total"] = json!(total);
+    body
+}
+
+#[tokio::test]
+async fn keeps_the_scores_of_the_tests_and_the_wait_for_the_next_one() {
+    let app = new_server();
+    let words = create(&app, deck("words")).await;
+    let trains = create(&app, deck("trains")).await;
+    // A stop after the first miss leaves the other questions missed too.
+    finish(&app, test_report(&[&words], 3 * 24 * 60, 7, 10)).await;
+    let failed = finish(&app, test_report(&[&words], 25 * 60, 7, 10)).await;
+    finish(&app, test_report(&[&trains, &words, &trains], 60, 8, 10)).await;
+    finish(&app, report(&words, 1, &[("駅", true)])).await;
+
+    let tests = get(&app, "/quiz/tests?channel=ja").await;
+    assert_eq!(tests.as_array().unwrap().len(), 2, "a mix has a test of its own: {tests}");
+    let [mix, single] = [&tests[0], &tests[1]];
+    assert_eq!(mix["names"].as_array().unwrap().len(), 2);
+    assert!(mix["nextAt"].is_string());
+    let score = &mix["scores"][0];
+    assert_eq!((&score["right"], &score["total"], &score["isPassed"]), (&json!(8), &json!(10), &json!(true)));
+    assert_eq!((&single["names"], &single["nextAt"]), (&json!(["words"]), &Value::Null), "a day is over");
+    let passed = |test: &Value| test["scores"].as_array().unwrap().iter().map(|score| score["isPassed"] == true).collect::<Vec<_>>();
+    assert_eq!(passed(single), [false, false]);
+
+    // A typo that counts as right later can pass a test.
+    let path = format!("/quiz/reports/{}", failed["_id"].as_str().unwrap());
+    call(&app, "PATCH", &path, json!({ "right": [7] })).await;
+    call(&app, "DELETE", &format!("/quiz/decks/{}", words["_id"].as_str().unwrap()), json!({})).await;
+    let tests = get(&app, "/quiz/tests?channel=ja").await;
+    assert_eq!((passed(&tests[1]), &tests[1]["names"]), (vec![true, false], &json!([])));
+
+    let mut bad = test_report(&[&trains], 1, 3, 10);
+    for (field, value) in [("total", json!(2)), ("decks", json!([])), ("kind", json!("race"))] {
+        let old = std::mem::replace(&mut bad[field], value);
+        assert_eq!(call(&app, "POST", "/quiz/reports", bad.clone()).await.0, 400, "{field}");
+        bad[field] = old;
+    }
 }

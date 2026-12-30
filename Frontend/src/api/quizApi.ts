@@ -49,12 +49,17 @@ export interface QuizAnswer {
   seconds: number;
 }
 
+/** Without a kind, a report is of a practice. A test names its quizzes and the number of its questions. */
 export interface QuizReportInput {
   channel: string;
   title: string;
   startedAt: string;
   endedAt: string;
   answers: QuizAnswer[];
+  kind?: 'practice' | 'test';
+  decks?: string[];
+  /** The questions of a test, also the ones after a stop. */
+  total?: number;
 }
 
 export type QuizReport = QuizReportInput & { _id: string };
@@ -80,6 +85,28 @@ export interface QuizTime {
   endedAt?: string;
 }
 
+export interface QuizScore {
+  /** The ID of the report. */
+  report: string;
+  endedAt: string;
+  right: number;
+  total: number;
+  isPassed: boolean;
+}
+
+/** All scores of the test of one quiz or one mix. */
+export interface QuizTest {
+  /** The IDs of its quizzes, in the order of the IDs. */
+  decks: string[];
+  /** The words that start it. Empty when a quiz is gone. */
+  names: string[];
+  title: string;
+  /** The time of the next try, or null when it can start now. */
+  nextAt: string | null;
+  /** The newest score first. */
+  scores: QuizScore[];
+}
+
 export const quizKeys = {
   decks: ['quiz', 'decks'],
   deck: (id: string) => ['quiz', 'deck', id],
@@ -88,6 +115,7 @@ export const quizKeys = {
   reports: (channel: string, limit: number) => ['quiz', 'results', 'reports', channel, limit],
   mistakes: (channel: string) => ['quiz', 'results', 'mistakes', channel],
   time: ['quiz', 'results', 'time'],
+  tests: (channel: string) => ['quiz', 'results', 'tests', channel],
 } as const;
 
 export async function getQuizDecksFn() {
@@ -146,6 +174,10 @@ export async function countAsRightFn(reportId: string, right: number[]) {
 
 export async function deleteQuizReportFn(id: string) {
   await api.delete(`quiz/reports/${id}`);
+}
+
+export async function getQuizTestsFn(channel: string) {
+  return (await api.get<QuizTest[]>('quiz/tests', { params: { channel } })).data;
 }
 
 /** The time of the quizzes without a log, by day and channel. */

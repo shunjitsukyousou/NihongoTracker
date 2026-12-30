@@ -1,8 +1,8 @@
 //! The decks of the quizzes, the reports of finished quizzes, and the cards that the owner misses.
 //! The page runs a quiz and checks the answers. The rules are in `Frontend/src/quiz/`.
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::{json, Map, Value};
 
 use crate::day::DayRule;
@@ -25,6 +25,10 @@ const MAX_SECONDS: f64 = 600.0;
 const RESERVED: [&str; 5] = ["mistakes", "all", "test", "conquest", "inferno"];
 /// Less time than this gives no log, because the shortest log has a minute.
 const MIN_LOG_SECONDS: f64 = 30.0;
+/// The part of the questions that a test needs, in percent. `Frontend/src/quiz/run.ts` has the same one.
+const PASS_MARK: usize = 80;
+/// A test can start again this long after the start of the last one.
+const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
 const LEARNED: usize = 3;
 
@@ -262,6 +266,19 @@ fn read_answer(answer: &Value) -> Option<Value> {
     }))
 }
 
+/// What a test keeps beside its answers: its decks, which name it, and the number of its questions. The
+/// questions after a stop count as missed, so the answers alone do not give the score.
+fn read_kind(body: &Value, answers: usize) -> Option<Value> {
+    if matches!(body["kind"].as_str(), None | Some("practice")) {
+        return Some(json!({}));
+    }
+    let kind = body["kind"].as_str().filter(|kind| *kind == "test")?;
+    let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
+    let decks = decks.filter(|decks| !decks.is_empty())?;
+    let total = body["total"].as_u64().and_then(|total| usize::try_from(total).ok()).filter(|total| (answers..=MAX_CARDS).contains(total))?;
+    Some(json!({ "kind": kind, "decks": decks, "total": total }))
+}
+
 fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
     value.as_str().and_then(parse_date)
 }
@@ -280,11 +297,15 @@ pub fn add_report(store: &mut Store, key: Option<&str>, body: &Value) -> Result<
     let answers = answers.ok_or_else(|| invalid("answers"))?;
     let started = read_moment(&body["startedAt"]).ok_or_else(|| invalid("startedAt"))?;
     let ended = read_moment(&body["endedAt"]).filter(|ended| *ended >= started).ok_or_else(|| invalid("endedAt"))?;
+    let kind = read_kind(body, answers.len()).ok_or_else(|| invalid("kind"))?;
     let id = new_id();
     let mut report = json!({
         "_id": id, "channel": channel, "title": title, "answers": answers,
         "startedAt": date_text(&started), "endedAt": date_text(&ended),
     });
+    for (field, value) in kind.as_object().into_iter().flatten() {
+        report[field] = value.clone();
+    }
     if let Some(key) = key {
         report["clientOperationId"] = json!(key);
     }
@@ -302,6 +323,44 @@ fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
 pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
     let reports = reports_of(store, channel);
     json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
+}
+
+fn right_answers(report: &Value) -> usize {
+    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["right"] == true).count()
+}
+
+/// The right answers and the questions of a test.
+fn score(report: &Value) -> (usize, usize) {
+    (right_answers(report), report["total"].as_u64().unwrap_or(1).max(1) as usize)
+}
+
+fn is_passed((right, total): (usize, usize)) -> bool {
+    right * 100 >= total * PASS_MARK
+}
+
+/// The tests of a channel with all scores, the newest first. A test belongs to its decks, so a mix has
+/// a test of its own. `names` starts it again, and is empty when a deck is gone.
+pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
+    let mut tests: Vec<(&Value, Vec<&Value>)> = Vec::new();
+    for report in reports_of(store, channel).into_iter().filter(|report| report["kind"] == "test") {
+        match tests.iter_mut().find(|(decks, _)| **decks == report["decks"]) {
+            Some((_, reports)) => reports.push(report),
+            None => tests.push((&report["decks"], vec![report])),
+        }
+    }
+    let view = |(ids, reports): (&Value, Vec<&Value>)| {
+        let ids: Vec<&str> = ids.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let decks: Option<Vec<&Value>> = ids.iter().map(|id| store.document(Kind::QuizDeck, id)).collect();
+        let names: Vec<&Value> = decks.into_iter().flatten().map(|deck| &deck["name"]).collect();
+        let next = read_moment(&reports[0]["startedAt"]).map(|started| started + TEST_WAIT).filter(|next| *next > now);
+        let scores = reports.iter().map(|report| {
+            let (right, total) = score(report);
+            json!({ "report": report["_id"], "endedAt": report["endedAt"], "right": right, "total": total, "isPassed": is_passed((right, total)) })
+        });
+        let scores: Vec<Value> = scores.collect();
+        json!({ "decks": ids, "names": names, "title": reports[0]["title"], "nextAt": next.map(|next| date_text(&next)), "scores": scores })
+    };
+    tests.into_iter().map(view).collect()
 }
 
 /// Counts missed answers of a report as right, such as the ones with only a typo. `right` has their places.

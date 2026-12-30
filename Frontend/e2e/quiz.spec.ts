@@ -589,3 +589,30 @@ test('counts a quiz for the breaks, and a break pauses it', async ({ page, reque
   await send(page, 'eki');
   await expect(chat(page).getByText('Right!')).toBeVisible();
 });
+
+test('gives one try in a test, and keeps its scores', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!quiz station test');
+  await expect(chat(page).getByText('Test: Station words')).toBeVisible();
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
+  await send(page, 'えぎ');
+  await expect(chat(page).getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(lastNumber(page, 2)).toContainText('2 of 2');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('Test not passed: Station words')).toBeVisible();
+  await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
+  await send(page, '!right');
+  await expect(chat(page).getByText('Test passed: Station words')).toBeVisible();
+  await expect(chat(page).getByText('2 of 2 (100%)')).toBeVisible();
+
+  await send(page, '!quiz station test');
+  await expect(chat(page).getByText('The next test of Station words can start on')).toBeVisible();
+  await send(page, '!quiz mistakes test');
+  await expect(chat(page).getByText('The mistakes have no test.')).toBeVisible();
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Scores of Station words' })).toHaveText('100%');
+  await expect(page.getByText('Next try from')).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await expect(page.getByText('Test passed')).toBeVisible();
+});
