@@ -29,6 +29,7 @@ import Field from './ui/Field';
 import Modal from './ui/Modal';
 import Spinner from './ui/Spinner';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { dayText } from '../utils/period';
 import { getLocale } from '../utils/timezone';
 
 interface ShareStatsModalProps {
@@ -180,10 +181,7 @@ export default function ShareStatsModal({
             : null,
         dateLabel:
           customStart && customEnd
-            ? `${formatDate(customStart, DATE_ONLY_OPTS)} – ${formatDate(
-                customEnd,
-                DATE_ONLY_OPTS
-              )}`
+            ? `${dayText(customStart)} – ${dayText(customEnd)}`
             : '',
       };
     }
