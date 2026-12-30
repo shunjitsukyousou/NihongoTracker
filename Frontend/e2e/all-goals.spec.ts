@@ -8,7 +8,7 @@ test('reaches each goal with dates, also an inactive one', async ({ page, reques
     expect(answer.ok(), await answer.text()).toBe(true);
   }
   await page.goto('/user/learner/goals');
-  const cards = page.getByRole('heading', { name: /characters Characters Goal$/ });
+  const cards = page.getByRole('heading', { name: /chars Characters Goal$/ });
   await expect(cards).toHaveCount(3);
   await page.getByRole('button', { name: 'View all 4 goals' }).click();
   await expect(cards).toHaveCount(4);
