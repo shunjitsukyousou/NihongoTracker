@@ -9,7 +9,6 @@ import { parseDateValue } from '../utils/dateInput';
 import { useUserDataStore } from '../store/userData';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { AxiosError } from 'axios';
 import {
   createDailyGoalFn,
   deleteDailyGoalFn,
@@ -19,6 +18,7 @@ import {
 import { GoalType, IDailyGoal, ILongTermGoal } from '../types';
 import { keptMediaType, mediaTypesForGoal } from '../utils/goalMediaTypes';
 import { targetError } from '../utils/goalLimits';
+import { getApiErrorMessage } from '../utils/apiError';
 import { goalUnit } from '../utils/goalUnits';
 
 import {
@@ -126,13 +126,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       setIsCreating(false);
       setNewGoal({ type: 'time', target: 30, isActive: true });
     },
-    onError: (error) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data?.message
-          : 'An error occurred';
-      toast.error(errorMessage);
-    }
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
   const { mutate: updateGoal, isPending: isUpdatingGoal } = useMutation({
@@ -149,13 +143,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       setEditingGoal(null);
       setEditGoal({});
     },
-    onError: (error) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data?.message
-          : 'An error occurred';
-      toast.error(errorMessage);
-    }
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
   const { mutate: deleteGoal, isPending: isDeletingGoal } = useMutation({
@@ -164,13 +152,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       queryClient.invalidateQueries({ queryKey: [username, 'dailyGoals'] });
       toast.success('Daily goal deleted successfully!');
     },
-    onError: (error) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data?.message
-          : 'An error occurred';
-      toast.error(errorMessage);
-    }
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
   // Long-term goal mutations
@@ -195,13 +177,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
           isActive: true
         });
       },
-      onError: (error) => {
-        const errorMessage =
-          error instanceof AxiosError
-            ? error.response?.data?.message
-            : 'An error occurred';
-        toast.error(errorMessage);
-      }
+      onError: (error) => toast.error(getApiErrorMessage(error))
     }
   );
 

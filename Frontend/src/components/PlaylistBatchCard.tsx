@@ -19,7 +19,7 @@ import {
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { toast } from 'react-toastify';
 import queryClient from '../queryClient';
-import { AxiosError } from 'axios';
+import { getApiErrorMessage } from '../utils/apiError';
 import { deleteLogsBulkFn } from '../api/trackerApi';
 import LogCard from './LogCard';
 import { BulkLogEditDialog } from './BulkLogEdit';
@@ -73,13 +73,7 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
       deleteConfirmModalRef.current?.close();
       setSelectedLogIds(new Set());
     },
-    onError: (error) => {
-      const errorMessage =
-        error instanceof AxiosError
-          ? error.response?.data.message
-          : 'An error occurred';
-      toast.error(errorMessage);
-    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
   // ── Open / close modal ──────────────────────────────────────────────────────

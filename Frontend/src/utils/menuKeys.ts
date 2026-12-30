@@ -51,8 +51,12 @@ export function dropdownKeys(event: KeyboardEvent<HTMLElement>) {
 
   if (event.key === 'Escape') {
     if (dropdown.classList.contains('dropdown-close')) return;
-    event.preventDefault();
-    event.stopPropagation();
+    // A dialog that an item opened covers the menu, but the item can keep the focus. The same press closes both.
+    const isCovered = !dropdown.closest('dialog') && document.querySelector('dialog.modal-open') !== null;
+    if (!isCovered) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     button.focus();
     // The focus on the button keeps the menu open, so the class must close it.
     dropdown.classList.add('dropdown-close');

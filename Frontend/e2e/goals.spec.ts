@@ -304,3 +304,13 @@ test('makes small goals from the usual week, and the owner can refuse one', asyn
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(challenges).toHaveCount(0);
 });
+
+test('says why a goal is not deleted', async ({ page, request }) => {
+  await request.post('/api/goals/daily', { data: { type: 'chars', target: 5000 } });
+  await page.goto('/user/learner/goals');
+  await page.getByRole('button', { name: 'Manage Goals' }).first().click();
+  await page.locator('dialog.modal-open').locator('button.text-error, button.btn-error').first().click();
+  await page.route('**/api/goals/daily/*', (route) => (route.request().method() === 'DELETE' ? route.abort() : route.fallback()));
+  await page.getByRole('button', { name: 'Delete goal' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'NihongoTracker does not answer' })).toBeVisible();
+});
