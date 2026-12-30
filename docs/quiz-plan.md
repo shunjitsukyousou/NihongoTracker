@@ -61,17 +61,19 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 | --- | --- | --- |
 | 1 | Math of `pack-csca`, split by formula, and new ones around it: 551 quizzes in 97 groups | Built (2026-12-29) |
 | 1b | The problems of `pack-csca` with several steps, with an answer of several parts, or about statements: 67 quizzes in 10 groups | Built (2026-12-30) |
-| 2 | Physics of `pack-csca`. Some need a picture | Open |
+| 2 | Physics of `pack-csca`, split by formula: 360 quizzes in 69 groups. All kinds of question without a picture | Built (2026-12-30) |
+| 2b | The questions of 8 physics generators with a picture. See [later.md](later.md) | Open |
 | 3 | Math that `pack-csca` does not have, such as calculus and matrices | Open |
 
 - `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
 - The name gives the ID, and the reports have the ID. So never change a name.
 - A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find.
-- `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. It also has `parts` (a centre and a radius), `condition` (m>n>0), `vector` (2/3 OA + 1/3 OB), and `letters` (three points). `expression.ts` reads the formula.
+- `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. It also has `parts` (a centre and a radius), `condition` (m>n>0), `vector` (2/3 OA + 1/3 OB), `quantity` (a number with or without its unit, `units.ts`), `ratio` (1:3:5), and `letters` (three points). `expression.ts` reads the formula.
 - A quiz for one combination of steps is in a group that ends with `-combined`, so the owner can train the combination alone. Its note numbers the steps.
 - A question with four statements became one statement with yes or no, so a mistake shows the fact that the owner does not know.
 - A run without a number asks each quiz once, and at least 10 problems. Each generator has its own time.
 - The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it.
+- A number in physics can have any unit of the same kind: `54 km/h` for 15 m/s. It can be rounded to three digits or more: `0.333` for 1/3.
 - `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them.
 
 "Formula cards" in [later.md](later.md) can become STEM decks.

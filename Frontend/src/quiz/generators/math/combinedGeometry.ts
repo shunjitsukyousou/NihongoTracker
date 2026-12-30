@@ -1,4 +1,4 @@
-import { group, POINT, quiz, VALUE, YES_NO, yes } from '../quiz';
+import { facts, group, POINT, quiz, VALUE, YES_NO, yes } from '../quiz';
 import { fr, gcd, interval, isSquare, piTimes, point, root, rootOf, signed, sum, surd, TRIPLES, type Dice, type Fraction } from '../tools';
 import { circle, degrees, ellipse, generalCircle, LINE, line, over } from './geometry';
 import { anyAngle, exact, inQuadrant, signOf } from './trigonometry';
@@ -298,13 +298,6 @@ export const combinedVectors = group('vectors-combined', '向量的综合', [
     return { q: `$|${A}|=|${B}|=${r}$，$${A}\\cdot${B}=${cosine.times(r * r)}$，$\\lambda$ 为实数，求 $|\\lambda${A}+(1-\\lambda)${B}|$ 的最小值`, a: rootOf(cosine.plus(1).times(r * r).over(2)), note: `终点在直线 $AB$ 上，且两向量的模相等，所以 $\\lambda=\\frac{1}{2}$ 时最小，为 $\\frac{|${A}+${B}|}{2}$` };
   }, 120),
 ]);
-
-/** A statement that is right or wrong, with its reason. */
-export const facts = (name: string, title: string, rows: [string, boolean, string][]) =>
-  quiz(name, title, YES_NO, 'word', (d) => {
-    const [text, isTrue, note] = d.pick(rows);
-    return { q: `正确吗？${text}`, a: yes(isTrue), note };
-  }, 20);
 
 const TURNS = [
   { text: '2\\pi-\\alpha', swaps: false, quadrant: 4 }, { text: '\\pi-\\alpha', swaps: false, quadrant: 2 }, { text: '\\pi+\\alpha', swaps: false, quadrant: 3 }, { text: '-\\alpha', swaps: false, quadrant: 4 },

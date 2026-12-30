@@ -1,12 +1,17 @@
 import type { QuizCard, QuizDeck, QuizMistake } from '../../api/quizApi';
 import { math } from './math';
+import { physics } from './physics';
 import type { Generator, Group } from './quiz';
 import { Dice } from './tools';
 
 /** The subjects of a new database have fixed IDs. `Stem/src/seeds.rs` gives them. */
 const MATH = '57e000000000010000000000';
+const PHYSICS = '57e000000000020000000000';
 
-const SUBJECTS: { channel: string; groups: Group[] }[] = [{ channel: MATH, groups: math }];
+const SUBJECTS: { channel: string; groups: Group[] }[] = [
+  { channel: MATH, groups: math },
+  { channel: PHYSICS, groups: physics },
+];
 
 /** An ID of 24 letters from the name, because all computers and all reports must use the same one. */
 export function idOf(channel: string, name: string) {

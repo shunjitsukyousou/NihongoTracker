@@ -48,3 +48,10 @@ export const NUMBER = '输入数值。';
 export const VALUE = '输入精确值。';
 export const INTERVAL = '输入区间或不等式。';
 export const POINT = '输入点的坐标。';
+
+/** A statement that is right or wrong, with its reason. */
+export const facts = (name: string, title: string, rows: [string, boolean, string][]) =>
+  quiz(name, title, YES_NO, 'word', (d) => {
+    const [text, isTrue, note] = d.pick(rows);
+    return { q: `正确吗？${text}`, a: yes(isTrue), note };
+  }, 20);

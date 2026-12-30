@@ -1,4 +1,5 @@
 import { keyboardForm } from '../utils/mathText';
+import { readUnit, splitUnit } from './units';
 import { factorCount, isExpanded, readExpression, valueOf, variablesOf, type Expression, type Values } from './expression';
 
 /**
@@ -12,9 +13,11 @@ import { factorCount, isExpanded, readExpression, valueOf, variablesOf, type Exp
  * - `parts`: more than one answer, as a point and a number. With a name for each, the order is free.
  * - `condition`: a condition with some letters, as "m>n>0", that holds for the same values.
  * - `vector`: the same vector from vectors between points, as "2/3 OA + 1/3 OB".
+ * - `quantity`: an equal number with or without its unit, as "54 km/h" for 15 m/s. It can be rounded to three digits.
+ * - `ratio`: the same ratio, as "2:6" for 1:3.
  * - `letters`: the same letters in any order, as the names of points.
  */
-export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'letters';
+export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'quantity' | 'ratio' | 'letters';
 
 const POWERS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
@@ -301,17 +304,62 @@ const fromPoints = (text: string) =>
     .replace(/overrightarrow|vec/gi, '')
     .replace(/(?<![a-z])([a-z])([a-z])(?![a-z])/gi, (_, from: string, to: string) => `(${to.toUpperCase()}-${from.toUpperCase()})`);
 
+/** The unit of an answer, which is in \\mathrm. An angle has only its mark. */
+function unitOf(answer: string) {
+  if (/\^\\circ\$?$/.test(answer)) return readUnit('°');
+  const name = /\\mathrm\{(.*)\}\$?$/.exec(answer)?.[1];
+  return name ? readUnit(name.replace(/\\cdot\s*/g, '*').replace(/\\Omega/g, 'Ω').replace(/\\mu\s*/g, 'μ')) : null;
+}
+
+function numberOf(text: string) {
+  const value = readExpression(readable(text.replace(/(\d)e([+-]?\d+)/gi, '$1*10^($2)')));
+  return value && !variablesOf(value).length ? valueOf(value, noNames) : NaN;
+}
+
+/** Half of the last place of a decimal number with three digits or more, as 0.0005 for "0.333". */
+function roundingOf(text: string) {
+  const [, digits, decimals = '', power] = /^[+-]?(\d+(?:\.(\d+))?)(?:e([+-]?\d+))?$/i.exec(text.trim()) ?? [];
+  if (!digits || digits.replace('.', '').replace(/^0+/, '').length < 3) return 0;
+  return 0.5 * 10 ** (Number(power ?? 0) - decimals.length);
+}
+
+function isSameQuantity(typed: string, answer: string) {
+  const unit = unitOf(answer);
+  const wanted = numberOf(`$${answer.replace(/\$/g, '').replace(/(?:\\,)?\\mathrm\{.*\}$|\^\\circ$/, '')}$`);
+  const plain = typed.normalize('NFKC').replace(/[−–]/g, '-').replace(/^.*[=≈约]/, '').replace(/[个倍]\s*$/, '');
+  const given = splitUnit(plain);
+  if (given.unit && given.unit[0] !== unit?.[0]) return false;
+  const size = given.unit && unit ? given.unit[1] / unit[1] : 1;
+  const value = numberOf(given.number) * size;
+  return isClose(value, wanted) || Math.abs(value - wanted) <= roundingOf(given.number) * size * (1 + EPSILON);
+}
+
+/** Some quantities in the order that the question gives. */
+function hasSameQuantities(typed: string, answer: string) {
+  const [given, wanted] = [typed.normalize('NFKC').replace(/[、和;]/g, ','), answer.replace(/\$/g, '').replace(/\\,/g, '')].map((text) => text.split(',').filter((part) => part.trim()));
+  return given.length === wanted.length && wanted.every((part, place) => isSameQuantity(given[place], part));
+}
+
+function isSameRatio(typed: string, answer: string) {
+  const [a, b] = [typed, answer].map((text) => text.replace(/\$/g, '').normalize('NFKC').split(/[:/比]/).map(numberOf));
+  // "1.5" is the same as 3:2.
+  const given = a.length === 1 && b.length === 2 ? [a[0], 1] : a;
+  return given.length === b.length && given.every((value, place) => value !== 0 && isClose(value * b[0], given[0] * b[place]));
+}
+
 const lettersOf = (text: string) => (text.toLowerCase().match(/[a-z]/g) ?? []).sort().join('');
 
 /** Compares a typed answer with the answer of a generated problem, by what both mean. */
 export function passes(check: Check, typed: string, answer: string): boolean {
+  if (check === 'quantity') return isSameQuantity(typed, answer);
+  if (check === 'ratio') return isSameRatio(typed, answer);
   const [a, b] = [readable(typed), readable(answer)];
   if (check === 'value') return isSameValue(a, b);
   if (check === 'expanded') return hasForm(a, b, isExpanded);
   if (check === 'factored') return hasForm(a, b, (left, right) => factorCount(left) >= factorCount(right));
   if (check === 'list') return isSameList(a, b);
   if (check === 'set') return isSameSet(a, b);
-  if (check === 'parts') return hasSameParts(a, b);
+  if (check === 'parts') return answer.includes('\\mathrm') ? hasSameQuantities(typed, answer) : hasSameParts(a, b);
   if (check === 'condition') return isSameCondition(a, b);
   if (check === 'vector') return isSameValue(fromPoints(a), fromPoints(b));
   if (check === 'letters') return lettersOf(a) === lettersOf(b);
