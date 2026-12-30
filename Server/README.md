@@ -152,6 +152,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - The `parent` of a deck is the ID of the deck that holds it, in the same channel. A deck without cards only holds others. Two computers can together make a circle, so each walk through the decks goes to a deck only once.
   - `GET /api/quiz/cards?deck=<id>&deck=<id>` gives the cards of a mix: the ones of these decks and of all decks in them, without repeats. Each card has its deck and its instructions, which come from the nearest deck above when its own deck has none.
   - The decks in a deleted deck move to the deck above it.
+  - A card can have `options`, the 2 to 9 choices in their order, and each of its answers is one of them. `seconds` (5 to 600) is its own time. A note has up to 2000 letters.
   - `quiz_files.rs` has the images and the audio of the cards. A card names a file in its question or its note, as `[image:eki.jpg]` or `[sound:eki.mp3]`. `GET /api/quiz/decks/{id}/files/{name}` goes to the file, so a report needs no address.
   - `POST /api/quiz/images` saves an image, and the deck keeps the addresses in `images`. The images sync after all records, so hundreds of them never hold back a log. The next sync sends the ones that are left.
   - `PUT /api/quiz/decks/{id}/files/{name}` saves audio on this computer only. Neither the sync nor the backups have it. `missingAudio` of a deck names the files that this computer does not have.

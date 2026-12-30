@@ -3,8 +3,9 @@ import { SendHorizontal } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { plainMath } from '../../utils/mathText';
 import type { QuizChannel } from '../channels';
+import { withoutBold } from '../cardText';
 import { fileUrl, splitFiles } from '../cardFiles';
-import { limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
+import { currentCard, limitMs, QUESTION_MS, questionMs, type QuizRun } from '../run';
 import type { QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
@@ -52,13 +53,16 @@ const FIRST: QuizMessage = { id: 'list', kind: 'list' };
 function resultText(messages: QuizMessage[]) {
   const result = [...messages].reverse().find(({ kind }) => kind === 'result');
   if (result?.kind !== 'result') return '';
-  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${plainMath(result.answer)}. ${result.right} of ${result.done}`;
+  return `${result.outcome === 'right' ? 'Right' : 'Missed'}: ${plainMath(withoutBold(result.answer))}. ${result.right} of ${result.done}`;
 }
 
 function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const last = messages[messages.length - 1];
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
+  if (run && currentCard(run)?.options) {
+    return run.tries ? 'That is no choice. Type its letter, or s to skip.' : 'Type the letter of a choice, s to skip, or stop to end the quiz.';
+  }
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
   if (answer && !answer.right && answer.generated) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';

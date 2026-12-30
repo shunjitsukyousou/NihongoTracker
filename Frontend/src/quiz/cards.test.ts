@@ -107,3 +107,19 @@ it('keeps the commas and semicolons of a formula', () => {
   const single = [{ question: 'x', answers: ['$(1, 2)$'], note: '' }, { question: 'y', answers: ['$a\\;b, c$'], note: '' }];
   expect(readCards(cardsText(single)).cards).toEqual(single);
 });
+
+const crowd = { question: '「密集」の使い方', answers: ['家が**密集**する。'], note: '1. "Dense"\n2. A, not B', options: ['家が**密集**する。', '切手を、**密集**する, a'], seconds: 45 };
+
+it('reads the choices and the time of a card, and writes them back', () => {
+  expect(readCards('駅, えき, , えき | あき, 20')).toEqual({ cards: [{ ...station, note: '', options: ['えき', 'あき'], seconds: 20 }] });
+  expect(readCards('駅, えき, Station, , 20')).toEqual({ cards: [{ ...station, seconds: 20 }] });
+  expect(readCards('駅, えき\n後, あと, , えき | あき')).toMatchObject({ badLine: 2 });
+  expect(readCards(JSON.stringify({ cards: [crowd] })).cards).toEqual([crowd]);
+  const cards = [crowd, station, { ...station, question: '前', note: '', seconds: 20 }, after];
+  expect(readCards(cardsText(cards))).toEqual({ cards });
+});
+
+it('does not join cards with other choices', () => {
+  const other = { ...crowd, answers: ['x'], options: ['x', 'y'] };
+  expect(readCards(JSON.stringify([crowd, other])).cards).toEqual([crowd, other]);
+});

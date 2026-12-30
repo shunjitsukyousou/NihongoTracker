@@ -17,10 +17,12 @@ const clean = (texts: string[]) => [...new Set(texts.map((text) => text.trim()).
 function joined(cards: QuizCard[]): QuizCard[] {
   const found = new Map<string, QuizCard>();
   for (const card of cards) {
-    const old = found.get(card.question);
-    if (!old) found.set(card.question, card);
+    // The answers of two sets of choices cannot be joined.
+    const key = JSON.stringify([card.question, card.options]);
+    const old = found.get(key);
+    if (!old) found.set(key, card);
     else
-      found.set(card.question, {
+      found.set(key, {
         ...old,
         answers: clean([...old.answers, ...card.answers]),
         note: clean([old.note, card.note]).join('; '),
@@ -97,7 +99,9 @@ function readJson(text: string): ReadCards | null {
     const answers = clean((Array.isArray(given) ? given : [given]).map(textOf));
     const question = textOf(row.question);
     const note = textOf(row.note) || textOf(row.meaning) || textOf(row.comment);
-    return question && answers.length ? [{ question, answers, note }] : [];
+    const options = clean((Array.isArray(row.options) ? row.options : []).map(textOf));
+    const more = extras(answers, options, Number(row.seconds));
+    return question && answers.length && more ? [{ question, answers, note, ...more }] : [];
   });
   const deck = isRecord(file) ? file : {};
   return { cards: joined(cards), title: textOf(deck.name), instructions: textOf(deck.instructions) };
@@ -113,20 +117,39 @@ export interface CardColumns {
   /** The columns with the names of files. The files go to the question. */
   image: number | null;
   audio: number | null;
+  /** The column of the choices, with | between them. */
+  options?: number;
+  seconds?: number;
 }
 
-const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2, image: null, audio: null };
+const TYPED_COLUMNS: CardColumns = { question: 0, answers: 1, note: 2, image: null, audio: null, options: 3, seconds: 4 };
+
+/** The limits of the server. */
+const MIN_SECONDS = 5;
+const MAX_SECONDS = 600;
+
+/**
+ * The choices and the time of a card. A single text is no choice, because a file of Kotoba has other
+ * columns there. Gives null when an answer is not among the choices.
+ */
+function extras(answers: string[], options: string[], seconds: number): Pick<QuizCard, 'options' | 'seconds'> | null {
+  const hasChoices = options.length > 1;
+  if (hasChoices && !answers.every((answer) => options.includes(answer))) return null;
+  const isTime = Number.isInteger(seconds) && seconds >= MIN_SECONDS && seconds <= MAX_SECONDS;
+  return { ...(hasChoices && { options }), ...(isTime && { seconds }) };
+}
 
 /** Semicolons are between the answers. A cell in quotes can have commas between them, as in the files of Kotoba. */
 function cardOf({ cells, quoted }: Row, columns: CardColumns): QuizCard | null {
-  const cell = (column: number | null) => (column === null ? '' : (cells[column] ?? '').trim());
+  const cell = (column: number | null = null) => (column === null ? '' : (cells[column] ?? '').trim());
   const files = [columns.image, columns.audio].flatMap((column) => splitFiles(withMarks(cell(column))).files).map(markOf);
   const text = withMarks(cell(columns.question));
   const question = [text, ...new Set(files.filter((mark) => !text.includes(mark)))].filter(Boolean).join(' ');
   // An answer is typed, so it has no files.
   const given = splitFiles(withMarks(cell(columns.answers))).text;
   const answers = clean(splitOutsideMath(given, quoted[columns.answers] && !given.includes(';') ? /[,、]/ : /[;；]/));
-  return question && answers.length ? { question, answers, note: withMarks(cell(columns.note)) } : null;
+  const more = extras(answers, clean(splitOutsideMath(cell(columns.options), /\|/)), Number(cell(columns.seconds)));
+  return question && answers.length && more ? { question, answers, note: withMarks(cell(columns.note)), ...more } : null;
 }
 
 /** The rows of a CSV or TSV file. */
@@ -237,10 +260,12 @@ const quoted = (text: string) => (/[",\n\t]/.test(text) ? `"${text.replace(/"/g,
 /** The text of the cards for the editor. `readCards` reads it back. */
 export const cardsText = (cards: QuizCard[]) =>
   cards
-    .map(({ question, answers, note }) => {
+    .map(({ question, answers, note, options = [], seconds = '' }) => {
       // A semicolon at the end keeps a comma inside a single answer.
       const list = answers.join('; ');
       const given = list.includes(',') && !list.includes(';') ? `${list};` : list;
-      return [question, given, ...(note ? [note] : [])].map(quoted).join(', ');
+      const cells = [question, given, note, options.join(' | '), `${seconds}`];
+      while (!cells[cells.length - 1]) cells.pop();
+      return cells.map(quoted).join(', ');
     })
     .join('\n');

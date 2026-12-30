@@ -36,6 +36,7 @@ Step 1 is done. [quiz-plan.md](quiz-plan.md) has the decisions and the details o
 - [ ] Step 5: quiz achievements
 - [ ] Step 6: `conquest` with a saved session for each deck, `inferno`, and the quiz statistics
 - [ ] Step 7: built-in decks, when there is a word list with a clear license
+- [ ] Texts that several questions share, for the reading questions of JLPT N1 (2026-12-30). The 888 questions of `pack-jlpt-n1` with a passage wait for this. Most passages are longer than the 600 letters of a card.
 - [ ] Step 8: question generators (asked for on 2026-12-29). Math and Physics are done, with `!again`. The next batches are in [quiz-plan.md](quiz-plan.md):
   - [ ] Math that `pack-csca` does not have: calculus, matrices, number theory, and the other fields of the skill map.
   - [ ] The generated quizzes with your own answers: forms of an answer that the app refuses and that are right, and quizzes with too little or too much time.

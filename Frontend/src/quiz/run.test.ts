@@ -117,3 +117,27 @@ describe('a run of generated problems', () => {
     expect(card.cards[3]).toEqual(cards[0]);
   });
 });
+
+describe('a card with choices', () => {
+  const choice = { deckId: 'd', question: '密集', answers: ['便**乗**'], note: '', options: ['敏捷', '便**乗**', 'はんじょう', '1'], seconds: 45 };
+  const begin = () => startRun({ id: 'r', channel: 'ja', title: 'N1', rule: 'ja', cards: [choice, choice] }, 0);
+
+  it('takes the letter, the number, or the text', () => {
+    for (const typed of ['b', 'B.', 'Ｂ', '2', '便乗']) {
+      const { run, isRight } = answered(begin(), typed, 1000);
+      expect(isRight, typed).toBe(true);
+      expect(run.answers[0]).toMatchObject({ answer: 'B. 便**乗**', typed: 'B. 便**乗**', right: true });
+    }
+  });
+
+  it('ends after one wrong choice, but not after a text that is no choice', () => {
+    for (const [typed, shown] of [['a', 'A. 敏捷'], ['hanjou', 'C. はんじょう'], ['1', 'D. 1']]) {
+      const { run, isRight } = answered(begin(), typed, 1000);
+      expect(isRight).toBe(false);
+      expect(run.answers[0]).toMatchObject({ typed: shown, right: false, tries: 1 });
+    }
+    const { run } = answered(begin(), 'e', 1000);
+    expect(run).toMatchObject({ answers: [], tries: 1 });
+    expect(limitMs(run)).toBe(45_000);
+  });
+});

@@ -19,6 +19,8 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Files | The owner chooses the columns of a CSV or TSV file for the question, the answers, and the note. The app suggests them from their names. A row without a question or an answer is left out, and the form says how many |
 | Formulas | LaTeX in the question, the answers, and the note, as `$\frac{a}{b}$`. The owner types an answer without LaTeX, as `a/b`. The app compares the writing and not the value, because a card can ask for one of two equal forms |
 | Images and audio | A card names its files in the question or the note: `[image:eki.jpg]` or `[sound:eki.mp3]`. The audio of a question plays by itself. Images sync. Audio stays on the computer where the owner adds it, because the sync repository never deletes a file. The backups leave it out too, because each one would have a copy |
+| Choices | A card of an own quiz can have 2 to 9 choices, for questions of real exams (2026-12-30). They keep their order, because the notes name them by their letters. The owner types the letter or presses the choice. One wrong choice ends the question. The generated quizzes still have none |
+| Time and bold | A card can have its own time, from 5 to 600 seconds. `**word**` is bold in the question, the choices, and the note |
 | Typos | `!right` (or `!r`) counts the last missed question as right, also after the end of the quiz. The tab Reports has a button for it on each missed answer. The report keeps what the owner typed |
 | Pace | No pause. The next question comes at the same moment as the answer |
 | Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |

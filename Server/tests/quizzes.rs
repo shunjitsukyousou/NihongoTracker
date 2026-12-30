@@ -311,3 +311,37 @@ async fn keeps_the_images_and_the_audio_of_cards() {
     assert_eq!(call(&app, "PATCH", &path, json!({ "title": "Words" })).await.0, 200);
     assert_eq!(get(&app, &path).await["images"]["a.png"], image["url"]);
 }
+
+#[tokio::test]
+async fn keeps_the_choices_and_the_time_of_a_card() {
+    let app = new_server();
+    let with = |fields: Value| {
+        let mut body = deck("n1");
+        let mut card = json!({ "question": "密集", "answers": ["b"], "note": "n".repeat(2000) });
+        card.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        body["cards"] = json!([card]);
+        body
+    };
+    for wrong in [
+        json!({ "options": ["b"] }),
+        json!({ "options": ["a", "c"] }),
+        json!({ "options": ["b", "b"] }),
+        json!({ "options": ["b", ""] }),
+        json!({ "options": "b" }),
+        json!({ "options": ["b", "1", "2", "3", "4", "5", "6", "7", "8", "9"] }),
+        json!({ "seconds": 4 }),
+        json!({ "seconds": 601 }),
+        json!({ "note": "n".repeat(2001) }),
+    ] {
+        assert_eq!(code(&app, "POST", "/quiz/decks", with(wrong.clone())).await, (400, "quiz.invalidCard".into()), "{wrong}");
+    }
+    let made = create(&app, with(json!({ "options": ["a", " b ", "c"], "seconds": 45 }))).await;
+    let id = made["_id"].as_str().unwrap();
+    let cards = get(&app, &format!("/quiz/cards?deck={id}")).await;
+    assert_eq!((&cards[0]["options"], &cards[0]["seconds"]), (&json!(["a", "b", "c"]), &json!(45)), "the order stays");
+    let mut missed = report(&made, 0, &[("密集", false)]);
+    missed["answers"][0]["note"] = json!("n".repeat(2000));
+    missed["answers"][0]["answer"] = json!(format!("B. {}", "b".repeat(600)));
+    finish(&app, missed).await;
+    assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await[0]["options"], json!(["a", "b", "c"]));
+}

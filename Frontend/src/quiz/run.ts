@@ -1,5 +1,5 @@
 import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
-import { isCardRight, type AnswerRule } from './answers';
+import { chosenOption, isCardRight, withLetter, type AnswerRule } from './answers';
 import { makeProblems, withTitles } from './generators';
 
 /** The time for one question of a card. A generated problem has a time of its own. */
@@ -29,7 +29,7 @@ export interface QuizRun {
   typed: string;
 }
 
-export type Outcome = 'right' | 'timeout' | 'skipped' | 'stopped';
+export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped' | 'stopped';
 
 /** `cards` in a random order, at most `count` of them. */
 export function pickCards<T>(cards: T[], count: number | null, random = Math.random): T[] {
@@ -90,9 +90,9 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
   const answer: QuizAnswer = {
     deckId: card.deckId,
     question: card.question,
-    answer: card.answers[0],
+    answer: withLetter(card.answers[0], card.options),
     note: card.note,
-    typed: run.typed,
+    typed: withLetter(run.typed, card.options),
     right: outcome === 'right',
     tries: run.tries,
     seconds: Math.round(questionMs(run, now) / 100) / 10,
@@ -101,12 +101,16 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
   return { ...run, answers: [...run.answers, answer], spentMs: 0, since: now, tries: 0, typed: '' };
 }
 
-/** Reads one answer. A wrong one leaves the question on the screen until its time ends. */
+/**
+ * Reads one answer. A wrong one leaves the question on the screen until its time ends. With choices,
+ * a wrong one ends the question, because the owner could try all of them.
+ */
 export function answered(run: QuizRun, typed: string, now: number): { run: QuizRun; isRight: boolean } {
   const card = currentCard(run);
   if (!card) return { run, isRight: false };
-  const tried = { ...run, typed, tries: run.tries + 1 };
-  if (!isCardRight(typed, card, run.rule)) return { run: tried, isRight: false };
+  const place = card.options ? chosenOption(typed, card.options, run.rule) : null;
+  const tried = { ...run, typed: place === null ? typed : card.options![place], tries: run.tries + 1 };
+  if (!isCardRight(typed, card, run.rule)) return { run: place === null ? tried : settled(tried, 'wrong', now), isRight: false };
   return { run: settled(tried, 'right', now), isRight: true };
 }
 

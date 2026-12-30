@@ -7,6 +7,8 @@ export interface QuizCard {
   /** Each of them is right. The first one is shown. */
   answers: string[];
   note: string;
+  /** The choices in their order. The answers are among them. Without choices, the owner types the answer. */
+  options?: string[];
   /** How an answer to a generated problem is compared. The cards of a deck have none. */
   check?: Check;
   /** The time for the question, when it is not the one of all cards. */

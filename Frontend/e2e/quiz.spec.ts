@@ -547,3 +547,46 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await expect(page.getByText('New problems each time').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Actions for/ })).toHaveCount(0);
 });
+
+test('asks with choices, in the chat, the report, and the mistakes', async ({ page, request }) => {
+  const options = ['家が**密集**する。', '会議で**密集**する。', '切手を**密集**する。', '歌手が**密集**する。'];
+  const crowd = { question: '**密集**の使い方', answers: [options[0]], note: 'First line\nSecond line', options, seconds: 45 };
+  await addDeck(request, [crowd]);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.clock.install();
+  await page.goto('/quiz');
+  await send(page, '!quiz station');
+  const choices = () => chat(page).getByRole('list', { name: 'Choices' }).last();
+  await expect(choices().getByRole('button')).toHaveCount(4);
+  await expect(chat(page).locator('strong').first()).toHaveText('密集');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.clock.runFor(30_000);
+  await send(page, 'e');
+  await expect(page.getByText('That is no choice.')).toBeVisible();
+  await choices().getByRole('button', { name: /^B/ }).click();
+  await expect(chat(page).getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
+  await expect(choices().getByRole('button'), 'an old question cannot be answered').toHaveCount(0);
+  await expect(chat(page).getByText('(you typed B. 会議で密集する。)')).toBeVisible();
+  await expect(page.getByText('**')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByText('Missed 1 time')).toBeVisible();
+  await expect(page.getByText('**')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Quiz these' }).click();
+  await expect(choices().getByRole('button')).toHaveCount(4);
+  await send(page, 'a');
+  await expect(chat(page).getByText('Right!')).toBeVisible();
+
+  // The form keeps the choices of a card that the owner edits.
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Station words' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Edit quiz' });
+  await form.getByLabel('Title').fill('Usage');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+  const [deck] = await (await request.get('/api/quiz/decks')).json();
+  expect(deck.title).toBe('Usage');
+  expect((await (await request.get(`/api/quiz/decks/${deck._id}`)).json()).cards).toEqual([crowd]);
+});

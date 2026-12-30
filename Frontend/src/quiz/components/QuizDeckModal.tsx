@@ -210,7 +210,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
       name: draft.name.trim() ? undefined : 'Enter a name.',
       title: draft.title.trim() ? undefined : 'Enter a title.',
       cards: badLine
-        ? `Line ${badLine} needs a question and an answer.`
+        ? `Line ${badLine} needs a question and an answer. With choices, the answer must be one of them.`
         : undefined,
       files: filesOf(cards).filter(({ kind }) => kind === 'image').length > MAX_IMAGES
         ? `A quiz can have at most ${MAX_IMAGES} images.`
@@ -291,7 +291,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
         <Field
           label="Cards"
           error={errors.cards}
-          hint={'One card on each line: question, answers, note. Put ; between answers. Write a formula in LaTeX: $\\frac{a}{b}$. A quiz that only holds others needs no cards.'}
+          hint={'One card on each line: question, answers, note, choices, seconds. Put ; between answers and | between choices. Write a formula in LaTeX: $\\frac{a}{b}$. A quiz that only holds others needs no cards.'}
         >
           {(id) => (
             <textarea

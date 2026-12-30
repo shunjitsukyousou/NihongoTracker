@@ -18,6 +18,13 @@ const MAX_ANSWERS: usize = 30;
 const MAX_NAME: usize = 25;
 const MAX_TITLE: usize = 60;
 const MAX_TEXT: usize = 600;
+/// A note can explain each choice.
+const MAX_NOTE: usize = 2000;
+/// The page gives each choice a letter from A to I.
+const MAX_OPTIONS: usize = 9;
+/// A report writes the letter of a choice before its text, as "A. ".
+const MAX_CHOICE: usize = MAX_TEXT + 3;
+const MIN_CARD_SECONDS: u64 = 5;
 /// Longer than any question can last.
 const MAX_SECONDS: f64 = 600.0;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
@@ -56,6 +63,17 @@ fn read_name(value: &Value) -> Result<String> {
     Ok(name)
 }
 
+/// Reads the choices of a card in their order. Each answer must be one of them.
+fn read_options(value: &Value, answers: &[String]) -> Option<Vec<String>> {
+    let read = |option| read_text(option, MAX_TEXT).filter(|text| !text.is_empty());
+    let options: Vec<String> = value.as_array()?.iter().map(read).collect::<Option<_>>()?;
+    let unique: HashSet<&String> = options.iter().collect();
+    let is_valid = (2..=MAX_OPTIONS).contains(&options.len())
+        && unique.len() == options.len()
+        && answers.iter().all(|answer| unique.contains(answer));
+    is_valid.then_some(options)
+}
+
 fn read_card(card: &Value) -> Option<Value> {
     let question = read_text(&card["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
     let answers: Option<Vec<String>> = card["answers"].as_array()?.iter().map(|answer| read_text(answer, MAX_TEXT)).collect();
@@ -63,7 +81,15 @@ fn read_card(card: &Value) -> Option<Value> {
     if answers.is_empty() || answers.len() > MAX_ANSWERS {
         return None;
     }
-    Some(json!({ "question": question, "answers": answers, "note": read_text(&card["note"], MAX_TEXT)? }))
+    let mut read = json!({ "question": question, "answers": answers, "note": read_text(&card["note"], MAX_NOTE)? });
+    if !card["options"].is_null() {
+        read["options"] = json!(read_options(&card["options"], &answers)?);
+    }
+    if !card["seconds"].is_null() {
+        let seconds = card["seconds"].as_u64().filter(|seconds| (MIN_CARD_SECONDS..=MAX_SECONDS as u64).contains(seconds))?;
+        read["seconds"] = json!(seconds);
+    }
+    Some(read)
 }
 
 /// Reads the cards. The mistakes find a card by its question, so a question can come only once.
@@ -253,8 +279,8 @@ fn read_answer(answer: &Value) -> Option<Value> {
     let question = read_text(&answer["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
     let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=MAX_SECONDS).contains(seconds))?;
     let mut saved = json!({
-        "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_TEXT)?,
-        "note": read_text(&answer["note"], MAX_TEXT)?, "typed": read_text(&answer["typed"], MAX_TEXT)?,
+        "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_CHOICE)?,
+        "note": read_text(&answer["note"], MAX_NOTE)?, "typed": read_text(&answer["typed"], MAX_CHOICE)?,
         "right": answer["right"].as_bool()?, "tries": answer["tries"].as_u64()?, "seconds": seconds,
     });
     if answer["generated"] == true {

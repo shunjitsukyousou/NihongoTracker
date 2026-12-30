@@ -12,7 +12,10 @@ import { rightCount, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
 import { quizLang } from '../language';
 import type { QuizMessage } from '../store';
+import { withoutBold } from '../cardText';
 import CardContent from './CardContent';
+import CardText from './CardText';
+import Choices from './Choices';
 import type { DeckIndex } from '../deckTree';
 import DeckBrowser from './DeckBrowser';
 
@@ -48,7 +51,7 @@ function Fields({ fields }: { fields: [string, ReactNode][] }) {
   );
 }
 
-const RESULT_TITLE = { right: 'Right!', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
+const RESULT_TITLE = { right: 'Right!', wrong: 'Wrong', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
 
 interface QuizMessageRowProps {
   message: QuizMessage;
@@ -114,7 +117,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
   }
   if (message.kind === 'question') {
     // A short question is a word or a formula, and a long one is a sentence.
-    const { length } = plainMath(splitFiles(message.question).text);
+    const { length } = plainMath(withoutBold(splitFiles(message.question).text));
     const size = length <= 12 ? 'text-5xl' : length <= 40 ? 'text-2xl' : 'text-lg';
     return (
       <Embed title={message.title} lang={lang(message.title)}>
@@ -130,6 +133,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             isAsked={isAsked}
           />
         </div>
+        {message.options && <Choices options={message.options} langOf={lang} isAsked={isAsked} onChoose={onSend} />}
       </Embed>
     );
   }
@@ -141,9 +145,9 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
       >
         <Fields
           fields={[
-            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined} lang={lang(message.answer)}><MathText text={message.answer} /></span>],
+            ['Answer', <span key="answer" className={hasMath(message.answer) ? 'text-2xl' : undefined} lang={lang(message.answer)}><CardText text={message.answer} /></span>],
             ...(message.note
-              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} lang={lang(message.note)} />] as [string, ReactNode]]
+              ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} lang={lang(message.note)} className="whitespace-pre-line" />] as [string, ReactNode]]
               : []),
             ['Score', `${message.right} of ${message.done}`],
           ]}
@@ -171,8 +175,8 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             <ul>
               {answers.filter((answer) => !answer.right).map((answer, index) => (
                 <li key={index}>
-                  <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={lang(answer.question)} />: <MathText text={answer.answer} />
-                  {answer.typed && <span className="text-error"> (you typed {answer.typed})</span>}
+                  <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={lang(answer.question)} />: <CardText text={answer.answer} />
+                  {answer.typed && <span className="text-error"> (you typed <CardText text={answer.typed} />)</span>}
                 </li>
               ))}
             </ul>
