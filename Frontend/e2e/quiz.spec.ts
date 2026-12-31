@@ -894,6 +894,7 @@ test('asks the questions of the app for Chinese, and brings a missed one back', 
   await expect(chat(page).getByText('从词库中选词填空。 2 of 15')).toBeVisible();
   expect(await text.innerText()).toBe(first);
   await say('stop');
+  await say('s');
   await expect(chat(page).getByText('0 of 15 cards')).toBeVisible();
 });
 
