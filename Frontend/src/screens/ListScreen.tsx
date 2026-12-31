@@ -201,8 +201,10 @@ function ListScreen() {
     const newSearch = params.toString();
     const currentSearch = window.location.search.replace(/^\?/, '');
     if (newSearch !== currentSearch) {
+      // The router keeps the key and the index of the entry in the state.
+      // Without them, Back asks nothing about a draft, and this page loses its scroll position.
       window.history.replaceState(
-        null,
+        window.history.state,
         '',
         `${window.location.pathname}${newSearch ? `?${newSearch}` : ''}`,
       );
