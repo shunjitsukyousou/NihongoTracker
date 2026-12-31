@@ -161,11 +161,24 @@ export function press(timer: ProblemTimer, type: TimerPress, at: number): Proble
   return fits ? { ...timer, events: [...timer.events, { type, at }] } : timer;
 }
 
+/** The start of the run that goes on now, or of the last one. */
+export const runStart = (timer: ProblemTimer) =>
+  timer.events.reduce((found, event) => (event.type === 'resume' ? event.at : found), timer.startedAt);
+
+/** The moment of the pause that runs now. */
+export function pausedSince({ events }: ProblemTimer) {
+  const last = events[events.length - 1];
+  return last?.type === 'pause' ? last.at : null;
+}
+
+/** Continues a timer as if its last pause never came. */
+export const withoutPause = (timer: ProblemTimer): ProblemTimer =>
+  pausedSince(timer) === null ? timer : { ...timer, events: timer.events.slice(0, -1) };
+
 /** Pauses the timer at the start of a break, or at a press after it. A run that started after it stays. */
 export function pauseAt(timer: ProblemTimer, at: number): ProblemTimer {
   const { isPaused, lastPressAt } = readTimer(timer, timer.startedAt);
-  const runningSince = timer.events.reduce((found, event) => (event.type === 'resume' ? event.at : found), timer.startedAt);
-  if (isPaused || runningSince > at) return timer;
+  if (isPaused || runStart(timer) > at) return timer;
   return { ...timer, events: [...timer.events, { type: 'pause', at: Math.max(at, lastPressAt) }] };
 }
 

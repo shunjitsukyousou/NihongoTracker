@@ -16,6 +16,7 @@ use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
+use crate::timer_mark::TimerMark;
 use crate::{backup, data_move, paths, problems, reading_titles, user, whats_new};
 
 /// Reads a setting from the environment. Empty values count as missing.
@@ -133,6 +134,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
         .with_stem(stem)
         .with_kept_answers(KeptAnswers::open(&folder.join("cache").join("details.db")))
         .with_known_words(KnownWords::open(&folder.join("cache").join("words.db")))
+        .with_timer_mark(TimerMark::open(&folder, chrono::Utc::now()))
         .with_version(problems::version().map(String::from))
         .with_phone_port(phone_port)
         .with_notifier(options.notifier)
