@@ -224,6 +224,40 @@ async fn counts_a_quiz_of_the_app_as_one_mistake() {
     assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await, json!([]), "other numbers of the same kind count too");
 }
 
+/// A quiz of the app can keep its questions. Then each one has a variant and counts alone.
+#[tokio::test]
+async fn counts_each_question_of_the_app_that_comes_back() {
+    let app = new_server();
+    let quiz = json!({ "_id": "3d5e0f81d652bf1c2854688b" });
+    let run = |minute: usize, answers: &[(&str, bool)]| {
+        let mut body = report(&quiz, minute, answers);
+        for answer in body["answers"].as_array_mut().unwrap() {
+            answer["generated"] = json!(true);
+            // The choices have another order each time, but the variant stays.
+            answer["variant"] = answer["question"].clone();
+            answer["question"] = json!("Which one?");
+        }
+        body
+    };
+    let variants = |list: &Value| -> Vec<(String, u64)> {
+        let read = |card: &Value| (card["variant"].as_str().unwrap().into(), card["missed"].as_u64().unwrap());
+        list.as_array().unwrap().iter().map(read).collect()
+    };
+    finish(&app, run(1, &[("n01", false), ("n02", false), ("n03", true)])).await;
+    finish(&app, run(2, &[("n02", false), ("n01", true)])).await;
+    assert_eq!(variants(&get(&app, "/quiz/mistakes?channel=ja").await), [("n02".into(), 2), ("n01".into(), 1)]);
+    finish(&app, run(3, &[("n01", true), ("n01", true)])).await;
+    assert_eq!(variants(&get(&app, "/quiz/mistakes?channel=ja").await), [("n02".into(), 2)]);
+
+    let mut conquest = run(4, &[("n01", true), ("n02", false)]);
+    for (field, value) in [("kind", json!("conquest")), ("decks", json!([quiz["_id"]])), ("total", json!(3)), ("round", json!("one")), ("conquered", json!(0))] {
+        conquest[field] = value;
+    }
+    finish(&app, conquest).await;
+    let state = get(&app, "/quiz/conquest?channel=ja&deck=3d5e0f81d652bf1c2854688b").await;
+    assert_eq!(state["generators"], json!(["3d5e0f81d652bf1c2854688b:n01"]));
+}
+
 #[tokio::test]
 async fn leaves_out_mistakes_of_cards_that_are_gone() {
     let app = new_server();

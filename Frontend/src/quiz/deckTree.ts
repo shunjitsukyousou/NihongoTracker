@@ -12,6 +12,8 @@ export interface DeckNode {
   quizzes: number;
   /** The quizzes that make their problems: this one and the ones below it. */
   generators: string[];
+  /** The quizzes of the app that keep their questions, which `cards` counts: this one and the ones below it. */
+  banks: string[];
   /** The titles above it and its own words, for the search. */
   text: string;
 }
@@ -45,7 +47,7 @@ export function buildDeckIndex(decks: QuizDeck[]): DeckIndex {
   const byId = new Map<string, DeckNode>();
   const nodeOf = (deck: QuizDeck, parent: DeckNode | null): DeckNode => {
     const text = `${parent?.text ?? ''} ${searchable(`${deck.title} ${deck.name}`)}`;
-    const node: DeckNode = { deck, parent, children: [], cards: deck.cards, quizzes: 0, generators: [], text };
+    const node: DeckNode = { deck, parent, children: [], cards: deck.cards, quizzes: 0, generators: [], banks: [], text };
     byId.set(deck._id, node);
     for (const child of below.get(deck._id) ?? []) {
       if (byId.has(child._id)) continue;
@@ -54,8 +56,9 @@ export function buildDeckIndex(decks: QuizDeck[]): DeckIndex {
       node.cards += made.cards;
       node.quizzes += made.quizzes + 1;
       node.generators.push(...made.generators);
+      node.banks.push(...made.banks);
     }
-    if (deck.source && !node.children.length) node.generators.push(deck._id);
+    if (deck.source && !node.children.length) (deck.cards ? node.banks : node.generators).push(deck._id);
     return node;
   };
   const nodes = tops.map((deck) => nodeOf(deck, null));

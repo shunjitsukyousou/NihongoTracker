@@ -28,11 +28,37 @@ export interface Generator {
   make: (dice: Dice) => Problem;
 }
 
+/** A question that stays as it is. */
+export interface Question {
+  /** Never change it, because the reports have it. */
+  id: string;
+  q: string;
+  options: string[];
+  /** The place of the right choice, from 0. */
+  answer: number;
+  /** The choices get a new order each time. So the note names them by their places from 1, as `{2}项` or `{3,4}项`. */
+  note: string;
+  /** The text that some questions share. */
+  passage?: string;
+  /** The choices keep their order, because they are places in the text. */
+  isOrdered?: boolean;
+}
+
+/** A quiz with questions of its own, for a subject that no generator can make. Each question counts as one card. */
+export interface Bank {
+  /** As the name of a generator. */
+  name: string;
+  title: string;
+  ask: string;
+  seconds: number;
+  questions: Question[];
+}
+
 /** A quiz that only holds others. */
 export interface Group {
   name: string;
   title: string;
-  parts: (Generator | Group)[];
+  parts: (Generator | Bank | Group)[];
 }
 
 export const group = (name: string, title: string, parts: Group['parts']): Group => ({ name, title, parts });
@@ -46,6 +72,9 @@ export const csca = (...topics: Group[]) => group('csca', 'CSCA', topics);
 export const quiz = (
   name: string, title: string, ask: string, kind: AnswerKind, make: Generator['make'], seconds = 30,
 ): Generator => ({ name, title, ask, kind, seconds, make });
+
+export const bank = (name: string, title: string, ask: string, seconds: number, questions: Question[]): Bank =>
+  ({ name, title, ask, seconds, questions });
 
 export const YES_NO = '输入“是”或“否”（也可输入 y / n）。';
 /** The answers for a question with yes or no. */

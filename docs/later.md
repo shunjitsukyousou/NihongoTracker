@@ -35,6 +35,7 @@ Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the deci
 - [ ] The last part of step 6: `inferno`, with less time after each miss
 - [ ] Step 7: built-in decks. The owner will provide the data (2026-12-29)
 - [ ] Edit the shared texts of a quiz in its form. Today only a JSON file adds or changes them (2026-12-30).
+- [ ] The missed questions of STEM Chinese in Anki (2026-12-31). Anki gets only the cards of your own quizzes today.
 - [ ] Step 8: question generators (asked for on 2026-12-29). Math and Physics are done, with `!again`. The next batches are in [quiz-plan.md](quiz-plan.md):
   - [ ] Math that `pack-csca` does not have: calculus, matrices, number theory, and the other fields of the skill map.
   - [ ] The generated quizzes with your own answers: forms of an answer that the app refuses and that are right, and quizzes with too little or too much time.
