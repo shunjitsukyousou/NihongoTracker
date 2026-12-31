@@ -19,7 +19,7 @@ use crate::status;
 use crate::store::{Change, Kind, Store};
 use crate::title_match::Wanted;
 use crate::xp::{self, Amounts};
-use crate::{activity, deleted_logs, log_check, nicknames, slow_down, stats, user, vn_routes};
+use crate::{deleted_logs, log_check, nicknames, pinned_log, slow_down, stats, user, vn_routes};
 
 fn amount(log: &Log, field: &str) -> Option<f64> {
     match field {
@@ -138,7 +138,7 @@ fn search(store: &Store, params: &Params) -> Result<Vec<Value>> {
         .flatten()
         .map(|log| {
             let mut body = present(store, log, Some(&LIST_MEDIA))?;
-            body["social"] = activity::summary(log);
+            body["canPin"] = json!(pinned_log::can_pin(log));
             Ok(body)
         })
         .collect()
@@ -746,7 +746,7 @@ pub async fn update_many(State(app): State<App>, Body(body): Body) -> Result<Jso
 /// Deletes logs with their pin.
 pub(crate) fn remove_changes(store: &Store, logs: &[Log]) -> Vec<Change> {
     let mut changes: Vec<Change> = logs.iter().map(|log| Change::DeleteLog(log.id.clone())).collect();
-    changes.extend(activity::forget(store, &logs.iter().map(|log| log.id.as_str()).collect::<Vec<_>>()));
+    changes.extend(pinned_log::forget(store, &logs.iter().map(|log| log.id.as_str()).collect::<Vec<_>>()));
     changes
 }
 

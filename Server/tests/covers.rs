@@ -50,7 +50,7 @@ async fn shows_the_own_cover_everywhere_and_goes_back() {
         assert_eq!(page["contentImage"], cover, "the page");
         assert_eq!(get(&app, "/users/learner/logs").await[0]["media"]["contentImage"], cover, "a log");
         assert_eq!(get(&app, "/users/learner/recentlogs").await[0]["media"]["contentImage"], cover, "Home");
-        for path in ["/users/learner/immersionlist", "/users/learner/wrapped", "/users/learner/stats?topMedia=1", "/activities"] {
+        for path in ["/users/learner/immersionlist", "/users/learner/wrapped", "/users/learner/stats?topMedia=1"] {
             assert!(get(&app, path).await.to_string().contains(cover), "{path}");
         }
         let found = get(&app, "/media/search?type=vn&search=%E6%9C%88%E3%81%AE%E8%A9%B1").await;

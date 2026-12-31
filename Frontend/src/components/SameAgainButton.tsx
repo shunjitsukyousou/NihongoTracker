@@ -14,7 +14,6 @@ import { textLang } from '../utils/mediaTitle';
 import { askAboutOddLog } from '../utils/oddLog';
 import { newOperationId } from '../utils/operationId';
 import type { sameAgain } from '../utils/sameAgain';
-import { invalidateSocialQueries } from '../utils/socialQueries';
 import Button from './ui/Button';
 
 /** The time to press Undo. */
@@ -40,7 +39,7 @@ export default function SameAgainButton({ log, again, title, onChanged }: SameAg
     await queryClient.invalidateQueries({
       predicate: ({ queryKey }) => queryKey.includes('logs') || queryKey[0] === 'recentLogs',
     });
-    void invalidateSocialQueries(queryClient);
+    void queryClient.invalidateQueries({ queryKey: ['logs'] });
     invalidateLogScreenQueries(queryClient, log.type, username);
     onChanged?.();
   };

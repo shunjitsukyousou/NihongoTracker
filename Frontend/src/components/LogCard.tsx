@@ -3,19 +3,14 @@ import { repeatWords } from '../utils/repeats';
 import Button from './ui/Button';
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
-import FeedCard from './social/FeedCard';
+import FeedCard from './FeedCard';
 import { useMutation } from '@tanstack/react-query';
 import Field from './ui/Field';
 import DatePickerInput from './ui/DatePickerInput';
 import { Link } from 'react-router-dom';
-import type { ILog, ILogSocial, IUpdateLogRequest } from '../types';
+import type { ILog, IUpdateLogRequest } from '../types';
 import UserAvatar from './UserAvatar';
-import {
-  ensureLogActivityFn,
-  pinActivityFn,
-  unpinActivityFn,
-} from '../api/activitiesApi';
-import { invalidateSocialQueries } from '../utils/socialQueries';
+import { pinLogFn, unpinLogFn } from '../api/pinnedLogApi';
 
 import {
   Trash,
@@ -124,14 +119,10 @@ interface LogCardProps {
   /** The username of the log owner. */
   user?: string;
   selectionMode?: boolean;
-  /** Show the owner above the title, as in the global feed. */
-  actor?: { username: string; avatar?: string; deleted?: boolean };
-  /** Replace `log.social`, for example with the feed activity of the log. */
-  social?: ILogSocial | null;
+  /** Shows the owner above the title. */
+  actor?: { username: string; avatar?: string };
+  /** The log is at the top of the profile. */
   pinned?: boolean;
-  domId?: string;
-  highlighted?: boolean;
-  surface?: 'default' | 'muted';
   /** Why the log is odd, with the two answers of the owner. */
   odd?: { reason: string; onAccept: () => void; isAccepting: boolean };
 }
@@ -141,11 +132,7 @@ function LogCard({
   user: logUser,
   selectionMode = false,
   actor,
-  social: socialOverride,
   pinned = false,
-  domId,
-  highlighted = false,
-  surface = 'default',
   odd,
 }: LogCardProps) {
   const {
@@ -196,7 +183,6 @@ function LogCard({
   const canMove = type !== 'audio' && type !== 'anki' && type !== 'quiz' && type !== 'other';
   const moveLabel = log.mediaId ? 'Move to another title' : 'Find the title';
   const editModalRef = useRef<HTMLDialogElement>(null);
-  const [createdActivityId, setCreatedActivityId] = useState<string | null>(null);
   const closeEdit = () => editModalRef.current?.close();
   const detailsModalRef = useRef<HTMLDialogElement>(null);
 
@@ -515,26 +501,11 @@ function LogCard({
     </span>
   );
 
-  const social = socialOverride !== undefined ? socialOverride : log.social;
-  const activityId = social?.activityId ?? createdActivityId;
-
-  // Older logs and imports get their feed activity on the first pin.
-  async function ensureActivityId() {
-    if (activityId) return activityId;
-    const result = await ensureLogActivityFn(log._id);
-    setCreatedActivityId(result.activityId);
-    return result.activityId;
-  }
-
-  const canPin = Boolean(social);
   const { mutate: togglePin, isPending: pinPending } = useMutation({
-    mutationFn: async () => {
-      if (pinned) return unpinActivityFn();
-      return pinActivityFn(await ensureActivityId());
-    },
+    mutationFn: () => (pinned ? unpinLogFn() : pinLogFn(log._id)),
     onSuccess: () => {
       toast.success(pinned ? 'Unpinned from your profile' : 'Pinned to your profile');
-      void invalidateSocialQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['logs'] });
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
@@ -555,21 +526,12 @@ function LogCard({
     <>
       <div className="space-y-3">
       <FeedCard
-        id={domId}
-        surface={surface}
-        highlighted={highlighted}
-        className="group"
         ariaLabel={`Log entry: ${logTitle}`}
         cover={cover}
       >
           <header className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              {actor?.deleted && (
-                <span className="mb-1 block truncate text-sm font-semibold text-base-content/70">
-                  {actor.username}
-                </span>
-              )}
-              {actor && !actor.deleted && (
+              {actor && (
                 <Link
                   to={`/user/${encodeURIComponent(actor.username)}`}
                   className="mb-1 flex min-w-0 items-center gap-2 no-underline"
@@ -645,7 +607,7 @@ function LogCard({
                     <Ellipsis className="w-4 h-4" />
                   </button>
                   <ul className="dropdown-content menu p-2 surface-raised w-48 z-50">
-                    {canPin && (
+                    {log.canPin && (
                       <li>
                         <button
                           onClick={() => togglePin()}

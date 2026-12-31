@@ -1,4 +1,4 @@
-//! A log as the lists and the feed show it.
+//! A log as the lists show it.
 use serde_json::{json, Value};
 
 use crate::error::Result;
