@@ -1,15 +1,18 @@
 import { create } from 'zustand';
 import {
   changeProblemTimer,
+  countCrash,
   getSessionState,
   isProblemTimer,
   pauseSession,
   pauseTimerAt,
+  pauseTimerAtCrash,
   resumeSession,
   resumeTimerAfter,
   startProblemTimer,
   startSession,
   stopSession,
+  type Crash,
   type SessionStartInput,
   type SessionTimerState,
 } from '../utils/sessionTimer';
@@ -72,6 +75,14 @@ export function pauseForBreak(at: number) {
 
 export function resumeAfterBreak(at: number) {
   return apply(resumeTimerAfter(at));
+}
+
+export function pauseForCrash(crash: Crash) {
+  return apply(pauseTimerAtCrash(crash));
+}
+
+export function countCrashTime(crash: Crash) {
+  return apply(countCrash(crash));
 }
 
 export function resumeSessionTimer() {

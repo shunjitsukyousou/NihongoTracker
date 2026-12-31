@@ -1,4 +1,4 @@
-import { pauseAt, readTimer, resumeAt, type ProblemTimer } from '../stem/problemTimer';
+import { pauseAt, pausedSince, readTimer, resumeAt, runStart, withoutPause, type ProblemTimer } from '../stem/problemTimer';
 import type { IMediaDocument } from '../types';
 import type { TargetSource } from './sessionTarget';
 
@@ -153,6 +153,47 @@ export function resumeSession() {
   const state = getSessionState();
   if (!state || isProblemTimer(state) || state.runningSince) return state;
   return write({ ...state, runningSince: Date.now(), pausedAt: undefined });
+}
+
+/** A stop of the app without its normal end, in epoch milliseconds. */
+export interface Crash {
+  at: number;
+  restartedAt: number;
+}
+
+/**
+ * Pauses the timer that ran at a crash, at the last moment that the app was alive. A run that started
+ * after that moment keeps no time. A run that started after the crash stays.
+ */
+export function pauseTimerAtCrash({ at, restartedAt }: Crash) {
+  const state = getSessionState();
+  if (!state || !isTimerRunning(state)) return state;
+  const start = isProblemTimer(state) ? runStart(state) : state.runningSince!;
+  if (start >= restartedAt) return state;
+  const end = Math.max(at, start);
+  return isProblemTimer(state) ? changeProblemTimer((timer) => pauseAt(timer, end)) : pauseSession(end);
+}
+
+/** The moment where a crash paused the timer, while the timer still stands there. */
+export function crashPause(state: SessionTimerState | null, { at, restartedAt }: Crash) {
+  if (!state) return null;
+  const paused = isProblemTimer(state) ? pausedSince(state) : state.runningSince ? null : state.pausedAt;
+  return paused != null && paused >= at && paused < restartedAt ? paused : null;
+}
+
+/** Continues the timer that a crash paused, and counts the time since then too. */
+export function countCrash(crash: Crash) {
+  const state = getSessionState();
+  if (!state || crashPause(state, crash) === null) return state;
+  if (isProblemTimer(state)) return changeProblemTimer(withoutPause);
+  const lastRunMs = state.lastRunMs ?? 0;
+  return write({
+    ...state,
+    accumulatedMs: Math.max(0, state.accumulatedMs - lastRunMs),
+    runningSince: state.pausedAt! - lastRunMs,
+    pausedAt: undefined,
+    lastRunMs: undefined,
+  });
 }
 
 export const stopSession = () => write(null);

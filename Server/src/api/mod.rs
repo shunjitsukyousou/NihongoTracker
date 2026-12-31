@@ -67,6 +67,7 @@ use crate::server::Restart;
 use crate::settings_file::SettingsFile;
 use crate::sources::Config;
 use crate::stem::Stem;
+use crate::timer_mark::TimerMark;
 use crate::store::Store;
 use crate::achievements::Unlocks;
 use crate::{challenges, goals, languages, level, long_term_goals, records, rewards, stats, study, study_day, study_goals, timetable, today_goals, uploads, user, wrapped};
@@ -121,6 +122,7 @@ pub struct App {
     copying: Arc<Mutex<()>>,
     tracker: Arc<Mutex<Tracker>>,
     breaks: Arc<Mutex<Breaks>>,
+    timer_mark: Arc<Mutex<TimerMark>>,
     /// The space of the folders of the games.
     sizes: Arc<Mutex<crate::disk::Sizes>>,
     /// The games whose saves need a copy when they close.
@@ -177,6 +179,7 @@ impl App {
             copying: Arc::default(),
             tracker: Arc::default(),
             breaks: Arc::default(),
+            timer_mark: Arc::default(),
             sizes: Arc::default(),
             saves: Arc::default(),
             picture_key: Arc::default(),
@@ -233,6 +236,12 @@ impl App {
         store.scope().is_none().then(|| self.unlocks(store))
     }
 
+    /// Sets the file that tells after a crash that a timer ran. Without this, nothing tells it.
+    pub fn with_timer_mark(mut self, mark: TimerMark) -> Self {
+        self.timer_mark = Arc::new(Mutex::new(mark));
+        self
+    }
+
     pub fn with_version(mut self, version: Option<String>) -> Self {
         self.version = version;
         self
@@ -253,6 +262,7 @@ impl App {
     /// popular titles.
     pub fn start_background_work(&self, with_catalogue: bool) {
         self.start_focus_tracker();
+        self.keep_timer_mark();
         self.start_save_copies();
         self.start_sync();
         self.start_repairs();

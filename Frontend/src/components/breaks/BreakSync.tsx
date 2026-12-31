@@ -4,10 +4,14 @@ import { reportTimerFn } from '../../api/breaksApi';
 import { BREAKS_KEY, useBreaks } from '../../hooks/useBreaks';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
 import { pauseRunForBreak, useQuizStore } from '../../quiz/store';
-import { pauseForBreak, useSessionTimerStore } from '../../store/sessionTimer';
+import { pauseForBreak, pauseForCrash, useSessionTimerStore } from '../../store/sessionTimer';
 import { isTimerRunning } from '../../utils/sessionTimer';
+import { readCrash } from '../../utils/crash';
 
-/** Tells the server if the timer or a quiz runs, and pauses both when a break starts. */
+/**
+ * Tells the server if the timer or a quiz runs, and pauses both when a break starts. After a crash, it
+ * pauses the timer where the app stopped.
+ */
 export default function BreakSync() {
   const queryClient = useQueryClient();
   const onComputer = useProgramStatus() !== null;
@@ -16,6 +20,7 @@ export default function BreakSync() {
   const running = isTimerRunning(state) || quizRuns;
   const breaks = useBreaks({ enabled: running, every: 5000 });
   const restingSince = breaks?.restingSince;
+  const crash = breaks?.crash;
 
   useEffect(() => {
     if (!onComputer || !ready) return;
@@ -31,6 +36,10 @@ export default function BreakSync() {
     pauseForBreak(at);
     pauseRunForBreak(at);
   }, [running, restingSince]);
+
+  useEffect(() => {
+    if (ready && crash) pauseForCrash(readCrash(crash));
+  }, [ready, crash]);
 
   return null;
 }
