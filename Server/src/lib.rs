@@ -85,6 +85,7 @@ pub mod series;
 pub mod settings;
 pub mod settings_file;
 pub mod slow_down;
+pub mod small_window;
 pub mod sources;
 pub mod statistics;
 pub mod stats;

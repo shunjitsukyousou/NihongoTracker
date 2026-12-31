@@ -8,9 +8,9 @@ use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::game_saves::{folder_name, moment, TIME};
-use crate::hotkey::Key;
+use crate::hotkey::{self, Key};
 use crate::log::date_text;
-use crate::programs;
+use crate::{programs, small_window};
 use crate::store::Store;
 use crate::uploads;
 
@@ -28,7 +28,10 @@ pub fn key(store: &Store) -> Option<String> {
 
 pub fn set_key(store: &mut Store, key: Option<&str>) -> Result<()> {
     if key.is_some_and(|key| Key::parse(key).is_none()) {
-        return Err(ApiError::new("pictures.invalidKey", 400, "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt"));
+        return Err(hotkey::invalid());
+    }
+    if key.is_some() && key == small_window::key(store).as_deref() {
+        return Err(hotkey::in_use());
     }
     store.set_sync_info(&[(KEY, Some(key.unwrap_or_default()))])
 }

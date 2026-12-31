@@ -1,19 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { NotebookPen, Trash2 } from 'lucide-react';
+import { NotebookPen, Target, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SmallWindowButton from '../smallWindow/SmallWindowButton';
+import TargetForm from '../target/TargetForm';
 import Button from '../ui/Button';
+import Modal from '../ui/Modal';
 import { CUSTOM_PROGRAM, discardPlaySessionFn, type IPlaySession } from '../../api/programsApi';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { useOpenLog } from '../../hooks/useLogStart';
+import { useSessionTarget } from '../../hooks/useSessionTarget';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { playSessionStart } from '../../utils/logStart';
 import { titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
-import { formatPlayTime } from '../../utils/playTime';
+import { formatPlayTime, playTargetSource } from '../../utils/playTime';
 import { LOG_SESSION } from '../../utils/smallWindow';
 
 /** The play time that the focus tracker counted and the user did not log yet. */
@@ -82,6 +85,7 @@ export default function PlaySessions({ sessions }: { sessions: IPlaySession[] })
           {session.open && (
             <>
               <span className="badge badge-success badge-sm">Tracking</span>
+              <TargetButton session={session} />
               <SmallWindowButton />
             </>
           )}
@@ -103,5 +107,28 @@ export default function PlaySessions({ sessions }: { sessions: IPlaySession[] })
         </section>
       ))}
     </>
+  );
+}
+
+/** The small window has no button for the target, so it is here. */
+function TargetButton({ session }: { session: IPlaySession }) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" shape="square" aria-label="Target" title="Target" onClick={() => setOpen(true)}>
+        <Target className="size-4" />
+      </Button>
+      {isOpen && <TargetModal session={session} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function TargetModal({ session, onClose }: { session: IPlaySession; onClose: () => void }) {
+  const source = playTargetSource(session);
+  const target = useSessionTarget(source);
+  return (
+    <Modal open size="sm" title="Target" onClose={onClose}>
+      <TargetForm source={source} target={target} onClose={onClose} />
+    </Modal>
   );
 }

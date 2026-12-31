@@ -1,68 +1,83 @@
 import { useState } from 'react';
-import { Gauge, NotebookPen } from 'lucide-react';
-import { CUSTOM_PROGRAM, type ICurrentPlaySession } from '../../api/programsApi';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { NotebookPen } from 'lucide-react';
+import { toast } from 'react-toastify';
+import { discardPlaySessionFn, type ICurrentPlaySession } from '../../api/programsApi';
+import { useShowsSpeed } from '../../hooks/useShowsSpeed';
+import { getApiErrorMessage } from '../../utils/apiError';
 import { titleLang } from '../../utils/mediaTitle';
 import { numberText } from '../../utils/numberText';
 import { paceText } from '../../utils/pace';
-import { plural } from '../../utils/plural';
-import { LOG_SESSION, openInMainWindow, saveShowsSpeed, showsSpeed } from '../../utils/smallWindow';
+import { playTargetSource } from '../../utils/playTime';
+import { parseTarget, savedTarget, saveTarget, targetAfterReset } from '../../utils/sessionTarget';
+import { LOG_SESSION, openInMainWindow } from '../../utils/smallWindow';
 import Button from '../ui/Button';
-import SmallTimer from './SmallTimer';
+import ResetQuestion from './ResetQuestion';
+import SmallBar from './SmallBar';
 
-/** The time of a tracked program in the small window. It runs only while the program has the focus. */
+/**
+ * The time of a tracked program in the small window. It runs only while the program has the focus. The owner
+ * wants no button here except Log. A press on the time resets it, with its characters, after a question.
+ */
 export default function SmallPlaySession({ session }: { session: ICurrentPlaySession }) {
-  const { characters, media, speed } = session;
-  const [hasSpeed, setHasSpeed] = useState(showsSpeed);
-  const label = hasSpeed ? 'Hide the reading speed' : 'Show the reading speed';
+  const { media, speed } = session;
+  const id = session._id;
+  const hasSpeed = useShowsSpeed();
+  const queryClient = useQueryClient();
+  /** The session in the question. A log can end it before the answer. */
+  const [asked, setAsked] = useState<string | null>(null);
+  const reset = useMutation({
+    mutationFn: discardPlaySessionFn,
+    onSuccess: async (_, old) => {
+      saveTarget(targetAfterReset(parseTarget(savedTarget()), `play:${old}`));
+      await queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: () => setAsked(null),
+  });
   return (
-    <SmallTimer
+    <SmallBar
       title={media.title.contentTitleNative}
       lang={titleLang(media)}
-      page={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
       seconds={session.seconds}
       running={session.counts}
-      source={{ session: `play:${session._id}`, amounts: { minutes: session.seconds / 60, chars: characters ?? 0 } }}
-      detail={hasSpeed && characters ? `${numberText(characters)} ${plural(characters, 'character', 'characters')}` : null}
-      aside={hasSpeed && speed !== null && <ReadingSpeed speed={speed} usual={session.usualSpeed} />}
-      tools={
-        <Button
-          appearance="ghost"
-          size="xs"
-          shape="square"
-          className={hasSpeed ? 'text-primary' : ''}
-          aria-label={label}
-          title={label}
-          onClick={() => {
-            saveShowsSpeed(!hasSpeed);
-            setHasSpeed(!hasSpeed);
-          }}
-        >
-          <Gauge className="h-4 w-4" />
-        </Button>
+      onReset={id ? () => setAsked(id) : undefined}
+      question={
+        id && asked === id && (
+          <ResetQuestion
+            seconds={session.seconds}
+            loading={reset.isPending}
+            onReset={() => reset.mutate(id)}
+            onCancel={() => setAsked(null)}
+          />
+        )
       }
+      source={playTargetSource(session)}
+      aside={hasSpeed && speed !== null && <ReadingSpeed speed={speed} usual={session.usualSpeed} />}
     >
       <Button
         variant="primary"
-        size="sm"
-        className="flex-1"
-        onClick={() => openInMainWindow(`/?${LOG_SESSION}=${encodeURIComponent(session._id)}`)}
+        size="xs"
+        shape="square"
+        className="size-7"
+        aria-label="Log"
+        title="Log"
+        // Without time to log, Home shows what waits.
+        onClick={() => openInMainWindow(id ? `/?${LOG_SESSION}=${encodeURIComponent(id)}` : '/')}
       >
         <NotebookPen className="h-4 w-4" />
-        Log
       </Button>
-    </SmallTimer>
+    </SmallBar>
   );
 }
 
-/** The speed of the last 15 minutes, and how it compares with the usual one. */
+/** The speed of the last 15 minutes. Its hint compares it with the usual one. */
 function ReadingSpeed({ speed, usual }: { speed: number; usual: ICurrentPlaySession['usualSpeed'] }) {
-  const hint = usual && `Your usual speed ${usual.ofTitle ? 'in this title' : 'for this type'} is ${numberText(usual.speed)} chars/h`;
+  const text = `${numberText(speed)} characters per hour`;
+  const hint = usual && speed > 0 ? `${text}, ${paceText(speed, usual.speed).toLowerCase()}` : text;
   return (
-    <p className="min-w-0 text-right text-xs text-base-content/70" title={hint}>
-      <span className="block truncate">
-        <span className="text-lg leading-none font-semibold text-base-content tabular-nums">{numberText(speed)}</span> chars/h
-      </span>
-      {usual && speed > 0 && <span className="block truncate">{paceText(speed, usual.speed)}</span>}
+    <p className="shrink-0 text-xs tabular-nums" title={hint}>
+      {numberText(speed)}/h
     </p>
   );
 }

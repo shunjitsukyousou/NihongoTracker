@@ -279,7 +279,8 @@
     "missing": "{{path}} does not exist.",
     "sessionNotFound": "Session not found.",
     "cannotPick": "This build cannot show a file dialog. Type the path.",
-    "nameRequired": "Enter a name for the program."
+    "nameRequired": "Enter a name for the program.",
+    "keyInUse": "The app already uses this key for something else"
   },
   "backup": {
     "notFound": "This backup does not exist anymore",

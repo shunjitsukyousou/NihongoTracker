@@ -42,6 +42,7 @@ mod saved_lines;
 mod series;
 mod settings_file;
 mod slow_down;
+mod small_window;
 mod sources;
 mod story;
 mod study_day;

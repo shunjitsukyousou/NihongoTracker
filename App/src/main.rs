@@ -224,7 +224,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "open" => background::show_window(app),
         "start" => background::toggle_start(app),
-        "timer" => small_window::show(app),
+        "timer" => small_window::toggle(app),
         "quit" => background::quit(app),
         "settings" => {
             let settings = app.state::<Arc<SettingsFile>>();
@@ -294,6 +294,7 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
         any_free_port,
         frontend: frontend_folder(app),
         notifier: Some(notices::notifier(app)),
+        small_window: Some(small_window::for_server(app)),
         settings: Some(app.state::<Arc<SettingsFile>>().inner().clone()),
         restart: Some(Arc::new({
             let app = app.clone();
@@ -410,7 +411,13 @@ fn main() {
             background::on_second_start(app, &arguments);
         }))
         .plugin(background::autostart_plugin())
-        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(background::window_state()).build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(background::window_state())
+                // It restores only its place, by itself.
+                .skip_initial_state(small_window::WINDOW)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         // The script of the plugin takes each click on a link and needs a permission that the pages do
         // not have. Without the script, the click comes to `on_new_window`.
@@ -423,6 +430,7 @@ fn main() {
         .manage(settings)
         .manage(Server(Mutex::new(None)))
         .manage(UpdateCheck::default())
+        .manage(small_window::State::default())
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } if window.label() == WINDOW => {

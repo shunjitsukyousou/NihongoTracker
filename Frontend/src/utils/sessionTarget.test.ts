@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTarget, reachedAmount, readAmount, targetFor, targetText, type SessionTarget } from './sessionTarget';
+import { parseTarget, reachedAmount, readAmount, targetAfterReset, targetFor, targetText, type SessionTarget } from './sessionTarget';
 
 const target = (change: Partial<SessionTarget> = {}): SessionTarget => ({ kind: 'minutes', amount: 45, session: null, ...change });
 
@@ -15,6 +15,17 @@ describe('targetFor', () => {
     expect(targetFor(target({ session: 'play:1' }), game)).not.toBeNull();
     expect(targetFor(target({ session: 'play:2' }), game)).toBeNull();
     expect(targetFor(target({ session: 'play:1' }), { session: null, amounts: { minutes: 0 } })).toBeNull();
+  });
+
+  it('gives the target of a reset session to the new one only', () => {
+    const waiting = parseTarget(JSON.stringify(targetAfterReset(target({ session: 'play:1' }), 'play:1')));
+    // A window can show the old session for a moment longer.
+    expect(targetFor(waiting, game)).toBeNull();
+    expect(targetFor(waiting, { ...game, session: null })).not.toBeNull();
+    expect(targetFor(waiting, { ...game, session: 'play:2' })).not.toBeNull();
+    const other = target({ session: 'timer:5' });
+    expect(targetAfterReset(other, 'play:1')).toEqual(other);
+    expect(targetAfterReset(null, 'play:1')).toBeNull();
   });
 });
 
