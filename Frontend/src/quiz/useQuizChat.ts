@@ -7,7 +7,6 @@ import {
   getQuizCardsFn,
   getQuizMistakesFn,
   getQuizTestsFn,
-  quizKeys,
   type QuizReportInput,
 } from '../api/quizApi';
 import { useDateFormatting } from '../hooks/useDateFormatting';
@@ -19,6 +18,7 @@ import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands'
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
 import { askAgain, conquestQuestions, openBankCards, pickQuestions } from './questions';
+import { refreshResults } from './refresh';
 import { currentCard, limitMs, pickCards, questionMs, startRun, type ConquestRound, type RunCard } from './run';
 import {
   answerQuestion,
@@ -99,7 +99,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
         const right = report.answers.flatMap((answer, place) => (answer.right && !saved.answers[place]?.right ? [place] : []));
         if (right.length) await countAsRightFn(saved._id, right);
         setReportState(report.channel, id, 'saved');
-        void queryClient.invalidateQueries({ queryKey: quizKeys.results });
+        void refreshResults(queryClient);
       } catch {
         setReportState(report.channel, id, 'failed');
       }

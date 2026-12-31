@@ -233,17 +233,21 @@ fn family<'a>(store: &'a Store, id: &str) -> Vec<&'a Value> {
     found
 }
 
-/// The instructions of a deck, or the ones of the nearest deck above it that has some.
-fn instructions<'a>(store: &'a Store, deck: &'a Value) -> &'a str {
+/// A text of a deck, or the one of the nearest deck above it that has some.
+pub fn nearest<'a>(store: &'a Store, deck: &'a Value, field: &str) -> Option<&'a str> {
     let mut seen = HashSet::new();
     let mut next = Some(deck);
     while let Some(place) = next.filter(|place| place["channel"] == deck["channel"] && seen.insert(place["_id"].as_str())) {
-        if let Some(text) = place["instructions"].as_str().filter(|text| !text.is_empty()) {
-            return text;
+        if let Some(text) = place[field].as_str().filter(|text| !text.is_empty()) {
+            return Some(text);
         }
         next = place["parent"].as_str().and_then(|parent| store.document(Kind::QuizDeck, parent));
     }
-    ""
+    None
+}
+
+fn instructions<'a>(store: &'a Store, deck: &'a Value) -> &'a str {
+    nearest(store, deck, "instructions").unwrap_or_default()
 }
 
 /// The cards of some decks and of all decks below them, for one mixed quiz. Each deck counts once. A
@@ -321,6 +325,10 @@ fn save_deck(store: &mut Store, mut deck: Value, body: &Value) -> Result<Value> 
     if body.get("images").is_some() {
         deck["images"] = quiz_files::read_images(&body["images"])?;
     }
+    if let Some(skill) = body.get("skill") {
+        let is_valid = skill.is_null() || skill.as_str().is_some_and(is_id);
+        deck["skill"] = is_valid.then(|| skill.clone()).ok_or_else(|| ApiError::invalid("Validation Error: skill"))?;
+    }
     let is_twin =
         |other: &Value| other["_id"] != deck["_id"] && other["channel"] == deck["channel"] && other["name"] == deck["name"];
     if store.documents(Kind::QuizDeck).any(is_twin) {
@@ -396,7 +404,7 @@ fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     Some(view)
 }
 
-fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
+pub fn read_moment(value: &Value) -> Option<DateTime<Utc>> {
     value.as_str().and_then(parse_date)
 }
 

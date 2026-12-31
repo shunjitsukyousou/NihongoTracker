@@ -26,6 +26,7 @@ import type { AnswerRule } from '../answers';
 import { readMistakes } from '../generators';
 import { quizLang } from '../language';
 import { conquestOf, scoreOf, totalSeconds } from '../run';
+import { refreshResults } from '../refresh';
 import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
@@ -103,12 +104,12 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
   const remove = useMutation({
     mutationFn: deleteQuizReportFn,
     onError: (error) => toast.error(getApiErrorMessage(error)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: quizKeys.results }),
+    onSettled: () => refreshResults(queryClient),
   });
   const correct = useMutation({
     mutationFn: ({ id, place }: { id: string; place: number }) => countAsRightFn(id, [place]),
     onError: (error) => toast.error(getApiErrorMessage(error)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: quizKeys.results }),
+    onSettled: () => refreshResults(queryClient),
   });
   const confirmRemove = async (report: QuizReport) => {
     const message = `Delete this report of ${report.title}? Its answers no longer count for the mistakes.`;

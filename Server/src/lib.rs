@@ -70,6 +70,7 @@ pub mod quiz_achievements;
 pub mod quiz_anki;
 pub mod quiz_conquest;
 pub mod quiz_files;
+pub mod quiz_skills;
 pub mod quiz_stats;
 pub mod quizzes;
 pub mod reading_titles;

@@ -170,3 +170,46 @@ test('logs exercises with one line, by the ranges of the skills', async ({ page,
   expect([of(10).topics, of(11).topics]).toEqual([[topic('Chain rule')], [topic('Integration by parts')]]);
   expect(of(1).difficulty).toBeNull();
 });
+
+test('starts the quiz of a skill, and counts its answers', async ({ page, request }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const math = topics.find((topic: { name: string }) => topic.name === 'Math')._id;
+  await page.goto(`/quiz?channel=${math}&tab=quizzes`);
+  await page.getByRole('button', { name: 'Add a quiz' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #math' });
+  await form.getByLabel('Name').fill('induction-steps');
+  await form.getByLabel('Title').fill('Steps of induction');
+  await form.getByRole('textbox', { name: /^Cards/ }).fill('First step, base');
+  await form.getByLabel('Skill').click();
+  const skills = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Skill', exact: true }) });
+  await skills.getByRole('searchbox').fill('induction');
+  await skills.getByRole('button', { name: /^Mathematical induction/ }).click();
+  await expect(form.getByLabel('Skill')).toHaveText('Mathematical induction');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+
+  await page.goto('/stem/topics');
+  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('induction');
+  await page.getByRole('link', { name: 'Mathematical induction' }).click();
+  await expect(page.getByText('Not started')).toBeVisible();
+  await page.getByRole('link', { name: 'Quiz', exact: true }).last().click();
+  const chat = page.getByRole('list', { name: 'Messages' });
+  await expect(chat.getByText('First step')).toBeVisible();
+  await expect(page).not.toHaveURL(/skill=/);
+  await page.getByRole('textbox', { name: 'Message #math' }).fill('base');
+  await page.keyboard.press('Enter');
+  await expect(chat.getByText('Report: Steps of induction')).toBeVisible();
+  await expect(chat.getByRole('button', { name: 'Open reports' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByText('Quizzes: 1 of 1 right')).toBeVisible();
+  await expect(page.getByText('Learning', { exact: true })).toBeVisible();
+
+  // A skill of the app has the quizzes of the app.
+  await page.goto('/stem/map');
+  await page.getByRole('region', { name: 'Road' }).getByRole('button', { name: /Geometry/ }).click();
+  await page.getByRole('button', { name: 'See its skills' }).click();
+  await page.getByRole('region', { name: 'Road' }).getByRole('button', { name: /Ellipse/ }).click();
+  await page.getByRole('complementary', { name: 'Ellipse' }).getByRole('link', { name: 'Quiz' }).click();
+  await expect(chat.getByText(/1 of 10$/)).toBeVisible();
+});

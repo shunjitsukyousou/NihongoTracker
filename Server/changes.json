@@ -31,7 +31,8 @@
       "Ignore a new game that Home detects, and it does not show again. The Programs page lists the ignored games and can show them again.",
       "The app syncs Anki and logs your reviews by itself, 5 minutes before your day ends. A day that it missed gets its log later, on its own date. Turn it off on the Anki page.",
       "If Anki is closed at that time, the app opens it. You can turn this off on each computer.",
-      "STEM has a Map: a road through Math with the modules in the order to take them, what each one needs first, and the next skill. Choose a module in Road to for the shortest way there."
+      "STEM has a Map: a road through Math with the modules in the order to take them, what each one needs first, and the next skill. Choose a module in Road to for the shortest way there.",
+      "Quizzes of Math count for the skills of STEM, also the ones that you did before: they start a skill and keep it from fading. The page of a skill has a button for its quizzes, and your own STEM quizzes can name a skill."
     ]
   },
   {

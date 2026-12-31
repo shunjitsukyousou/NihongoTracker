@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_stats, quizzes, user};
+use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_skills, quiz_stats, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -24,6 +24,11 @@ pub async fn deck(State(app): State<App>, Path(id): Path<String>) -> Result<Json
     let mut deck = quizzes::with_variants(quizzes::deck(&app.store(), &id)?);
     deck["missingAudio"] = json!(quiz_files::missing_audio(&app.uploads, &deck));
     Ok(Json(deck))
+}
+
+/// The STEM skill of each quiz that has one, by the ID of the quiz.
+pub async fn skills(State(app): State<App>) -> Json<Value> {
+    Json(json!(quiz_skills::all(&app.store())))
 }
 
 /// The cards of one quiz: `?deck=<id>`, once for each deck of a mix.

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { QuizDeck } from '../api/quizApi';
-import { buildDeckIndex, completed, mixText, nodesAbove, pathText, searchDecks, sizeText, suggestDecks, toggleInMix, type DeckIndex } from './deckTree';
+import { buildDeckIndex, completed, mixText, namesFor, nodesAbove, pathText, searchDecks, sizeText, suggestDecks, toggleInMix, type DeckIndex } from './deckTree';
 
 const deck = (id: string, parent: string | null, cards = 1, title = id): QuizDeck => ({
   _id: id, parent, cards, name: id, title, channel: 'ja', instructions: '', createdAt: '', updatedAt: '',
@@ -75,4 +75,11 @@ it('stays fast with thousands of quizzes', () => {
   expect(index.byId.size).toBe(10_000);
   expect(searchDecks(index, 'q999')[0].deck.name).toBe('q999');
   expect(performance.now() - start).toBeLessThan(1000);
+});
+
+it('names the quizzes of a skill with as few words as it can', () => {
+  const app = (id: string, parent: string | null): QuizDeck => ({ ...deck(id, parent, 0), source: 'app' });
+  const index = buildDeckIndex([app('roots', null), app('simplify', 'roots'), app('add', 'roots'), app('sets', null), app('union', 'sets'), app('list', 'sets'), deck('own', null, 2)]);
+  expect(namesFor(index, new Set(['simplify', 'add', 'union', 'own']))).toEqual(['own', 'roots', 'union']);
+  expect(namesFor(index, new Set())).toEqual([]);
 });
