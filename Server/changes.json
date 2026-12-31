@@ -23,7 +23,8 @@
       "Type stop in a quiz to end it after the question on the screen, which you can still answer or skip.",
       "After a crash or a power cut, a running timer is paused where the app stopped, and the app asks if the time since then counts.",
       "The Chinese channel has the 511 practice questions of STEM Chinese from the CSCA app, in 32 quizzes. Start one kind, such as !quiz synonyms, or a whole part, such as !quiz reading 20.",
-      "Launch starts meikipop in place of chibipop. Choose its path in Settings, This computer. Your games keep their choice."
+      "Launch starts meikipop in place of chibipop. Choose its path in Settings, This computer. Your games keep their choice.",
+      "Without a running quiz, !again (or !a) now starts the whole last quiz of the channel again, with the same number of questions."
     ]
   },
   {
