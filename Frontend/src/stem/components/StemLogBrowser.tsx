@@ -31,7 +31,7 @@ const isDay = (text: string | null): text is string =>
 
 /** The STEM logs with their filters, which stay in the address. */
 export default function StemLogBrowser() {
-  const { timezone } = useTimezone();
+  const zone = useTimezone();
   const { params, set, clear: clearFilters } = useAddressFilters();
   const { tree } = useStemTopics();
   const { data: resources = [] } = useStemResources();
@@ -45,7 +45,7 @@ export default function StemLogBrowser() {
   const filter: StemLogFilter = {
     ...(resource ? { resource } : {}),
     ...(topic ? { topic } : {}),
-    ...dayRange(isDay(from) ? from : '', isDay(to) ? to : '', timezone),
+    ...dayRange(isDay(from) ? from : '', isDay(to) ? to : '', zone),
     ...(words ? { search: words } : {}),
   };
   const narrowed = [topic, resource, from, to].some(Boolean);
