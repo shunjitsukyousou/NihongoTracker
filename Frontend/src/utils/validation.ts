@@ -118,7 +118,8 @@ export const validateLogData = (
 };
 
 export const validateUpdateLogData = (logData: {
-  description: string;
+  /** The title of the log, or its description when it has no title. */
+  name: string;
   type: ILog['type'];
   hours: number;
   minutes: number;
@@ -129,7 +130,7 @@ export const validateUpdateLogData = (logData: {
 }): ValidationResult => {
   const errors: Record<string, string> = {};
 
-  if (!logData.description.trim()) {
+  if (!logData.name.trim()) {
     errors.description = 'Description is required';
   }
 

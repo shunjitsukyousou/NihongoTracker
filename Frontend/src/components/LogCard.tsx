@@ -187,8 +187,10 @@ function LogCard({
   const detailsModalRef = useRef<HTMLDialogElement>(null);
 
   const buildEditState = (): EditLogFormState => ({
-    // Logs without a comment store the custom title as the description.
-    description: customTitle && description === customTitle ? '' : description || '',
+    // The server gives the title as the description of a log that has none.
+    // A log without a title also stores its name there.
+    description:
+      descriptionIsTitle || description?.trim() === mediaTitle?.trim() ? '' : description || '',
     mediaTitle: customTitle,
     type,
     // Convert the saved date to the user's timezone. This matches streak and heatmap dates.
@@ -284,14 +286,19 @@ function LogCard({
     detailsModalRef.current?.showModal();
   }
 
+  const needsDescription = !log.mediaId && !editData.mediaTitle.trim();
+
   async function handleEditSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
 
     const editedTitle = editData.mediaTitle.trim();
-    const editedDescription = editData.description.trim() ? editData.description : editedTitle;
+    // Only a log without a title needs a text here, because old exports have its name in the description.
+    const editedDescription = editData.description.trim()
+      ? editData.description
+      : log.mediaId ? '' : editedTitle;
 
     const validation = validateUpdateLogData({
-      description: editedDescription,
+      name: log.mediaId ? logTitle : editedDescription,
       type: editData.type,
       hours: editData.hours,
       minutes: editData.minutes,
@@ -1347,7 +1354,7 @@ function LogCard({
                         />
                       </span>
                     }
-                    required={!editData.mediaTitle.trim()}
+                    required={needsDescription}
                     className="md:col-span-2"
                   >
                     <textarea
@@ -1362,7 +1369,7 @@ function LogCard({
                         })
                       }
                       placeholder="Enter description"
-                      required={!editData.mediaTitle.trim()}
+                      required={needsDescription}
                     ></textarea>
                   </Field>
 
