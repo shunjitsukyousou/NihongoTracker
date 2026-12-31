@@ -264,6 +264,15 @@ export async function discardPlaySessionFn(id: string) {
   await api.delete(`play-sessions/${encodeURIComponent(id)}`);
 }
 
+export async function getIgnoredGamesFn() {
+  const { data } = await api.get<IDetectedGame[]>('programs/ignored');
+  return data;
+}
+
+export async function setGameIgnoredFn(id: string, ignored: boolean) {
+  await api.put('programs/ignored', { id, ignored });
+}
+
 export async function getDetectedGamesFn() {
   const { data } = await api.get<IDetectedGame[]>('programs/detected');
   return data;

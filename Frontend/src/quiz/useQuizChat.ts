@@ -25,6 +25,7 @@ import {
   beginRun,
   countLastAsRight,
   endQuestion,
+  keepStart,
   say,
   setReportState,
   setRunVisible,
@@ -126,7 +127,8 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
 
   const note = (text: string) => say(channel.id, { kind: 'note', text });
 
-  const start = async ({ names, count, mode, isRestart }: StartCommand) => {
+  const start = async (command: StartCommand) => {
+    const { names, count, mode, isRestart } = command;
     if (useQuizStore.getState().run) return note('A quiz is running already. Type stop in its channel to end it.');
     const isMistakes = names.length === 1 && names[0] === MISTAKES;
     const chosen = names.flatMap((name) => [...index.byId.values()].filter(({ deck }) => deck.name === name));
@@ -180,6 +182,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
       beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards }, Date.now()));
+      keepStart(channel.id, command);
     } catch (error) {
       note(getApiErrorMessage(error));
     } finally {
@@ -201,9 +204,8 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     if (run?.mode && run.mode !== 'practice') return note(`A ${run.mode} asks each question once.`);
     if (run?.isStopping) return note('The quiz ends after this question.');
     if (run) return askAgain() ? note('One more of this kind comes after this question.') : note('Answer a question first.');
-    const last = [...messages].reverse().find(({ kind }) => kind === 'question');
-    const node = last?.kind === 'question' ? index.byId.get(last.deckId) : undefined;
-    return node ? void start({ kind: 'start', names: [node.deck.name], count: null, mode: 'practice' }) : note('No question to ask again.');
+    const last = useQuizStore.getState().lastStarts[channel.id];
+    return last ? void start(last) : note('No quiz to repeat. Type !quiz for the list.');
   };
 
   const send = (input: string) => {

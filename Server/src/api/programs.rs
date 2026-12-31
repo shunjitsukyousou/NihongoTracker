@@ -246,6 +246,20 @@ async fn detected(State(app): State<App>) -> Json<Value> {
     Json(json!(app.tracker().detected()))
 }
 
+async fn ignored(State(app): State<App>) -> Json<Value> {
+    Json(json!(app.tracker().ignored()))
+}
+
+/// Hides a detected game (`ignored: true`) or shows it again. The ID is a path, so it is in the body.
+async fn set_ignored(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let (Some(id), Some(ignored)) = (body["id"].as_str(), body["ignored"].as_bool()) else {
+        return Err(ApiError::invalid("Invalid detected game"));
+    };
+    let mut store = app.store();
+    app.tracker().set_ignored(&mut store, id, ignored)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn discard(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     programs::discard_session(&mut app.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
@@ -258,6 +272,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/status", get(status))
         .route("/programs/pick", post(pick))
         .route("/programs/detected", get(detected))
+        .route("/programs/ignored", get(ignored).put(set_ignored))
         .route("/programs/pick-folder", post(pick_folder))
         .route("/programs/games", get(games).put(set_games_folder))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
