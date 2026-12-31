@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: steps 1 to 4 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open. The owner chose to build step 4 before the weeks of study with the first three. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
+Status: steps 1 to 4 of the [build order](#6-build-order) are built (2026-12-28), and step 5 as a road (2026-12-31). The other steps are open. The owner chose to build step 4 before the weeks of study with the first three. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
 
 ## Goal
 
@@ -159,7 +159,7 @@ The results of the CSCA app would be the largest source without typing. It stays
 | --- | --- |
 | Extra practice | Part of this plan (step 4). It selects by skill, and also offers exercises of the book that the owner did not try yet |
 | Mistake notebook | Part of this plan (step 4), by skill and cause |
-| Knowledge map | Part of this plan (step 5). The color is the state, not the part of right answers |
+| Knowledge map | Built as the road of step 5. The color is the state, not the part of right answers |
 | Notes on a topic | After this plan. The note belongs to the skill |
 | Formula cards | After this plan. A card names its skill |
 | Exam countdown | After this plan. An exam can be a set of target skills with a date |
@@ -173,7 +173,7 @@ Each step is one pull request that is useful without the next ones.
 2. **States and the next step (built).** The rule with its tests, the reasons, targets, and the new part of the STEM home.
 3. **Less typing (built).** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
 4. **Practice and mistakes (built).** Practice by skill, the needs after a mistake, and the mistake notebook.
-5. **The picture.** The map of a field as a drawing with the links, colored by state.
+5. **The picture (built).** A road with the modules in the order to take them, and a road with the skills of each module, colored by state. The owner chose a road in place of a drawing with all links. A press on a stop shows its links.
 6. **Quizzes.** Skills on decks and cards, and their answers as practice.
 7. **The other subjects.** One map in each pull request: Physics, Chemistry, and Biology.
 
@@ -190,6 +190,7 @@ Each step is one pull request that is useful without the next ones.
 - `Stem/src/exercises.rs`: the optional difficulty, the filters for mistakes, and the first try of a practice (built).
 - `Stem/src/practice.rs`: the choice of the exercises of a practice (built).
 - The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
+- `Frontend/src/stem/roadmap.ts`, `roadLayout.ts`, and `MapScreen`: the road (built).
 - `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part is in `StemHome` (built), and the matching has a page that opens from the resource (built).
 - Tests of the rule: `Stem/src/mastery.cases.txt` (built).
 

@@ -105,6 +105,7 @@ const STEM_TITLES: Record<string, string> = {
   stats: 'STEM statistics',
   resources: 'STEM resources',
   topics: 'STEM topics',
+  map: 'STEM map',
 };
 
 /** The document title of a path, or null for the bare app name. */

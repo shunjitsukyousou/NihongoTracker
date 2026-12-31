@@ -32,6 +32,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/stem/stats', 'Statistics'],
   ['/stem/resources', 'Resources'],
   ['/stem/topics', 'Topics'],
+  ['/stem/map', 'Map'],
   ['/stem/logs', 'Logs'],
   ['/settings', 'Profile Layout'],
   ['/settings?tab=customization', 'Avatar frame'],
