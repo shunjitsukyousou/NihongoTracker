@@ -9,7 +9,7 @@ import { titleLang } from '../../utils/mediaTitle';
 import { numberText } from '../../utils/numberText';
 import { paceText } from '../../utils/pace';
 import { playTargetSource } from '../../utils/playTime';
-import { parseTarget, savedTarget, saveTarget } from '../../utils/sessionTarget';
+import { parseTarget, savedTarget, saveTarget, targetAfterReset } from '../../utils/sessionTarget';
 import { LOG_SESSION, openInMainWindow } from '../../utils/smallWindow';
 import Button from '../ui/Button';
 import ResetQuestion from './ResetQuestion';
@@ -29,10 +29,8 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
   const reset = useMutation({
     mutationFn: discardPlaySessionFn,
     onSuccess: async (_, old) => {
+      saveTarget(targetAfterReset(parseTarget(savedTarget()), `play:${old}`));
       await queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] });
-      // The target waits for the new time, after the bar forgot the old session.
-      const target = parseTarget(savedTarget());
-      if (target?.session === `play:${old}`) saveTarget({ ...target, session: null });
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
     onSettled: () => setAsked(null),

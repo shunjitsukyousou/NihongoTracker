@@ -255,7 +255,10 @@ test('resets the time of a game after a question', async ({ page, context }) => 
   await expect(question).toHaveCount(0);
   expect(deleted).toBe(1);
   // The target stays for the new time.
-  await expect(page.getByRole('progressbar', { name: 'Target' })).toHaveAttribute('aria-valuetext', '0 of 90 min');
+  const target = page.getByRole('progressbar', { name: 'Target' });
+  await expect(target).toHaveAttribute('aria-valuetext', '0 of 90 min');
+  Object.assign(session, { _id: 'two', seconds: 125 });
+  await expect(target).toHaveAttribute('aria-valuetext', '2 of 90 min');
 });
 
 test('sets a target for a game on Home', async ({ page, context }) => {

@@ -8,6 +8,8 @@ export interface SessionTarget {
   amount: number;
   /** The session that the target belongs to. Null waits for the next session. */
   session: string | null;
+  /** The session that a reset ended. A window can show it for a moment longer, and it must not take the target back. */
+  left?: string;
 }
 
 /** A session with its numbers so far. It has only the kinds that somebody counts for it. */
@@ -31,9 +33,10 @@ const listeners = new Set<() => void>();
 export function parseTarget(raw: string | null): SessionTarget | null {
   if (!raw) return null;
   try {
-    const { kind, amount, session } = JSON.parse(raw) as SessionTarget;
+    const { kind, amount, session, left } = JSON.parse(raw) as SessionTarget;
     if (!(kind in TARGET_LIMITS) || !(amount >= 1 && amount <= TARGET_LIMITS[kind])) return null;
-    return { kind, amount, session: typeof session === 'string' ? session : null };
+    if (typeof session === 'string') return { kind, amount, session };
+    return { kind, amount, session: null, ...(typeof left === 'string' ? { left } : {}) };
   } catch {
     return null;
   }
@@ -75,7 +78,13 @@ export function onTargetChange(listener: () => void) {
 export function targetFor(target: SessionTarget | null, { session, amounts }: TargetSource): SessionTarget | null {
   if (!target) return null;
   if (target.session !== null) return target.session === session ? target : null;
+  if (target.left !== undefined && target.left === session) return null;
   return target.kind in amounts ? target : null;
+}
+
+/** The target after a reset of its session. It waits for the new one. */
+export function targetAfterReset(target: SessionTarget | null, ended: string): SessionTarget | null {
+  return target?.session === ended ? { kind: target.kind, amount: target.amount, session: null, left: ended } : target;
 }
 
 /** The amount so far. A started minute does not count yet. */
