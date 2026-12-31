@@ -17,6 +17,7 @@ import {
   getStemResourcesFn,
   getStemSkillsFn,
   getStemTopicsFn,
+  getTopicNotesFn,
   type PracticeFilter,
   type StemLogFilter,
 } from '../api/stemApi';
@@ -31,6 +32,11 @@ export function useStemTopics(enabled = true) {
   const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn, enabled });
   const tree = useMemo(() => buildTopicTree(query.data ?? []), [query.data]);
   return { ...query, tree };
+}
+
+/** The notes of the owner by the IDs of their topics. */
+export function useTopicNotes() {
+  return useQuery({ queryKey: stemKeys.notes, queryFn: getTopicNotesFn });
 }
 
 export function useStemSkills(enabled = true) {
@@ -153,6 +159,21 @@ export function useTargetChange<Input>(
     onSuccess: (next, input) => {
       queryClient.setQueryData(stemKeys.nextSkills, next);
       onSuccess?.(next, input);
+    },
+  });
+}
+
+/** Saves a note. The answer has all notes, so the new one shows at once. */
+export function useNoteChange<Input>(
+  change: (input: Input) => Promise<Record<string, string>>,
+  { onSuccess, showsError }: StemChangeOptions<Input, Record<string, string>> = {},
+) {
+  const queryClient = useQueryClient();
+  return useStemChange(change, {
+    showsError,
+    onSuccess: (notes, input) => {
+      queryClient.setQueryData(stemKeys.notes, notes);
+      onSuccess?.(notes, input);
     },
   });
 }

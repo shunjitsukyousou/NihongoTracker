@@ -22,7 +22,7 @@ use crate::views::{
 use crate::reviews::{self, ClockOf, DayOf, QuizAnswer, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, path, practice, problems, resources, skills, topics, wrapped};
+use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, notes, path, practice, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -292,6 +292,17 @@ async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body
     let mut store = stem.store();
     let target = topics::merge(&mut store, &id, &body)?;
     Ok(Json(topics::read_one(&store, &target)?))
+}
+
+/// The notes by the IDs of their topics.
+async fn note_list(State(stem): State<Stem>) -> Json<BTreeMap<String, String>> {
+    Json(notes::all(&stem.store()))
+}
+
+async fn change_note(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<BTreeMap<String, String>> {
+    let mut store = stem.store();
+    notes::write(&mut store, &id, &body)?;
+    Ok(Json(notes::all(&store)))
 }
 
 async fn skill_list(State(stem): State<Stem>) -> Json<Vec<SkillView>> {
@@ -639,6 +650,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/topics/{id}", get(topic).patch(change_topic).delete(delete_topic))
         .route("/topics/order", put(order_topics))
         .route("/topics/{id}/merge", post(merge_topic))
+        .route("/topics/{id}/note", put(change_note))
+        .route("/notes", get(note_list))
         .route("/skills", get(skill_list))
         .route("/skills/{id}", patch(change_skill))
         .route("/skills/next", get(next_skills))

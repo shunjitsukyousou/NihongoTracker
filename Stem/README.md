@@ -30,6 +30,7 @@ cargo clippy --all-targets
 | `path.rs` | The targets of the user, and the next skills on the way to them |
 | `practice.rs` | The exercises of a practice, from the topics that the user chooses |
 | `topics.rs` | The topic tree |
+| `notes.rs` | The notes of the user on topics |
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
@@ -56,6 +57,7 @@ cargo clippy --all-targets
 - `topics::Tree` reads the tree. Always use it, and never read `parents` of a record directly.
 - A deleted topic stays as a record. The tree reads it as its parents, or as the topic that it was merged into. So its children and its records move up, and no other record changes. A record with only a deleted field still counts for the subject.
 - A subject that has fields of its own cannot be deleted. Its fields would become subjects.
+- A note on a topic (`topicNote`) is a record of its own, so a change of the topic on another computer never removes it. A merge changes no note: the target shows its own one and the ones of the merged topics. The next save writes one text and removes the others. The note of a deleted topic stays in the database and does not show.
 - Two computers can change the tree at the same time and make a loop, a fourth level, or two siblings with one name. The tree shows all topics in the same way on all computers, and the user can repair it. Only a new problem stops a change.
 
 ### Skills

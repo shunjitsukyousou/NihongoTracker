@@ -142,3 +142,32 @@ test('shows why the exercises went wrong', async ({ page, request }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Misread · First try')).toBeVisible();
 });
+
+test('keeps a note on a topic, and opens it in a review', async ({ page, request }) => {
+  await addWrong(request);
+  await page.goto('/stem/topics');
+  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('algebra');
+  await page.getByRole('link', { name: 'Algebra', exact: true }).click();
+  await page.getByRole('button', { name: 'Add note' }).click();
+  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Algebra' }) });
+  await dialog.getByLabel('Note').fill('Factor first\n$a^2-b^2$');
+  // A press on Escape does not lose the text.
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').filter({ hasText: 'Discard your changes?' }).getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  const note = page.getByRole('region', { name: 'Note', exact: true });
+  await expect(note).toContainText('Factor first');
+  await expect(note.locator('.katex').first()).toBeVisible();
+
+  await page.goto('/stem/reviews');
+  await page.getByRole('button', { name: 'Start all' }).click();
+  const review = page.getByRole('article', { name: 'Review' });
+  await expect(review.getByRole('button', { name: 'Show topic notes' })).toBeVisible();
+  await expect(review.getByText('Factor first')).toHaveCount(0);
+  await page.keyboard.press('n');
+  await expect(review.getByText('Factor first')).toBeVisible();
+  // The next exercise has the same topic, and its note is closed again.
+  await page.keyboard.press('r');
+  await expect(review.getByRole('heading', { level: 1 })).toHaveText('Exercise 2');
+  await expect(review.getByText('Factor first')).toHaveCount(0);
+});

@@ -6,7 +6,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
 import TopicEditModal from './components/TopicEditModal';
 import TopicSelectModal from './components/TopicSelectModal';
-import { useStemChange, useStemTopics } from './queries';
+import { useStemChange, useStemTopics, useTopicNotes } from './queries';
 import { canHold, MAX_LEVEL } from './topicTree';
 import type { StemTopic, TopicChange } from './types';
 
@@ -23,6 +23,7 @@ export function useTopicActions({ onMoved, onMerged, onDeleted }: TopicActionsOp
   dialogs: ReactNode;
 } {
   const { tree } = useStemTopics();
+  const { data: notes } = useTopicNotes();
   const [dialog, setDialog] = useState<{
     kind: 'edit' | 'move' | 'merge';
     topic: StemTopic;
@@ -61,14 +62,15 @@ export function useTopicActions({ onMoved, onMerged, onDeleted }: TopicActionsOp
     const message = where
       ? `Its logs, exercises, and lower topics move to ${where}.`
       : 'Its logs and exercises stay, but they lose this subject.';
-    if (await confirmDialog(message, { title: `Delete “${topic.name}”?`, destructive: true }))
+    const lost = notes?.[topic._id] ? ' You lose its note.' : '';
+    if (await confirmDialog(message + lost, { title: `Delete “${topic.name}”?`, destructive: true }))
       remove.mutate(topic);
   };
   const askMerge = async (topic: StemTopic, into: string) => {
     close();
     const target = tree.get(into)?.name;
     const confirmed = await confirmDialog(
-      `Its logs, exercises, and lower topics move to ${target}. You cannot undo this.`,
+      `Its logs, exercises, note, and lower topics move to ${target}. You cannot undo this.`,
       { title: `Merge “${topic.name}” into “${target}”?`, confirmLabel: 'Merge' },
     );
     if (confirmed) merge.mutate({ id: topic._id, into });

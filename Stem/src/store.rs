@@ -11,12 +11,12 @@ use rusqlite::{params, Connection, Transaction};
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
-use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, KnownMark, Log, Photo, Problem, Resource, Section, Settings, SkillLink, Target, Topic};
+use crate::model::{new_id, Attempt, DeletedLog, Exercise, Goal, KnownMark, Log, Photo, Problem, Resource, Section, Settings, SkillLink, Target, Topic, TopicNote};
 use crate::seeds;
 
 /// Raise this for each new kind of record, so the server makes a backup before the update. Raise it
 /// for new topics in `seeds.rs` too, or a database that exists does not get them.
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 const SCHEMA: &str = "
 CREATE TABLE documents (
   kind TEXT NOT NULL,
@@ -79,12 +79,13 @@ pub enum Kind {
     SkillLink,
     KnownMark,
     Target,
+    TopicNote,
 }
 
 impl Kind {
-    const ALL: [Kind; 13] = [
+    const ALL: [Kind; 14] = [
         Kind::Topic, Kind::Resource, Kind::Section, Kind::Exercise, Kind::Log, Kind::Attempt, Kind::Settings, Kind::Goal,
-        Kind::Photo, Kind::Problem, Kind::SkillLink, Kind::KnownMark, Kind::Target,
+        Kind::Photo, Kind::Problem, Kind::SkillLink, Kind::KnownMark, Kind::Target, Kind::TopicNote,
     ];
 
     fn name(self) -> &'static str {
@@ -102,6 +103,7 @@ impl Kind {
             Kind::SkillLink => "skillLink",
             Kind::KnownMark => "knownMark",
             Kind::Target => "target",
+            Kind::TopicNote => "topicNote",
         }
     }
 
@@ -129,6 +131,7 @@ pub enum Record {
     SkillLink(SkillLink),
     KnownMark(KnownMark),
     Target(Target),
+    TopicNote(TopicNote),
 }
 
 impl Record {
@@ -147,6 +150,7 @@ impl Record {
             Kind::SkillLink => Self::SkillLink(serde_json::from_value(body)?),
             Kind::KnownMark => Self::KnownMark(serde_json::from_value(body)?),
             Kind::Target => Self::Target(serde_json::from_value(body)?),
+            Kind::TopicNote => Self::TopicNote(serde_json::from_value(body)?),
         })
     }
 
@@ -165,6 +169,7 @@ impl Record {
             Self::SkillLink(record) => serde_json::to_value(record),
             Self::KnownMark(record) => serde_json::to_value(record),
             Self::Target(record) => serde_json::to_value(record),
+            Self::TopicNote(record) => serde_json::to_value(record),
         }
     }
 
@@ -183,6 +188,7 @@ impl Record {
             Self::SkillLink(record) => (Kind::SkillLink, &record.id),
             Self::KnownMark(record) => (Kind::KnownMark, &record.id),
             Self::Target(record) => (Kind::Target, &record.id),
+            Self::TopicNote(record) => (Kind::TopicNote, &record.id),
         }
     }
 }
@@ -196,7 +202,7 @@ macro_rules! records {
         })*
     };
 }
-records!(Topic, Resource, Section, Exercise, Log, Attempt, Settings, Goal, Photo, Problem, SkillLink, KnownMark, Target);
+records!(Topic, Resource, Section, Exercise, Log, Attempt, Settings, Goal, Photo, Problem, SkillLink, KnownMark, Target, TopicNote);
 
 #[derive(Clone, Debug)]
 pub enum Change {
@@ -310,6 +316,7 @@ pub struct Store {
     skill_links: BTreeMap<String, SkillLink>,
     known_marks: BTreeMap<String, KnownMark>,
     targets: BTreeMap<String, Target>,
+    topic_notes: BTreeMap<String, TopicNote>,
     deleted_logs: BTreeMap<String, DeletedLog>,
     /// Names this database in the sync. It is not the device ID of the language database, because a
     /// new `stem.db` must not write to the files of the one before it.
@@ -373,6 +380,7 @@ impl Store {
             skill_links: BTreeMap::new(),
             known_marks: BTreeMap::new(),
             targets: BTreeMap::new(),
+            topic_notes: BTreeMap::new(),
             deleted_logs: BTreeMap::new(),
             device: String::new(),
             last_stamp: 0,
@@ -511,6 +519,7 @@ impl Store {
                 Record::SkillLink(record) => drop(self.skill_links.insert(record.id.clone(), record)),
                 Record::KnownMark(record) => drop(self.known_marks.insert(record.id.clone(), record)),
                 Record::Target(record) => drop(self.targets.insert(record.id.clone(), record)),
+                Record::TopicNote(record) => drop(self.topic_notes.insert(record.id.clone(), record)),
             },
             Change::Delete(kind, id) => match kind {
                 Kind::Topic => drop(self.topics.remove(&id)),
@@ -526,6 +535,7 @@ impl Store {
                 Kind::SkillLink => drop(self.skill_links.remove(&id)),
                 Kind::KnownMark => drop(self.known_marks.remove(&id)),
                 Kind::Target => drop(self.targets.remove(&id)),
+                Kind::TopicNote => drop(self.topic_notes.remove(&id)),
             },
         }
     }
@@ -582,6 +592,10 @@ impl Store {
         &self.targets
     }
 
+    pub fn topic_notes(&self) -> &BTreeMap<String, TopicNote> {
+        &self.topic_notes
+    }
+
     fn record(&self, kind: Kind, id: &str) -> Option<Record> {
         match kind {
             Kind::Topic => self.topics.get(id).cloned().map(Record::Topic),
@@ -597,6 +611,7 @@ impl Store {
             Kind::SkillLink => self.skill_links.get(id).cloned().map(Record::SkillLink),
             Kind::KnownMark => self.known_marks.get(id).cloned().map(Record::KnownMark),
             Kind::Target => self.targets.get(id).cloned().map(Record::Target),
+            Kind::TopicNote => self.topic_notes.get(id).cloned().map(Record::TopicNote),
         }
     }
 
@@ -615,6 +630,7 @@ impl Store {
             .chain(self.skill_links.values().cloned().map(Record::SkillLink))
             .chain(self.known_marks.values().cloned().map(Record::KnownMark))
             .chain(self.targets.values().cloned().map(Record::Target))
+            .chain(self.topic_notes.values().cloned().map(Record::TopicNote))
     }
 }
 
