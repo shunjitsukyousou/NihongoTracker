@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { IGameFolder } from '../../api/programsApi';
 import { useUserDataStore } from '../../store/userData';
+import { hasAdultCover } from '../../utils/adultCover';
 import { pathInFolder, type GameChoice } from '../../utils/findGames';
 import { titleLang } from '../../utils/mediaTitle';
 import Button from '../ui/Button';
@@ -42,7 +43,7 @@ export default function GameFolderRow({ game, choice, isWaiting, hasProgram, isR
               src={title.contentImage}
               alt=""
               loading="lazy"
-              className={`h-16 w-12 shrink-0 rounded-box object-cover ${title.isAdult && blurAdult ? 'blur-sm' : ''}`}
+              className={`h-16 w-12 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(title) ? 'blur-sm' : ''}`}
             />
           ) : (
             <div className="h-16 w-12 shrink-0 rounded-box bg-base-300" />

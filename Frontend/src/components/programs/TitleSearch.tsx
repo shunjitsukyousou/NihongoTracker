@@ -9,6 +9,7 @@ import DropdownSelect from '../ui/DropdownSelect';
 import type { ILog, IMediaDocument, SearchResultType } from '../../types';
 import { searchMediaFn, searchYouTubeVideoFn } from '../../api/trackerApi';
 import { normalizeYouTubeUrl } from '../../hooks/useSearch';
+import { hasAdultCover } from '../../utils/adultCover';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { useUserDataStore } from '../../store/userData';
 import { typeOptions } from '../../utils/logTypes';
@@ -123,7 +124,7 @@ export default function TitleSearch({
                   <img
                     src={media.contentImage}
                     alt=""
-                    className={`h-14 w-10 shrink-0 rounded-box object-cover ${media.isAdult && blurAdult ? 'blur-sm' : ''}`}
+                    className={`h-14 w-10 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(media) ? 'blur-sm' : ''}`}
                   />
                 ) : (
                   <div className="h-14 w-10 shrink-0 rounded-box bg-base-300" />

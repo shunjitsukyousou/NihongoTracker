@@ -1,7 +1,7 @@
 import type { IGameFolder } from '../api/programsApi';
 import type { SearchResultType } from '../types';
 
-export type GameTitle = Pick<SearchResultType, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
+export type GameTitle = Pick<SearchResultType, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'isAdultImage'>;
 
 /** What the owner chose for one folder. A name in place of a title makes a custom program. */
 export interface GameChoice {

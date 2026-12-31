@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getMediaFn } from '../../api/trackerApi';
 import { useUserDataStore } from '../../store/userData';
 import type { IMediaDocument } from '../../types';
+import { hasAdultCover } from '../../utils/adultCover';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import {
   type MentionableMediaType,
@@ -35,8 +36,7 @@ function MediaCover({
   if (!media?.contentImage) {
     return <span className={`${className} block bg-base-300`} />;
   }
-  const isAdultImage =
-    media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult;
+  const isAdultImage = hasAdultCover(media);
   return (
     <img
       src={media.contentImage}

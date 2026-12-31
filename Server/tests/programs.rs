@@ -37,6 +37,20 @@ async fn links_launches_and_unlinks_a_program() {
 }
 
 #[tokio::test]
+async fn a_program_has_the_mark_of_the_cover() {
+    let page = new_server();
+    let program = if cfg!(windows) { "C:\\Windows\\System32\\whoami.exe" } else { "/bin/true" };
+    let marks = async |media: serde_json::Value| {
+        call(&page, "PUT", "/programs/vn/v1", json!({ "path": program, "media": media })).await;
+        let media = get(&page, "/programs").await[0]["media"].clone();
+        (media["isAdult"] == true, media["isAdultImage"] == true)
+    };
+    assert_eq!(marks(json!({ "isAdult": true, "isAdultImage": false })).await, (true, false));
+    assert_eq!(marks(json!({ "isAdult": false, "isAdultImage": true })).await, (false, true));
+    assert_eq!(marks(json!({ "isAdult": true })).await, (true, true), "an old program hides its cover");
+}
+
+#[tokio::test]
 async fn other_sites_cannot_start_programs() {
     let page = new_server();
     let request = Request::post("/api/programs/vn/v1/launch").header("origin", "https://example.com");

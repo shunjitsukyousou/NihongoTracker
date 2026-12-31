@@ -2,6 +2,7 @@ import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
 import OwnTitleModal from './OwnTitleModal';
 import { useOpenLog } from '../hooks/useLogStart';
+import { hasAdultCover } from '../utils/adultCover';
 import { titleStart } from '../utils/logStart';
 import { getApiErrorMessage } from '../utils/apiError';
 import {
@@ -61,7 +62,7 @@ function MediaResultRow({
   onMouseLeave: () => void;
 }) {
   const shouldBlur =
-    (media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) &&
+    hasAdultCover(media) &&
     blurAdult;
   const isActive = isHovered || isSelected;
 

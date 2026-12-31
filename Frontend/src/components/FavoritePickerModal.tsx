@@ -1,5 +1,6 @@
 import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
+import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -140,10 +141,7 @@ function FavoritePickerModal({
           {visibleResults.length > 0 && (
             <div className="divide-y divide-base-content/5">
               {visibleResults.map((media) => {
-                const shouldBlur =
-                  (media.type === 'vn'
-                    ? (media.isAdultImage ?? false)
-                    : media.isAdult) && blurAdult;
+                const shouldBlur = hasAdultCover(media) && blurAdult;
                 return (
                   <button
                     key={`${media.type}-${media.contentId}`}

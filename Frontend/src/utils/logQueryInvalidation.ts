@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ILog } from '../types.js';
-import { invalidateSocialQueries } from './socialQueries';
 
 const LOG_SCREEN_QUERY_KEYS: Partial<Record<ILog['type'], string[]>> = {
   'light-novel': ['readingLogs'],
@@ -44,7 +43,6 @@ export function invalidateChangedLogs(queryClient: QueryClient) {
     predicate: ({ queryKey }) => queryKey.some((key) => key === 'logs' || key === 'user'),
   });
   invalidateProgressQueries(queryClient);
-  void invalidateSocialQueries(queryClient);
 }
 
 /** Refresh everything about both titles after logs moved to a title of this type. */
@@ -59,9 +57,7 @@ export const invalidateLogScreenQueries = (
   type: ILog['type'] | null | undefined,
   username?: string
 ) => {
-  // A new log creates a social activity entry. Refresh every dashboard feed
-  // scope so the entry appears without a manual reload.
-  void queryClient.invalidateQueries({ queryKey: ['socialActivities'] });
+  void queryClient.invalidateQueries({ queryKey: ['logs'] });
   invalidateProgressQueries(queryClient);
 
   if (!type) return;

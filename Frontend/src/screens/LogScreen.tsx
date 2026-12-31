@@ -5,6 +5,7 @@ import { useLocation, type Location } from 'react-router-dom';
 import Field from '../components/ui/Field';
 import { MentionButton } from '../components/mentions/MentionPicker';
 import DatePickerInput from '../components/ui/DatePickerInput';
+import { hasAdultCover } from '../utils/adultCover';
 import { formatDateValue, parseDateValue } from '../utils/dateInput';
 import {
   ICreateLog,
@@ -2105,9 +2106,7 @@ function LogForm({ start }: { start?: LogStart }) {
                               src={logData.img}
                               alt="Selected Media"
                               className={`max-h-64 mx-auto rounded-lg shadow-lg mb-4 ${
-                                (logData.type === 'vn'
-                                  ? (logData.isAdultImage ?? false)
-                                  : logData.isAdult) &&
+                                hasAdultCover(logData) &&
                                 user?.settings?.blurAdultContent
                                   ? 'blur-sm'
                                   : ''

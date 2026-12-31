@@ -27,7 +27,7 @@ import { useProgramForm } from '../../hooks/useProgramForm';
 import { ProgramFolderFields, ProgramOptionFields, ProgramPathField } from './ProgramFields';
 
 type Mode = 'title' | 'custom';
-type Target = Pick<SearchResultType, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
+type Target = Pick<SearchResultType, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'isAdultImage'>;
 
 interface ProgramEditorModalProps {
   open: boolean;

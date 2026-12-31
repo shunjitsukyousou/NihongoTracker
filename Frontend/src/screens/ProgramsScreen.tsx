@@ -13,6 +13,7 @@ import DropdownSelect from '../components/ui/DropdownSelect';
 import {
   CUSTOM_PROGRAM, getDiskFn, getProgramsFn, launchProgramFn, openProgramFolderFn, type IProgram,
 } from '../api/programsApi';
+import { hasAdultCover } from '../utils/adultCover';
 import {
   DISK_FILTERS, programsOnDisk, sizeText, STATE_LABELS, type DiskFilter, type DiskOrder,
 } from '../utils/gamesOnDisk';
@@ -137,7 +138,7 @@ export default function ProgramsScreen() {
                       <img
                         src={program.media.contentImage}
                         alt=""
-                        className={`h-20 w-14 shrink-0 rounded-box object-cover ${program.media.isAdult && blurAdult ? 'blur-sm' : ''}`}
+                        className={`h-20 w-14 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(program.media) ? 'blur-sm' : ''}`}
                       />
                     ) : (
                       <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded-box bg-base-300">

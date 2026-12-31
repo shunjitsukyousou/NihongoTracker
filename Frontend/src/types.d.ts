@@ -51,27 +51,6 @@ export interface IUser {
   signature?: { stat: SignatureStat; value: number } | null;
 }
 
-export type ActivityType = 'immersion_log' | 'notable_immersion_session';
-
-export interface ISocialActivity {
-  _id: string;
-  /** `deleted` is true when the author no longer exists. */
-  actor: {
-    _id: string;
-    username: string;
-    avatar?: string;
-    deleted?: boolean;
-  };
-  type: ActivityType;
-  targetType: string;
-  targetId: string;
-  metadata?: Record<string, unknown>;
-  importance: 'normal' | 'important';
-  /** Log activities only: the current log, so the feed shows the same card as the profile. */
-  log?: ILog | null;
-  occurredAt: string;
-}
-
 /** The values of `Server/src/customization.rs`. */
 export type AvatarFrame =
   | 'none'
@@ -293,15 +272,10 @@ export interface IXpBreakdown {
 }
 
 /** The feed activity of a log, so the log card can pin it. */
-export interface ILogSocial {
-  /** Null when the log has no feed activity yet. The first pin creates it. */
-  activityId: string | null;
-}
-
 export interface ILog {
   _id: string;
-  /** Present in profile log lists. Null when the log has no visible feed activity. */
-  social?: ILogSocial | null;
+  /** Only in lists of logs. False when the date is unknown. */
+  canPin?: boolean;
   user: {
     _id: string;
     username: string;
@@ -1215,7 +1189,6 @@ export interface ILogCelebration {
 export type UnifiedFeedItem =
   | { kind: 'log'; sortDate: Date; data: ILog }
   | { kind: 'achievement'; sortDate: Date; data: IAchievement }
-  | { kind: 'post'; sortDate: Date; data: ISocialActivity }
   | { kind: 'stem'; sortDate: Date; data: import('./stem/types').StemLog };
 
 export type UnifiedFeedFilter = 'all' | 'logs' | 'achievements';

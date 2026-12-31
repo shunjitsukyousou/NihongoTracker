@@ -14,6 +14,7 @@ import {
   type FavoriteTile,
 } from './FavoriteTiles';
 import { useTilePopover } from '../hooks/useTilePopover';
+import { hasAdultCover } from '../utils/adultCover';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
@@ -40,7 +41,7 @@ function favoriteKey(fav: { mediaType: string; mediaId: string }) {
 
 function shouldBlurCover(media: IFavoriteEntry['media'], blurAdult: boolean) {
   if (!media || !blurAdult) return false;
-  return media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult;
+  return hasAdultCover(media);
 }
 
 const toTile = (fav: IFavoriteEntry, blurAdult: boolean): FavoriteTile => ({
