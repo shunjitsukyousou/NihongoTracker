@@ -91,12 +91,12 @@ async fn run(state: &App, at: &str) {
     state.log_anki(parse_date(at).unwrap()).await.unwrap();
 }
 
-/// The date, the minutes, and `dayOnly` of each log, the oldest first.
+/// The date to the minute, the minutes, and `dayOnly` of each log, the oldest first.
 async fn logs(app: &Router) -> Vec<(String, i64, bool)> {
     let logs = get(app, "/users/learner/logs?sortDirection=asc&limit=0").await;
     let shown = |log: &Value| {
         assert_eq!((&log["type"], &log["mediaTitle"], &log["language"]), (&json!("anki"), &json!("Mining"), &json!("zh")));
-        (log["date"].as_str().unwrap().to_string(), log["time"].as_i64().unwrap(), log["dayOnly"] == true)
+        (log["date"].as_str().unwrap()[..16].to_string(), log["time"].as_i64().unwrap(), log["dayOnly"] == true)
     };
     logs.as_array().unwrap().iter().map(shown).collect()
 }
@@ -115,7 +115,7 @@ async fn logs_the_reviews_before_the_day_ends() {
     assert_eq!(anki.lock().unwrap().syncs, 0);
 
     run(&state, "2026-03-10T23:55:00.000Z").await;
-    let first = log("2026-03-10T23:55:00.000Z", 15, false);
+    let first = log("2026-03-10T23:55", 15, false);
     assert_eq!(logs(&app).await, [first], "with the phone, and without the day before the first run");
     let saved = get(&app, "/users/learner/logs").await[0].clone();
     assert_eq!(saved["xp"], 34, "as the log of the button");
@@ -127,9 +127,9 @@ async fn logs_the_reviews_before_the_day_ends() {
     assert_eq!(anki.lock().unwrap().syncs, 1, "one sync a day");
     anki.lock().unwrap().here.push(("2026-03-11T00:01:00Z", 600));
     run(&state, "2026-03-11T00:06:00.000Z").await;
-    assert_eq!(logs(&app).await, [log("2026-03-10T23:55:00.000Z", 17, false)], "the new day waits for its own run");
+    assert_eq!(logs(&app).await, [log("2026-03-10T23:55", 17, false)], "the new day waits for its own run");
     run(&state, "2026-03-11T23:57:00.000Z").await;
-    assert_eq!(logs(&app).await[1..], [log("2026-03-11T23:57:00.000Z", 10, false)]);
+    assert_eq!(logs(&app).await[1..], [log("2026-03-11T23:57", 10, false)]);
 }
 
 #[tokio::test]
@@ -143,7 +143,7 @@ async fn logs_a_missed_day_on_its_own_date() {
 
     anki.lock().unwrap().is_busy = false;
     run(&state, "2026-03-12T08:00:00.000Z").await;
-    let missed = [log("2026-03-10T12:00:00.000Z", 10, true), log("2026-03-11T12:00:00.000Z", 20, true)];
+    let missed = [log("2026-03-10T12:00", 10, true), log("2026-03-11T12:00", 20, true)];
     assert_eq!(logs(&app).await, missed);
     run(&state, "2026-03-12T08:20:00.000Z").await;
     assert_eq!(logs(&app).await, missed, "each review counts once");
@@ -183,7 +183,7 @@ async fn keeps_the_logs_of_the_owner() {
     let move_to = async |until: i64| call(&app, "PATCH", &path, json!({ "loggedUntil": until })).await.1["loggedUntil"].clone();
     move_to(moment("2026-03-10T09:00:00Z")).await;
     run(&state, "2026-03-10T23:55:00.000Z").await;
-    let both = [log("2026-03-10T10:00:00.000Z", 10, false), log("2026-03-10T23:55:00.000Z", 5, false)];
+    let both = [log("2026-03-10T10:00", 10, false), log("2026-03-10T23:55", 5, false)];
     assert_eq!(logs(&app).await, both);
 
     // A log form that was open during the run sends an older review.

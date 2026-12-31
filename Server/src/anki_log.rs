@@ -2,7 +2,7 @@
 //! that a run missed go to the day when they happened. `api/anki_log.rs` runs it.
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Duration, NaiveDate, Utc};
+use chrono::{DateTime, Duration, NaiveDate, SubsecRound, Utc};
 use serde_json::{json, Value};
 
 use crate::anki::{self, review_id, Pending};
@@ -179,7 +179,8 @@ fn new_log(store: &Store, deck: &Value, key: String, minutes: f64, earlier: Opti
         description: name,
         client_operation_id: Some(key),
         time: Some(minutes),
-        date: earlier.map_or(now, |start| start + Duration::hours(12)),
+        // The database keeps only milliseconds.
+        date: earlier.map_or(now.trunc_subsecs(3), |start| start + Duration::hours(12)),
         day_only: earlier.is_some(),
         language: languages::stored(deck["language"].as_str().unwrap_or(languages::JAPANESE).into()),
         created_at: saved,
