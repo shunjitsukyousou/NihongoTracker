@@ -44,7 +44,7 @@ The numbers are the ones of the second list of questions.
 | 6 | Resource kinds | Add "past exam" |
 | 7 | Section levels | Two (chapter and section) |
 | 8 | Book search | "New resource" searches books to fill the title, authors, and cover |
-| 9 | CSCA app | Stays apart for now |
+| 9 | CSCA app | Its good features come into this app, and the owner then deletes it (2026-12-31). Its results do not come |
 | 10 | Time | Optional when the log has exercises |
 | 11 | Pages | A range or a count |
 | 13 | Results | Right or wrong. "Used the solution" counts as wrong |

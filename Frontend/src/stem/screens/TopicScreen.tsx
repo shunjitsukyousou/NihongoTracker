@@ -10,6 +10,7 @@ import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
 import ExerciseList from '../components/ExerciseList';
 import KnownButton from '../components/KnownButton';
+import QuizLink from '../components/QuizLink';
 import NumberList from '../components/NumberList';
 import ResourceCover from '../components/ResourceCover';
 import SkillLinks from '../components/SkillLinks';
@@ -22,7 +23,7 @@ import { sortByNeed } from '../mistakes';
 import { stemKeys } from '../queryKeys';
 import { useStemSkills, useStemTopics } from '../queries';
 import type { SkillMap } from '../skillMap';
-import { STATE_LABELS, stateReason } from '../skillState';
+import { quizText, STATE_LABELS, stateReason } from '../skillState';
 import { pathText, type TopicTree } from '../topicTree';
 import type { StemTopicDetail } from '../types';
 import { useTopicActions } from '../useTopicActions';
@@ -94,6 +95,7 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
             <StateMark skill={skill} />
             <span className="font-medium">{STATE_LABELS[skill.state]}</span>
             {reason && <span className="text-base-content/70">{reason}</span>}
+            {quizText(skill) && <span className="text-base-content/70">{quizText(skill)}</span>}
           </p>
         )}
         {(skill || hasSkills) && (
@@ -103,6 +105,7 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
               <Dumbbell className="h-4 w-4" />
               Practice
             </Link>
+            {skill && <QuizLink id={id} tree={tree} />}
             {skill && <KnownButton id={id} tree={tree} map={map} />}
           </div>
         )}

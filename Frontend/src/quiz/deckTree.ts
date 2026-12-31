@@ -143,3 +143,15 @@ export function toggleInMix(mix: DeckNode[], node: DeckNode): DeckNode[] {
   if (mix.some(({ deck }) => deck._id === id)) return mix.filter(({ deck }) => deck._id !== id);
   return [...mix.filter((other) => !isWithin(other, id)), node];
 }
+
+/**
+ * The names that start exactly these quizzes. A quiz that only holds others stands for them when all of
+ * them are wanted, so the command stays short.
+ */
+export function namesFor(index: DeckIndex, ids: ReadonlySet<string>): string[] {
+  const isWanted = ({ deck, children }: DeckNode): boolean =>
+    children.every(isWanted) && (ids.has(deck._id) || (children.length > 0 && !deck.cards));
+  const visit = (node: DeckNode): string[] =>
+    isWanted(node) || (ids.has(node.deck._id) && node.deck.cards > 0) ? [node.deck.name] : node.children.flatMap(visit);
+  return index.tops.flatMap(visit);
+}

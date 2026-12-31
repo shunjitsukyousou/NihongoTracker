@@ -90,10 +90,13 @@ pub struct SkillView {
     pub right_days: usize,
     /// The score of the newest exercises, in percent.
     pub score: Option<i64>,
-    /// The days since the last right try, here or in a skill above.
+    /// The days since the last right answer, here or in a skill above.
     pub idle_days: Option<i64>,
     /// The wrong exercises that ended the mark as known.
     pub doubts: usize,
+    /// The answers in quizzes of the skill. They never make it solid.
+    pub quiz_answers: usize,
+    pub quiz_right: usize,
 }
 
 /// A skill or a field that the user wants to reach.

@@ -10,6 +10,7 @@ import { PageLoader } from '../../components/ui/Spinner';
 import { useEscape } from '../../hooks/useEscape';
 import { plural } from '../../utils/plural';
 import KnownButton from '../components/KnownButton';
+import QuizLink from '../components/QuizLink';
 import Road, { type RoadStop } from '../components/Road';
 import RoadPanel, { LookMark, type PanelRow } from '../components/RoadPanel';
 import StartTimerButton from '../components/StartTimerButton';
@@ -18,7 +19,7 @@ import { layRoad, STOP_SIZE } from '../roadLayout';
 import { LOOKS, MODULE_LOOKS, moduleLook, SKILL_LOOKS } from '../roadLooks';
 import { buildRoadmap, subjectsWithRoad, type Roadmap, type RoadModule } from '../roadmap';
 import type { SkillMap } from '../skillMap';
-import { stateReason } from '../skillState';
+import { quizText, stateReason } from '../skillState';
 import type { TopicTree } from '../topicTree';
 import type { NextSkills } from '../types';
 import { useAddressFilters } from '../useAddressFilters';
@@ -367,9 +368,14 @@ function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
           <RoadPanel
             {...overlay}
             title={nameOf(id)}
-            detail={[LOOKS[road.state(id)].label, reason].filter(Boolean).join('. ')}
+            detail={[LOOKS[road.state(id)].label, reason, skill && quizText(skill)].filter(Boolean).join('. ')}
             to={`/stem/topics/${id}`}
-            actions={<KnownButton id={id} tree={tree} map={map} />}
+            actions={
+              <>
+                <KnownButton id={id} tree={tree} map={map} />
+                <QuizLink id={id} tree={tree} />
+              </>
+            }
             lists={[
               { title: 'Needs', rows: shown(skill?.needs ?? []) },
               { title: 'Opens', rows: shown(map.opens(id)) },

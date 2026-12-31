@@ -12,6 +12,8 @@ const skill = (_id: string, needs: string[], known: StemSkill['known'] = null): 
   score: null,
   idleDays: null,
   doubts: 0,
+  quizAnswers: 0,
+  quizRight: 0,
 });
 
 const map = buildSkillMap([

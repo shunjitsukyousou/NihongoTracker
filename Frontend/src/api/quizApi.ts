@@ -32,6 +32,8 @@ export interface QuizDeckFields {
   instructions: string;
   /** The quiz that holds this one. It is missing on quizzes from older versions. */
   parent?: string | null;
+  /** The STEM skill that it trains. Without one, it has the skill of the quiz that holds it. */
+  skill?: string | null;
 }
 
 /** A deck in a list, with the number of its cards. */
@@ -185,6 +187,7 @@ export interface QuizStatsAnswer {
 
 export const quizKeys = {
   decks: ['quiz', 'decks'],
+  skills: ['quiz', 'skills'],
   deck: (id: string) => ['quiz', 'deck', id],
   /** The reports and the mistakes, which change together. */
   results: ['quiz', 'results'],
@@ -198,6 +201,11 @@ export const quizKeys = {
 
 export async function getQuizDecksFn() {
   return (await api.get<QuizDeck[]>('quiz/decks')).data;
+}
+
+/** The ID of the STEM skill of each quiz that has one, by the ID of the quiz. */
+export async function getQuizSkillsFn() {
+  return (await api.get<Record<string, string>>('quiz/skills')).data;
 }
 
 export async function getQuizDeckFn(id: string) {

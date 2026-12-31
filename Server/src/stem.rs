@@ -6,6 +6,17 @@ pub use off::{Copy, Stem};
 #[cfg(feature = "stem")]
 pub use on::{Copy, Stem};
 
+/// The ID of a skill that the app brings. Without STEM, there are no skills.
+pub fn skill_id(subject: &str, key: &str) -> Option<&'static str> {
+    #[cfg(feature = "stem")]
+    return nihongotracker_stem::skill_id(subject, key);
+    #[cfg(not(feature = "stem"))]
+    {
+        let _ = (subject, key);
+        None
+    }
+}
+
 /// The STEM study of one day.
 #[derive(Default)]
 pub struct StudyDay {
@@ -60,6 +71,7 @@ mod on {
     use crate::error::{ApiError, Result};
     use super::{Study, StudyDay, TimedStudy, Xp};
     use crate::level::continuous_level;
+    use crate::quiz_skills::Answer;
     use crate::study_day::{Moments, Reviews, Span, StemDay};
     use crate::sync::{is_new_remote, receive, send, sync_pictures, Records, Remote, Report};
 
@@ -125,11 +137,13 @@ mod on {
         /// `calendar` gives the day rule of the user and the first day of a week. They decide when a
         /// review is due, and what a goal counts. `before_many` runs before a change of logs, with
         /// their number, and an error stops the change. `save_picture` keeps the file of a photo.
+        /// `quizzes` gives the answers for the states of the skills.
         pub fn routes<S: Clone + Send + Sync + 'static>(
             &self,
             calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
             before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
             save_picture: impl Fn(&[u8]) -> Result<String> + Send + Sync + 'static,
+            quizzes: impl Fn() -> Vec<Answer> + Send + Sync + 'static,
         ) -> Router<S> {
             let (week, clock) = (calendar.clone(), calendar.clone());
             let stem = self.0.clone().with_levels(|xp| continuous_level(xp).floor() as i64).with_week(move || week().1).with_days(move || {
@@ -146,6 +160,10 @@ mod on {
             };
             let stem = stem.with_guard(move |logs| before_many(logs).map_err(failed));
             let stem = stem.with_pictures(move |bytes| save_picture(bytes).map_err(failed));
+            let stem = stem.with_quizzes(move || {
+                let answers = quizzes().into_iter();
+                answers.map(|Answer { skill, date, is_right }| nihongotracker_stem::QuizAnswer { skill, date, is_right }).collect()
+            });
             Router::new().nest("/stem", router(stem))
         }
 
@@ -305,6 +323,7 @@ mod off {
     use crate::day::DayRule;
     use crate::error::Result;
     use super::{Study, TimedStudy, Xp};
+    use crate::quiz_skills::Answer;
     use crate::study_day::{Span, StemDay};
     use crate::sync::{Remote, Report};
 
@@ -336,6 +355,7 @@ mod off {
             _calendar: impl Fn() -> (DayRule, u32) + Clone + Send + Sync + 'static,
             _before_many: impl Fn(usize) -> Result<()> + Send + Sync + 'static,
             _save_picture: impl Fn(&[u8]) -> Result<String> + Send + Sync + 'static,
+            _quizzes: impl Fn() -> Vec<Answer> + Send + Sync + 'static,
         ) -> Router<S> {
             Router::new()
         }

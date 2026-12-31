@@ -60,6 +60,11 @@ pub fn all() -> impl Iterator<Item = &'static Skill> {
     SKILLS.get_or_init(|| MAPS.into_iter().flat_map(|(subject, map)| read_map(subject, map)).collect()).iter()
 }
 
+/// The ID of a skill of the app, for a host that knows only its key.
+pub fn id_of_app(subject: &str, key: &str) -> Option<&'static str> {
+    all().find(|skill| skill.subject == subject && skill.key == key).map(|skill| skill.id.as_str())
+}
+
 type Needs<'a> = BTreeMap<&'a str, BTreeSet<&'a str>>;
 
 /// The links of the app with the changes of the user, between the topics as the records name them.
@@ -227,6 +232,14 @@ pub struct Skills<'a> {
     pub map: SkillMap<'a>,
     known: HashMap<&'a str, (Known, DateTime<Utc>)>,
     mastery: HashMap<&'a str, Mastery>,
+    quizzes: HashMap<&'a str, QuizScore>,
+}
+
+/// The answers in quizzes of a skill.
+#[derive(Clone, Copy, Debug, Default)]
+struct QuizScore {
+    answers: usize,
+    right: usize,
 }
 
 impl<'a> Skills<'a> {
@@ -252,17 +265,33 @@ impl<'a> Skills<'a> {
                 practice.entry(below).or_default().extend(&days);
             }
         }
+        let mut quizzes: HashMap<&str, QuizScore> = HashMap::new();
+        let mut quiz_days: HashMap<&str, BTreeSet<NaiveDate>> = HashMap::new();
+        for answer in &schedule.quizzes {
+            let Some(skill) = tree.stands_for(&answer.skill).filter(|id| map.has(id)) else { continue };
+            let score = quizzes.entry(skill).or_default();
+            score.answers += 1;
+            if answer.is_right {
+                score.right += 1;
+                quiz_days.entry(skill).or_default().insert(schedule.day_of(answer.date));
+            }
+        }
+        for (skill, days) in &quiz_days {
+            for id in map.below(skill, |_| false).into_iter().chain([*skill]) {
+                practice.entry(id).or_default().extend(days);
+            }
+        }
         let today = schedule.day_of(Utc::now());
         let read = |id: &'a str| {
             let context = Context {
                 practice: practice.remove(id).unwrap_or_default(),
-                has_log: logs.contains_key(id),
+                has_study: logs.contains_key(id) || quizzes.contains_key(id),
                 known_since: known.get(id).map(|(_, date)| *date),
             };
             (id, mastery::read(answers_of.get(id).map_or(&[], Vec::as_slice), &context, today))
         };
         let mastery = map.ids().map(read).collect();
-        Self { tree, map, known, mastery }
+        Self { tree, map, known, mastery, quizzes }
     }
 
     pub fn state(&self, id: &str) -> SkillState {
@@ -275,6 +304,7 @@ pub fn list(store: &Store, schedule: &Schedule) -> Vec<SkillView> {
     let skills = Skills::new(store, schedule);
     let view = |id: &str| {
         let Mastery { state, exercises, right_days, score, idle_days, doubts } = skills.mastery[id].clone();
+        let quizzes = skills.quizzes.get(id).copied().unwrap_or_default();
         SkillView {
             id: id.into(),
             needs: skills.map.needs(id).map(String::from).collect(),
@@ -285,6 +315,8 @@ pub fn list(store: &Store, schedule: &Schedule) -> Vec<SkillView> {
             score,
             idle_days,
             doubts,
+            quiz_answers: quizzes.answers,
+            quiz_right: quizzes.right,
         }
     };
     skills.map.ids().map(view).collect()

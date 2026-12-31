@@ -2,7 +2,8 @@
 mod common;
 
 use common::{computer, with, Computer};
-use nihongotracker_stem::Store;
+use chrono::{Duration, Utc};
+use nihongotracker_stem::{router, QuizAnswer, Stem, Store};
 use serde_json::{json, Value};
 
 const CHAIN: &str = "Math/Calculus/Chain rule";
@@ -170,4 +171,31 @@ async fn an_update_adds_the_skills_and_keeps_the_changes_of_the_user() {
     for end in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{end}", path.display()));
     }
+}
+
+#[tokio::test]
+async fn a_quiz_is_practice_and_never_makes_a_skill_solid() {
+    let ids = computer();
+    let (chain, rules, limits) = (ids.topic(CHAIN).await, ids.topic(RULES).await, ids.topic(LIMITS).await);
+    let answer = |skill: &str, days: i64, is_right| QuizAnswer { skill: skill.into(), date: Utc::now() - Duration::days(days), is_right };
+    let quizzes: Vec<QuizAnswer> = (0..20).map(|day| answer(&chain, day + 3, true)).chain([answer(&chain, 1, false), answer("gone", 1, true)]).collect();
+    let stem = Stem::new(Store::in_memory().unwrap()).with_quizzes(move || quizzes.clone());
+    let app = Computer { app: router(stem.clone()), stem };
+
+    let quizzed = skill(&app, &chain).await;
+    assert_eq!((&quizzed["state"], &quizzed["quizAnswers"], &quizzed["quizRight"]), (&json!("learning"), &json!(21), &json!(20)));
+    assert_eq!((&quizzed["exercises"], &quizzed["idleDays"]), (&json!(0), &json!(3)), "a wrong answer is no practice");
+    let below = skill(&app, &rules).await;
+    assert_eq!((&below["state"], &below["idleDays"], &below["quizAnswers"]), (&json!("not-started"), &json!(3), &json!(0)));
+
+    // Old exercises made this skill solid, and only the quizzes above keep it from fading.
+    let field = app.topic("Math/Calculus").await;
+    for (days, number) in [(60, 1), (60, 2), (60, 3), (59, 4), (59, 5)] {
+        let date = (Utc::now() - Duration::days(days)).to_rfc3339();
+        let row = json!({ "where": { "text": format!("Limit {number}") }, "topics": [limits], "result": "right" });
+        app.call("POST", "/logs", json!({ "topics": [field], "minutes": 5, "date": date, "exercises": [row] })).await;
+    }
+    assert_eq!(skill(&app, &limits).await["state"], "solid");
+    let without = Computer { app: router(app.stem.clone().with_quizzes(Vec::new)), stem: app.stem.clone() };
+    assert_eq!(skill(&without, &limits).await["state"], "fading");
 }

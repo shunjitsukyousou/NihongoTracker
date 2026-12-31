@@ -897,6 +897,7 @@ fn api() -> Router<App> {
             "/quiz/decks/{id}/files/{name}",
             get(quizzes::file).put(quizzes::add_audio).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
         )
+        .route("/quiz/skills", get(quizzes::skills))
         .route("/quiz/cards", get(quizzes::cards))
         .route("/quiz/images", post(quizzes::add_image).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
@@ -966,7 +967,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     let before_many = move |logs| own.back_up_before(&own.store(), logs);
     let folder = app.uploads.clone();
     let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, "exercise", bytes);
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture)))
+    let own = app.clone();
+    let quizzes = move || crate::quiz_skills::answers(&own.store());
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture, quizzes)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

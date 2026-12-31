@@ -549,3 +549,45 @@ async fn a_photo_comes_back_from_a_backup() {
     assert_eq!((shown().await, std::fs::read(&file).unwrap()), (photos, bytes));
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[tokio::test]
+async fn the_answers_of_the_quizzes_reach_the_skills() {
+    let app = router(new_app(), None);
+    let topics = get(&app, "/stem/topics").await;
+    let topic = |name: &str| topics.as_array().unwrap().iter().find(|topic| topic["name"] == name).unwrap()["_id"].clone();
+    let (math, vieta, fractions) = (topic("Math"), topic("Sums and products of roots (Vieta)"), topic("Fractions, decimals, and ratios"));
+
+    // The quiz inside takes the skill of the one that holds it.
+    let deck = |name: &str, more: Value| {
+        let mut deck = json!({ "channel": math, "name": name, "title": name, "instructions": "", "cards": [{ "question": "1", "answers": ["1"] }] });
+        deck.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        deck
+    };
+    let outer = call(&app, "POST", "/quiz/decks", deck("roots", json!({ "skill": vieta }))).await.1;
+    let inner = call(&app, "POST", "/quiz/decks", deck("sums", json!({ "parent": outer["_id"] }))).await.1;
+    assert_eq!(call(&app, "POST", "/quiz/decks", deck("bad", json!({ "skill": "x" }))).await.0, 400);
+
+    let skills = get(&app, "/quiz/skills").await;
+    assert_eq!(skills[inner["_id"].as_str().unwrap()], vieta);
+    let of_app = skills.as_object().unwrap().iter().find(|(_, skill)| **skill == fractions).unwrap().0.clone();
+
+    let answer = |deck: &Value, right: bool| json!({ "deckId": deck, "question": "1", "answer": "1", "note": "", "typed": "", "right": right, "tries": 1, "seconds": 2 });
+    let now = chrono::Utc::now().to_rfc3339();
+    let report = json!({
+        "channel": math, "title": "Mix", "startedAt": now, "endedAt": now,
+        "answers": [answer(&inner["_id"], true), answer(&inner["_id"], false), answer(&json!(of_app), true)],
+    });
+    assert_eq!(call(&app, "POST", "/quiz/reports", report).await.0, 201);
+    let numbers = |skills: &Value, id: &Value| {
+        let skill = skills.as_array().unwrap().iter().find(|skill| skill["_id"] == *id).unwrap().clone();
+        (skill["state"].as_str().unwrap().to_string(), skill["quizAnswers"].as_u64().unwrap(), skill["quizRight"].as_u64().unwrap())
+    };
+    let skills = get(&app, "/stem/skills").await;
+    assert_eq!(numbers(&skills, &vieta), ("learning".into(), 2, 1));
+    assert_eq!(numbers(&skills, &fractions), ("learning".into(), 1, 1));
+
+    // The old answers follow the quiz to its new skill.
+    let path = format!("/quiz/decks/{}", outer["_id"].as_str().unwrap());
+    assert_eq!(call(&app, "PATCH", &path, json!({ "skill": null })).await.0, 200);
+    assert_eq!(numbers(&get(&app, "/stem/skills").await, &vieta), ("not-started".into(), 0, 0));
+}

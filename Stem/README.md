@@ -65,7 +65,7 @@ cargo clippy --all-targets
 - The links follow the tree. A merged skill gives its links to the target. The skills above a deleted one get its needs.
 - A save cannot make a loop. Two computers can make one together, and then the map leaves out one link in the same way on all computers.
 - A `knownMark` record says that the user knows a skill. The mark also covers all skills below it, up to one with the mark "not known". A new mark above removes these.
-- `mastery::read` computes the state of a skill (not started, learning, solid, or fading) from the tries on each request. The database never has a state. The numbers of the rule are at the top of `mastery.rs`, and `contract.rs` gives the frontend the ones that it shows.
+- `mastery::read` computes the state of a skill (not started, learning, solid, or fading) from the tries on each request. The database never has a state. The numbers of the rule are at the top of `mastery.rs`, and `contract.rs` gives the frontend the ones that it shows. The host can give the answers of its quizzes with `Stem::with_quizzes`. They count as practice, and never make a skill solid.
 - A right answer is also practice for all skills below. It stops them from fading, and it never starts one or makes one solid.
 - Three wrong exercises after the mark as known end the mark. A new mark counts from its own date.
 - A `target` record is a skill, a field, or a subject that the user wants to reach. `path.rs` follows the needs down, and stops at each skill that is solid or fading. An archived skill is not part of a path, and stops nothing.

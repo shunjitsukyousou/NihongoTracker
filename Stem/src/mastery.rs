@@ -62,10 +62,10 @@ impl Answer<'_> {
 /// What the app knows about a skill, apart from its answers.
 #[derive(Clone, Debug, Default)]
 pub struct Context {
-    /// The days with a right answer in a skill above.
+    /// The days with a right answer in a skill above, or in a quiz of this one.
     pub practice: BTreeSet<NaiveDate>,
-    /// A log names the skill.
-    pub has_log: bool,
+    /// A log names the skill, or a quiz of it has an answer.
+    pub has_study: bool,
     pub known_since: Option<DateTime<Utc>>,
 }
 
@@ -131,7 +131,7 @@ pub fn read(answers: &[Answer], context: &Context, today: NaiveDate) -> Mastery 
         SkillState::Solid
     } else if is_solid {
         if has_faded(last_practice, today, fade_days) { SkillState::Fading } else { SkillState::Solid }
-    } else if !newest.is_empty() || context.has_log {
+    } else if !newest.is_empty() || context.has_study {
         SkillState::Learning
     } else {
         SkillState::NotStarted
@@ -164,7 +164,7 @@ mod tests {
             let date = day.and_time(NaiveTime::from_num_seconds_from_midnight_opt(index as u32, 0).unwrap()).and_utc();
             match what {
                 "above" => drop(context.practice.insert(day)),
-                "log" => context.has_log = true,
+                "log" => context.has_study = true,
                 "known" => context.known_since = Some(date),
                 _ => {
                     let (name, mark) = what.split_at(what.len() - 1);

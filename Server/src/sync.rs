@@ -607,7 +607,7 @@ mod tests {
             use tower::ServiceExt;
             let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
             let request = request.body(axum::body::Body::from(body.to_string())).unwrap();
-            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), |_| Err(ApiError::invalid("photo")));
+            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), |_| Err(ApiError::invalid("photo")), Vec::new);
             let response = app.oneshot(request).await.unwrap();
             serde_json::from_slice(&axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap()
         }
@@ -848,7 +848,7 @@ mod tests {
         async fn call(stem: &Stem, uploads: &Path, method: &str, path: &str, body: impl Into<Body>) -> Value {
             let folder = uploads.to_path_buf();
             let save = move |bytes: &[u8]| uploads::save_photo(&folder, "exercise", bytes);
-            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), save);
+            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), save, Vec::new);
             let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
             let response = app.oneshot(request.body(body.into()).unwrap()).await.unwrap();
             assert!(response.status().is_success(), "{method} {path}: {}", response.status());

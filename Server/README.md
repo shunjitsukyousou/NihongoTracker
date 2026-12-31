@@ -157,6 +157,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - A list with titles cannot get a filter, and nobody can add a title to a list that fills itself.
 - `current_media.rs` gives the current media widget of the profile: up to three titles that the owner logged in the last 30 days and did not finish. Video and titles that are completed, dropped, paused, planned, or hidden do not count. Progress uses episodes, characters (from Jiten when the title has no count), movie minutes, or book pages. A title at its full length does not show, with the same rule as the automatic completion.
 - `quizzes.rs` keeps the decks and the reports of the quizzes (`/api/quiz`), which sync. The page runs a quiz and checks the answers, so the server only stores the result.
+- `quiz_skills.rs` finds the STEM skill of each quiz, and gives the answers of the reports to `Stem/`. `data/quiz-skills.json` has the skills of the quizzes of the app, and a test of the frontend writes it.
   - The `channel` of a deck is the code of a language or the ID of a STEM subject. The server checks only the form of the ID, because it does not read `stem.db`.
   - The name of a deck is the word that starts it in a command. It is unique in its channel, and the words of the commands (`RESERVED`) are not free.
   - The `parent` of a deck is the ID of the deck that holds it, in the same channel. A deck without cards only holds others. Two computers can together make a circle, so each walk through the decks goes to a deck only once.
