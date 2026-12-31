@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readCommand, readOrder } from './commands';
 import { GENERATED_DECKS, isGenerator, makeProblem } from './generators';
+import { conquestQuestions, pickQuestions, withAgain } from './questions';
 import {
-  answered, conquestOf, conquestQuestions, currentCard, isOver, limitMs, pausedForBreak, pausedRun, pickCards, pickQuestions, questionMs, reportOf, resumedRun,
-  scoreOf, settled, startRun, withAgain,
+  answered, conquestOf, currentCard, isOver, limitMs, pausedForBreak, pausedRun, pickCards, questionMs, reportOf, resumedRun, scoreOf, settled, startRun,
 } from './run';
 
 const cards = ['駅', '後', '電車', '友達', '天気', '学生'].map((question) => ({

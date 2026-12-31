@@ -1,7 +1,7 @@
 //! When an exercise comes back. The state of an exercise is not in the database: a scheduler reads
 //! all its tries again. So the tries of two computers join, and another scheduler applies to the past.
 use chrono::{Days, NaiveDate};
-use fsrs::{MemoryState, DEFAULT_PARAMETERS, FSRS};
+use fsrs::{FSRSItem, FSRSReview, MemoryState, DEFAULT_PARAMETERS, FSRS};
 
 /// One try of an exercise.
 #[derive(Clone, Copy, Debug)]
@@ -16,6 +16,10 @@ pub trait Scheduler {
     fn interval(&self, tries: &[Try], retention: f64) -> f64;
 }
 
+/// The ratings of the library for a wrong and for a right try.
+const AGAIN: u32 = 1;
+const GOOD: u32 = 3;
+
 /// FSRS-7 with the parameters of its authors. Right is "good" and wrong is "again".
 pub struct Fsrs(FSRS);
 
@@ -26,33 +30,29 @@ impl Default for Fsrs {
 }
 
 impl Fsrs {
-    /// The memory and the interval after each try.
-    fn states(&self, tries: &[Try], retention: f64) -> Vec<(MemoryState, f32)> {
-        let mut found = Vec::new();
-        let mut memory: Option<MemoryState> = None;
-        let Some(mut last) = tries.first().map(|first| first.day) else { return found };
-        for Try { day, is_right } in tries {
+    /// The memory after each try. It does not compute an interval, because the library has to search for
+    /// one with many steps.
+    fn memories(&self, tries: &[Try]) -> Vec<MemoryState> {
+        let Some(mut last) = tries.first().map(|first| first.day) else { return Vec::new() };
+        let reviews = tries.iter().map(|Try { day, is_right }| {
             let elapsed = u32::try_from((*day - last).num_days()).unwrap_or(0);
             last = *day;
-            // The library fails only for values that are not finite.
-            let Ok(next) = self.0.next_states(memory, retention as f32, elapsed) else { break };
-            let next = if *is_right { next.good } else { next.again };
-            memory = Some(next.memory);
-            found.push((next.memory, next.interval));
-        }
-        found
+            FSRSReview { rating: if *is_right { GOOD } else { AGAIN }, delta_t: elapsed as f32 }
+        });
+        let item = FSRSItem { reviews: reviews.collect() };
+        self.0.historical_memory_states(item, None).unwrap_or_default()
     }
 
     /// The difficulty of the exercise after each try, from 1 to 10. It depends on the results and on the
     /// days between the tries. It does not depend on the retention, so that setting changes no XP.
     pub fn difficulties(&self, tries: &[Try]) -> Vec<f64> {
-        self.states(tries, 0.9).into_iter().map(|(memory, _)| f64::from(memory.difficulty)).collect()
+        self.memories(tries).into_iter().map(|memory| f64::from(memory.difficulty)).collect()
     }
 }
 
 impl Scheduler for Fsrs {
     fn interval(&self, tries: &[Try], retention: f64) -> f64 {
-        self.states(tries, retention).last().map_or(0.0, |(_, interval)| f64::from(*interval))
+        self.memories(tries).last().map_or(0.0, |memory| f64::from(self.0.next_interval_for_state(*memory, retention as f32)))
     }
 }
 

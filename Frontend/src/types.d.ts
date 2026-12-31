@@ -843,18 +843,7 @@ interface IUserStats {
       /** The time in minutes, also the one that the server counts for episodes. */
       minutes: number;
       chars: number;
-      localDate?: {
-        iso: string;
-        year: number;
-        month: number;
-        day: number;
-        hour: number;
-        minute: number;
-        second: number;
-        dayKey: string;
-        monthKey: string;
-        utcMillis: number;
-      };
+      localDate?: { dayKey: string };
     }>;
   }>;
   readingSpeedData?: Array<{
@@ -867,18 +856,7 @@ interface IUserStats {
     language?: string;
     /** The hours of the day with their part of the log. Empty when the log has no real time. */
     hours?: [hour: number, part: number][];
-    localDate?: {
-      iso: string;
-      year: number;
-      month: number;
-      day: number;
-      hour: number;
-      minute: number;
-      second: number;
-      dayKey: string;
-      monthKey: string;
-      utcMillis: number;
-    };
+    localDate?: { dayKey: string };
   }>;
   readingSpeedByDifficultyData?: Array<{
     date: Date;

@@ -149,3 +149,17 @@ for (const place of ['list', 'page']) {
     expect((await (await request.get('/api/users/learner/logs')).json()).length).toBe(0);
   });
 }
+
+test('opens the status menu of a card in full', async ({ page, request }) => {
+  await addTitles(request);
+  await page.goto(LIST);
+  const button = page.getByRole('button', { name: 'Set status' }).first();
+  const remove = page.getByRole('button', { name: 'Remove', exact: true });
+  await expect(button).toBeVisible();
+  // Only an open menu is on the page.
+  await expect(remove).toHaveCount(0);
+  await button.click();
+  // The click fails when the edge of the card cuts off the menu.
+  await remove.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
