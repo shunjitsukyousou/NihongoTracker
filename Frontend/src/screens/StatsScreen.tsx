@@ -62,7 +62,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
   const tab = tabs.find(({ id }) => id === params.get('tab'))?.id ?? 'overview';
   const [filters, setFilters] = useState(NO_FILTERS);
   const [showsFilters, setShowsFilters] = useState(false);
-  const { today, period, range, typed, setPeriod } = usePeriod();
+  const { today, period, range, requested, typed, setPeriod } = usePeriod();
   const { timezone, dayStartHour } = useTimezone();
   const titles = readTitleKeys(params.get('titles'));
   const setTitles = (keys: string[]) => set('titles', keys.join(',') || null);
@@ -220,7 +220,7 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
           />
         )}
         {tab === 'makers' && <StatsMakers username={username} request={{ ...request, start: wanted.from, end: wanted.to }} />}
-        {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={range} />}
+        {tab === 'timeline' && <StatsTimeline username={username} types={filters.types} titles={shares.titles} language={language} period={period} range={requested} />}
         {tab === 'languages' && (
           <StatsLanguages
             username={username}
