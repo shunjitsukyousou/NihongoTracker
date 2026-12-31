@@ -70,10 +70,12 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   if (run?.tries) return 'Not that one. Try again, or type s to skip.';
   // A test and a conquest ask no more than their own questions.
   const canAskMore = !run?.mode || run.mode === 'practice';
-  if (answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
+  if (run && answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
   if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
+  // A test can start again only after a day.
+  if (!run && last?.kind === 'report' && last.report.kind !== 'test') return 'Type !again for the same quiz again, or !quiz for the list.';
   return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
 }
 

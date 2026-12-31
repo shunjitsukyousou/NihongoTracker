@@ -10,7 +10,7 @@ vi.hoisted(() => {
 });
 
 import { startRun } from './run';
-import { answerQuestion, beginRun, countLastAsRight, endQuestion, stopAfterQuestion, useQuizStore } from './store';
+import { answerQuestion, beginRun, countLastAsRight, endQuestion, keepStart, stopAfterQuestion, useQuizStore } from './store';
 
 const cards = ['駅', '後', '前'].map((question) => ({ deckId: 'd', question, answers: ['えき'], note: '' }));
 
@@ -34,6 +34,17 @@ it('ends after the question on the screen when the owner stops', () => {
   expect(report).toMatchObject({
     kind: 'report', id: 'r', report: { answers: [{ right: true }, { question: '後', right: true, tries: 2, seconds: 2 }] },
   });
+});
+
+it('keeps the last start of each channel after the end of a quiz', () => {
+  keepStart('ja', { kind: 'start', names: ['a', 'b'], count: 5, mode: 'conquest', isRestart: true });
+  keepStart('math', { kind: 'start', names: ['c'], count: null, mode: 'practice' });
+  answerQuestion('えき', 2000);
+  stopAfterQuestion();
+  endQuestion('skipped', 3000);
+  // A repeat must not restart the conquest.
+  expect(useQuizStore.getState().lastStarts.ja).toEqual({ kind: 'start', names: ['a', 'b'], count: 5, mode: 'conquest' });
+  expect(useQuizStore.getState().lastStarts.math.names).toEqual(['c']);
 });
 
 it.each(['skipped', 'timeout'] as const)('ends a stopped quiz when its question is %s', (outcome) => {

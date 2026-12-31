@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { QuizAnswer, QuizReportInput } from '../api/quizApi';
 import { newOperationId } from '../utils/operationId';
+import type { StartCommand } from './commands';
 import {
   answered,
   currentCard,
@@ -36,15 +37,17 @@ const MAX_MESSAGES = 150;
 interface QuizState {
   chats: Record<string, QuizMessage[]>;
   run: QuizRun | null;
+  /** The command of the last quiz of each channel, for `!again`. */
+  lastStarts: Record<string, StartCommand>;
 }
 
 /** The chats and the running quiz of this window. They survive another page and a reload. */
 export const useQuizStore = create<QuizState>()(
-  persist((): QuizState => ({ chats: {}, run: null }), {
+  persist((): QuizState => ({ chats: {}, run: null, lastStarts: {} }), {
     name: 'quizChats',
     storage: createJSONStorage(() => sessionStorage),
     merge: (saved, empty) => {
-      const { chats = {}, run = null } = (saved ?? {}) as Partial<QuizState>;
+      const { chats = {}, run = null, lastStarts = {} } = (saved ?? {}) as Partial<QuizState>;
       // A reload stopped a save, and the time until now is no study.
       const read = (message: QuizMessage): QuizMessage =>
         message.kind === 'report' && message.state === 'saving' ? { ...message, state: 'failed' } : message;
@@ -52,6 +55,7 @@ export const useQuizStore = create<QuizState>()(
         ...empty,
         chats: Object.fromEntries(Object.entries(chats).map(([channel, chat]) => [channel, chat.map(read)])),
         run: run && { ...run, since: null },
+        lastStarts,
       };
     },
   }),
@@ -87,6 +91,10 @@ export function beginRun(run: QuizRun, now = Date.now()) {
   useQuizStore.setState((state) => ({ run, chats: withMessages(state, run.channel, nextMessages(run, now)) }));
 }
 
+/** Keeps the command of a quiz that started. A repeat of a conquest goes on with it and does not restart it. */
+export const keepStart = (channel: string, { kind, names, count, mode }: StartCommand) =>
+  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode } } }));
+
 /** Adds the result and the next question in one step, so there is no wait between them. */
 function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: number, before: NewMessage[] = []): QuizState {
   const last = run.answers[run.answers.length - 1];
@@ -94,7 +102,7 @@ function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: n
   const result: NewMessage = {
     kind: 'result', deckId: last.deckId, outcome, answer: last.answer, note: last.note, right: rightCount(run.answers), done: run.answers.length,
   };
-  return { run: isEnd(next) ? null : run, chats: withMessages(state, run.channel, [...before, result, ...next]) };
+  return { ...state, run: isEnd(next) ? null : run, chats: withMessages(state, run.channel, [...before, result, ...next]) };
 }
 
 export function answerQuestion(text: string, now = Date.now()) {
