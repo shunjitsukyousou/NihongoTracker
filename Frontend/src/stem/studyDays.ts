@@ -78,9 +78,9 @@ export function studyNumbers(logs: StemLog[], days: StudyDay[], now: Date, rule:
 }
 
 /** The filter of the server for a first and a last day. An empty day has no limit. */
-export function dayRange(from: string, to: string, timezone: string): { from?: string; to?: string } {
+export function dayRange(from: string, to: string, rule: Omit<DayRule, 'weekStartsOn'>): { from?: string; to?: string } {
   return {
-    ...(from ? { from: zonedDayTimeToUtc(from, '00:00', timezone).toISOString() } : {}),
-    ...(to ? { to: zonedDayTimeToUtc(addDays(to, 1), '00:00', timezone).toISOString() } : {}),
+    ...(from ? { from: dayMoments(from, rule).from } : {}),
+    ...(to ? { to: dayMoments(to, rule).to } : {}),
   };
 }

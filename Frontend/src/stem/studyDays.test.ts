@@ -40,8 +40,8 @@ it('starts a day at the start hour', () => {
 });
 
 it('includes the whole last day of a range', () => {
-  expect(dayRange('2026-12-31', '2026-12-31', 'America/Sao_Paulo')).toEqual({
-    from: '2026-12-31T03:00:00.000Z', to: '2027-01-01T03:00:00.000Z',
+  expect(dayRange('2026-12-31', '2026-12-31', rule)).toEqual({
+    from: '2026-12-31T07:00:00.000Z', to: '2027-01-01T07:00:00.000Z',
   });
-  expect(dayRange('', '', 'UTC')).toEqual({});
+  expect(dayRange('', '', rule)).toEqual({});
 });
