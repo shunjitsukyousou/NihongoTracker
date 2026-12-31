@@ -5,6 +5,7 @@ import type { PracticeFilter, StemExerciseFilter, StemLogFilter, StemStatsFilter
 export const stemKeys = {
   all: ['stem'],
   topics: ['stem', 'topics'],
+  notes: ['stem', 'notes'],
   topic: (id: string) => ['stem', 'topic', id],
   skills: ['stem', 'skills'],
   nextSkills: ['stem', 'nextSkills'],

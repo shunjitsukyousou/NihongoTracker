@@ -102,6 +102,16 @@ export async function getStemTopicFn(id: string) {
   return (await api.get<StemTopicDetail>(`stem/topics/${id}`)).data;
 }
 
+/** The notes of the owner by the IDs of their topics. */
+export async function getTopicNotesFn() {
+  return (await api.get<Record<string, string>>('stem/notes')).data;
+}
+
+/** Replaces the note of a topic. An empty text removes it. */
+export async function setTopicNoteFn(id: string, text: string) {
+  return (await api.put<Record<string, string>>(`stem/topics/${id}/note`, { text })).data;
+}
+
 /** Puts siblings in a new order: all subjects, or all topics below one parent. */
 export async function orderStemTopicsFn(topics: string[]) {
   return (await api.put<StemTopic[]>('stem/topics/order', { topics })).data;

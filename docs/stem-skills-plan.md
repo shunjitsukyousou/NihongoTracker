@@ -160,7 +160,7 @@ The results of the CSCA app do not come here (decided 2026-12-31). The owner bri
 | Extra practice | Part of this plan (step 4). It selects by skill, and also offers exercises of the book that the owner did not try yet |
 | Mistake notebook | Part of this plan (step 4), by skill and cause |
 | Knowledge map | Built as the road of step 5. The color is the state, not the part of right answers |
-| Notes on a topic | After this plan. The note belongs to the skill |
+| Notes on a topic | Built (2026-12-31). A skill, a field, and a subject can have one |
 | Formula cards | After this plan. A card names its skill |
 | Exam countdown | After this plan. An exam can be a set of target skills with a date |
 | The others | No change |

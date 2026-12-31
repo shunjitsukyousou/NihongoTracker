@@ -9,7 +9,7 @@ import { useKeys } from '../../hooks/useKeys';
 import { checkRewards } from '../../utils/checkRewards';
 import { plural } from '../../utils/plural';
 import { exerciseName, secondsText, xpText } from '../labels';
-import { useStemChange, useStemTopics } from '../queries';
+import { useStemChange, useStemTopics, useTopicNotes } from '../queries';
 import {
   answered, changed, conceptTopics, explained, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
 } from '../reviewSession';
@@ -22,6 +22,7 @@ import CausePicker from './CausePicker';
 import ExercisePhotos from './ExercisePhotos';
 import ExerciseTextModal from './ExerciseTextModal';
 import NextReviews from './NextReviews';
+import ReviewNotes from './ReviewNotes';
 import TopicChips from './TopicChips';
 import WatchTime from './WatchTime';
 import WeakNeeds from './WeakNeeds';
@@ -39,11 +40,15 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
   const [session, setSession] = useState(start.session);
   const [watch, setClock] = useState(start.watch);
   const [noteOpen, setNoteOpen] = useState(false);
+  /** The exercise whose topic notes are open. The next exercise starts with closed ones. */
+  const [notesOf, setNotesOf] = useState<string | null>(null);
   const { formatDateOnly } = useDateFormatting();
   const { tree } = useStemTopics();
+  const { data: notes = {} } = useTopicNotes();
   const seconds = useWatchSeconds(watch);
   const exercise = session.queue[0];
   const isPaused = watch.since === null;
+  const noted = exercise?.topics.filter((id) => notes[id]) ?? [];
 
   // A reload keeps an open session. Another page of the app ends it.
   useEffect(() => {
@@ -95,6 +100,7 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
     pause: () => setClock((current) => (current.since === null ? resumeWatch : pauseWatch)(current, Date.now())),
     skip: () => session.queue.length > 1 && !isBusy && next(skipped),
     undo: () => last && !isBusy && undo.mutate(last),
+    notes: () => exercise && setNotesOf((id) => (id === exercise._id ? null : exercise._id)),
     explain: (cause: WrongCause | null) => {
       if (last?.result === 'wrong' && !isBusy) explain.mutate({ attemptId: last.attemptId, cause });
     },
@@ -106,6 +112,7 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
           { key: 'w', name: 'Wrong', run: () => press.answer('wrong') },
           { key: ' ', name: 'Pause or resume', run: press.pause },
           { key: 's', name: 'Skip', run: press.skip },
+          ...(noted.length ? [{ key: 'n', name: 'Topic notes', run: press.notes }] : []),
         ]
       : []),
     { key: 'z', name: 'Undo', run: press.undo },
@@ -179,6 +186,7 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
             ? `Tried ${tried.tries} ${plural(tried.tries, 'time', 'times')} · last: ${tried.lastResult}, ${formatDateOnly(tried.lastDate)}`
             : 'Not tried yet'}
         </p>
+        <ReviewNotes topics={noted} notes={notes} tree={tree} isOpen={notesOf === exercise._id} onToggle={press.notes} />
         {/* An exercise exists after its first try, so only then it can get a note or a photo. */}
         {tried && (
           <>

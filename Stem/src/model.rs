@@ -140,6 +140,17 @@ pub struct Target {
     pub other: Other,
 }
 
+/// The note of the user on a topic.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TopicNote {
+    /// The ID of the topic.
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub text: String,
+    #[serde(flatten)]
+    pub other: Other,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Length {
     pub unit: String,

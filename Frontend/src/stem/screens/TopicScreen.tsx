@@ -18,6 +18,7 @@ import StateMark from '../components/StateMark';
 import StemLogList from '../components/StemLogList';
 import TargetButton from '../components/TargetButton';
 import TopicDot from '../components/TopicDot';
+import TopicNote from '../components/TopicNote';
 import { accuracyText, KIND_LABELS, minutesText } from '../labels';
 import { sortByNeed } from '../mistakes';
 import { stemKeys } from '../queryKeys';
@@ -119,6 +120,8 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
           ]}
         />
       </header>
+
+      <TopicNote id={id} name={topic.name} />
 
       {skill && <SkillLinks topic={topic} tree={tree} map={map} />}
 

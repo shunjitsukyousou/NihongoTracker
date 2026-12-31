@@ -42,7 +42,7 @@ fn write(store: &Store, exercise: &str, new: String) -> Option<Change> {
 }
 
 /// Both texts, without a repeat.
-fn joined(text: &str, other: &str) -> String {
+pub fn joined(text: &str, other: &str) -> String {
     match (text.contains(other), other.contains(text)) {
         (true, _) => text.into(),
         (_, true) => other.into(),

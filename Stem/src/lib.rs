@@ -17,6 +17,7 @@ mod logs;
 mod mastery;
 mod matching;
 mod model;
+mod notes;
 mod path;
 mod practice;
 mod problems;
