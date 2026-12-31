@@ -1,6 +1,6 @@
 # Plan: quizzes
 
-Status: steps 1 to 6 are built, without Inferno (2026-12-30), and step 8 for Math and Physics. Step 7 waits for the data of the owner.
+Status: steps 1 to 6 are built, without Inferno (2026-12-30), step 8 for Math and Physics, and the STEM Chinese of `pack-csca` (2026-12-31). Step 7 waits for the data of the owner.
 
 ## Goal
 
@@ -15,11 +15,11 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Small quizzes | The owner learns one concept or formula at a time. So a quiz can hold other quizzes, on any number of levels, and asks its own cards and all of theirs. `!quiz a+b` mixes quizzes. The mistakes stay with the quiz of each card |
 | Thousands of quizzes | A list shows one level and one page at a time, with a search on all levels. The field of the chat completes the names after `!quiz` |
 | Feedback | Right or missed after each question, also in a test, and a report at the end |
-| Stop | A stop counts the question on the screen as missed, so a report always has at least one question |
+| Stop | A stop ends the quiz after the question on the screen is answered, skipped, or out of time, so a report always has at least one question |
 | Files | The owner chooses the columns of a CSV or TSV file for the question, the answers, and the note. The app suggests them from their names. A row without a question or an answer is left out, and the form says how many |
 | Formulas | LaTeX in the question, the answers, and the note, as `$\frac{a}{b}$`. The owner types an answer without LaTeX, as `a/b`. The app compares the writing and not the value, because a card can ask for one of two equal forms |
 | Images and audio | A card names its files in the question or the note: `[image:eki.jpg]` or `[sound:eki.mp3]`. The audio of a question plays by itself. Images sync. Audio stays on the computer where the owner adds it, because the sync repository never deletes a file. The backups leave it out too, because each one would have a copy |
-| Choices | A card of an own quiz can have 2 to 9 choices, for questions of real exams (2026-12-30). They keep their order, because the notes name them by their letters. The owner types the letter or presses the choice. One wrong choice ends the question. The generated quizzes still have none |
+| Choices | A card of an own quiz can have 2 to 9 choices, for questions of real exams (2026-12-30). They keep their order, because the notes name them by their letters. The owner types the letter or presses the choice. One wrong choice ends the question. The generated quizzes still have none. The questions of STEM Chinese have them, because most ask to choose between the texts (2026-12-31) |
 | Time and bold | A card can have its own time, from 5 to 600 seconds. `**word**` is bold in the question, the choices, and the note |
 | Shared texts | Some cards can share a long text, as in a reading exam (2026-12-30). It is beside the chat while one of its questions is on the screen. A quiz asks the questions of one text one after another |
 | Typos | `!right` (or `!r`) counts the last missed question as right, also after the end of the quiz. The tab Reports has a button for it on each missed answer. The report keeps what the owner typed |
@@ -76,6 +76,7 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 | 3a | Trigonometry that `pack-csca` does not have, by the skills of the map: equations, inequalities, inverse functions, graphs, more formulas, triangles, and polar coordinates. 135 quizzes in 14 groups | Built (2026-12-30) |
 | 3b | Other Math that `pack-csca` does not have, such as calculus and matrices | Open |
 
+- STEM Chinese is not in these batches, because its questions cannot be made from numbers. See the next part.
 - `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
 - The group `csca` of each channel has the topics that come from `pack-csca`. New topics are beside it, as the owner asked (2026-12-30).
 - The name gives the ID, and the reports have the ID. So never change a name.
@@ -91,3 +92,14 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 - `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
 
 "Formula cards" in [later.md](later.md) can become STEM decks.
+
+## STEM Chinese
+
+The third subject of `pack-csca` is 理科中文, the Chinese of science lessons. The owner asked for its questions (2026-12-31). The channel of Chinese has them, in the group `csca`, so their time gives XP for Chinese.
+
+- The app has the 511 practice questions of the pack: 32 quizzes, one for each type of question, in the 6 parts of the exam. They are fixed questions with choices, as in the pack.
+- The 320 questions of the real papers are private, so they are not in this repository. The owner imports them as own quizzes.
+- A quiz without a number asks all its questions, as an own quiz does. The choices have a new order each time, and the letters in the notes follow it.
+- The mistakes, a conquest, and the achievements count each question alone, because it comes back. Anki does not get these questions yet.
+- The questions of one text come one after another, also when they are from different quizzes.
+- Each type has the time that the pack plans for it: 30 seconds for a character or a word, 35 for a blank in a sentence, 50 for one in a text, 55 for grammar, and 150 for reading.

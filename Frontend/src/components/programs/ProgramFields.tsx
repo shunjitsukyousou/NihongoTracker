@@ -96,20 +96,20 @@ export function ProgramOptionFields({ program, tracking }: { program: ProgramFor
         <input
           type="checkbox"
           className="toggle toggle-primary"
-          checked={form.chibipop ?? false}
-          onChange={(event) => change({ chibipop: event.target.checked })}
+          checked={form.meikipop ?? false}
+          onChange={(event) => change({ meikipop: event.target.checked })}
         />
-        <span className="text-sm">Start chibipop too</span>
+        <span className="text-sm">Start meikipop too</span>
       </label>
-      {form.chibipop && status && !status.chibipop && (
-        <Field label="Path of chibipop" hint="For all programs. You can change it in the settings of this computer." required>
+      {form.meikipop && status && !status.meikipop && (
+        <Field label="Path of meikipop" hint="For all programs. You can change it in the settings of this computer." required>
           {(id) => (
             <ProgramFileInput
               id={id}
-              value={form.chibipopPath ?? ''}
-              placeholder={'C:\\Programs\\chibipop\\chibipop.exe'}
+              value={form.meikipopPath ?? ''}
+              placeholder={'C:\\Programs\\meikipop\\meikipop.exe'}
               canPick={status.canPick}
-              onChange={(chibipopPath) => change({ chibipopPath })}
+              onChange={(meikipopPath) => change({ meikipopPath })}
             />
           )}
         </Field>

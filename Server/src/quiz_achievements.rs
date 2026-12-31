@@ -115,9 +115,10 @@ impl<'a> QuizPast<'a> {
         let mut learned = 0;
         self.each(|report, _| {
             for answer in answers(report) {
-                // A quiz that makes its problems is one card, as in the list of mistakes.
+                // A quiz that makes its problems is one card, as in the list of mistakes. A question of the
+                // app that comes back has a variant.
                 let card = card_key(answer);
-                let card = if answer["generated"] == true { (card.0, None, None) } else { card };
+                let card = if answer["generated"] == true { (card.0, None, card.2) } else { card };
                 if !is_right(answer) {
                     missed.insert(card, 0);
                 } else if let Some(right) = missed.get_mut(&card) {

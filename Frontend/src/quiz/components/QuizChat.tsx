@@ -37,7 +37,7 @@ function TimeBar({ run }: { run: QuizRun | null }) {
 
 /** Loads the files of the next question, because it comes without a pause. */
 function useNextFiles(run: QuizRun | null) {
-  const next = run?.cards[run.answers.length + 1];
+  const next = run?.isStopping ? undefined : run?.cards[run.answers.length + 1];
   useEffect(() => {
     if (!next) return;
     for (const { kind, name } of splitFiles(next.question).files) {
@@ -63,6 +63,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
   if (run?.since === null) return 'The quiz is paused.';
+  if (run?.isStopping && !run.typed) return 'The quiz ends after this question. Answer it, or type s to skip.';
   if (run && currentCard(run)?.options) {
     return run.typed ? 'That is no choice. Type its letter, or s to skip.' : 'Type the letter of a choice, s to skip, or stop to end the quiz.';
   }

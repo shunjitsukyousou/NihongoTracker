@@ -68,9 +68,9 @@ export const say = (channel: string, ...messages: NewMessage[]) =>
 const PREFIX = { practice: '', test: 'Test: ', conquest: 'Conquest: ' } as const;
 
 /** The question on the screen, or the report when the quiz is over. */
-function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage[] {
+function nextMessages(run: QuizRun, now: number): NewMessage[] {
   const card = currentCard(run);
-  if (card && !isStopped && !isOver(run)) {
+  if (card && !run.isStopping && !isOver(run)) {
     const { cards, answers } = run;
     const title = `${PREFIX[run.mode ?? 'practice']}${run.title}`;
     const { instructions = '' } = card;
@@ -84,13 +84,13 @@ function nextMessages(run: QuizRun, now: number, isStopped: boolean): NewMessage
 const isEnd = (messages: NewMessage[]) => messages.every(({ kind }) => kind !== 'question');
 
 export function beginRun(run: QuizRun, now = Date.now()) {
-  useQuizStore.setState((state) => ({ run, chats: withMessages(state, run.channel, nextMessages(run, now, false)) }));
+  useQuizStore.setState((state) => ({ run, chats: withMessages(state, run.channel, nextMessages(run, now)) }));
 }
 
 /** Adds the result and the next question in one step, so there is no wait between them. */
 function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: number, before: NewMessage[] = []): QuizState {
   const last = run.answers[run.answers.length - 1];
-  const next = nextMessages(run, now, outcome === 'stopped');
+  const next = nextMessages(run, now);
   const result: NewMessage = {
     kind: 'result', deckId: last.deckId, outcome, answer: last.answer, note: last.note, right: rightCount(run.answers), done: run.answers.length,
   };
@@ -112,6 +112,10 @@ export function endQuestion(outcome: Exclude<Outcome, 'right' | 'wrong'>, now = 
     state.run ? finishQuestion(state, settled(state.run, outcome, now), outcome, now) : state,
   );
 }
+
+/** Ends the quiz after the question on the screen, which the owner can still answer. */
+export const stopAfterQuestion = () =>
+  useQuizStore.setState(({ run }) => (run ? { run: { ...run, isStopping: true } } : {}));
 
 /** The time counts only while the question is on the screen. */
 export function setRunVisible(isVisible: boolean, now = Date.now()) {
@@ -138,8 +142,7 @@ export function countLastAsRight(channel: string): { answer: QuizAnswer; reportI
   const report = chat[end];
   const answers = isRunning ? run.answers : report?.kind === 'report' ? report.report.answers : [];
   const start = chat.slice(0, Math.max(0, end)).map(({ kind }) => kind).lastIndexOf('report') + 1;
-  const isStopped = !isRunning && chat.slice(start, end).some((message) => message.kind === 'result' && message.outcome === 'stopped');
-  const place = lastMissed(answers, isStopped);
+  const place = lastMissed(answers);
   if (place < 0) return null;
   const corrected = withRight(answers, place);
   const messages = chat.map((message, index): QuizMessage => {

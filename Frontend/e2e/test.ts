@@ -8,14 +8,14 @@ import { createInterface } from 'node:readline';
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import { FRONTEND, PROGRAM } from './paths';
 
-function startServer(data: string, proxy: string) {
+function startServer(data: string, proxy: string, port = '0') {
   return spawn(PROGRAM, {
     env: {
       ...process.env,
       DATA_PATH: data,
       FRONTEND_PATH: FRONTEND,
       HOST: '127.0.0.1',
-      PORT: '0',
+      PORT: port,
       PHONE_PORT: '0',
       LOCAL_USERNAME: 'learner',
       MEDIA_CACHE_ENABLED: 'false',
@@ -46,8 +46,14 @@ async function chooseTimeZone(address: string, zone: string) {
   if (!answer.ok) throw new Error(`The server did not take the time zone: ${await answer.text()}`);
 }
 
+interface TestServer {
+  address: string;
+  /** Ends the server at once, as a power cut does, and starts it again with the same data and address. */
+  crash: () => Promise<void>;
+}
+
 /** Each test gets a server of its own with an empty database, and fails when the page throws. */
-export const test = base.extend<{ pageErrors: void; celebrations: boolean; noRewards: void }, { noInternet: string }>({
+export const test = base.extend<{ server: TestServer; pageErrors: void; celebrations: boolean; noRewards: void }, { noInternet: string }>({
   /** Shows the new rewards. A first log unlocks an achievement, and its animation covers the page. */
   celebrations: [false, { option: true }],
   noRewards: [
@@ -71,18 +77,24 @@ export const test = base.extend<{ pageErrors: void; celebrations: boolean; noRew
     },
     { scope: 'worker' },
   ],
-  baseURL: async ({ noInternet, timezoneId }, run) => {
+  server: async ({ noInternet, timezoneId }, run) => {
     const data = await mkdtemp(join(tmpdir(), 'nihongotracker-test-'));
-    const server = startServer(data, noInternet);
+    let server = startServer(data, noInternet);
     try {
       const address = await addressOf(server);
       if (timezoneId) await chooseTimeZone(address, timezoneId);
-      await run(address);
+      const crash = async () => {
+        if (server.kill('SIGKILL')) await once(server, 'exit');
+        server = startServer(data, noInternet, new URL(address).port);
+        await addressOf(server);
+      };
+      await run({ address, crash });
     } finally {
       if (server.exitCode === null && server.kill()) await once(server, 'exit');
       await rm(data, { recursive: true, force: true, maxRetries: 5 });
     }
   },
+  baseURL: ({ server }, run) => run(server.address),
   pageErrors: [
     async ({ page }, run) => {
       const errors: string[] = [];

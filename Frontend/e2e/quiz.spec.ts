@@ -67,6 +67,7 @@ test('sends the next question at the moment of the answer', async ({ page, reque
   await send(page, '!quiz station');
   await expect(lastNumber(page, 12), 'a quiz asks all cards').toContainText('1 of 12');
   await send(page, 'stop');
+  await send(page, 's');
   await send(page, '!quiz station 3');
   await expect(lastNumber(page, 3)).toContainText('1 of 3');
   // Count the frames that show a result without the next question.
@@ -132,7 +133,10 @@ test('keeps a running quiz on another page and after a reload', async ({ page, r
   await send(page, 'eki');
   await expect(lastNumber(page, 2)).toContainText('2 of 2');
   await send(page, 'stop');
-  await expect(chat(page).getByText('Stopped')).toBeVisible();
+  await expect(chat(page).getByText('The quiz ends after this question.')).toBeVisible();
+  await expect(chat(page).getByText('Report: Station words')).toBeHidden();
+  await send(page, 's');
+  await expect(chat(page).getByText('Skipped')).toBeVisible();
   await expect(chat(page).getByText('1 of 2 (50%)')).toBeVisible();
 });
 
@@ -331,6 +335,7 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await expect(chat(page).getByText('Weather + Trains')).toBeVisible();
   await expect(chat(page).getByText('1 of 3')).toBeVisible();
   await send(page, 'stop');
+  await send(page, 's');
 
   // The field completes the names.
   await field(page).fill('!quiz trains+trav');
@@ -341,6 +346,7 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await field(page).press('Enter');
   await expect(lastNumber(page, 3), 'a quiz has the cards of the ones in it, once').toContainText('1 of 3');
   await send(page, 'stop');
+  await send(page, 's');
 
   await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Mix Words' }).check();
@@ -440,6 +446,7 @@ test('counts a typo as right, also after the end of the quiz', async ({ page, re
 
   await send(page, '!quiz station');
   await send(page, 'stop');
+  await send(page, 's');
   await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: 'Count as right' }).click();
@@ -461,6 +468,7 @@ test('adds missed cards to Anki after one choice of the deck', async ({ page, re
   await send(page, '!quiz station');
   await expect(chat(page).getByText('1 of 1')).toBeVisible();
   await send(page, 'stop');
+  await send(page, 's');
   await chat(page).getByRole('button', { name: 'Add missed to Anki' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'Anki deck for #japanese' });
   await choose(page, 'Deck', 'Mining');
@@ -686,6 +694,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('s');
   await solution('3 of 11');
   await say('stop');
+  await say('s');
   await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
   await expect(page.getByText('Missed 4 times')).toBeVisible();
   await expect(page.getByText('移项')).toBeVisible();
@@ -712,6 +721,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('!quiz linear-add+minus-square 2');
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
+  await say('s');
 
   // A general solution can start at each of its angles.
   await say('!quiz sin-equation-all 1');
@@ -821,6 +831,54 @@ test('counts a quiz of the app as one card of a conquest', async ({ page }) => {
   await expect(chat(page).getByText(/^N、Z、Q、R：.* 1 of 1$/)).toHaveCount(2);
   await say('!again');
   await expect(chat(page).getByText('A conquest asks each question once.')).toBeVisible();
+});
+
+test('asks the questions of the app for Chinese, and brings a missed one back', async ({ page, request }) => {
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'zh'] } });
+  await page.goto('/quiz?channel=zh');
+  const chinese = page.getByRole('textbox', { name: 'Message #chinese' });
+  const say = async (text: string) => {
+    await chinese.fill(text);
+    await chinese.press('Enter');
+  };
+  /** The choices of the question on the screen, without their letters. */
+  const choices = async () => {
+    const rows = await chat(page).getByRole('list', { name: 'Choices' }).last().getByRole('button').allInnerTexts();
+    return rows.map((row) => row.replace(/^[A-I]\s*/, ''));
+  };
+  await say('!quiz');
+  await expect(chat(page).getByText('CSCA 理科中文')).toBeVisible();
+  await expect(chat(page).getByText('511 cards in 37 quizzes')).toBeVisible();
+
+  await say('!quiz ba-sentences 1');
+  await expect(chat(page).getByText('选出语序正确的把字句。 1 of 1')).toBeVisible();
+  const asked = await choices();
+  expect(asked).toHaveLength(4);
+  await say('s');
+  await expect(chat(page).getByText('Skipped')).toBeVisible();
+  await expect(chat(page).getByText('把字句的结构')).toBeVisible();
+  const answer = (await chat(page).getByText(/^[A-D]\. /).first().innerText()).replace(/^[A-D]\. /, '');
+  expect(asked).toContain(answer);
+
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByText('Missed 1 time')).toBeVisible();
+  await page.getByRole('button', { name: 'Quiz these' }).click();
+  await expect(chat(page).getByText('把字句：选出语序正确的把字句。 1 of 1')).toBeVisible();
+  const again = await choices();
+  expect([...again].sort()).toEqual([...asked].sort());
+  await chat(page).getByRole('list', { name: 'Choices' }).last().getByRole('button').nth(again.indexOf(answer)).click();
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // Each question is a card of a conquest, and the blanks of one text come one after another.
+  await say('!quiz passage-words conquest');
+  await expect(chat(page).getByText('从词库中选词填空。 1 of 15')).toBeVisible();
+  const text = page.getByRole('region', { name: 'Text' });
+  const first = await text.innerText();
+  await say('s');
+  await expect(chat(page).getByText('从词库中选词填空。 2 of 15')).toBeVisible();
+  expect(await text.innerText()).toBe(first);
+  await say('stop');
+  await expect(chat(page).getByText('0 of 15 cards')).toBeVisible();
 });
 
 test('shows the text that some questions share beside them', async ({ page, request }) => {

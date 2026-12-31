@@ -15,7 +15,7 @@ test('ignores a detected game and shows it again', async ({ page }) => {
   };
   let ignored = false;
   await page.route('**/api/programs/status', (route) =>
-    route.fulfill({ json: { tracking: true, canPick: false, chibipop: null } }));
+    route.fulfill({ json: { tracking: true, canPick: false, meikipop: null } }));
   await page.route('**/api/programs/detected', (route) => route.fulfill({ json: ignored ? [] : [game] }));
   await page.route('**/api/programs/ignored', (route) => {
     if (route.request().method() !== 'PUT') return route.fulfill({ json: ignored ? [game] : [] });
