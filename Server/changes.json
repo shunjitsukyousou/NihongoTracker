@@ -28,6 +28,10 @@
       "The Chinese channel has the 511 practice questions of STEM Chinese from the CSCA app, in 32 quizzes. Start one kind, such as !quiz synonyms, or a whole part, such as !quiz reading 20.",
       "Launch starts meikipop in place of chibipop. Choose its path in Settings, This computer. Your games keep their choice.",
       "Without a running quiz, !again (or !a) now starts the whole last quiz of the channel again, with the same number of questions.",
+      "The small timer window is now a slim bar with only the Log button, without a title bar. Move it with the mouse.",
+      "The bar opens by itself with a linked game, without taking the keyboard, and closes with it. After a log, it starts again from zero. Turn this off in Settings, This computer.",
+      "Press Ctrl+F9 to see and click the game through the small timer window, and again to bring it back. Change the key in Settings, This computer.",
+      "The target of a game and the choice to see your reading speed moved out of the small window: the target is on Home, beside the time of the game, and the speed is in Settings, This computer.",
       "Ignore a new game that Home detects, and it does not show again. The Programs page lists the ignored games and can show them again.",
       "The app syncs Anki and logs your reviews by itself, 5 minutes before your day ends. A day that it missed gets its log later, on its own date. Turn it off on the Anki page.",
       "If Anki is closed at that time, the app opens it. You can turn this off on each computer."

@@ -4,6 +4,7 @@ import { Target, Timer } from 'lucide-react';
 import { ToastContainer } from 'react-toastify';
 import { getCurrentPlaySessionFn } from '../api/programsApi';
 import BreakPanel from '../components/breaks/BreakPanel';
+import SmallCard from '../components/smallWindow/SmallCard';
 import SmallPlaySession from '../components/smallWindow/SmallPlaySession';
 import SmallSession from '../components/smallWindow/SmallSession';
 import TargetForm from '../components/target/TargetForm';
@@ -11,7 +12,7 @@ import Button from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
 import LocalOwnerGate from '../contexts/LocalOwnerGate';
 import { useBreaks } from '../hooks/useBreaks';
-import { useProgramStatus } from '../hooks/useProgramStatus';
+import { useProgramStatusQuery } from '../hooks/useProgramStatus';
 import { useSessionTarget } from '../hooks/useSessionTarget';
 import SmallProblemTimer from '../stem/components/SmallProblemTimer';
 import { useSessionTimerStore } from '../store/sessionTimer';
@@ -20,9 +21,14 @@ import { useUserDataStore } from '../store/userData';
 import { isProblemTimer } from '../utils/sessionTimer';
 import { numberText } from '../utils/numberText';
 import { TARGET_LABELS, type TargetSource } from '../utils/sessionTarget';
-import { openInMainWindow } from '../utils/smallWindow';
+import { isBareWindow, openInMainWindow } from '../utils/smallWindow';
 
-/** The small window that the desktop app keeps on top. It shows the session that runs now. */
+const FRAME = 'relative flex h-dvh flex-col overflow-hidden bg-base-100';
+
+/**
+ * The small window that the desktop app keeps on top. It shows the session that runs now: as a bar, or as a card
+ * when the session needs more buttons.
+ */
 export default function SmallWindowScreen() {
   const user = useUserDataStore((state) => state.user);
 
@@ -38,7 +44,7 @@ export default function SmallWindowScreen() {
 
   if (!user) return <LocalOwnerGate />;
   return (
-    <main className="flex h-dvh flex-col overflow-hidden bg-base-100 p-3">
+    <main className={isBareWindow() ? `${FRAME} small-window rounded-box border border-base-content/20` : FRAME}>
       <ToastContainer autoClose={2000} position="top-center" />
       <CurrentSession />
     </main>
@@ -48,9 +54,9 @@ export default function SmallWindowScreen() {
 /** A timer of the user comes first, because the user started it. */
 function CurrentSession() {
   const { state, ready } = useSessionTimerStore();
-  const status = useProgramStatus();
+  const { data: status, isPending: isStarting } = useProgramStatusQuery();
   const breaks = useBreaks({ every: 2000 });
-  const { data: played } = useQuery({
+  const { data: played, isLoading } = useQuery({
     queryKey: ['programs', 'sessions', 'current'],
     queryFn: getCurrentPlaySessionFn,
     enabled: Boolean(status?.tracking) && ready && !state,
@@ -60,10 +66,21 @@ function CurrentSession() {
 
   if (!ready) return <PageLoader />;
   if (breaks?.restingSince) return <BreakPanel since={breaks.restingSince} />;
-  if (isProblemTimer(state)) return <SmallProblemTimer timer={state} />;
+  if (isProblemTimer(state))
+    return (
+      <SmallCard>
+        <SmallProblemTimer timer={state} />
+      </SmallCard>
+    );
   if (state) return <SmallSession session={state} />;
   if (played) return <SmallPlaySession session={played} />;
-  return <NoSession tracksPrograms={Boolean(status?.tracking)} />;
+  // The window opens with a game, so it must not show the card before the answer.
+  if (isStarting || isLoading) return null;
+  return (
+    <SmallCard>
+      <NoSession tracksPrograms={Boolean(status?.tracking)} />
+    </SmallCard>
+  );
 }
 
 /** A target that the user sets here waits for the next session. */

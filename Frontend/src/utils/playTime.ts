@@ -1,3 +1,11 @@
+import type { TargetSource } from './sessionTarget';
+
+/** The numbers of a play session for its target. */
+export const playTargetSource = (session: { _id: string | null; seconds: number; characters?: number }): TargetSource => ({
+  session: session._id && `play:${session._id}`,
+  amounts: { minutes: session.seconds / 60, chars: session.characters ?? 0 },
+});
+
 /** The minutes of a measured time, with at least one. */
 export const measuredMinutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 

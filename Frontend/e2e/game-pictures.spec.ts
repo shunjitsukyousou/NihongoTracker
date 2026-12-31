@@ -9,7 +9,7 @@ test('changes the screenshot key', async ({ page }) => {
   await page.getByRole('button', { name: 'Change the screenshot key, now Ctrl+F10' }).click();
   await page.keyboard.press('F9');
   await expect(page.getByRole('button', { name: 'Change the screenshot key, now F9' })).toBeVisible();
-  await page.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('button', { name: 'Turn off the screenshot key' }).click();
   await expect(page.getByRole('button', { name: 'Change the screenshot key, now off' })).toBeVisible();
 });
 

@@ -24,6 +24,7 @@ mod repairs;
 mod saved_lines;
 mod settings;
 mod settings_file;
+mod small_window;
 mod statistics;
 mod sync;
 mod tags;
@@ -66,6 +67,7 @@ use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::server::Restart;
 use crate::settings_file::SettingsFile;
+use crate::small_window::{Games, SmallWindow};
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::timer_mark::TimerMark;
@@ -129,6 +131,12 @@ pub struct App {
     /// The games whose saves need a copy when they close.
     saves: Arc<Mutex<crate::game_saves::Watch>>,
     picture_key: Arc<game_pictures::PictureKey>,
+    /// The small window of the timer. Only the desktop app has one.
+    small_window: Option<Arc<dyn SmallWindow>>,
+    /// The linked games that run.
+    games: Arc<Mutex<Games>>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    see_through_key: Arc<small_window::SeeThroughKey>,
     /// Shows messages of the operating system. Only the desktop app has one.
     notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
@@ -185,6 +193,9 @@ impl App {
             sizes: Arc::default(),
             saves: Arc::default(),
             picture_key: Arc::default(),
+            small_window: None,
+            games: Arc::default(),
+            see_through_key: Arc::default(),
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),

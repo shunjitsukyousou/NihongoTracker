@@ -1,0 +1,45 @@
+name: App check
+
+# The other tests run on Linux, so only this one compiles the code for Windows. It makes no installer.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App/**'
+      - 'Server/**'
+      - 'Stem/**'
+      - '.github/workflows/app-tests.yml'
+  pull_request:
+    paths:
+      - 'App/**'
+      - 'Server/**'
+      - 'Stem/**'
+      - '.github/workflows/app-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: App
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: App -> target
+      # The build of the app stops without a frontend, and the check does not need a real one.
+      - name: Make an empty frontend
+        shell: bash
+        run: mkdir -p ../Frontend/dist && touch ../Frontend/dist/index.html
+      - run: cargo clippy --locked --all-targets -- -D warnings
