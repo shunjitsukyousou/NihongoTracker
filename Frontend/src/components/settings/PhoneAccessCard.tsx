@@ -11,6 +11,7 @@ import {
   type IPhoneCode,
 } from '../../api/phoneApi';
 import { PHONE_ACCESS_KEY, usePhoneAccess } from '../../hooks/usePhoneAccess';
+import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
@@ -21,6 +22,7 @@ import QrCode from '../ui/QrCode';
 
 /** Lets the browser of a phone open the app of this computer. There, it only disconnects the phone. */
 export default function PhoneAccessCard() {
+  const { formatDateOnly } = useDateFormatting();
   const queryClient = useQueryClient();
   const [code, setCode] = useState<(IPhoneCode & { shownAt: number; phones: number }) | null>(null);
   // The address in the picture, when the owner chose another one.
@@ -186,7 +188,7 @@ export default function PhoneAccessCard() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{phone.name}</p>
                   <p className="text-xs text-base-content/70">
-                    {`Last used ${new Date(phone.lastUsedAt).toLocaleDateString()}`}
+                    {`Last used ${formatDateOnly(phone.lastUsedAt)}`}
                   </p>
                 </div>
                 <button

@@ -477,15 +477,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                             <CalendarClock className="w-3 h-3 flex-shrink-0" />
                             <span>
                               Due{' '}
-                              {new Date(goal.targetDate).toLocaleDateString(
-                                undefined,
-                                {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                  timeZone: 'UTC'
-                                }
-                              )}
+                              {dayText(goalInputDate(goal.targetDate))}
                             </span>
                             {progress && (
                               <>

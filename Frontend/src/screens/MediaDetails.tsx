@@ -25,6 +25,7 @@ import {
   ArrowDown,
   ArrowRightLeft,
 } from 'lucide-react';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useToday } from '../hooks/useToday';
 import { logDateRange, pickedDayText } from '../utils/logDateFilter';
 import { useTitleLogs } from '../hooks/useTitleLogs';
@@ -53,6 +54,7 @@ function MediaDetails() {
   const { user: currentUser } = useUserDataStore();
   const weekStartsOn = currentUser?.settings?.weekStartsOn ?? 1;
   const { today, zone } = useToday();
+  const { formatDateOnly } = useDateFormatting();
 
   const [visibleLogsCount, setVisibleLogsCount] = useState(10);
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
@@ -181,7 +183,7 @@ function MediaDetails() {
             : '';
 
           const haystack =
-            `${log.description || ''} ${tagsText} ${log.episodes ?? ''} ${log.pages ?? ''} ${log.chars ?? ''} ${log.time ?? ''} ${new Date(log.date).toLocaleDateString()}`.toLowerCase();
+            `${log.description || ''} ${tagsText} ${log.episodes ?? ''} ${log.pages ?? ''} ${log.chars ?? ''} ${log.time ?? ''} ${formatDateOnly(log.date)}`.toLowerCase();
 
           if (!haystack.includes(normalizedSearch)) {
             return false;

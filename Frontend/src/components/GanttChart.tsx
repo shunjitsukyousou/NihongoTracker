@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { IGanttMediaItem } from '../types';
 import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getLocale } from '../utils/timezone';
 import { textLang } from '../utils/mediaTitle';
 import { parseDateValue } from '../utils/dateInput';
@@ -55,14 +56,6 @@ function formatMinutes(mins: number): string {
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 function truncate(str: string, max: number): string {
@@ -892,6 +885,7 @@ function GanttTooltip({
   onNavigate: (mediaId: string, type: string) => void;
   onHoverChange: (isHovering: boolean) => void;
 }) {
+  const { formatDateOnly } = useDateFormatting();
   const color = MEDIA_TYPE_COLORS[item.type] ?? '#888';
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
@@ -991,13 +985,13 @@ function GanttTooltip({
         <div className="mt-2 text-xs text-base-content/70 space-y-0.5">
           <div>
             <span className="font-medium">Started:</span>{' '}
-            {formatDate(item.firstLogDate)}
+            {formatDateOnly(item.firstLogDate)}
           </div>
           <div>
             <span className="font-medium">
               {item.isCompleted ? 'Completed:' : 'Last log:'}
             </span>{' '}
-            {formatDate(
+            {formatDateOnly(
               item.isCompleted && item.completedAt
                 ? item.completedAt
                 : item.lastLogDate

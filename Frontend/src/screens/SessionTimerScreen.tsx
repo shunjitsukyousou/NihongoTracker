@@ -9,6 +9,7 @@ import SessionTarget from '../components/target/SessionTarget';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { buttonClass } from '../components/ui/buttons';
 import { useOpenLog } from '../hooks/useLogStart';
 import useSessionElapsed, { formatSessionTime } from '../hooks/useSessionElapsed';
@@ -35,6 +36,7 @@ import { sessionMediaDocument } from '../hooks/useStartSession';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 export default function SessionTimerScreen() {
+  const { formatTime } = useDateFormatting();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const state = useImmersionSession();
@@ -117,10 +119,7 @@ export default function SessionTimerScreen() {
   const running = Boolean(state.runningSince);
   const cover = state.media.coverImage || state.media.contentImage;
   const blurred = hasAdultCover(state.media);
-  const startedAt = new Date(state.startedAt).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const startedAt = formatTime(new Date(state.startedAt));
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pt-28 pb-8">

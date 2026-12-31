@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Field from './ui/Field';
 import DatePickerInput from './ui/DatePickerInput';
 import GoalPeriodPresets from './GoalPeriodPresets';
-import { goalDateKey, goalInputDate } from '../utils/goalPeriod';
+import { goalDateKey, goalInputDate, nextNewYear } from '../utils/goalPeriod';
 import { parseDateValue } from '../utils/dateInput';
 import { useUserDataStore } from '../store/userData';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -72,9 +72,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
   >({
     type: 'chars',
     totalTarget: 1000000,
-    targetDate: new Date(new Date().getFullYear() + 1, 0, 1)
-      .toISOString()
-      .split('T')[0],
+    targetDate: nextNewYear(new Date(), timeZone),
     displayTimeframe: 'daily',
     startDate: goalDateKey(new Date(), timeZone),
     isActive: true
@@ -138,9 +136,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
         setNewLongTermGoal({
           type: 'chars',
           totalTarget: 1000000,
-          targetDate: new Date(new Date().getFullYear() + 1, 0, 1)
-            .toISOString()
-            .split('T')[0],
+          targetDate: nextNewYear(new Date(), timeZone),
           displayTimeframe: 'daily',
           startDate: goalDateKey(new Date(), timeZone),
           isActive: true
