@@ -1,7 +1,7 @@
 import FailedSources from '../FailedSources';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
+import { Check, Plus, Search } from 'lucide-react';
 import OwnTitleModal from '../OwnTitleModal';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
@@ -46,6 +46,8 @@ interface TitleSearchProps {
   /** Also offer YouTube channels, the titles of videos. */
   withChannels?: boolean;
   emptyText?: string;
+  /** The titles (`type:contentId`) that are chosen already. Their cards show it and take no press. */
+  chosen?: ReadonlySet<string>;
   onPick: (media: SearchResultType) => void;
 }
 
@@ -56,6 +58,7 @@ export default function TitleSearch({
   disabled = false,
   withChannels = false,
   emptyText = 'No titles found. Try another search or a custom name.',
+  chosen,
   onPick,
 }: TitleSearchProps) {
   const types = withChannels ? [...SEARCH_TYPES, ...CHANNELS] : SEARCH_TYPES;
@@ -112,32 +115,37 @@ export default function TitleSearch({
         <div className="flex justify-center py-3"><Spinner /></div>
       ) : results.data && results.data.length > 0 ? (
         <ul className="grid gap-2 sm:grid-cols-2">
-          {results.data.map((media) => (
-            <li key={`${media.type}:${media.contentId}`}>
-              <button
-                type="button"
-                className="surface flex w-full items-center gap-3 p-2 text-left hover:bg-base-200 disabled:opacity-50"
-                disabled={disabled}
-                onClick={() => onPick(media)}
-              >
-                {media.contentImage ? (
-                  <img
-                    src={media.contentImage}
-                    alt=""
-                    className={`h-14 w-10 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(media) ? 'blur-sm' : ''}`}
-                  />
-                ) : (
-                  <div className="h-14 w-10 shrink-0 rounded-box bg-base-300" />
-                )}
-                <span className="min-w-0">
-                  <span className="line-clamp-2 text-sm font-medium" lang={titleLang(media)}>{media.title.contentTitleNative}</span>
-                  {media.title.contentTitleEnglish && (
-                    <span className="block truncate text-xs text-base-content/70">{media.title.contentTitleEnglish}</span>
+          {results.data.map((media) => {
+            const key = `${media.type}:${media.contentId}`;
+            const isChosen = chosen?.has(key) ?? false;
+            return (
+              <li key={key}>
+                <button
+                  type="button"
+                  className="surface flex w-full items-center gap-3 p-2 text-left hover:bg-base-200 disabled:opacity-50"
+                  disabled={disabled || isChosen}
+                  onClick={() => onPick(media)}
+                >
+                  {media.contentImage ? (
+                    <img
+                      src={media.contentImage}
+                      alt=""
+                      className={`h-14 w-10 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(media) ? 'blur-sm' : ''}`}
+                    />
+                  ) : (
+                    <div className="h-14 w-10 shrink-0 rounded-box bg-base-300" />
                   )}
-                </span>
-              </button>
-            </li>
-          ))}
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-sm font-medium" lang={titleLang(media)}>{media.title.contentTitleNative}</span>
+                    {media.title.contentTitleEnglish && (
+                      <span className="block truncate text-xs text-base-content/70">{media.title.contentTitleEnglish}</span>
+                    )}
+                  </span>
+                  {isChosen && <Check className="ml-auto size-4 shrink-0 text-success" aria-label="Added" />}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : results.isError ? (
         <p className="text-sm text-error" role="alert">{getApiErrorMessage(results.error)}</p>
