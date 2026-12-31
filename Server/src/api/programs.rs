@@ -15,7 +15,7 @@ use super::{is_from_app, App, Body};
 use crate::breaks::limit;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
-use crate::{chibipop, disk, foreground, game_folders, programs};
+use crate::{disk, foreground, game_folders, meikipop, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
@@ -86,12 +86,12 @@ impl App {
 }
 
 async fn status(State(app): State<App>) -> Json<Value> {
-    let chibipop = chibipop::path(&app.store());
-    Json(json!({ "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK, "chibipop": chibipop }))
+    let meikipop = meikipop::path(&app.store());
+    Json(json!({ "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK, "meikipop": meikipop }))
 }
 
-async fn set_chibipop(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
-    chibipop::set_path(&mut app.store(), body["path"].as_str().unwrap_or_default())?;
+async fn set_meikipop(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    meikipop::set_path(&mut app.store(), body["path"].as_str().unwrap_or_default())?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -255,7 +255,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/{type}/{id}/launch", post(launch))
         .route("/programs/{type}/{id}/open-folder", post(open_folder))
         .route("/programs/disk", get(on_disk))
-        .route("/programs/chibipop", put(set_chibipop))
+        .route("/programs/meikipop", put(set_meikipop))
         .merge(super::game_saves::routes())
         .merge(super::game_pictures::key_routes())
         .route("/play-sessions", get(sessions))

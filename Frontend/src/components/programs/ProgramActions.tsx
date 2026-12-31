@@ -20,7 +20,7 @@ export default function ProgramActions({ media }: { media: IMediaDocument }) {
     onSuccess: (launched) => {
       queryClient.setQueryData(['programs', media.type, media.contentId], launched);
       toast.success(`${media.title.contentTitleNative} started`);
-      if (launched.chibipopError) toast.warn(`chibipop did not start. ${launched.chibipopError}`);
+      if (launched.meikipopError) toast.warn(`meikipop did not start. ${launched.meikipopError}`);
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });

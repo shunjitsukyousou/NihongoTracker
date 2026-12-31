@@ -1,5 +1,5 @@
-//! Starts chibipop, the dictionary for the text of a game, together with a linked program.
-//! Its path stays on this computer. The app never closes chibipop, because the owner can use it elsewhere.
+//! Starts meikipop, the dictionary for the text of a game, together with a linked program.
+//! Its path stays on this computer. The app never closes meikipop, because the owner can use it elsewhere.
 use std::path::Path;
 
 use serde_json::json;
@@ -9,7 +9,7 @@ use crate::foreground;
 use crate::programs;
 use crate::store::Store;
 
-const PATH: &str = "chibipopPath";
+const PATH: &str = "meikipopPath";
 
 pub fn path(store: &Store) -> Option<String> {
     store.sync_info(PATH)
@@ -28,7 +28,7 @@ pub fn set_path(store: &mut Store, path: &str) -> Result<()> {
     store.set_sync_info(&[(PATH, Some(path))])
 }
 
-/// Starts chibipop when it does not run. Gives the reason when it did not start.
+/// Starts meikipop when it does not run. Gives the reason when it did not start.
 pub fn start(path: Option<&str>) -> Option<String> {
     let Some(path) = path else {
         return Some("Its path is not set. Choose it in the settings of this computer.".into());
@@ -46,7 +46,7 @@ mod tests {
     #[test]
     fn says_why_it_did_not_start() {
         assert!(start(None).unwrap().contains("not set"));
-        let lost = std::env::temp_dir().join("nihongotracker-no-chibipop.exe").display().to_string();
+        let lost = std::env::temp_dir().join("nihongotracker-no-meikipop.exe").display().to_string();
         assert!(start(Some(&lost)).unwrap().contains("does not exist"));
     }
 

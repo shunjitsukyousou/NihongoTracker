@@ -24,8 +24,8 @@ export interface IProgram {
   arguments: string;
   processName: string;
   track: boolean;
-  /** Start chibipop together with this program. */
-  chibipop?: boolean;
+  /** Start meikipop together with this program. */
+  meikipop?: boolean;
   media: ProgramMedia;
   createdAt: string;
   launchedAt: string | null;
@@ -41,9 +41,9 @@ export interface IProgramInput {
   processName: string;
   track: boolean;
   /** Without the field, the choice stays. */
-  chibipop?: boolean;
-  /** Sets the path of chibipop for all programs of this computer. */
-  chibipopPath?: string;
+  meikipop?: boolean;
+  /** Sets the path of meikipop for all programs of this computer. */
+  meikipopPath?: string;
 }
 
 export interface IPlaySession {
@@ -78,13 +78,13 @@ export interface ICurrentPlaySession extends IPlaySession {
 export interface IProgramStatus {
   tracking: boolean;
   canPick: boolean;
-  /** The path of chibipop on this computer. */
-  chibipop: string | null;
+  /** The path of meikipop on this computer. */
+  meikipop: string | null;
 }
 
 /** An empty path removes it. */
-export async function setChibipopFn(path: string) {
-  await api.put('programs/chibipop', { path });
+export async function setMeikipopFn(path: string) {
+  await api.put('programs/meikipop', { path });
 }
 
 /** Gives null where programs are not available, such as on the phone port. */
@@ -181,8 +181,8 @@ export async function removeProgramFn(type: string, contentId: string) {
 }
 
 export async function launchProgramFn(type: string, contentId: string) {
-  /** `chibipopError` says why chibipop did not start. The game started anyway. */
-  const { data } = await api.post<IProgram & { chibipopError: string | null }>(`${programPath(type, contentId)}/launch`);
+  /** `meikipopError` says why meikipop did not start. The game started anyway. */
+  const { data } = await api.post<IProgram & { meikipopError: string | null }>(`${programPath(type, contentId)}/launch`);
   return data;
 }
 
