@@ -67,6 +67,7 @@ test('sends the next question at the moment of the answer', async ({ page, reque
   await send(page, '!quiz station');
   await expect(lastNumber(page, 12), 'a quiz asks all cards').toContainText('1 of 12');
   await send(page, 'stop');
+  await send(page, 's');
   await send(page, '!quiz station 3');
   await expect(lastNumber(page, 3)).toContainText('1 of 3');
   // Count the frames that show a result without the next question.
@@ -132,7 +133,10 @@ test('keeps a running quiz on another page and after a reload', async ({ page, r
   await send(page, 'eki');
   await expect(lastNumber(page, 2)).toContainText('2 of 2');
   await send(page, 'stop');
-  await expect(chat(page).getByText('Stopped')).toBeVisible();
+  await expect(chat(page).getByText('The quiz ends after this question.')).toBeVisible();
+  await expect(chat(page).getByText('Report: Station words')).toBeHidden();
+  await send(page, 's');
+  await expect(chat(page).getByText('Skipped')).toBeVisible();
   await expect(chat(page).getByText('1 of 2 (50%)')).toBeVisible();
 });
 
@@ -331,6 +335,7 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await expect(chat(page).getByText('Weather + Trains')).toBeVisible();
   await expect(chat(page).getByText('1 of 3')).toBeVisible();
   await send(page, 'stop');
+  await send(page, 's');
 
   // The field completes the names.
   await field(page).fill('!quiz trains+trav');
@@ -341,6 +346,7 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await field(page).press('Enter');
   await expect(lastNumber(page, 3), 'a quiz has the cards of the ones in it, once').toContainText('1 of 3');
   await send(page, 'stop');
+  await send(page, 's');
 
   await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Mix Words' }).check();
@@ -440,6 +446,7 @@ test('counts a typo as right, also after the end of the quiz', async ({ page, re
 
   await send(page, '!quiz station');
   await send(page, 'stop');
+  await send(page, 's');
   await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: 'Count as right' }).click();
@@ -461,6 +468,7 @@ test('adds missed cards to Anki after one choice of the deck', async ({ page, re
   await send(page, '!quiz station');
   await expect(chat(page).getByText('1 of 1')).toBeVisible();
   await send(page, 'stop');
+  await send(page, 's');
   await chat(page).getByRole('button', { name: 'Add missed to Anki' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'Anki deck for #japanese' });
   await choose(page, 'Deck', 'Mining');
@@ -686,6 +694,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('s');
   await solution('3 of 11');
   await say('stop');
+  await say('s');
   await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
   await expect(page.getByText('Missed 4 times')).toBeVisible();
   await expect(page.getByText('移项')).toBeVisible();
@@ -712,6 +721,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('!quiz linear-add+minus-square 2');
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
+  await say('s');
 
   // A general solution can start at each of its angles.
   await say('!quiz sin-equation-all 1');

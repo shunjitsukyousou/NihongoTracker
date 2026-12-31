@@ -81,7 +81,7 @@ describe('a test', () => {
   });
 
   it('counts the questions after a stop as missed', () => {
-    const run = settled(answered(test(), 'えき', 2000).run, 'stopped', 3000);
+    const run = settled(answered(test(), 'えき', 2000).run, 'skipped', 3000);
     const report = reportOf(run, 3000);
     expect(report).toMatchObject({ kind: 'test', decks: ['b', 'a'], total: 6 });
     expect(scoreOf(report)).toEqual({ right: 1, total: 6, percent: 17, isPassed: false });

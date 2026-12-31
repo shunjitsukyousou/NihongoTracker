@@ -46,10 +46,12 @@ export interface QuizRun {
   /** The wrong answers to the question on the screen. */
   tries: number;
   typed: string;
+  /** The owner typed stop, so the quiz ends after the question on the screen. */
+  isStopping?: boolean;
 }
 
 /** Only a test or a card with choices ends a question with a wrong answer. */
-export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped' | 'stopped';
+export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped';
 
 /** The cards with the same text are one group, in their order. Each other card is alone. */
 function byPassage<T>(cards: T[]): T[][] {
@@ -141,11 +143,8 @@ export function isOver(run: QuizRun): boolean {
   return last.length === MAX_SILENT && last.every(({ tries, seconds }, place) => !tries && seconds * 1000 >= limitOf(run.cards[first + place]));
 }
 
-/** The place of the last missed answer, or -1. An empty answer to the question of a stop is no typo. */
-export function lastMissed(answers: QuizAnswer[], isStopped = false): number {
-  const asked = isStopped && !answers[answers.length - 1]?.tries ? answers.slice(0, -1) : answers;
-  return asked.map(({ right }) => right).lastIndexOf(false);
-}
+/** The place of the last missed answer, or -1. */
+export const lastMissed = (answers: QuizAnswer[]) => answers.map(({ right }) => right).lastIndexOf(false);
 
 export const withRight = (answers: QuizAnswer[], place: number) =>
   answers.map((answer, index) => (index === place ? { ...answer, right: true } : answer));
@@ -154,7 +153,7 @@ export const rightCount = (answers: QuizAnswer[]) => answers.filter(({ right }) 
 
 export const totalSeconds = (answers: QuizAnswer[]) => answers.reduce((sum, { seconds }) => sum + seconds, 0);
 
-/** The report has only the questions that ended. A stop ends the one on the screen as missed. */
+/** The report has only the questions that ended. */
 export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   channel: run.channel,
   title: run.title,

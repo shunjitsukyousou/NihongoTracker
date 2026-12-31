@@ -28,6 +28,7 @@ import {
   say,
   setReportState,
   setRunVisible,
+  stopAfterQuestion,
   useQuizStore,
   type QuizMessage,
 } from './store';
@@ -198,6 +199,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
 
   const again = () => {
     if (run?.mode && run.mode !== 'practice') return note(`A ${run.mode} asks each question once.`);
+    if (run?.isStopping) return note('The quiz ends after this question.');
     if (run) return askAgain() ? note('One more of this kind comes after this question.') : note('Answer a question first.');
     const last = [...messages].reverse().find(({ kind }) => kind === 'question');
     const node = last?.kind === 'question' ? index.byId.get(last.deckId) : undefined;
@@ -214,7 +216,10 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
       const order = readOrder(text);
       if (order) say(channel.id, { kind: 'user', text });
       if (order === 'skip') return endQuestion('skipped');
-      if (order === 'stop') return endQuestion('stopped');
+      if (order === 'stop') {
+        stopAfterQuestion();
+        return note('The quiz ends after this question.');
+      }
     }
     const command = readCommand(text);
     if (!command) {
