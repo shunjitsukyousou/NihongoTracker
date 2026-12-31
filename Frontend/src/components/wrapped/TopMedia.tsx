@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { IWrappedMedia, TitleCard } from '../../types';
+import { hasAdultCover } from '../../utils/adultCover';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { hours } from '../../utils/yearText';
 import { Panel } from './WrappedParts';
@@ -22,8 +23,7 @@ export function Cover({
   showsTitle?: boolean;
 }) {
   const src = media.contentImage;
-  const blur =
-    blurAdult && (media.type === 'vn' ? media.isAdultImage : media.isAdult);
+  const blur = blurAdult && hasAdultCover(media);
   const title = getMediaDisplayTitle(media, media.mediaId);
   return (
     <Link

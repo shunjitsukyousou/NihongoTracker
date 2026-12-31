@@ -1,3 +1,4 @@
+import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
 import Spinner from './ui/Spinner';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -377,13 +378,13 @@ export default function MediaHeader() {
   }, [cover]);
 
   const shouldBlur = media
-    ? (media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) &&
+    ? hasAdultCover(media) &&
       user?.settings?.blurAdultContent
     : false;
   // The banner comes from the source, also when the cover does not.
   const bannerSource = media?.sourceCover ?? media;
   const shouldBlurBanner =
-    (media?.type === 'vn' ? bannerSource?.isAdultImage : bannerSource?.isAdult) &&
+    hasAdultCover(bannerSource, media?.type) &&
     user?.settings?.blurAdultContent;
 
   const TypeIcon = media ? mediaTypeConfig(media.type).icon : Play;

@@ -84,6 +84,7 @@ fn media_snapshot(kind: &str, id: &str, body: &Value) -> Value {
         },
         "contentImage": text(&body["media"]["contentImage"]),
         "isAdult": body["media"]["isAdult"].as_bool().unwrap_or(false),
+        "isAdultImage": body["media"]["isAdultImage"].as_bool(),
     })
 }
 
@@ -103,13 +104,19 @@ fn with_language(store: &Store, mut item: Value) -> Value {
     let title = item["type"].as_str().zip(item["mediaId"].as_str());
     let language = title.and_then(|(kind, id)| languages::to_show(store, kind, id));
     let cover = title.map(|(kind, id)| covers::current(store, kind, id, &item["media"]["contentImage"]));
-    let own = title.and_then(|(kind, id)| covers::of(store, kind, id)).map(|record| json!(record["isAdult"] == true));
+    let own = title.and_then(|(kind, id)| covers::of(store, kind, id)).map(|record| record["isAdult"] == true);
+    let known = title.and_then(|(kind, id)| store.known(id, kind)).and_then(|media| media["isAdultImage"].as_bool());
+    // An old program has no mark of the cover. The mark of the work then hides it.
+    let copy = &item["media"];
+    let is_adult_cover = own.or(known).or(copy["isAdultImage"].as_bool()).unwrap_or(copy["isAdult"] == true);
+    item["media"]["isAdultImage"] = json!(is_adult_cover);
     item["media"]["originalLanguage"] = json!(language);
     if let Some(cover) = cover {
         item["media"]["contentImage"] = cover;
     }
-    if let Some(own) = own {
-        item["media"]["isAdult"] = own;
+    // A VN keeps the mark of the work, as in `covers::show`.
+    if let Some(own) = own.filter(|_| item["type"] != "vn") {
+        item["media"]["isAdult"] = json!(own);
     }
     item
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
+import { hasAdultCover } from '../../utils/adultCover';
 import {
   buildMediaMention,
   isMentionableMediaType,
@@ -97,10 +98,7 @@ export default function MentionPickerModal({
           {hasQuery &&
             mediaResults.map((media) => {
               const title = getMediaDisplayTitle(media);
-              const isAdultImage =
-                media.type === 'vn'
-                  ? (media.isAdultImage ?? false)
-                  : media.isAdult;
+              const isAdultImage = hasAdultCover(media);
               return (
                 <RowButton
                   key={`${media.type}-${media.contentId}`}

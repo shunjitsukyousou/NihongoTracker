@@ -26,6 +26,7 @@ import type { IImmersionList, IMediaDocument } from '../types';
 import { MEDIA_STATUS_LABELS as STATUS_LABELS } from '../constants/labels';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { useUserDataStore } from '../store/userData';
+import { hasAdultCover } from '../utils/adultCover';
 import { MEDIA_STATUSES, type StatusFilter } from '../utils/immersionList';
 import {
   DEFAULT_READING_SPEED_CPH,
@@ -761,9 +762,7 @@ function TitlesCard({
               const cover = item.media.contentImage || item.media.coverImage;
               const blurred =
                 Boolean(user?.settings?.blurAdultContent) &&
-                (item.media.type === 'vn'
-                  ? (item.media.isAdultImage ?? false)
-                  : item.media.isAdult);
+                hasAdultCover(item.media);
               const amount =
                 item.chars !== null
                   ? `${fmt.number(item.chars)} chars left`

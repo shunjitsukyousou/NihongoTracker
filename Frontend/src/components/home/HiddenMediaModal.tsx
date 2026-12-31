@@ -3,6 +3,7 @@ import { Eye, Play, Settings2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getHiddenRecentMediaFn, hideRecentMediaFn } from '../../api/trackerApi';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
+import { hasAdultCover } from '../../utils/adultCover';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
@@ -91,8 +92,7 @@ export default function HiddenMediaModal({
           {hiddenMedia.map((media) => {
             const title = getMediaDisplayTitle(media, media.contentId);
             const image = media.contentImage || media.coverImage;
-            const isAdult =
-              media.type === 'vn' ? media.isAdultImage : media.isAdult;
+            const isAdult = hasAdultCover(media);
             const isPending = unhideMutation.isPending
               ? unhideMutation.variables === media.contentId
               : false;

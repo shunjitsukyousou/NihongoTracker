@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { getImmersionListStatsFn } from '../api/trackerApi';
 import { IMediaDocument } from '../types';
 import { useUserDataStore } from '../store/userData';
+import { hasAdultCover } from '../utils/adultCover';
 import {
   mediaSelectionKey,
   pickRandomMedia,
@@ -174,7 +175,7 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
               <img
                 src={image}
                 alt=""
-                className={`h-28 w-20 shrink-0 rounded-field object-cover ${blurAdult && (pick.isAdult || pick.isAdultImage) ? 'blur-sm' : ''}`}
+                className={`h-28 w-20 shrink-0 rounded-field object-cover ${blurAdult && hasAdultCover(pick) ? 'blur-sm' : ''}`}
               />
             ) : null}
             <span className="min-w-0">

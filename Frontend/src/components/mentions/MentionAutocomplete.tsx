@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
+import { hasAdultCover } from '../../utils/adultCover';
 import { getTextareaCaretRect } from '../../utils/caretPosition';
 import {
   buildMediaMention,
@@ -116,8 +117,7 @@ export default function MentionAutocomplete({
     const mediaOptions: Option[] = works.flatMap((media) => {
       if (!isMentionableMediaType(media.type)) return [];
       const title = getMediaDisplayTitle(media);
-      const isAdultImage =
-        media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult;
+      const isAdultImage = hasAdultCover(media);
       return [
         {
           id: `media-${media.type}-${media.contentId}`,

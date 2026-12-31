@@ -63,6 +63,11 @@ async fn shows_the_own_cover_everywhere_and_goes_back() {
     let (status, marked) = call(&app, "PATCH", "/media/vn/v77/cover", json!({ "isAdult": false })).await;
     assert_eq!((status, &marked["isAdultImage"], &marked["contentImage"]), (200, &json!(false), &json!(own)));
     assert_eq!(get(&app, "/media/vn/v77").await["isAdult"], before["isAdult"], "a VN keeps the mark of the work");
+    let program = if cfg!(windows) { "C:\\Windows\\System32\\whoami.exe" } else { "/bin/true" };
+    let link = json!({ "path": program, "media": { "isAdult": true, "isAdultImage": true } });
+    assert_eq!(call(&app, "PUT", "/programs/vn/v77", link).await.0, 200);
+    let program = &get(&app, "/programs").await[0]["media"];
+    assert_eq!((&program["isAdult"], &program["isAdultImage"]), (&json!(true), &json!(false)), "a program has the same marks");
 
     assert_eq!(call(&app, "DELETE", "/media/vn/v77/cover", json!({})).await.0, 200);
     let mut after = shows(&source).await;

@@ -1,3 +1,4 @@
+import { hasAdultCover } from '../utils/adultCover';
 import { repeatWords } from '../utils/repeats';
 import Button from './ui/Button';
 import Spinner from './ui/Spinner';
@@ -544,7 +545,7 @@ function LogCard({
       : null;
   const blurCover =
     Boolean(user?.settings?.blurAdultContent ?? true) &&
-    (media?.type === 'vn' ? Boolean(media?.isAdultImage) : Boolean(media?.isAdult));
+    hasAdultCover(media);
   const cover =
     mediaHref && media?.contentImage
       ? { src: media.contentImage, href: mediaHref, alt: logTitle, blur: blurCover }
