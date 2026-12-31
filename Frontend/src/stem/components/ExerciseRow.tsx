@@ -62,11 +62,7 @@ export default function ExerciseRow({
     const added = files.map((file): NewPhoto => ({ key: newOperationId(), kind, file, preview: URL.createObjectURL(file) }));
     changePhotos((photos) => [...photos, ...added]);
   };
-  const removePhoto = (key: string) => {
-    const photo = row.photos.find((other) => other.key === key);
-    if (photo) URL.revokeObjectURL(photo.preview);
-    changePhotos((photos) => photos.filter((other) => other.key !== key));
-  };
+  const removePhoto = (key: string) => changePhotos((photos) => photos.filter((other) => other.key !== key));
   const photosOf = (kind: PhotoKind, title: string) => (
     <>
       <PhotoList small photos={view.photos.filter((photo) => photo.kind === kind)} />
