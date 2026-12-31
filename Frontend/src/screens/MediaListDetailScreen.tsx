@@ -22,6 +22,7 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   GripVertical,
   Pencil,
+  Plus,
   Save,
   Trash,
   X,
@@ -38,6 +39,7 @@ import UserAvatar from '../components/UserAvatar';
 import CompareLink from '../components/title/CompareLink';
 import TitleStatsLink from '../components/title/TitleStatsLink';
 import { useOwnTitles } from '../hooks/useOwnTitles';
+import AddTitlesModal from '../components/lists/AddTitlesModal';
 import FilledList from '../components/lists/FilledList';
 import MediaListFormModal, {
   MediaListFormValues,
@@ -178,6 +180,7 @@ function MediaListDetailScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [draftEntries, setDraftEntries] = useState<IMediaListEntry[]>([]);
   const [showMetaModal, setShowMetaModal] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['mediaList', listId],
@@ -339,6 +342,15 @@ function MediaListDetailScreen() {
           <div className="flex flex-wrap items-center gap-2 mt-5">
             {!isEditing && (
               <>
+                {!list.filter && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => setIsAdding(true)}
+                  >
+                    <Plus className="w-4 h-4" /> Add titles
+                  </button>
+                )}
                 <TitleStatsLink titles={loggedTitles} />
                 <CompareLink titles={loggedTitles} />
                 <button
@@ -404,7 +416,7 @@ function MediaListDetailScreen() {
         {list.filter ? (
           <FilledList list={list} />
         ) : entries.length === 0 ? (
-          <p className="text-base-content/70">This list is empty. Add media from any media page.</p>
+          <p className="text-base-content/70">This list is empty.</p>
         ) : (
           <DndContext
             sensors={sensors}
@@ -453,6 +465,7 @@ function MediaListDetailScreen() {
         )}
       </div>
 
+      {isAdding && <AddTitlesModal list={list} onClose={() => setIsAdding(false)} />}
       <MediaListFormModal
         open={showMetaModal}
         list={list}
