@@ -68,9 +68,9 @@ describe('a quiz that keeps its questions', () => {
   it('mixes the choices, and keeps the right one and the letters of the note', () => {
     const places = [0, 0, 0, 0];
     for (let seed = 0; seed < 40; seed += 1) {
-      for (const { name, _id } of banks) {
+      for (const { name, _id: id } of banks) {
         const rows = questions[name as keyof typeof questions] as typeof saved;
-        bankCards(_id, seeded(seed)).forEach((card, at) => {
+        bankCards(id, seeded(seed)).forEach((card, at) => {
           const row = rows[at];
           expect(card).toMatchObject({ question: row.q, variant: row.id, answers: [row.options[row.answer]], generated: true });
           expect([...card.options!].sort()).toEqual([...row.options].sort());
