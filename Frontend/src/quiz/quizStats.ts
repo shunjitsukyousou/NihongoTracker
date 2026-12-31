@@ -38,10 +38,17 @@ export function namesOf({ byId }: DeckIndex, ids: string[]): string[] {
   return names.length === ids.length ? names : [];
 }
 
-/** The cards of a conquest, where a quiz of the app counts as one. Null when a quiz is gone or has no cards. */
+/**
+ * The cards of a conquest, where a quiz that makes its problems counts as one, and each question of the
+ * other quizzes of the app too. Null when a quiz is gone or has no cards.
+ */
 export function conquestNumbers({ decks, generators, total, conquered }: ConquestState, index: DeckIndex) {
-  const inIt = new Set(decks.flatMap((id) => index.byId.get(id)?.generators ?? []));
-  const all = total + inIt.size;
+  const nodes = decks.flatMap((id) => index.byId.get(id) ?? []);
+  const inIt = new Set(nodes.flatMap((node) => node.generators));
+  const banks = new Set(nodes.flatMap((node) => node.banks));
+  const all = [...banks].reduce((sum, id) => sum + index.byId.get(id)!.deck.cards, total + inIt.size);
   if (!all || !namesOf(index, decks).length) return null;
-  return { total: all, conquered: conquered + generators.filter((id) => inIt.has(id)).length };
+  // The key of a question has the ID of its quiz before a colon.
+  const isIn = (key: string) => inIt.has(key) || (key.includes(':') && banks.has(key.split(':')[0]));
+  return { total: all, conquered: conquered + generators.filter(isIn).length };
 }

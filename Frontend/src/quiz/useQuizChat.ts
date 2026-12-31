@@ -17,8 +17,8 @@ import { isCardRight } from './answers';
 import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
-import { makeProblem, readMistakes, withTitles } from './generators';
-import { askAgain, conquestQuestions, pickQuestions } from './questions';
+import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
+import { askAgain, conquestQuestions, openBankCards, pickQuestions } from './questions';
 import { currentCard, limitMs, pickCards, questionMs, startRun, type ConquestRound, type RunCard } from './run';
 import {
   answerQuestion,
@@ -145,6 +145,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
       // A quiz of the app is not on the server.
       const own = chosen.filter(({ deck }) => !deck.source).map(({ deck }) => deck._id);
       const generators = [...new Set(chosen.flatMap((node) => node.generators))];
+      const banks = [...new Set(chosen.flatMap((node) => node.banks))];
       if (mode === 'test') {
         const test = (await getQuizTestsFn(channel.id)).find(({ decks: tested }) => isSameSet(tested, ids));
         if (test?.nextAt) {
@@ -154,22 +155,24 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
       if (mode === 'conquest') {
         const state = await getConquestFn(channel.id, ids, isRestart);
         const open = generators.filter((generator) => !state.generators.includes(generator));
-        const total = state.total + generators.length;
+        const openCards = [...state.cards, ...openBankCards(banks, state.generators)];
+        const total = state.total + generators.length + openBankCards(banks, []).length;
         if (!total) return note(`${title} has no cards yet.`);
-        cards = conquestQuestions(state.cards, open, count);
+        cards = conquestQuestions(openCards, open, count);
         if (!cards.length) {
           return note(`You got every card of ${title} right at the first try. Type !quiz ${names.join('+')} conquest restart to start again.`);
         }
-        round = { round: state.round ?? id, total, conquered: total - state.cards.length - open.length };
+        round = { round: state.round ?? id, total, conquered: total - openCards.length - open.length };
       } else if (!isMistakes) {
-        cards = pickQuestions(own.length ? await getQuizCardsFn(own) : [], generators, count);
+        const saved = own.length ? await getQuizCardsFn(own) : [];
+        cards = pickQuestions([...saved, ...banks.flatMap((bank) => bankCards(bank))], generators, count);
         if (!cards.length) return note(`${title} has no cards yet.`);
       } else {
         // The list has the most missed cards first, so the number takes them before the mix.
         const missed = readMistakes(await getQuizMistakesFn(channel.id));
         cards = withTitles(pickCards(missed.slice(0, count ?? missed.length), null).map(
           ({ question, answers, note: text, options, seconds, passage, deckId, instructions, generated, variant }) =>
-            (generated && makeProblem(deckId)) || { question, answers, note: text, options, seconds, passage, deckId, instructions, variant },
+            (generated && problemOfMistake({ deckId, variant })) || { question, answers, note: text, options, seconds, passage, deckId, instructions, variant },
         ));
         if (!cards.length) return note(`No mistakes in #${channel.name}.`);
       }
