@@ -80,6 +80,13 @@ export interface IProgramStatus {
   canPick: boolean;
   /** The path of meikipop on this computer. */
   meikipop: string | null;
+  /** The program file of Anki, and if the app opens it at the end of the day. */
+  anki: { opens: boolean; path: string | null };
+}
+
+/** An empty path goes back to the one that the app finds. */
+export async function setAnkiProgramFn(changes: { opens?: boolean; path?: string }) {
+  await api.put('programs/anki', changes);
 }
 
 /** An empty path removes it. */

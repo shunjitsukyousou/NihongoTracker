@@ -1,4 +1,5 @@
 mod anki;
+mod anki_log;
 mod breaks;
 mod devices;
 mod discover;
@@ -137,6 +138,7 @@ pub struct App {
     /// Only one search for voice actors runs at a time.
     reading_casts: Arc<tokio::sync::Mutex<()>>,
     anki: Arc<crate::anki::AnkiConnect>,
+    anki_log: Arc<Mutex<crate::anki_log::State>>,
     /// Lock the store first when both are necessary.
     kept_answers: Arc<Mutex<KeptAnswers>>,
     /// Lock the store first when both are necessary.
@@ -188,6 +190,7 @@ impl App {
             repairing: Arc::default(),
             reading_casts: Arc::default(),
             anki: Arc::new(anki),
+            anki_log: Arc::default(),
             kept_answers: Arc::new(Mutex::new(KeptAnswers::in_memory())),
             known_words: Arc::new(Mutex::new(KnownWords::in_memory())),
             words_wanted: Arc::default(),
@@ -268,6 +271,7 @@ impl App {
         self.start_repairs();
         self.start_release_alerts();
         self.start_known_words();
+        self.start_anki_log();
         self.start_backups();
         self.keep_covers();
         self.start_kept_answers();
@@ -864,6 +868,7 @@ fn api() -> Router<App> {
         .route("/phone/session", post(devices::pair).delete(devices::leave))
         .route("/problems", get(problems::read).post(problems::add))
         .route("/anki", get(anki::overview))
+        .route("/anki/auto-log", put(anki_log::switch))
         .route("/anki/decks", post(anki::attach))
         .route("/anki/words", get(known_words::report))
         .route("/anki/decks/{id}/fields", get(known_words::fields))

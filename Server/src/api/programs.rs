@@ -15,7 +15,7 @@ use super::{is_from_app, App, Body};
 use crate::breaks::limit;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
-use crate::{disk, foreground, game_folders, meikipop, programs};
+use crate::{anki_program, disk, foreground, game_folders, meikipop, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
@@ -38,7 +38,7 @@ impl App {
         }
     }
 
-    fn tracker(&self) -> std::sync::MutexGuard<'_, programs::Tracker> {
+    pub(super) fn tracker(&self) -> std::sync::MutexGuard<'_, programs::Tracker> {
         self.tracker.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
@@ -86,8 +86,17 @@ impl App {
 }
 
 async fn status(State(app): State<App>) -> Json<Value> {
-    let meikipop = meikipop::path(&app.store());
-    Json(json!({ "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK, "meikipop": meikipop }))
+    let store = app.store();
+    Json(json!({
+        "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK,
+        "meikipop": meikipop::path(&store), "anki": anki_program::view(&store),
+    }))
+}
+
+/// Chooses the program file of Anki, and if the app opens it at the end of the day.
+async fn set_anki(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    anki_program::change(&mut app.store(), &body)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn set_meikipop(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
@@ -271,6 +280,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/{type}/{id}/open-folder", post(open_folder))
         .route("/programs/disk", get(on_disk))
         .route("/programs/meikipop", put(set_meikipop))
+        .route("/programs/anki", put(set_anki))
         .merge(super::game_saves::routes())
         .merge(super::game_pictures::key_routes())
         .route("/play-sessions", get(sessions))

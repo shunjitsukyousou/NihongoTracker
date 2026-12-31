@@ -3,6 +3,7 @@
 mod accounts;
 mod achievements;
 mod anki;
+mod anki_log;
 mod api;
 mod breaks;
 mod bring_back;

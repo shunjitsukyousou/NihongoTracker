@@ -6,16 +6,19 @@ use chrono::Utc;
 use serde_json::Value;
 
 use super::{App, Body};
-use crate::anki;
+use crate::{anki, anki_log};
 use crate::error::Result;
 use crate::user;
 
 pub async fn overview(State(app): State<App>) -> Json<Value> {
-    let attached = {
+    let (attached, auto_log) = {
         let store = app.store();
-        anki::attached(&store, user::day_rule(&store), Utc::now())
+        let now = Utc::now();
+        (anki::attached(&store, user::day_rule(&store), now), anki_log::view(&store, app.anki_log().problem.as_ref(), now))
     };
-    Json(anki::overview(&app.anki, attached).await)
+    let mut overview = anki::overview(&app.anki, attached).await;
+    overview["autoLog"] = auto_log;
+    Json(overview)
 }
 
 pub async fn attach(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {

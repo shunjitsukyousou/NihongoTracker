@@ -308,6 +308,19 @@ fn check(path: &str) -> Result<()> {
     Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })))
 }
 
+/// Keeps the path of a program that the app starts, as the value `name` of this computer. An empty text removes it.
+pub(crate) fn set_path(store: &mut Store, name: &str, path: &str) -> Result<()> {
+    let path = path.trim().trim_matches('"');
+    if path.is_empty() {
+        return store.set_sync_info(&[(name, None)]);
+    }
+    if !Path::new(path).is_absolute() || !Path::new(path).is_file() {
+        let message = format!("{path} does not exist");
+        return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })));
+    }
+    store.set_sync_info(&[(name, Some(path))])
+}
+
 fn failed(error: std::io::Error) -> ApiError {
     let error = error.to_string();
     ApiError::new("programs.launchFailed", 500, format!("The program did not start: {error}"))
