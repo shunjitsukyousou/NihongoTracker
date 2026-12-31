@@ -10,7 +10,7 @@ vi.hoisted(() => {
 });
 
 import { startRun } from './run';
-import { answerQuestion, beginRun, countLastAsRight, endQuestion, useQuizStore } from './store';
+import { answerQuestion, beginRun, countLastAsRight, endQuestion, keepStart, useQuizStore } from './store';
 
 const cards = ['駅', '後', '前'].map((question) => ({ deckId: 'd', question, answers: ['えき'], note: '' }));
 
@@ -30,6 +30,16 @@ it('counts the question on the screen as missed after a stop', () => {
   expect(report).toMatchObject({
     kind: 'report', id: 'r', report: { answers: [{ right: true }, { question: '後', right: false, typed: 'えぎ', seconds: 2 }] },
   });
+});
+
+it('keeps the last start of each channel after the end of a quiz', () => {
+  keepStart('ja', { kind: 'start', names: ['a', 'b'], count: 5, mode: 'conquest', isRestart: true });
+  keepStart('math', { kind: 'start', names: ['c'], count: null, mode: 'practice' });
+  answerQuestion('えき', 2000);
+  endQuestion('stopped', 3000);
+  // A repeat must not restart the conquest.
+  expect(useQuizStore.getState().lastStarts.ja).toEqual({ kind: 'start', names: ['a', 'b'], count: 5, mode: 'conquest' });
+  expect(useQuizStore.getState().lastStarts.math.names).toEqual(['c']);
 });
 
 it('keeps a report after a stop at the first question', () => {

@@ -23,6 +23,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Time and bold | A card can have its own time, from 5 to 600 seconds. `**word**` is bold in the question, the choices, and the note |
 | Shared texts | Some cards can share a long text, as in a reading exam (2026-12-30). It is beside the chat while one of its questions is on the screen. A quiz asks the questions of one text one after another |
 | Typos | `!right` (or `!r`) counts the last missed question as right, also after the end of the quiz. The tab Reports has a button for it on each missed answer. The report keeps what the owner typed |
+| Repeat | Without a running quiz, `!again` (or `!a`) starts the last quiz of the channel again, with the same quizzes, number, and kind. A conquest goes on and does not restart. The window keeps the last quiz with its chats |
 | Pace | No pause. The next question comes at the same moment as the answer |
 | Reports | The app keeps and syncs them. A deleted report no longer counts for the mistakes |
 | Mistakes | A list of the most missed cards for each channel. A card leaves it after three right answers in a row |
@@ -31,7 +32,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. The session of each quiz or mix stays until all cards are right or the owner types `!quiz <name> conquest restart` |
-| Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. `!again` asks one more of the last kind |
+| Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. During a quiz, `!again` asks one more of the last kind |
 | Built-in decks | The owner will provide the data later (2026-12-29). The code of Kotoba has the MIT license, but its lists come from many sources |
 
 Defaults that were not discussed:
@@ -86,7 +87,7 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 - A picture is a mark in the question, such as `[figure:plot t/s x/m 0,0;3,12]`, and `figures.ts` draws it. So the reports, the mistakes, and the sync keep it as a text. `drawFigure` gives null for a mark that it cannot draw. Never change what an old mark means.
 - A run without a number asks each quiz once, and at least 10 problems. Each generator has its own time.
 - The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it. A conquest counts it as one card too, and asks each open one once. Anki does not get its problems.
-- A test and a conquest have no `!again`, because each question counts.
+- A test and a conquest have no `!again` while they run, because each question counts.
 - A number in physics can have any unit of the same kind: `54 km/h` for 15 m/s. It can be rounded to three digits or more: `0.333` for 1/3.
 - `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
 

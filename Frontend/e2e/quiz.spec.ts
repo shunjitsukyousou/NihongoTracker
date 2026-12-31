@@ -61,6 +61,20 @@ test('adds a quiz, runs it, and keeps the report and the mistakes', async ({ pag
   await expect(page.getByText('No mistakes.')).toBeVisible();
 });
 
+test('repeats the last quiz with its number of questions, also after a reload', async ({ page, request }) => {
+  await addDeck(request, Array.from({ length: 5 }, (_, index) => card(`word ${index}`, 'a')));
+  await page.goto('/quiz');
+  await send(page, '!again');
+  await expect(chat(page).getByText('No quiz to repeat.')).toBeVisible();
+  await send(page, '!quiz station 3');
+  await expect(lastNumber(page, 3)).toContainText('1 of 3');
+  await send(page, 'stop');
+  await expect(page.getByText('Type !again for the same quiz again')).toBeVisible();
+  await page.reload();
+  await send(page, '!again');
+  await expect(chat(page).getByText(/1 of 3$/).filter({ hasText: 'Type the reading.' })).toHaveCount(2);
+});
+
 test('sends the next question at the moment of the answer', async ({ page, request }) => {
   await addDeck(request, Array.from({ length: 12 }, (_, index) => card(`word ${index}`, 'a')));
   await page.goto('/quiz');
@@ -679,12 +693,13 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('s');
   await expect(chat(page).getByText('Report: 移项')).toBeVisible();
   await say('!again');
-  await solution('1 of 10');
+  // The first quiz had two questions with the same numbers.
+  await expect(chat(page).getByText('输入 x。 1 of 2', { exact: true })).toHaveCount(2);
   await say('s');
-  await solution('2 of 10');
+  await expect(chat(page).getByText('输入 x。 2 of 2', { exact: true })).toHaveCount(2);
   await say('!again');
   await say('s');
-  await solution('3 of 11');
+  await solution('3 of 3');
   await say('stop');
   await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
   await expect(page.getByText('Missed 4 times')).toBeVisible();
