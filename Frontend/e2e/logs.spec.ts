@@ -22,7 +22,7 @@ test('creates a log', async ({ page }) => {
 
   await page.goto('/user/learner');
   const log = page.getByRole('article', { name: 'Log entry: Podcast' });
-  await expect(log).toContainText('1h 30m');
+  await expect(log).toContainText('1 h 30 min');
   await expect(log).toContainText('XP');
 });
 
@@ -95,7 +95,7 @@ test('edits a log', async ({ page, request }) => {
   await form.getByPlaceholder('Minutes').fill('45');
   await form.getByRole('button', { name: 'Update Log' }).click();
   await expect(form).toBeHidden();
-  await expect(page.getByRole('article', { name: 'Log entry: Podcast' })).toContainText('45m');
+  await expect(page.getByRole('article', { name: 'Log entry: Podcast' })).toContainText('45 min');
 
   // The server has the new time, not only the page.
   form = await openEdit(page);
@@ -126,8 +126,7 @@ for (const type of ['book', 'vn']) {
     await addLog(request, { type, description: '猫の話', chars: 6000, time: 30, ...(type === 'book' && { pages: 12 }) });
     await page.goto('/user/learner');
     await expect(page.locator('[data-tip="6,000 characters • 30 min • 12000 chars/hour"]').first()).toBeVisible();
-    await expect(page.locator('[data-tip="Reading speed: 12000 characters per hour"]').first()).toBeVisible();
-    await expect(page.locator('[data-tip="30 minutes spent reading"]').first()).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Log entry: 猫の話' })).toContainText('30 min');
     await expect(page.locator('[data-tip="12 pages • 6,000 characters"]')).toHaveCount(type === 'book' ? 1 : 0);
   });
 }

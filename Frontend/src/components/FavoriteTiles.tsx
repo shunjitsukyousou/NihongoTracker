@@ -90,7 +90,7 @@ export function FavoriteTileLink({
   );
 
   const handlers = {
-    className: 'group relative block w-24 shrink-0 focus:outline-none',
+    className: 'group relative block min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-primary',
     onMouseEnter: show,
     onMouseLeave: onHide,
     onFocus: show,
@@ -367,11 +367,15 @@ function NoteModal({
 
 // ─── Card ────────────────────────────────────────────────────────────────────
 
-/** The card of the profile around the tiles, with the buttons of the edit mode. */
+/** The grid of the tiles, with four beside the activity of the profile. */
+export const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-2';
+
+/** The part of the profile around the tiles, with the buttons of the edit mode. `partTitle` puts it into the card of all favorites. */
 export function FavoriteCard({
   title,
   isEditing,
   isSaving,
+  partTitle,
   onEdit,
   onCancel,
   onSave,
@@ -380,6 +384,8 @@ export function FavoriteCard({
   title: string;
   isEditing: boolean;
   isSaving: boolean;
+  /** The short title inside the card of all favorites. Without it, the part is a card of its own. */
+  partTitle?: string;
   /** Without it, there is nothing to edit. */
   onEdit?: () => void;
   onCancel: () => void;
@@ -387,10 +393,10 @@ export function FavoriteCard({
   children: ReactNode;
 }) {
   return (
-    <section className="card w-full surface overflow-visible" aria-label={title}>
-      <div className="card-body w-full p-4 sm:p-6 overflow-visible">
+    <section className={partTitle ? undefined : 'surface p-4 sm:p-5'} aria-label={title}>
+      <div>
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="card-title">{title}</h2>
+          {partTitle ? <h3 className="text-sm text-base-content/70">{partTitle}</h3> : <h2 className="text-lg font-semibold">{title}</h2>}
           {isEditing ? (
             <div className="flex items-center gap-1">
               <button className="btn btn-ghost btn-xs" onClick={onCancel}>
@@ -402,7 +408,7 @@ export function FavoriteCard({
             </div>
           ) : (
             onEdit && (
-              <button className="btn btn-ghost btn-xs text-primary" onClick={onEdit}>
+              <button className="btn btn-ghost btn-xs text-base-content/70" onClick={onEdit}>
                 <Pencil className="w-4 h-4" /> Edit
               </button>
             )

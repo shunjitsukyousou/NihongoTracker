@@ -2,7 +2,6 @@ import type { LanguageColor } from './utils/languageColors';
 
 export type ProfileWidgetId =
   | 'profileStats'
-  | 'about'
   | 'favorites'
   | 'favoriteCharacters'
   | 'currentMedia'

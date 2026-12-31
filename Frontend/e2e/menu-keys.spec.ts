@@ -73,6 +73,7 @@ test('ticks more than one type with the keyboard', async ({ page, request }) => 
 test('uses the menus of the profile with the keyboard', async ({ page, request }) => {
   await addLog(request, { type: 'reading', description: '本', time: 30, chars: 5000 });
   await page.goto('/user/learner');
+  await page.getByRole('button', { name: 'Filters' }).click();
   const sort = page.getByRole('button', { name: /^Sort:/ });
   const newest = page.getByRole('button', { name: 'Newest First' });
 

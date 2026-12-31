@@ -463,7 +463,7 @@ async fn replaces_and_removes_images() {
 #[tokio::test]
 async fn saves_layouts_and_customization() {
     let app = new_server();
-    let widgets = json!([{ "id": "about", "visible": false }]);
+    let widgets = json!([{ "id": "favorites", "visible": false }]);
     assert_eq!(call(&app, "PATCH", "/users/settings/profile-layout", json!({ "layout": widgets })).await.0, 200);
     let blocks = json!([{ "id": "waiting", "visible": false }, { "id": "today", "visible": true }]);
     assert_eq!(call(&app, "PATCH", "/users/settings/home-layout", json!({ "layout": blocks })).await.0, 200);

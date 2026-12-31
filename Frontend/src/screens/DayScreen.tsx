@@ -1,6 +1,5 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, GraduationCap, Repeat } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getDayStudyFn, type DayItem, type DayStudy } from '../api/studyApi';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
@@ -8,24 +7,17 @@ import Button from '../components/ui/Button';
 import DatePickerInput from '../components/ui/DatePickerInput';
 import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
-import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTimezone } from '../hooks/useTimezone';
 import { minutesText } from '../stem/labels';
-import { logTitle } from '../stem/logText';
 import { useStemTopics } from '../stem/queries';
 import { addDays, dayOf } from '../stem/studyDays';
 import type { TopicTree } from '../stem/topicTree';
-import type { StemLog } from '../stem/types';
 import { useStudyScope } from '../store/studyScope';
-import type { ILog } from '../types';
 import { parseDateValue } from '../utils/dateInput';
 import { planDay, type DayBlock } from '../utils/dayBlocks';
-import { logLanguage } from '../utils/immersionLanguages';
+import { dayItemView, type DayItemView } from '../utils/dayItemView';
 import { KEEP_SCROLL } from '../utils/keepScroll';
-import { getMediaDisplayTitle, textLang } from '../utils/mediaTitle';
-import { plural } from '../utils/plural';
 import { getLocale } from '../utils/timezone';
 
 const HOUR_HEIGHT = 64;
@@ -34,57 +26,6 @@ const SHORTEST = (BLOCK_HEIGHT / HOUR_HEIGHT) * 60;
 /** A block needs this height for two lines. */
 const TWO_LINES = 44;
 const HOUR = 3_600_000;
-
-interface Shown {
-  title: string;
-  lang?: string;
-  label: string;
-  to?: string;
-  icon: ReactNode;
-  bar: string;
-  fill: string;
-}
-
-function shownLog(log: ILog): Shown {
-  const { media, type, description } = log;
-  const label = MEDIA_TYPE_LABELS[type];
-  const { icon: Icon, color, bgColor, accentColor } = mediaTypeConfig(type);
-  const title = getMediaDisplayTitle(media, log.mediaTitle || description || label);
-  return {
-    title,
-    lang: textLang(title, media?.originalLanguage || logLanguage(log)),
-    label,
-    to: media?.contentId ? `/${encodeURIComponent(media.type ?? type)}/${encodeURIComponent(media.contentId)}` : undefined,
-    icon: <Icon className={`h-4 w-4 shrink-0 ${color}`} aria-hidden="true" />,
-    bar: accentColor,
-    fill: bgColor,
-  };
-}
-
-const STEM = { bar: 'bg-accent', fill: 'bg-accent/10' };
-
-function shownStem(log: StemLog, tree: TopicTree): Shown {
-  const { resource } = log;
-  return {
-    ...STEM,
-    title: logTitle(log, tree),
-    label: 'STEM',
-    to: resource && !resource.deleted ? `/stem/resources/${resource._id}` : undefined,
-    icon: <GraduationCap className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />,
-  };
-}
-
-function shown(item: DayItem, tree: TopicTree): Shown {
-  if (!item.log)
-    return {
-      ...STEM,
-      title: `${item.reviews} ${plural(item.reviews ?? 0, 'review', 'reviews')}, ${item.right} right`,
-      label: 'Reviews',
-      to: '/stem/reviews',
-      icon: <Repeat className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />,
-    };
-  return item.side === 'stem' ? shownStem(item.log as StemLog, tree) : shownLog(item.log as ILog);
-}
 
 /** One day from morning to night, with the times of reading, watching, study, and reviews. */
 export default function DayScreen() {
@@ -159,7 +100,7 @@ function DayView({ day, items, tree }: { day: DayStudy; items: DayItem[]; tree: 
             ))}
             <ol className="absolute inset-y-0 right-0 left-18">
               {blocks.map((block, index) => (
-                <Block key={index} block={block} firstHour={hours.first} view={shown(block.item, tree)} />
+                <Block key={index} block={block} firstHour={hours.first} view={dayItemView(block.item, tree)} />
               ))}
             </ol>
           </div>
@@ -170,7 +111,7 @@ function DayView({ day, items, tree }: { day: DayStudy; items: DayItem[]; tree: 
           <h2 className="text-xl font-semibold">Without a start and an end</h2>
           <ul className="surface divide-y divide-base-300 px-4">
             {others.map((item, index) => {
-              const view = shown(item, tree);
+              const view = dayItemView(item, tree);
               const note = [view.title === view.label ? null : view.label, item.savedAt && `saved at ${formatTime(item.savedAt)}`];
               return (
                 <li key={index} className="flex items-center gap-3 py-2.5">
@@ -192,7 +133,7 @@ function DayView({ day, items, tree }: { day: DayStudy; items: DayItem[]; tree: 
   );
 }
 
-function TitleLink({ view: { title, lang, to }, className = '' }: { view: Shown; className?: string }) {
+function TitleLink({ view: { title, lang, to }, className = '' }: { view: DayItemView; className?: string }) {
   if (!to) return <span lang={lang}>{title}</span>;
   return (
     <Link to={to} lang={lang} className={`hover:underline ${className}`}>
@@ -201,7 +142,7 @@ function TitleLink({ view: { title, lang, to }, className = '' }: { view: Shown;
   );
 }
 
-function Block({ block, firstHour, view }: { block: DayBlock; firstHour: number; view: Shown }) {
+function Block({ block, firstHour, view }: { block: DayBlock; firstHour: number; view: DayItemView }) {
   const { formatTime } = useDateFormatting();
   const { item, start, end, lane, lanes } = block;
   const height = Math.max(BLOCK_HEIGHT, ((end - start) / 60) * HOUR_HEIGHT);

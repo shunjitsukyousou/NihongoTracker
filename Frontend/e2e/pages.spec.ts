@@ -6,7 +6,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/log', 'Log Your Immersion'],
   ['/browse', 'Browse'],
   ['/lists', 'Lists'],
-  ['/user/learner', 'Profile Stats'],
+  ['/user/learner', 'Study activity'],
   ['/user/learner/stats', 'Statistics'],
   ['/user/learner/wrapped', 'All study'],
   ['/user/learner/list', '猫の本'],

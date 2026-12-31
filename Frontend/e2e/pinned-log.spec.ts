@@ -5,7 +5,7 @@ test('pins a log to the top of the profile, filters it, and unpins it', async ({
   await addLog(request, { type: 'audio', time: 20, description: 'New podcast' });
   await page.goto('/user/learner');
   const cards = page.getByRole('article', { name: /^Log entry/ });
-  const pinned = cards.filter({ hasText: 'Pinned' });
+  const pinned = page.getByRole('region', { name: 'Pinned' }).getByRole('article');
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toHaveAccessibleName('Log entry: New podcast');
   await expect(pinned).toHaveCount(0);
@@ -16,7 +16,6 @@ test('pins a log to the top of the profile, filters it, and unpins it', async ({
   await expect(pinned).toHaveAccessibleName('Log entry: Old book');
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toHaveAccessibleName('Log entry: Old book');
-  await expect(pinned.getByRole('link', { name: 'learner' })).toBeVisible();
 
   const search = page.getByPlaceholder(/^Search/).first();
   await search.fill('podcast');
