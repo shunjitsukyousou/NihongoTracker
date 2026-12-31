@@ -43,18 +43,18 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
     // the user studies. The target day also counts, and a started week or month is a full one.
     let left_before = |done: f64| (wanted - (total - done)).max(0.0);
     let first_day = |period: NaiveDate| period.max(start.min(today));
-    let (required, name) = match goal["displayTimeframe"].as_str() {
-        _ if target < today => (0.0, ""),
+    let required = match goal["displayTimeframe"].as_str() {
+        _ if target < today => 0.0,
         Some("weekly") => {
             let weeks = ((target - first_day(week)).num_days() + 7) / 7;
-            (left_before(in_week) / weeks as f64, "this week")
+            left_before(in_week) / weeks as f64
         }
         Some("monthly") => {
             let first = first_day(today.with_day(1).unwrap_or(today));
             let months = (1..).find(|months| first + Months::new(*months) > target).unwrap_or(1);
-            (left_before(in_month) / f64::from(months), "this month")
+            left_before(in_month) / f64::from(months)
         }
-        _ => (left_before(in_day) / (days + 1) as f64, "today"),
+        _ => left_before(in_day) / (days + 1) as f64,
     };
     // Less than one title stays a part of one. A rounded one would ask for a title each day.
     let required = if is_titles && required < 1.0 { required } else { required.ceil() };
@@ -74,7 +74,6 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
         "remainingDays": days,
         "remainingTarget": number(remaining),
         "isOnTrack": remaining <= 0.0 || total >= expected,
-        "timeframeName": name,
         "progressToday": number(in_day),
         "progressThisWeek": number(in_week),
         "progressThisMonth": number(in_month),

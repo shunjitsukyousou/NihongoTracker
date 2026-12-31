@@ -21,7 +21,6 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   GripVertical,
-  Lock,
   Pencil,
   Save,
   Trash,
@@ -277,7 +276,7 @@ function MediaListDetailScreen() {
             List unavailable
           </h1>
           <p className="text-base-content/70">
-            This list does not exist or is private.
+            This list does not exist.
           </p>
           <Link to="/lists" className="btn btn-primary mt-6">
             Browse lists
@@ -298,11 +297,6 @@ function MediaListDetailScreen() {
             <h1 className="text-3xl font-bold flex-1 min-w-0 break-words">
               {list.title}
             </h1>
-            {!list.isPublic && (
-              <span className="badge badge-ghost gap-1">
-                <Lock className="w-3 h-3" /> Private
-              </span>
-            )}
             {list.filter && <span className="badge badge-ghost">Fills itself</span>}
             {list.isRanked && !list.filter && (
               <span className="badge badge-ghost">

@@ -254,7 +254,6 @@ fn progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
         "on_track"
     };
     json!({
-        "currentProgress": number(current),
         "remaining": number(remaining),
         "percentage": number((current / target * 100.0).min(100.0)),
         "remainingDays": remaining_days,
@@ -262,7 +261,6 @@ fn progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
         "behindBy": number(behind),
         "status": status,
         "estimatedMinutes": estimated.map(number),
-        "paceStatus": if estimated.is_some() { "available" } else { "insufficient_data" },
     })
 }
 

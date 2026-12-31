@@ -25,7 +25,6 @@ export interface IUser {
   about?: string;
   username: string;
   stats: IStats;
-  titles: string[];
   createdAt?: Date;
   updatedAt?: Date;
   settings?: {
@@ -42,7 +41,6 @@ export interface IUser {
     weekSplit?: Record<string, number>;
     profileLayout?: ProfileWidgetLayout[];
     homeLayout?: { id: HomeBlockId; visible: boolean }[];
-    notificationsLastViewedAt?: string | Date | null;
   };
   profileLayout?: ProfileWidgetLayout[];
   favorites?: IFavoriteEntry[];
@@ -121,14 +119,6 @@ export interface IStats {
   userXp: number;
   userXpToNextLevel: number;
   userXpToCurrentLevel: number;
-  readingXp: number;
-  readingLevel: number;
-  readingXpToNextLevel: number;
-  readingXpToCurrentLevel: number;
-  listeningXp: number;
-  listeningLevel: number;
-  listeningXpToNextLevel: number;
-  listeningXpToCurrentLevel: number;
   // Add hours fields
   userHours?: number;
   readingHours?: number;
@@ -136,7 +126,6 @@ export interface IStats {
   userChars?: number;
   currentStreak: number;
   longestStreak: number;
-  lastStreakDate: Date | null;
 }
 
 export type ILoginResponse = Pick<
@@ -147,7 +136,6 @@ export type ILoginResponse = Pick<
   | 'stats'
   | 'avatar'
   | 'banner'
-  | 'titles'
   | 'settings'
   | 'customization'
 >;
@@ -787,10 +775,8 @@ export interface IAverageColor {
   rgb: string;
   rgba: string;
   hex: string;
-  hexa: string;
   value: [number, number, number, number];
   isDark: boolean;
-  isLight: boolean;
   error?: Error;
 }
 
@@ -816,7 +802,6 @@ interface IUserStats {
     untrackedCount: number;
     totalChars: number;
     dailyAverageHours: number;
-    dailyAverageChars: number;
     dayCount: number;
   };
   streaks: {
@@ -894,24 +879,8 @@ export interface IDailyGoal {
   updatedAt?: Date;
 }
 
-export interface IDailyGoalProgress {
-  date: string;
-  time: number;
-  chars: number;
-  episodes: number;
-  pages: number;
-  completed: {
-    time: boolean;
-    chars: boolean;
-    episodes: boolean;
-    pages: boolean;
-  };
-}
-
 export interface IDailyGoalsResponse {
   goals: IDailyGoal[];
-  todayProgress: IDailyGoalProgress;
-  weeklyProgress: IDailyGoalProgress;
   goalProgress: Record<string, number>;
 }
 
@@ -954,7 +923,6 @@ export interface ILongTermGoalProgress {
   remainingDays: number;
   remainingTarget: number;
   isOnTrack: boolean; // Whether current pace will meet the goal
-  timeframeName: string; // "today", "this week", "this month"
   progressToday?: number; // Progress made today (for context)
   progressThisWeek?: number; // Progress made this week
   progressThisMonth?: number; // Progress made this month
@@ -978,7 +946,6 @@ export type ImmersionForecastStatus =
   | 'overdue';
 
 export interface IImmersionForecastProgress {
-  currentProgress: number;
   remaining: number;
   percentage: number;
   remainingDays: number;
@@ -986,7 +953,6 @@ export interface IImmersionForecastProgress {
   behindBy: number;
   status: ImmersionForecastStatus;
   estimatedMinutes: number | null;
-  paceStatus: 'available' | 'insufficient_data';
 }
 
 export interface IImmersionForecast {
@@ -1209,7 +1175,6 @@ export interface ILevelRecommendationItem {
   isAdult: boolean;
   isAdultImage: boolean;
   jitenDifficulty: number;
-  readers: number;
   fit: 'comfortable' | 'challenge';
   /** XP challenge bonus for the viewer, in percent. */
   bonusPercent: number;
@@ -1415,11 +1380,9 @@ export interface IMediaList {
   title: string;
   description?: string;
   isRanked: boolean;
-  isPublic: boolean;
   entryCount: number;
   /** Entry count per media type, e.g. { vn: 30 }. */
   entryTypeCounts?: Partial<Record<MediaListMediaType, number>>;
-  clonedFrom?: { _id: string; title: string; user: string } | string | null;
   createdAt?: string;
   updatedAt?: string;
   /** Set for a list that fills itself. */
@@ -1461,10 +1424,7 @@ export interface IInsightsSpeedComparison {
 export interface IInsightsComfortPoint {
   month: string;
   comfort: number;
-  levelComfort: number;
-  recentDifficulty: number | null;
   monthDifficulty: number | null;
-  taggedHours: number;
 }
 
 export interface IInsightsComfortTimeline {
@@ -1480,7 +1440,6 @@ export interface IInsightsDigestSettings {
 }
 
 export interface IInsightsResponse {
-  generatedAt: string;
   months: string[];
   readingSpeed: {
     overall: IInsightsSpeedPoint[];

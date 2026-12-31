@@ -497,7 +497,6 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     store.apply(changes)?;
 
     let mut result = serde_json::to_value(&log)?;
-    result["newAchievements"] = json!([]);
     result["celebration"] = celebration(&store, &log, level_before, stem_xp);
     result["justFinished"] = json!(!was_finished && status::is_completed(&store, &log));
     Ok(Json(result))

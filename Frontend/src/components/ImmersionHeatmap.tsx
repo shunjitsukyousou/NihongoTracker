@@ -20,7 +20,7 @@ interface HeatmapCell {
 }
 
 interface ImmersionHeatmapProps {
-  /** Profile owner's accent. Falls back to the visitor's theme color. */
+  /** The accent of the profile. Without it, the color of the theme. */
   accent?: Pick<IUserCustomization, 'profileAccent' | 'accentColor'>;
 }
 

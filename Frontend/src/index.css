@@ -49,11 +49,6 @@
 }
 
 @theme {
-  --padding-22px: 22px;
-  --padding-25px: 25px;
-
-  --color-shadow: #060d22;
-
   /* Bundled Inter renders identically on every OS, matching the macOS/SF look.
      Falls through to Noto Sans JP for CJK glyphs Inter doesn't cover. */
   --font-sans: "Inter Variable", "Inter", "Noto Sans JP Local", "Noto Sans JP",
@@ -181,7 +176,7 @@ html, body {
 }
 
 /* The web header hides while the page scrolls down. Sticky bars use this offset
-   to stay below it. The value is 0 when no web header is mounted, as in the native app. */
+   to stay below it. The value is 0 when no header is mounted. */
 :root {
   --site-header-offset: 0px;
 }

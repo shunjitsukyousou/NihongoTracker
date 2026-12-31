@@ -61,7 +61,6 @@ export interface IBrowseItem {
   genres: string[];
   year: number | null;
   readers: number;
-  trendingReaders: number;
   rating: number | null;
 }
 

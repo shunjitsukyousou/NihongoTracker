@@ -94,7 +94,6 @@
     "notFound": "Log not found",
     "notFoundOrForbidden": "That log does not exist or is not yours",
     "rangeMinAboveMax": "The minimum for {{field}} cannot be greater than its maximum",
-    "typeNotFound": "Log type not found",
     "typeRequired": "A log type is required"
   },
   "media": {

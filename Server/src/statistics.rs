@@ -207,7 +207,6 @@ fn totals(logs: &[&Log], days: i64) -> Value {
         "untrackedCount": sums.untracked,
         "totalChars": number(sums.chars),
         "dailyAverageHours": number(sums.minutes / 60.0 / days as f64),
-        "dailyAverageChars": number(sums.chars / days as f64),
         "dayCount": days,
     })
 }

@@ -397,11 +397,11 @@ async fn manages_media_lists() {
     assert_eq!((&list["entries"][0]["note"], &list["entries"][0]["media"]["contentId"]), (&json!("First"), &json!("v1")));
     assert_eq!((&list["entryTypeCounts"], &list["user"]["username"]), (&json!({ "vn": 1, "anime": 2 }), &json!("learner")));
 
-    let order = json!({ "entries": [entry("anime", "2", ""), entry("vn", "v1", "")], "isPublic": false });
+    let order = json!({ "entries": [entry("anime", "2", ""), entry("vn", "v1", "")] });
     assert_eq!(call(&app, "PUT", &path, order).await.0, 200);
     let list = get(&app, &path).await["list"].clone();
     assert_eq!((ids(&list["entries"], "mediaId"), &list["title"]), (vec!["2".into(), "v1".into()], &json!("Cats")));
-    assert_eq!(get(&app, "/lists").await["total"], 1, "the lists page shows the private lists of the owner");
+    assert_eq!(get(&app, "/lists").await["total"], 1, "the lists page shows the lists of the owner");
     let mine = get(&app, "/lists/mine?mediaId=v1&mediaType=vn").await;
     assert_eq!(mine["lists"][0]["containsMedia"], true);
     assert_eq!(get(&app, "/lists/user/learner").await["lists"][0]["preview"][0]["contentId"], "2");

@@ -607,7 +607,7 @@ fn answer(status: &Value) -> Value {
     let mut body = json!({
         "mediaId": status["mediaId"], "type": status["type"], "status": status["status"],
         "isCompleted": status["completed"] == true, "completedAt": status["completedAt"],
-        "autoCompleteSuppressed": status["autoCompleteSuppressed"], "score": status["score"], "newAchievements": [],
+        "autoCompleteSuppressed": status["autoCompleteSuppressed"], "score": status["score"],
     });
     add_repeats(&mut body, status);
     body

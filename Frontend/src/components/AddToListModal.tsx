@@ -3,7 +3,7 @@ import ModalBackdrop from './ui/ModalBackdrop';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { Check, Plus, Lock, ListOrdered } from 'lucide-react';
+import { Check, Plus, ListOrdered } from 'lucide-react';
 import {
   addMediaListEntryFn,
   createMediaListFn,
@@ -123,9 +123,6 @@ function AddToListModal({
                     {list.entryCount} items
                   </span>
                 </span>
-                {!list.isPublic && (
-                  <Lock className="w-4 h-4 text-base-content/70" />
-                )}
                 {list.isRanked && (
                   <ListOrdered className="w-4 h-4 text-base-content/70" />
                 )}

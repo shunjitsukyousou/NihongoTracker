@@ -34,7 +34,7 @@ async fn follows_a_plan_to_finish_a_title() {
     let list = get(&app, "/goals/forecasts").await;
     assert_eq!(list["canManage"], true);
     let progress = &list["forecasts"][0]["progress"];
-    assert_eq!((&progress["currentProgress"], &progress["remaining"], &progress["remainingDays"]), (&json!(5), &json!(7), &json!(11)));
+    assert_eq!((&progress["remaining"], &progress["remainingDays"]), (&json!(7), &json!(11)));
     assert_eq!(progress["requiredPerDay"], 1);
 
     let path = format!("/goals/forecasts/{}", plan["_id"].as_str().unwrap());
@@ -63,7 +63,7 @@ async fn refuses_titles_without_a_total() {
     assert_eq!(call(&app, "POST", "/goals/forecasts", manual.clone()).await.1["code"], "forecast.invalidManualTarget");
     manual["metric"] = json!("episodes");
     let (status, plan) = call(&app, "POST", "/goals/forecasts", manual).await;
-    assert_eq!((status, &plan["targetSource"], &plan["progress"]["paceStatus"]), (201, &json!("manual"), &json!("insufficient_data")));
+    assert_eq!((status, &plan["targetSource"], &plan["progress"]["estimatedMinutes"]), (201, &json!("manual"), &json!(null)));
 }
 
 #[tokio::test]

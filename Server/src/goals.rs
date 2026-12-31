@@ -36,17 +36,6 @@ fn counts(goal: &Value, log: &Log) -> bool {
         && goal["language"].as_str().is_none_or(|language| language == languages::of_log(log))
 }
 
-/// The amounts of all logs of a period. A log without a known date is in no period.
-fn totals(store: &Store, from: DateTime<Utc>, to: DateTime<Utc>) -> [f64; 4] {
-    let mut sums = [0.0; 4];
-    for log in store.logs().filter(|log| !log.unknown_date && log.date >= from && log.date < to) {
-        for (sum, amount) in sums.iter_mut().zip(amounts(store, log)) {
-            *sum += amount;
-        }
-    }
-    sums
-}
-
 /// The place of the goal in `METRICS`. `None` means that it counts titles.
 fn metric(goal: &Value) -> Option<usize> {
     METRICS.iter().position(|name| goal["type"] == *name)
@@ -116,35 +105,18 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     let today = rule.day_of(now);
     let monday = week_start(store, today);
     let window = |from: NaiveDate, days| (rule.start_of(from), rule.start_of(from + Days::new(days)));
-    let periods = [(today, window(today, 1)), (monday, window(monday, 7))];
+    let [this_day, this_week] = [window(today, 1), window(monday, 7)];
 
     let mut goals: Vec<&Value> = store.documents(Kind::DailyGoal).collect();
     goals.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
-    let mut reports = periods.map(|(day, (from, to))| {
-        let sums = totals(store, from, to);
-        let mut report = json!({ "date": day.to_string() });
-        for (name, sum) in METRICS.iter().zip(sums) {
-            report[*name] = number(sum);
-        }
-        report["completed"] = json!({ "time": false, "chars": false, "episodes": false, "pages": false });
-        report
-    });
     let mut goal_progress = Map::new();
     for goal in goals.iter().filter(|goal| goal["isActive"] != false) {
-        let period = usize::from(goal["cadence"] == "weekly");
-        let (_, (from, to)) = periods[period];
+        let (from, to) = if goal["cadence"] == "weekly" { this_week } else { this_day };
         let inside = entries(store, goal).filter(|(date, _)| *date >= from && *date < to);
         let sum: f64 = inside.map(|(_, amount)| amount).sum();
         goal_progress.insert(goal["_id"].as_str().unwrap_or_default().into(), number(sum));
-        // The totals of the day and the week count all logs, so only such a goal completes them.
-        let counts_all = goal["mediaType"].is_null() && goal["language"].is_null();
-        if let Some(metric) = metric(goal).filter(|_| counts_all) {
-            reports[period]["completed"][METRICS[metric]] =
-                json!(sum >= goal["target"].as_f64().unwrap_or(f64::MAX));
-        }
     }
-    let [today, week] = reports;
-    json!({ "goals": goals, "todayProgress": today, "weeklyProgress": week, "goalProgress": goal_progress })
+    json!({ "goals": goals, "goalProgress": goal_progress })
 }
 
 /// Applies the fields of a request to a goal and checks the result.

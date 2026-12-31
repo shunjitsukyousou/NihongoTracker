@@ -236,7 +236,7 @@ async fn restores_a_backup() {
     let (status, result) = send_file(&app, "POST", "/backup", ("backup", &backup), &[]).await;
     assert_eq!((status, &result["message"]), (200, &json!("Backup restored")));
     assert_eq!(times(&get(&app, "/users/learner/logs").await), [30]);
-    assert_eq!(get(&app, "/users/me").await["stats"]["listeningXp"], 67);
+    assert_eq!(get(&app, "/users/me").await["stats"]["userXp"], 67);
 
     let (status, error) = send_file(&app, "POST", "/backup", ("backup", b"nope"), &[]).await;
     assert_eq!((status, &error["code"]), (400, &json!("backup.invalidFile")));

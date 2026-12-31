@@ -243,7 +243,6 @@ async fn counts_goals_for_one_language() {
     let goals = get(&app, "/goals/daily/learner").await;
     let progress = |goal: &Value| goals["goalProgress"][goal["_id"].as_str().unwrap()].clone();
     assert_eq!((progress(&all), progress(&zh)), (json!(70), json!(40)));
-    assert_eq!(goals["todayProgress"]["completed"]["time"], true);
 
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let body = json!({ "type": "time", "totalTarget": 100, "startDate": today, "targetDate": today, "language": "ja" });

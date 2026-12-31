@@ -6,7 +6,6 @@ import {
   Headphones,
   Play,
   Target,
-  Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -101,16 +100,14 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
   const { user } = useUserDataStore();
   const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [category, setCategory] = useState<LevelRecommendationCategory>('reading');
-  const [storedFilters, setFilters] = useState<LevelRecommendationFilters>(EMPTY_FILTERS);
-  // Saved page state from older versions has no bonus fields.
-  const activeFilters = { ...EMPTY_FILTERS, ...storedFilters };
-  const hasPaidFilters =
+  const [activeFilters, setFilters] = useState<LevelRecommendationFilters>(EMPTY_FILTERS);
+  const hasActiveFilters =
+    activeFilters.types.length > 0 ||
     activeFilters.genres.length > 0 ||
     activeFilters.shift !== 0 ||
     activeFilters.bonusMin > 0 ||
     activeFilters.bonusMax < LEVEL_BONUS_MAX_PERCENT ||
     activeFilters.sort !== 'recommended';
-  const hasActiveFilters = activeFilters.types.length > 0 || hasPaidFilters;
 
   const language = useStatsLanguage();
   const query = useQuery({
@@ -379,12 +376,6 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
                 <span>
                   {MEDIA_TYPE_LABELS[item.type]}
                 </span>
-                {item.readers > 0 && (
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="h-3 w-3" />
-                    {`${item.readers} ${plural(item.readers, 'learner', 'learners')}`}
-                  </span>
-                )}
               </div>
             </Link>
             {canFilter && (

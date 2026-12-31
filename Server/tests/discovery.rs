@@ -170,6 +170,6 @@ async fn searches_the_catalogue_without_a_connection() {
     let log = crate::common::add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v12" })).await;
     assert_eq!(log["mediaId"], "v12");
     let item = get(&app, "/media/browse?q=Monogatari%2012&types=vn").await["items"][0].clone();
-    assert_eq!((&item["readers"], &item["trendingReaders"]), (&json!(1), &json!(1)));
+    assert_eq!(item["readers"], 1);
     assert!(item.get("reviewCount").is_none(), "{item}");
 }
