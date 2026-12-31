@@ -700,18 +700,43 @@ impl Tracker {
     /// the reading speed of the last minutes. With a speed comes the usual one of the title.
     pub fn current(&self, store: &Store, now: DateTime<Utc>) -> Option<Value> {
         let open = self.open.values().filter(|session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
-        let session = open.max_by_key(|session| last_seen(session))?;
-        let counts = last_seen(session).is_some_and(|seen| now - seen <= Duration::seconds(COUNTS_NOW_SECONDS));
-        let mut current = with_language(store, shown(session));
-        current["counts"] = json!(counts);
-        let speed = live_speed(session);
-        current["speed"] = json!(speed);
-        // The usual speed reads all logs, so it waits until there is something to compare.
-        if let Some((usual, of_title)) = speed.and_then(|_| usual_speed(store, session)) {
-            current["usualSpeed"] = json!({ "speed": usual.round() as i64, "ofTitle": of_title });
-        }
-        Some(current)
+        Some(view(store, open.max_by_key(|session| last_seen(session))?, now))
     }
+
+    /// The open session of a game that runs. Without one, for example after its log, the time is 0 and the
+    /// ID is null.
+    pub fn of_game(&self, store: &Store, program: &str, now: DateTime<Utc>) -> Option<Value> {
+        let open = self.open.get(program).filter(|session| store.document(Kind::PlaySession, &text(&session["_id"])).is_some());
+        if let Some(session) = open {
+            return Some(view(store, session, now));
+        }
+        let program = store.document(Kind::Program, program)?;
+        let empty = json!({
+            "_id": null,
+            "program": program["_id"],
+            "mediaId": program["mediaId"],
+            "type": program["type"],
+            "media": program["media"],
+            "logType": program["logType"],
+            "seconds": 0,
+            "open": false,
+        });
+        Some(view(store, &empty, now))
+    }
+}
+
+/// A session with its live numbers.
+fn view(store: &Store, session: &Value, now: DateTime<Utc>) -> Value {
+    let counts = last_seen(session).is_some_and(|seen| now - seen <= Duration::seconds(COUNTS_NOW_SECONDS));
+    let mut current = with_language(store, shown(session));
+    current["counts"] = json!(counts);
+    let speed = live_speed(session);
+    current["speed"] = json!(speed);
+    // The usual speed reads all logs, so it waits until there is something to compare.
+    if let Some((usual, of_title)) = speed.and_then(|_| usual_speed(store, session)) {
+        current["usualSpeed"] = json!({ "speed": usual.round() as i64, "ofTitle": of_title });
+    }
+    current
 }
 
 impl Tracker {
@@ -924,6 +949,29 @@ mod tests {
         assert_eq!(current["counts"], false);
         discard_session(&mut store, current["_id"].as_str().unwrap()).unwrap();
         assert_eq!(tracker.current(&store, start + Duration::seconds(90)).unwrap()["mediaId"], "v1");
+    }
+
+    #[test]
+    fn a_game_starts_from_zero_after_its_log() {
+        let mut store = store_with_program("game.exe");
+        link(&mut store, "vn", "v2", &json!({ "path": full("/games/other.exe") })).unwrap();
+        let mut tracker = Tracker::default();
+        let start = Utc::now();
+        tracker.step(&mut store, Some(&window("other.exe")), start, 300.0).unwrap();
+        tracker.step(&mut store, Some(&window("game.exe")), start + Duration::seconds(1), 90.0).unwrap();
+        let of_game = |tracker: &Tracker, store: &Store, second: i64| {
+            let session = tracker.of_game(store, "vn:v1", start + Duration::seconds(second)).unwrap();
+            (session["_id"].is_string(), session["seconds"].as_i64().unwrap(), session["counts"] == true)
+        };
+        assert_eq!(of_game(&tracker, &store, 2), (true, 90, true));
+        // The log page deletes the session after the save.
+        let id = text(&tracker.sessions(&store)[0]["_id"]);
+        discard_session(&mut store, &id).unwrap();
+        assert_eq!(of_game(&tracker, &store, 3), (false, 0, false), "not the time of the other game");
+        assert_eq!(tracker.of_game(&store, "vn:v1", start).unwrap()["media"]["title"]["contentTitleNative"], "ゲーム");
+        tracker.step(&mut store, Some(&window("game.exe")), start + Duration::seconds(5), 1.0).unwrap();
+        assert_eq!(of_game(&tracker, &store, 5), (true, 1, true));
+        assert!(tracker.of_game(&store, "vn:gone", start).is_none());
     }
 
     #[test]

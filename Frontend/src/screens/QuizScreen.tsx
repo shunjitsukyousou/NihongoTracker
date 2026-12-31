@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Hash } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import type { QuizDeck } from '../api/quizApi';
+import { getQuizSkillsFn, quizKeys, type QuizDeck } from '../api/quizApi';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { BTN } from '../components/ui/buttons';
 import { useQuizChannels, useQuizDecks, type QuizChannel } from '../quiz/channels';
-import { buildDeckIndex } from '../quiz/deckTree';
+import { buildDeckIndex, namesFor } from '../quiz/deckTree';
 import QuizChat from '../quiz/components/QuizChat';
 import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
@@ -27,6 +28,9 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 const NO_DECKS: QuizDeck[] = [];
+
+/** The questions of a quiz that starts from the page of a skill. */
+const SKILL_QUESTIONS = 10;
 
 /** The place between the header and the bar of a narrow screen. Its parts scroll, and the page does not. */
 const PLACE = 'flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] min-h-96 flex-col pt-20 md:h-dvh md:flex-row';
@@ -64,6 +68,7 @@ export default function QuizScreen() {
         channel={channel}
         allDecks={decksQuery.data}
         tab={tab}
+        skill={params.get('skill')}
         onOpen={(next) => open(channel.id, next)}
       />
     </div>
@@ -107,10 +112,12 @@ interface ChannelViewProps {
   /** The quizzes of all channels. */
   allDecks: QuizDeck[];
   tab: Tab;
+  /** The STEM skill whose quizzes must start. */
+  skill: string | null;
   onOpen: (tab: Tab) => void;
 }
 
-function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
+function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps) {
   const decks = useMemo(() => allDecks.filter((deck) => deck.channel === channel.id), [allDecks, channel.id]);
   const index = useMemo(() => buildDeckIndex([...decks, ...generatedDecks(channel.id, decks)]), [channel.id, decks]);
   /** A quiz of the owner cannot go inside one of the app. */
@@ -128,6 +135,21 @@ function ChannelView({ channel, allDecks, tab, onOpen }: ChannelViewProps) {
     onOpen('chat');
     chat.send(`!quiz ${name}`);
   };
+
+  const { data: skills } = useQuery({ queryKey: quizKeys.skills, queryFn: getQuizSkillsFn, enabled: skill !== null });
+  const startSkill = (wanted: string, skillOf: Record<string, string>) => {
+    const names = namesFor(index, new Set(Object.keys(skillOf).filter((id) => skillOf[id] === wanted)));
+    // This also takes the skill out of the address, so a reload does not start the quiz again.
+    if (names.length) start(`${names.join('+')} ${SKILL_QUESTIONS}`);
+    else onOpen('chat');
+  };
+  const latest = useRef(startSkill);
+  useEffect(() => {
+    latest.current = startSkill;
+  });
+  useEffect(() => {
+    if (skill && skills) latest.current(skill, skills);
+  }, [skill, skills]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-base-100">

@@ -2,6 +2,8 @@
   {
     "version": "1.1.5",
     "changes": [
+      "The overview of your profile has a new look: your level, the last 52 weeks, and the levels of each language and STEM are at the top, and the activity is a short list by day.",
+      "Point at a day in the calendar of your profile to see its times. Press it to see all that you logged on that day.",
       "Wrapped no longer counts the logs with an unknown date in the year and on the day that you saved them.",
       "You can set a finished title back to In progress. Before, its page completed it again at once.",
       "Your profile shows ten logs on each page again, also after you add old logs with an unknown date.",
@@ -28,10 +30,17 @@
       "The Chinese channel has the 511 practice questions of STEM Chinese from the CSCA app, in 32 quizzes. Start one kind, such as !quiz synonyms, or a whole part, such as !quiz reading 20.",
       "Launch starts meikipop in place of chibipop. Choose its path in Settings, This computer. Your games keep their choice.",
       "Without a running quiz, !again (or !a) now starts the whole last quiz of the channel again, with the same number of questions.",
+      "The small timer window is now a slim bar with only the Log button, without a title bar. Move it with the mouse.",
+      "The bar opens by itself with a linked game, without taking the keyboard, and closes with it. After a log, it starts again from zero. Turn this off in Settings, This computer.",
+      "Click the time in the bar to reset it. The bar asks first, and the characters of the game start again too.",
+      "Press Ctrl+F9 to see and click the game through the small timer window, and again to bring it back. Change the key in Settings, This computer.",
+      "The target of a game and the choice to see your reading speed moved out of the small window: the target is on Home, beside the time of the game, and the speed is in Settings, This computer.",
       "Ignore a new game that Home detects, and it does not show again. The Programs page lists the ignored games and can show them again.",
       "The app syncs Anki and logs your reviews by itself, 5 minutes before your day ends. A day that it missed gets its log later, on its own date. Turn it off on the Anki page.",
       "If Anki is closed at that time, the app opens it. You can turn this off on each computer.",
-      "Add titles to a list on its own page, one after another, with the button Add titles."
+      "Add titles to a list on its own page, one after another, with the button Add titles.",
+      "STEM has a Map: a road through Math with the modules in the order to take them, what each one needs first, and the next skill. Choose a module in Road to for the shortest way there.",
+      "Quizzes of Math count for the skills of STEM, also the ones that you did before: they start a skill and keep it from fading. The page of a skill has a button for its quizzes, and your own STEM quizzes can name a skill."
     ]
   },
   {

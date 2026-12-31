@@ -167,6 +167,34 @@ pub fn windows() -> Vec<Focus> {
         .collect()
 }
 
+/// Puts a window that stays on top above the others that do, such as a game without borders. It changes only the
+/// order, and the focus stays where it is.
+#[cfg(windows)]
+pub fn raise(window: isize) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+
+    // SAFETY: The call gets no pointers. Windows refuses the handle of a window that is gone.
+    unsafe {
+        SetWindowPos(window as HWND, HWND_TOPMOST, 0, 0, 0, 0, SWP_ASYNCWINDOWPOS | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    }
+}
+
+/// Leaves a window of this program out of the pictures of the screen. Before Windows 10 version 2004, the pictures
+/// have a black area in its place.
+#[cfg(windows)]
+pub fn hide_from_pictures(window: isize, hides: bool) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
+
+    // SAFETY: The call gets no pointers. Windows refuses the handle of a window that is gone.
+    unsafe {
+        SetWindowDisplayAffinity(window as HWND, if hides { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE });
+    }
+}
+
 /// The path of the file of a process.
 #[cfg(windows)]
 fn path_of(process_id: u32) -> Option<String> {

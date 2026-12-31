@@ -8,6 +8,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { plural } from '../../utils/plural';
 import type { DeckIndex, DeckNode } from '../deckTree';
+import { refreshQuizzes } from '../refresh';
 import DeckBrowser from './DeckBrowser';
 
 const PAGE = 25;
@@ -27,7 +28,7 @@ export default function QuizDecks({ index, onStart, onEdit, onAddInside }: QuizD
   const remove = useMutation({
     mutationFn: deleteQuizDeckFn,
     onError: (error) => toast.error(getApiErrorMessage(error)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['quiz'] }),
+    onSettled: () => refreshQuizzes(queryClient),
   });
   const confirmRemove = async ({ deck, children }: DeckNode) => {
     const inside = children.length ? ' The quizzes in it stay and move up.' : '';

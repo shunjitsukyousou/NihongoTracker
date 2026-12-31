@@ -8,10 +8,12 @@ import StemLogCard from './StemLogCard';
 export default function SelectableStemLog({
   log,
   tree,
+  isRow,
   selection: { selected, setSelected },
 }: {
   log: StemLog;
   tree: TopicTree;
+  isRow?: boolean;
   selection: StemSelection;
 }) {
   return (
@@ -20,7 +22,7 @@ export default function SelectableStemLog({
       selectedIds={selected}
       setSelectedIds={setSelected}
     >
-      <StemLogCard log={log} tree={tree} />
+      <StemLogCard log={log} tree={tree} isRow={isRow} />
     </SelectableLogRow>
   );
 }

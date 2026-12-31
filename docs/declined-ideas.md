@@ -64,6 +64,7 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Answer key:** save the answers of a test once, and let the app mark the answers of the owner. (2026-12-24)
 - **Swipe on the phone:** swipe right for a right answer and left for a wrong one in reviews. (2026-12-24)
 - **Which book teaches you best:** compare the accuracy on one topic between the textbooks. (2026-12-24)
+- **CSCA results in STEM:** bring the right and wrong answers of the CSCA app into STEM. "Good parts of the CSCA app" is saved, and the owner deletes that app after it. (2026-12-31)
 
 ## Statistics and the app
 

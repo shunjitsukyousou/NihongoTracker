@@ -51,7 +51,13 @@ impl App {
                 tokio::time::sleep(STEP).await;
                 let elapsed = last.elapsed().as_secs_f64();
                 last = Instant::now();
-                let focus = tokio::task::spawn_blocking(foreground::current).await.ok().flatten();
+                let own = app.clone();
+                let looked = tokio::task::spawn_blocking(move || {
+                    let focus = foreground::current();
+                    own.follow_games(focus.as_ref(), foreground::is_running);
+                    focus
+                });
+                let focus = looked.await.ok().flatten();
                 app.follow_picture_key(focus.as_ref());
                 let focus = focus.filter(|focus| focus.idle_seconds < programs::IDLE_SECONDS);
                 if let Some(minutes) = app.count_second(focus, Utc::now(), elapsed) {
@@ -229,10 +235,17 @@ async fn sessions(State(app): State<App>) -> Json<Value> {
     Json(json!(app.tracker().sessions(&store)))
 }
 
-/// The session that the small window shows, or null.
+/// The session that the small window shows, or null: the one that counts now, or else the one of the game that
+/// runs, also without time.
 async fn current(State(app): State<App>) -> Json<Value> {
     let store = app.store();
-    Json(app.tracker().current(&store, Utc::now()).unwrap_or(Value::Null))
+    let game = app.games().current().map(String::from);
+    let tracker = app.tracker();
+    let now = Utc::now();
+    let last = tracker.current(&store, now);
+    let counts = last.as_ref().is_some_and(|session| session["counts"] == true);
+    let of_game = game.filter(|_| !counts).and_then(|game| tracker.of_game(&store, &game, now));
+    Json(of_game.or(last).unwrap_or(Value::Null))
 }
 
 /// Adds the characters that a texthooker on this computer read. The user still logs the session.
@@ -283,6 +296,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/anki", put(set_anki))
         .merge(super::game_saves::routes())
         .merge(super::game_pictures::key_routes())
+        .merge(super::small_window::routes())
         .route("/play-sessions", get(sessions))
         .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))

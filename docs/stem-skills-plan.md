@@ -1,6 +1,6 @@
 # Plan: the skill map of STEM
 
-Status: steps 1 to 4 of the [build order](#6-build-order) are built (2026-12-28). The other steps are open. The owner chose to build step 4 before the weeks of study with the first three. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
+Status: steps 1 to 4 of the [build order](#6-build-order) are built (2026-12-28), and step 5 as a road and step 6 (2026-12-31). The other steps are open. The owner chose to build step 4 before the weeks of study with the first three. On 2026-12-28 the owner decided that the list of next skills is on the STEM home only. The other [open questions](#open-questions) are not decided yet. On 2026-12-27 the owner chose the scope of Math: nine undergraduate courses at the level of a top university, with all their prerequisites. The owner also said that their books can be in other languages, such as Chinese or Portuguese.
 
 ## Goal
 
@@ -52,7 +52,7 @@ A **skill** is a topic of the third level, below a subject and a field. It is th
 
 | State | Meaning |
 | --- | --- |
-| Not started | No try and no log |
+| Not started | No try, no log, and no quiz |
 | Learning | Some study, but not enough right answers yet |
 | Solid | Enough right answers, or marked as known |
 | Fading | It was solid, but there was no practice for a long time |
@@ -145,13 +145,13 @@ A new map is empty, and the owner knows much of it already. A page for each fiel
 
 ### Quizzes
 
-A quiz marks its own answers, so it can feed the map without a log. A deck can name one skill, and a card can name another one. `Stem/` knows nothing about quizzes, so `Server/src/stem.rs` gives it the answers, as it gives the day rule.
+A quiz marks its own answers, so it feeds the map without a log. An own quiz names its skill in its form, or takes the one of the quiz that holds it. A card has no skill of its own, because the owner makes a quiz for each concept. `Frontend/src/quiz/generators/skills.txt` gives each quiz of the app for Math a skill. `Stem/` knows nothing about quizzes, so `Server/src/stem.rs` gives it the answers, as it gives the day rule. The states use the skill that a quiz has now, so old answers count too.
 
-A right answer to a card counts as practice, so it stops a skill from fading. It does not make a skill solid, because a formula in the memory is not the same as solving a problem with it.
+A right answer to a card counts as practice, so it stops a skill from fading, with all skills below it. An answer also starts its skill, so the skill is at least learning. It does not make a skill solid, because a formula in the memory is not the same as solving a problem with it.
 
 ### CSCA
 
-The results of the CSCA app would be the largest source without typing. It stays apart for now, as [stem-plan.md](stem-plan.md) says. "CSCA results in STEM" in [later.md](later.md) can use this map when the owner decides to join them. Its problems must then name skills.
+The results of the CSCA app do not come here (decided 2026-12-31). The owner brings its good features into this app and then deletes it.
 
 ## 5. What changes for step 9
 
@@ -159,7 +159,7 @@ The results of the CSCA app would be the largest source without typing. It stays
 | --- | --- |
 | Extra practice | Part of this plan (step 4). It selects by skill, and also offers exercises of the book that the owner did not try yet |
 | Mistake notebook | Part of this plan (step 4), by skill and cause |
-| Knowledge map | Part of this plan (step 5). The color is the state, not the part of right answers |
+| Knowledge map | Built as the road of step 5. The color is the state, not the part of right answers |
 | Notes on a topic | After this plan. The note belongs to the skill |
 | Formula cards | After this plan. A card names its skill |
 | Exam countdown | After this plan. An exam can be a set of target skills with a date |
@@ -173,8 +173,8 @@ Each step is one pull request that is useful without the next ones.
 2. **States and the next step (built).** The rule with its tests, the reasons, targets, and the new part of the STEM home.
 3. **Less typing (built).** The matching of a book in English, Chinese, or Portuguese, the optional difficulty, and the line with the wrong numbers.
 4. **Practice and mistakes (built).** Practice by skill, the needs after a mistake, and the mistake notebook.
-5. **The picture.** The map of a field as a drawing with the links, colored by state.
-6. **Quizzes.** Skills on decks and cards, and their answers as practice.
+5. **The picture (built).** A road with the modules in the order to take them, and a road with the skills of each module, colored by state. The owner chose a road in place of a drawing with all links. A press on a stop shows its links.
+6. **Quizzes (built).** Skills on quizzes, their answers as practice, and a button that starts the quizzes of a skill.
 7. **The other subjects.** One map in each pull request: Physics, Chemistry, and Biology.
 
 **Stop and look before step 7.** The owner studies with the first steps for two or three weeks. This shows if the skills have the right size and if the states are believable. Correct the rule and the map of Math before the other subjects get one.
@@ -190,6 +190,7 @@ Each step is one pull request that is useful without the next ones.
 - `Stem/src/exercises.rs`: the optional difficulty, the filters for mistakes, and the first try of a practice (built).
 - `Stem/src/practice.rs`: the choice of the exercises of a practice (built).
 - The types of the frontend come from `UPDATE_TYPES=1 cargo test contract`.
+- `Frontend/src/stem/roadmap.ts`, `roadLayout.ts`, and `MapScreen`: the road (built).
 - `Frontend/src/stem/`: the page of a skill grows out of `TopicScreen`, the new part is in `StemHome` (built), and the matching has a page that opens from the resource (built).
 - Tests of the rule: `Stem/src/mastery.cases.txt` (built).
 

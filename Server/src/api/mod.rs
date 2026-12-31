@@ -24,6 +24,7 @@ mod repairs;
 mod saved_lines;
 mod settings;
 mod settings_file;
+mod small_window;
 mod statistics;
 mod sync;
 mod tags;
@@ -66,6 +67,7 @@ use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::server::Restart;
 use crate::settings_file::SettingsFile;
+use crate::small_window::{Games, SmallWindow};
 use crate::sources::Config;
 use crate::stem::Stem;
 use crate::timer_mark::TimerMark;
@@ -129,6 +131,12 @@ pub struct App {
     /// The games whose saves need a copy when they close.
     saves: Arc<Mutex<crate::game_saves::Watch>>,
     picture_key: Arc<game_pictures::PictureKey>,
+    /// The small window of the timer. Only the desktop app has one.
+    small_window: Option<Arc<dyn SmallWindow>>,
+    /// The linked games that run.
+    games: Arc<Mutex<Games>>,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    see_through_key: Arc<small_window::SeeThroughKey>,
     /// Shows messages of the operating system. Only the desktop app has one.
     notifier: Option<Notifier>,
     /// Only one sync with GitHub runs at a time.
@@ -185,6 +193,9 @@ impl App {
             sizes: Arc::default(),
             saves: Arc::default(),
             picture_key: Arc::default(),
+            small_window: None,
+            games: Arc::default(),
+            see_through_key: Arc::default(),
             notifier: None,
             sync_lock: Arc::default(),
             repairing: Arc::default(),
@@ -886,6 +897,7 @@ fn api() -> Router<App> {
             "/quiz/decks/{id}/files/{name}",
             get(quizzes::file).put(quizzes::add_audio).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)),
         )
+        .route("/quiz/skills", get(quizzes::skills))
         .route("/quiz/cards", get(quizzes::cards))
         .route("/quiz/images", post(quizzes::add_image).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
@@ -955,7 +967,9 @@ fn services(app: &App, on_computer: bool) -> Router<App> {
     let before_many = move |logs| own.back_up_before(&own.store(), logs);
     let folder = app.uploads.clone();
     let save_picture = move |bytes: &[u8]| uploads::save_photo(&folder, "exercise", bytes);
-    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture)))
+    let own = app.clone();
+    let quizzes = move || crate::quiz_skills::answers(&own.store());
+    Router::new().merge(images(&app.uploads)).nest("/api", api.merge(app.stem.routes(calendar, before_many, save_picture, quizzes)))
 }
 
 pub fn router(app: App, frontend_folder: Option<PathBuf>) -> Router {

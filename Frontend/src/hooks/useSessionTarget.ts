@@ -8,7 +8,8 @@ export function useSessionTarget(source: TargetSource) {
   const target = targetFor(all, source);
   const { session } = source;
   useEffect(() => {
-    if (target && session !== null && target.session === null) saveTarget({ ...target, session });
+    if (!target || session === null || target.session !== null) return;
+    saveTarget({ kind: target.kind, amount: target.amount, session });
   }, [target, session]);
   return target;
 }

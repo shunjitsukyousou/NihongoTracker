@@ -27,7 +27,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useUserDataStore } from '../store/userData';
 import {
   PROFILE_WIDGETS,
-  resolveProfileLayout,
+  resolveSideLayout,
+  resolveTopLayout,
+  SIDE_WIDGETS,
+  TOP_WIDGETS,
 } from '../utils/profileWidgets';
 import { defaultLayout } from '../utils/blockLayout';
 import LayoutEditor from '../components/ui/LayoutEditor';
@@ -2093,9 +2096,8 @@ function SettingsScreen() {
 function ProfileLayoutEditor() {
   const { user, setUser } = useUserDataStore();
   const queryClient = useQueryClient();
-  const [layout, setLayout] = useState<ProfileWidgetLayout[]>(() =>
-    resolveProfileLayout(user?.settings?.profileLayout),
-  );
+  const [layout, setLayout] = useState<ProfileWidgetLayout[]>(() => user?.settings?.profileLayout ?? []);
+  const [top, side] = [resolveTopLayout(layout), resolveSideLayout(layout)];
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: updateProfileLayoutFn,
@@ -2150,7 +2152,10 @@ function ProfileLayoutEditor() {
           </button>
         </div>
 
-        <LayoutEditor blocks={PROFILE_WIDGETS} layout={layout} onChange={persist} />
+        <h3 className="mb-2 font-semibold">Top of the profile</h3>
+        <LayoutEditor blocks={TOP_WIDGETS} layout={top} onChange={(next) => persist([...next, ...side])} />
+        <h3 className="mt-5 mb-2 font-semibold">Beside the activity</h3>
+        <LayoutEditor blocks={SIDE_WIDGETS} layout={side} onChange={(next) => persist([...top, ...next])} />
 
         <p className="mt-3 text-xs text-base-content/70">
           Changes save automatically and apply to how everyone sees your profile.

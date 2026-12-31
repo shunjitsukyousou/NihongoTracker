@@ -415,3 +415,30 @@ html {
 .rdp-themed .rdp-outside .rdp-day_button {
   color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
 }
+
+/* ── Small window ────────────────────────────────────────────────────────────
+   The desktop app gives this window no frame on Windows. The page draws the frame, and each place without a
+   button moves the window. The corners are outside the frame, so nothing is behind them. */
+:root:has(.small-window),
+:root:has(.small-window) body {
+  background: transparent;
+}
+
+.small-window {
+  app-region: drag;
+  user-select: none;
+}
+
+.small-window :is(button, input, [title]) {
+  app-region: no-drag;
+}
+
+/* The app sets the attribute with a key. The game then shows behind the window and gets the clicks. */
+:root[data-see-through] .small-window {
+  border-color: transparent;
+  background-color: color-mix(in oklab, var(--color-base-100) 15%, transparent);
+}
+
+:root[data-see-through] .small-window > * {
+  opacity: 0.5;
+}

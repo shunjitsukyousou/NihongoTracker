@@ -1,5 +1,6 @@
 //! The pictures of games: the key that takes one, and the ones on the page of a title.
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
@@ -17,6 +18,10 @@ use crate::foreground::Focus;
 use crate::hotkey::Key;
 use crate::notices::Notice;
 use crate::{backup, foreground, game_pictures, media, programs, screen, uploads};
+
+/// Windows draws the screen again in this time.
+#[cfg_attr(not(windows), allow(dead_code))]
+const NEW_FRAME: Duration = Duration::from_millis(60);
 
 /// The key while a linked game has the focus. The other programs keep it the rest of the time.
 #[derive(Default)]
@@ -72,7 +77,7 @@ impl App {
     #[cfg_attr(not(windows), allow(dead_code))]
     fn take_picture(&self) {
         let _one = self.picture_key.taking.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(shot) = screen::capture() else { return };
+        let Some(shot) = self.capture_game() else { return };
         let Some(program) = programs::program_of(&self.store(), &shot.focus).cloned() else { return };
         match self.keep_picture(&program, shot.picture.as_ref()) {
             Ok(()) => screen::beep(),
@@ -83,6 +88,17 @@ impl App {
                 }
             }
         }
+    }
+
+    /// The small window can be above the game, and it is not a part of the picture.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn capture_game(&self) -> Option<screen::Shot> {
+        let Some(window) = self.small_window.as_ref().filter(|window| window.is_open()) else { return screen::capture() };
+        window.hide_from_pictures(true);
+        std::thread::sleep(NEW_FRAME);
+        let shot = screen::capture();
+        window.hide_from_pictures(false);
+        shot
     }
 
     fn keep_picture(&self, program: &Value, picture: Option<&image::RgbImage>) -> std::result::Result<(), String> {

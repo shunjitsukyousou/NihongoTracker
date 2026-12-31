@@ -1,4 +1,5 @@
-//! One key that works while another program has the focus. Only Windows has it.
+//! Keys that work while another program has the focus. Only Windows has them.
+use crate::error::ApiError;
 
 /// A key with its modifiers, as Windows needs them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +40,15 @@ impl Key {
     }
 }
 
+pub fn invalid() -> ApiError {
+    ApiError::new("pictures.invalidKey", 400, "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt")
+}
+
+/// The key for pictures and the one of the small window must be different.
+pub fn in_use() -> ApiError {
+    ApiError::new("programs.keyInUse", 400, "The app already uses this key for something else")
+}
+
 #[cfg(windows)]
 pub use windows::Hotkey;
 
@@ -55,6 +65,7 @@ mod windows {
 
     use super::Key;
 
+    /// The ID counts only in one thread, and each key has a thread of its own.
     const ID: i32 = 1;
 
     #[derive(Default)]

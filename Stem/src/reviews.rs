@@ -29,11 +29,23 @@ pub struct Schedule {
     scheduler: Fsrs,
     retention: f64,
     day_of: DayOf,
+    /// The answers of the quizzes of the host. Only the states of the skills need them.
+    pub quizzes: Vec<QuizAnswer>,
+}
+
+/// An answer in a quiz of the host. It counts as study and as practice of a skill, and never makes the
+/// skill solid.
+#[derive(Clone, Debug)]
+pub struct QuizAnswer {
+    /// The ID of the skill.
+    pub skill: String,
+    pub date: DateTime<Utc>,
+    pub is_right: bool,
 }
 
 impl Schedule {
     pub fn new(store: &Store, day_of: DayOf) -> Self {
-        Self { scheduler: Fsrs::default(), retention: read_settings(store).desired_retention, day_of }
+        Self { scheduler: Fsrs::default(), retention: read_settings(store).desired_retention, day_of, quizzes: Vec::new() }
     }
 
     pub fn day_of(&self, date: DateTime<Utc>) -> NaiveDate {

@@ -1,0 +1,276 @@
+The skills of STEM that the quizzes of the app train, for Math.
+
+Each line has the name of a quiz or of a group, and the key of a skill in `Stem/maps/math.txt`. A quiz
+takes the skill of its own line, or the one of the nearest group above it. Each quiz of Math needs one.
+
+After a change here or of the quizzes, run `UPDATE_QUIZ_SKILLS=1 npx vitest run src/quiz/generators/skills.test.ts`.
+
+# Algebra
+fractions | fractions
+percent | percentages
+power-rules | powers
+power-root | roots
+power-fraction | roots
+roots | roots
+expand | expanding
+factoring | factoring
+linear-equations | linear-equations
+linear-system | linear-systems
+quadratic-equations | quadratic-equations
+vieta-sum | vieta
+vieta-product | vieta
+vieta-squares | vieta
+complete-square | completing-square
+algebraic-fractions | algebraic-fractions
+zero-of-fraction | rational-equations
+order-of-operations | arithmetic
+
+# Sets
+sets | sets
+inclusion-exclusion | inclusion-exclusion
+
+# Inequalities
+linear-inequalities | linear-inequalities
+quadratic-inequalities | quadratic-inequalities
+rational-inequalities | rational-inequalities
+absolute-inequalities | absolute-value
+inequality-laws | linear-inequalities
+inequality-power | logarithmic-functions
+mean-inequality-min | mean-inequalities
+mean-inequality-max | mean-inequalities
+
+# Functions
+function-values | function-concept
+function-inner | composition
+function-composed | composition
+function-from-inner | composition
+piecewise-value | piecewise-functions
+domains | function-concept
+domain-log | logarithmic-functions
+domain-log-below | logarithmic-functions
+domain-log-absolute | logarithmic-functions
+domain-root-log | logarithmic-functions
+domain-composite | composition
+ranges | function-concept
+range-vertex | quadratic-extremes
+range-quadratic-interval | quadratic-extremes
+range-exponential | exponential-functions
+inverse-functions | inverse-functions
+parity | parity
+monotonicity | monotonicity
+increasing-quadratic | quadratic-functions
+power-functions | power-functions
+same-functions | function-concept
+quadratic-functions | quadratic-functions
+quadratic-extreme | quadratic-extremes
+graph-shift | transformations
+functions-combined | function-concept
+inverse-on-interval | inverse-functions
+inverse-square-side | inverse-functions
+power-parity-trend | power-functions
+power-facts | power-functions
+trend-shifted | monotonicity
+
+# Exponentials and logarithms
+log-basics | logarithms
+log-laws | logarithms
+base-change | logarithms
+exp-log-equations | exp-log-equations
+exp-log-inequalities | logarithmic-functions
+exp-inequality | exponential-functions
+exp-inequality-small | exponential-functions
+exp-log-graphs | logarithmic-functions
+exp-fixed-point | exponential-functions
+exp-parameter-up | exponential-functions
+exp-parameter-down | exponential-functions
+exp-values | exponential-functions
+exp-base-allowed | exponential-functions
+compare-exp-log | logarithmic-functions
+compare-power-big | exponential-functions
+compare-power-small | exponential-functions
+compare-power-base | exponential-functions
+compare-with-one | exponential-functions
+exponential-models | exponential-models
+logs-combined | logarithms
+exponential-facts | exponential-functions
+logarithm-facts | logarithmic-functions
+
+# Lines and circles
+quadrants | coordinate-plane
+point-mirrors | coordinate-plane
+distance-midpoint | distance-midpoint
+slopes | line-equations
+slope-points | linear-functions
+slope-parameter | linear-functions
+line-equations | line-equations
+line-parallel | line-relations
+line-perpendicular | line-relations
+line-bisector | line-relations
+line-relations | line-relations
+circles | circle-equations
+line-circle | line-circle
+chord-length | line-circle
+tangent-at-point | line-circle
+lines-combined | line-relations
+angle-from-points | line-equations
+point-from-distances | coordinate-plane
+circle-both | circle-equations
+circle-general-both | circle-equations
+
+# Conics
+ellipse | ellipse
+hyperbola | hyperbola
+parabola | parabola
+conic-types | hyperbola
+ellipse-parameter | ellipse
+ellipse-axis-parameter | ellipse
+conics-combined | hyperbola
+ellipse-short-e | ellipse
+ellipse-focal-e | ellipse
+parabola-point-focus | parabola
+parabola-point-directrix | parabola
+
+# Trigonometry
+angles | radians
+coterminal-degrees | trig-any-angle
+coterminal-radians | trig-any-angle
+angle-quadrant | trig-any-angle
+radian-quadrant | trig-any-angle
+trig-values | trig-any-angle
+sin-first | right-triangle-trig
+cos-first | right-triangle-trig
+tan-first | right-triangle-trig
+trig-signs | trig-any-angle
+trig-definition | trig-any-angle
+sin-in-triangle | right-triangle-trig
+cos-in-triangle | right-triangle-trig
+tan-in-triangle | right-triangle-trig
+trig-one-angle | trig-identities
+trig-quotients | trig-identities
+trig-reductions | trig-identities
+angle-sums | angle-sums
+one-wave | sine-cosine-sum
+double-angles | double-angles
+trig-graphs | trig-graphs
+law-of-sines | law-of-sines
+law-of-cosines-side | law-of-cosines
+law-of-cosines-angle | law-of-cosines
+triangle-area | solving-triangles
+trig-combined | double-angles
+special-sum | trig-any-angle
+product-from-point | trig-any-angle
+tan-from-square | trig-identities
+quadrants-from-product | trig-any-angle
+quadrants-from-sign | trig-any-angle
+trig-facts | trig-identities
+trig-graph-facts | trig-graphs
+
+# More trigonometry
+trig-equations | trig-equations
+trig-inequalities | trig-equations
+trig-graph-properties | trig-graphs
+trig-graph-moves | trig-graphs
+trig-graph-reading | trig-graphs
+trig-more-formulas | double-angles
+product-to-sum | angle-sums
+sum-to-product | angle-sums
+tan-sum-trick | angle-sums
+angle-splits | angle-sums
+double-from-shift | double-angles
+one-wave-form | sine-cosine-sum
+trig-quadratic-top | trig-identities
+inverse-trig | inverse-trig
+trig-reciprocals | trig-identities
+triangles-more | solving-triangles
+sine-law-angles | law-of-sines
+triangle-count | law-of-sines
+circumradius | law-of-sines
+side-from-circumradius | law-of-sines
+cosine-from-sine-ratio | law-of-cosines
+angle-from-sides | law-of-cosines
+cosine-law-third-side | law-of-cosines
+triangle-conditions | solving-triangles
+triangle-problems | solving-triangles
+polar-coordinates | polar-coordinates
+
+# Vectors
+vectors | vectors
+vector-modulus-angle | dot-product
+vector-shortest | dot-product
+dot-products | dot-product
+perpendicular-check | dot-product
+perpendicular-vector | dot-product
+perpendicular-sum | dot-product
+perpendicular-third | dot-product
+dot-expand-angle | dot-product
+shortest-between | dot-product
+
+# Complex numbers
+complex-numbers | complex-numbers
+complex-modulus | complex-plane
+complex-modulus-product | complex-plane
+cube-roots-of-one | complex-roots
+complex-quadratic | complex-polynomials
+complex-root-pair | complex-polynomials
+complex-root-factors | complex-polynomials
+complex-plane | complex-plane
+circle-largest | complex-loci
+circle-smallest | complex-loci
+disk-inside | complex-loci
+complex-circle | complex-loci
+complex-circle-center | complex-loci
+complex-is-real | complex-numbers
+cross-distance | complex-plane
+root-difference-power | complex-polynomials
+
+# Sequences
+sequence-basics | sequence-concept
+arithmetic-sequences | arithmetic-sequences
+arithmetic-series | arithmetic-series
+geometric-sequences | geometric-sequences
+geometric-series | geometric-series
+geometric-sum-infinite | infinite-series
+sum-to-term | sequence-concept
+sum-recursion | recurrences
+recursions | recurrences
+sums | summation
+sum-groups | summation-methods
+sum-telescoping | summation-methods
+sum-telescoping-roots | summation-methods
+sequences-combined | recurrences
+geometric-sum-minus | geometric-series
+geometric-from-ends | geometric-sequences
+reciprocal-sum | geometric-series
+arithmetic-both | arithmetic-sequences
+geometric-both | geometric-sequences
+
+# Counting and probability
+counting | permutations
+combinations | combinations
+combinations-mirror | combinations
+product-rule | counting-principles
+groups-choose | combinations
+binomial-factor | binomial-theorem
+equally-likely | probability-basics
+two-same-color | probability-counting
+two-other-colors | probability-counting
+two-both-red | probability-counting
+two-at-least-one | probability-counting
+event-rules | probability-axioms
+complement-event | probability-basics
+conditional | conditional-probability
+independent-events | independence
+best-of-three | binomial-distribution
+binomial-probability | binomial-distribution
+total-probability | bayes
+mean | averages
+median | averages
+variance | spread
+variance-change | spread
+expected-value | expected-value
+binomial-expected | binomial-distribution
+probability-combined | probability-counting
+three-all | independence
+best-of-five | binomial-distribution
+three-factories | bayes
+two-schools | independence

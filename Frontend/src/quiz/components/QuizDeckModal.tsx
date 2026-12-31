@@ -37,10 +37,14 @@ import {
 import type { DeckIndex } from '../deckTree';
 import { FILE_TYPES, fileName, filesOf, forEachAtOnce, kindOfFile, type CardFile } from '../cardFiles';
 import type { QuizChannel } from '../channels';
+import { refreshQuizzes } from '../refresh';
 import AnkiNotes from './AnkiNotes';
 import CardPreview from './CardPreview';
 import DeckPicker from './DeckPicker';
 import { shrinkPhoto } from '../../utils/photos';
+import { isLanguageChannel } from '../../utils/quizChannel';
+import TopicSelectModal from '../../stem/components/TopicSelectModal';
+import { useStemSkills, useStemTopics } from '../../stem/queries';
 
 interface QuizDeckModalProps {
   channel: QuizChannel;
@@ -94,6 +98,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     instructions: deck?.instructions ?? '',
     cards: deck ? cardsText(deck.cards) : '',
     parent: (deck ? deck.parent : parentId) ?? null,
+    skill: deck?.skill ?? null,
   }));
   const [draft, setDraft] = useState(first);
   /** The line of the cards with the caret. Only its formulas show, because a quiz can have thousands of cards. */
@@ -177,7 +182,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
       onClose();
     },
     // A save can fail after the quiz is there.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['quiz'] }),
+    onSettled: () => refreshQuizzes(queryClient),
   });
 
   // Thousands of cards take longer to read than the time between two keys.
@@ -260,7 +265,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
     if (Object.values(found).some(Boolean)) return;
     // The place can be gone since the form opened.
     const parent = draft.parent && index.byId.has(draft.parent) ? draft.parent : null;
-    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, cards, passages: passages ?? {} });
+    save.mutate({ channel: channel.id, name: draft.name, title: draft.title, instructions: draft.instructions, parent, skill: draft.skill, cards, passages: passages ?? {} });
   };
 
   return (
@@ -315,6 +320,7 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
             )}
           </Field>
         )}
+        {!isLanguageChannel(channel.id) && <SkillField channel={channel.id} value={draft.skill} onChange={(skill) => change({ skill })} />}
         <Field label="Instructions" aside="Optional">
           {(id) => (
             <input
@@ -420,6 +426,45 @@ function DeckForm({ channel, deck, parentId, index, onClose }: DeckFormProps) {
         )}
       </form>
     </Modal>
+  );
+}
+
+interface SkillFieldProps {
+  /** The ID of the subject. */
+  channel: string;
+  value: string | null;
+  onChange: (skill: string | null) => void;
+}
+
+/** The STEM skill that a quiz trains. */
+function SkillField({ channel, value, onChange }: SkillFieldProps) {
+  const { tree } = useStemTopics();
+  const { map } = useStemSkills();
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <Field label="Skill" aside="Optional">
+      {(id) => (
+        <>
+          <button type="button" id={id} className="btn btn-outline w-full justify-between font-normal" onClick={() => setIsOpen(true)}>
+            <span className="truncate">{(value && tree.get(value)?.name) || 'None'}</span>
+          </button>
+          {isOpen && (
+            <TopicSelectModal
+              title="Skill"
+              single
+              selected={value ? [value] : []}
+              noneLabel="None"
+              isDisabled={({ _id: topic }) => !map.get(topic) || !tree.isBelow(topic, channel)}
+              onSelect={([topic]) => {
+                onChange(topic ?? null);
+                setIsOpen(false);
+              }}
+              onClose={() => setIsOpen(false)}
+            />
+          )}
+        </>
+      )}
+    </Field>
   );
 }
 

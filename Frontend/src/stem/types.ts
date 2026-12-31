@@ -135,10 +135,13 @@ export type StemSkill = {
   rightDays: number;
   /** The score of the newest exercises, in percent. */
   score: number | null;
-  /** The days since the last right try, here or in a skill above. */
+  /** The days since the last right answer, here or in a skill above. */
   idleDays: number | null;
   /** The wrong exercises that ended the mark as known. */
   doubts: number;
+  /** The answers in quizzes of the skill. They never make it solid. */
+  quizAnswers: number;
+  quizRight: number;
 };
 
 /** A skill or a field that the user wants to reach. */

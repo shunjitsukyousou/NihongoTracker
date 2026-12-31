@@ -8,7 +8,7 @@ export const STATE_LABELS: Record<SkillState, string> = {
   fading: 'Fading',
 };
 
-type Evidence = Omit<StemSkill, '_id' | 'needs'>;
+type Evidence = Omit<StemSkill, '_id' | 'needs' | 'quizAnswers' | 'quizRight'>;
 
 /** Whether the mark of the user counts. Wrong exercises after the mark end it. */
 export function isKnown(skill?: Pick<StemSkill, 'known' | 'doubts'>) {
@@ -31,4 +31,9 @@ export function stateReason(skill: Evidence): string | null {
   ].filter((part) => part !== false);
   const text = missing.join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The answers in quizzes of a skill. They count as practice only, so they are not a part of the reason. */
+export function quizText({ quizAnswers, quizRight }: Pick<StemSkill, 'quizAnswers' | 'quizRight'>): string | null {
+  return quizAnswers ? `Quizzes: ${quizRight} of ${quizAnswers} right` : null;
 }

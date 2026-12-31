@@ -19,7 +19,7 @@ use crate::views::{
     AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, PracticeList, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SectionMatch, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
-use crate::reviews::{self, ClockOf, DayOf, Schedule};
+use crate::reviews::{self, ClockOf, DayOf, QuizAnswer, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
 use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, path, practice, problems, resources, skills, topics, wrapped};
@@ -39,6 +39,7 @@ pub struct Stem {
     store: Arc<Mutex<Store>>,
     days: Arc<dyn Fn() -> DayOf + Send + Sync>,
     clock: Arc<dyn Fn() -> ClockOf + Send + Sync>,
+    quizzes: Arc<dyn Fn() -> Vec<QuizAnswer> + Send + Sync>,
     week: Arc<dyn Fn() -> u32 + Send + Sync>,
     level_of: LevelOf,
     before_many: Arc<dyn Fn(usize) -> Result<()> + Send + Sync>,
@@ -51,6 +52,7 @@ impl Stem {
             store: Arc::new(Mutex::new(store)),
             days: Arc::new(|| Box::new(|date| date.date_naive())),
             clock: Arc::new(|| Box::new(|date| date.naive_utc())),
+            quizzes: Arc::new(Vec::new),
             week: Arc::new(|| 1),
             level_of: |_| 0,
             before_many: Arc::new(|_| Ok(())),
@@ -67,6 +69,12 @@ impl Stem {
     /// Sets the clock of the host, for the hours of the day. Without it, an hour is an hour in UTC.
     pub fn with_clock(mut self, clock: impl Fn() -> ClockOf + Send + Sync + 'static) -> Self {
         self.clock = Arc::new(clock);
+        self
+    }
+
+    /// Sets the answers of the quizzes of the host, for the states of the skills. Without it, there are none.
+    pub fn with_quizzes(mut self, quizzes: impl Fn() -> Vec<QuizAnswer> + Send + Sync + 'static) -> Self {
+        self.quizzes = Arc::new(quizzes);
         self
     }
 
@@ -119,6 +127,15 @@ impl Stem {
         let day_of = (self.days)();
         let store = self.store();
         let schedule = Schedule::new(&store, day_of);
+        (store, schedule)
+    }
+
+    /// The store with all that the states of the skills need. The answers of the quizzes come first, for
+    /// the same reason as the day rule.
+    fn with_skills(&self) -> (MutexGuard<'_, Store>, Schedule) {
+        let quizzes = (self.quizzes)();
+        let (store, mut schedule) = self.with_schedule();
+        schedule.quizzes = quizzes;
         (store, schedule)
     }
 
@@ -278,30 +295,30 @@ async fn merge_topic(State(stem): State<Stem>, Path(id): Path<String>, Body(body
 }
 
 async fn skill_list(State(stem): State<Stem>) -> Json<Vec<SkillView>> {
-    let (store, schedule) = stem.with_schedule();
+    let (store, schedule) = stem.with_skills();
     Json(skills::list(&store, &schedule))
 }
 
 /// The answer has all skills, because a mark also counts for the skills below it.
 async fn change_skill(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<Vec<SkillView>> {
-    let (mut store, schedule) = stem.with_schedule();
+    let (mut store, schedule) = stem.with_skills();
     skills::update(&mut store, &id, &body)?;
     Ok(Json(skills::list(&store, &schedule)))
 }
 
 async fn next_skills(State(stem): State<Stem>) -> Json<NextSkills> {
-    let (store, schedule) = stem.with_schedule();
+    let (store, schedule) = stem.with_skills();
     Json(path::next(&store, &schedule))
 }
 
 async fn add_target(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<NextSkills> {
-    let (mut store, schedule) = stem.with_schedule();
+    let (mut store, schedule) = stem.with_skills();
     path::add_target(&mut store, &schedule, &id)?;
     Ok(Json(path::next(&store, &schedule)))
 }
 
 async fn remove_target(State(stem): State<Stem>, Path(id): Path<String>) -> Answer<NextSkills> {
-    let (mut store, schedule) = stem.with_schedule();
+    let (mut store, schedule) = stem.with_skills();
     path::remove_target(&mut store, &id)?;
     Ok(Json(path::next(&store, &schedule)))
 }

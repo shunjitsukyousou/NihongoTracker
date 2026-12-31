@@ -65,8 +65,10 @@ export interface IPlaySession {
   open: boolean;
 }
 
-/** The session that had the focus last. */
-export interface ICurrentPlaySession extends IPlaySession {
+/** The session that had the focus last, or the game that runs. */
+export interface ICurrentPlaySession extends Omit<IPlaySession, '_id' | 'startedAt' | 'lastSeenAt'> {
+  /** Null for a game without time, for example after its log. */
+  _id: string | null;
   /** Its program has the focus now. */
   counts: boolean;
   /** The characters per hour of the last minutes. Null while there is no steady number. */
