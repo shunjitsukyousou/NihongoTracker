@@ -4,6 +4,7 @@ import { useDueReviews } from '../useDueReviews';
 
 const TABS = [
   { path: '/stem', label: 'Overview' },
+  { path: '/stem/map', label: 'Map' },
   { path: '/stem/reviews', label: 'Reviews' },
   { path: '/stem/resources', label: 'Resources' },
   { path: '/stem/topics', label: 'Topics' },
