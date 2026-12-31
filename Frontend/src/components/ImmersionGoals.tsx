@@ -47,9 +47,7 @@ import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { dropdownKeys } from '../utils/menuKeys';
 import ModalBackdrop from './ui/ModalBackdrop';
-import { toast } from 'react-toastify';
 import { GOAL_TYPE_CONFIG } from '../constants/goalTypeConfig';
-import { getApiErrorMessage } from '../utils/apiError';
 import DeleteGoalDialog from './DeleteGoalDialog';
 
 /** The goals with dates that show before the user asks for all. */
