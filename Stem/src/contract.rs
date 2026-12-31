@@ -208,6 +208,16 @@ struct LogsChange {
     add_topics: Option<Vec<String>>,
 }
 
+/// The fields of a formula card. A new card needs `question`, `answer`, and `topics`.
+#[derive(Default, Serialize, TS)]
+#[ts(optional_fields)]
+struct CardChange {
+    question: Option<String>,
+    answer: Option<String>,
+    topics: Option<Vec<String>>,
+    retired: Option<bool>,
+}
+
 /// An answer on the review screen. Without `date`, it is now.
 #[derive(Serialize, TS)]
 struct NewAttempt {
@@ -340,9 +350,9 @@ fn typescript() -> String {
     }
     add!(
         Pages, Place, Outcome, Origin, Source, TriedCounts, TopicView, Known, SkillState, SkillView, TargetView, SkillSection, NextSkill, NextSkills, ExerciseCounts, LengthView, ResourceView, SectionView,
-        SectionMatch, ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, UntriedExercise, PracticeExercise, PracticeList, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
+        SectionMatch, ResourceDetail, AddedSection, SectionName, TopicResource, TopicDetail, PhotoView, ExerciseFields, ExerciseView, CardView, UntriedExercise, PracticeExercise, PracticeList, AttemptView, ExerciseDetail, AddedAttempt, DueDay, ReviewList, SettingsView, LogRow, LogResource,
         LogView, LogPage, StatsTotals, StatsDay, TopicStats, ResourceStats, WeakSection, CauseStats, HourStats, HardExercise, NeglectedTopic, StemStats, UpdatedLogs, DeletedLogs, DeletedLogView, RestoredLogs, BackupTry, BackupLog, BackupLogView, TopicChange, SkillChange, ResourceChange, SectionChange, PlaceInput, ExerciseInput, ExerciseChange,
-        LogRowInput, LogChange, LogsChange, NewAttempt, FirstAttempt, AttemptChange, SettingsChange,
+        LogRowInput, LogChange, LogsChange, CardChange, NewAttempt, FirstAttempt, AttemptChange, SettingsChange,
         InsightMonth, WrappedDay, WrappedMonth, WrappedLevel, WrappedFinished, StemWrapped, GoalDates, GoalView, GoalChange,
     );
     out
@@ -518,6 +528,12 @@ async fn the_routes_read_all_fields_of_the_request_types() {
     let answer = call(&app, "POST", "/exercises", &first_try).await;
     has(&answer, &first_try, &["result", "seconds", "cause", "date"]);
     has(&answer["attempts"][0], &first_try.attempt, &[]);
+
+    let card = CardChange { question: text("Sum of angles"), answer: text("180"), topics: Some(vec![first.clone()]), retired: None };
+    let answer = call(&app, "POST", "/cards", &card).await;
+    has(&answer, &card, &["retired"]);
+    let card = CardChange { question: text("Angles"), answer: text("360"), topics: Some(vec![second.clone()]), retired: Some(true) };
+    has(&call(&app, "PATCH", &format!("/cards/{}", id(&answer)), &card).await, &card, &[]);
 
     let change = SettingsChange { desired_retention: Some(0.85) };
     has(&call(&app, "PATCH", "/settings", &change).await, &change, &[]);

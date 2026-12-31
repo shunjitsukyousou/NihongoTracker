@@ -16,13 +16,13 @@ use crate::error::{Error, Result};
 use crate::logs::Plan;
 use crate::store::Store;
 use crate::views::{
-    AddedAttempt, AddedSection, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, PracticeList, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SectionMatch, SkillView, TopicDetail,
+    AddedAttempt, AddedSection, CardView, DeletedLogView, DeletedLogs, RestoredLogs, ExerciseDetail, GoalView, HourStats, InsightMonth, NextSkills, PracticeList, ReviewList, SettingsView, StemStats, StemWrapped, ExerciseView, LogPage, LogView, ResourceDetail, ResourceView, SectionMatch, SkillView, TopicDetail,
     TopicView, UpdatedLogs,
 };
 use crate::reviews::{self, ClockOf, DayOf, QuizAnswer, Schedule};
 use crate::xp::{self, Xp};
 use crate::stats::{self, StudyDay};
-use crate::{backups, exercises, export, goals, hours, input, insights, logs, matching, notes, path, practice, problems, resources, skills, topics, wrapped};
+use crate::{backups, cards, exercises, export, goals, hours, input, insights, logs, matching, notes, path, practice, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -544,6 +544,23 @@ async fn delete_attempt(State(stem): State<Stem>, Path(id): Path<String>) -> Res
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn card_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<Vec<CardView>> {
+    let (store, schedule) = stem.with_schedule();
+    Json(cards::list(&store, &schedule, Params::new(query).one("topic")))
+}
+
+async fn add_card(State(stem): State<Stem>, headers: HeaderMap, Body(body): Body) -> Created<CardView> {
+    let (mut store, schedule) = stem.with_schedule();
+    let id = cards::create(&mut store, &body, operation(&headers)?)?;
+    Ok((StatusCode::CREATED, Json(cards::read_one(&store, &schedule, &id)?)))
+}
+
+async fn change_card(State(stem): State<Stem>, Path(id): Path<String>, Body(body): Body) -> Answer<CardView> {
+    let (mut store, schedule) = stem.with_schedule();
+    cards::update(&mut store, &id, &body)?;
+    Ok(Json(cards::read_one(&store, &schedule, &id)?))
+}
+
 async fn review_list(State(stem): State<Stem>, RawQuery(query): RawQuery) -> Json<ReviewList> {
     let (store, schedule) = stem.with_schedule();
     Json(reviews::list(&store, &schedule, Params::new(query).count("days", 0)))
@@ -674,6 +691,8 @@ pub fn router<S>(stem: Stem) -> Router<S> {
         .route("/exercises/{id}/photos", post(add_photo).layer(DefaultBodyLimit::max(problems::MAX_BYTES)))
         .route("/photos/{id}", delete(delete_photo))
         .route("/attempts/{id}", delete(delete_attempt).patch(change_attempt))
+        .route("/cards", get(card_list).post(add_card))
+        .route("/cards/{id}", patch(change_card))
         .route("/reviews", get(review_list))
         .route("/practice", get(practice_list))
         .route("/stats", get(statistics))

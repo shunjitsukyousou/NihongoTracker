@@ -13,7 +13,7 @@ import { useStemChange, useStemTopics, useTopicNotes } from '../queries';
 import {
   answered, changed, conceptTopics, explained, removed, sessionXp, skipped, undone, type Answer, type ReviewRunState, type ReviewSession,
 } from '../reviewSession';
-import { isTried } from '../runExercise';
+import { isCard, isTried } from '../runExercise';
 import { forgetReviewRun, saveReviewRun, type RunKind } from '../savedReviewRun';
 import { pauseWatch, resumeWatch, setWatch, startWatch, useWatchSeconds, watchMs } from '../stopwatch';
 import { WRONG_CAUSES, type AttemptResult, type StemExercise, type WrongCause } from '../types';
@@ -42,12 +42,18 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
   const [noteOpen, setNoteOpen] = useState(false);
   /** The exercise whose topic notes are open. The next exercise starts with closed ones. */
   const [notesOf, setNotesOf] = useState<string | null>(null);
+  /** The card whose answer shows. */
+  const [turnedCard, setTurnedCard] = useState<string | null>(null);
   const { formatDateOnly } = useDateFormatting();
   const { tree } = useStemTopics();
   const { data: notes = {} } = useTopicNotes();
   const seconds = useWatchSeconds(watch);
   const exercise = session.queue[0];
   const isPaused = watch.since === null;
+  const card = exercise && isCard(exercise) ? exercise : null;
+  const isTurned = card?._id === turnedCard;
+  /** The user can answer a card only after a look at its answer. */
+  const canAnswer = !card || isTurned;
   const noted = exercise?.topics.filter((id) => notes[id]) ?? [];
 
   // A reload keeps an open session. Another page of the app ends it.
@@ -65,7 +71,7 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
     async (answer: Omit<Answer, 'attemptId' | 'xp'>): Promise<Answer> => {
       const { exercise: of, result, seconds: time, date } = answer;
       const attempt = { result, seconds: time, date };
-      const saved = await (isTried(of) ? answerReviewFn(of._id, attempt) : answerFirstFn(of.where, attempt));
+      const saved = await (isTried(of) || isCard(of) ? answerReviewFn(of._id, attempt) : answerFirstFn(of.where, attempt));
       return { ...answer, ...saved };
     },
     { onSuccess: (answer) => next((current) => answered(current, answer)) },
@@ -90,33 +96,40 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
   );
   const isBusy = save.isPending || undo.isPending || retire.isPending || explain.isPending;
   const last = session.answers[session.answers.length - 1];
+  // The reasons are about problems, and a card says nothing about them.
+  const askWhy = last?.result === 'wrong' && !isCard(last.exercise);
 
   const press = {
     answer: (result: AttemptResult) => {
-      if (!exercise || isBusy) return;
+      if (!exercise || !canAnswer || isBusy) return;
       const time = Math.min(MAX_SECONDS, Math.round(watchMs(watch, Date.now()) / 1000));
       save.mutate({ exercise, result, seconds: time, date: new Date().toISOString() });
     },
     pause: () => setClock((current) => (current.since === null ? resumeWatch : pauseWatch)(current, Date.now())),
+    turn: () => card && setTurnedCard(card._id),
     skip: () => session.queue.length > 1 && !isBusy && next(skipped),
     undo: () => last && !isBusy && undo.mutate(last),
     notes: () => exercise && setNotesOf((id) => (id === exercise._id ? null : exercise._id)),
     explain: (cause: WrongCause | null) => {
-      if (last?.result === 'wrong' && !isBusy) explain.mutate({ attemptId: last.attemptId, cause });
+      if (askWhy && !isBusy) explain.mutate({ attemptId: last.attemptId, cause });
     },
   };
   const keys = [
     ...(exercise
       ? [
-          { key: 'r', name: 'Right', run: () => press.answer('right') },
-          { key: 'w', name: 'Wrong', run: () => press.answer('wrong') },
-          { key: ' ', name: 'Pause or resume', run: press.pause },
+          ...(canAnswer
+            ? [
+                { key: 'r', name: 'Right', run: () => press.answer('right') },
+                { key: 'w', name: 'Wrong', run: () => press.answer('wrong') },
+              ]
+            : [{ key: ' ', name: 'Show answer', run: press.turn }]),
+          ...(card ? [] : [{ key: ' ', name: 'Pause or resume', run: press.pause }]),
           { key: 's', name: 'Skip', run: press.skip },
           ...(noted.length ? [{ key: 'n', name: 'Topic notes', run: press.notes }] : []),
         ]
       : []),
     { key: 'z', name: 'Undo', run: press.undo },
-    ...(last?.result === 'wrong'
+    ...(askWhy
       ? WRONG_CAUSES.map((cause, index) => ({
           key: String(index + 1),
           name: `Went wrong: ${cause}`,
@@ -127,7 +140,7 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
   useKeys(keys);
 
   // The session goes on at once after a wrong answer, so the question about it stays beside the next exercise.
-  const why = last?.result === 'wrong' && (
+  const why = askWhy && (
     <section aria-label="The last answer" className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="text-sm">Why did you get {exerciseName(last.exercise.where)} wrong?</p>
       <CausePicker label="Why it went wrong" value={last.cause ?? null} disabled={isBusy} onChange={press.explain} />
@@ -178,17 +191,24 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
         <header className="space-y-1">
           {exercise.resourceTitle && <p className="text-lg break-words">{exercise.resourceTitle}</p>}
           {exercise.sectionName && <p className="break-words text-base-content/80">{exercise.sectionName}</p>}
-          <h1 className="text-3xl font-bold break-words">{exerciseName(where)}</h1>
+          <h1 className={`font-bold break-words ${card ? 'text-xl whitespace-pre-line sm:text-2xl' : 'text-3xl'}`}>
+            <MathText text={exerciseName(where)} />
+          </h1>
         </header>
         <TopicChips tree={tree} topics={exercise.topics} />
         <p className="text-sm text-base-content/80">
           {tried
             ? `Tried ${tried.tries} ${plural(tried.tries, 'time', 'times')} · last: ${tried.lastResult}, ${formatDateOnly(tried.lastDate)}`
-            : 'Not tried yet'}
+            : card ? 'New card' : 'Not tried yet'}
         </p>
         <ReviewNotes topics={noted} notes={notes} tree={tree} isOpen={notesOf === exercise._id} onToggle={press.notes} />
+        {card && isTurned && (
+          <section aria-label="Answer" className="surface-muted overflow-x-auto overflow-y-hidden px-4 py-3 text-lg break-words whitespace-pre-line">
+            <MathText text={card.answer ?? ''} />
+          </section>
+        )}
         {/* An exercise exists after its first try, so only then it can get a note or a photo. */}
-        {tried && (
+        {tried && !card && (
           <>
             <ExercisePhotos exercise={tried} kind="problem" title="Problem" onChanged={update} />
             <div className="flex items-start gap-2">
@@ -217,7 +237,13 @@ export default function ReviewRun({ kind, start, day, onEnd }: {
             </p>
           )}
         </div>
-        {answers}
+        {canAnswer ? (
+          answers
+        ) : (
+          <Button variant="primary" size="lg" className="w-full" onClick={press.turn}>
+            Show answer
+          </Button>
+        )}
         <div className="flex justify-center gap-2">
           <Button size="sm" appearance="ghost" disabled={session.queue.length < 2 || isBusy} onClick={press.skip}>
             <SkipForward className="h-4 w-4" />

@@ -4,6 +4,7 @@ import type {
   AddedAttempt,
   AddedSection,
   AttemptChange,
+  CardChange,
   DeletedLogs,
   ExerciseChange,
   ExercisePlace,
@@ -20,6 +21,7 @@ import type {
   ResourceChange,
   SectionChange,
   SettingsChange,
+  StemCard,
   StemExercise,
   StemExerciseDetail,
   StemGoal,
@@ -399,6 +401,21 @@ export async function updateStemAttemptFn(id: string, change: AttemptChange) {
 
 export async function deleteStemAttemptFn(id: string) {
   await api.delete(`stem/attempts/${id}`);
+}
+
+// Formula cards. The tries and the delete are the ones of an exercise.
+
+/** The cards of a topic with the topics below it, or all cards. */
+export async function getStemCardsFn(topic?: string) {
+  return (await api.get<StemCard[]>('stem/cards', { params: { topic } })).data;
+}
+
+export async function addStemCardFn(card: CardChange, key: string) {
+  return (await api.post<StemCard>('stem/cards', card, saveOnce(key))).data;
+}
+
+export async function updateStemCardFn(id: string, change: CardChange) {
+  return (await api.patch<StemCard>(`stem/cards/${id}`, change)).data;
 }
 
 // Goals

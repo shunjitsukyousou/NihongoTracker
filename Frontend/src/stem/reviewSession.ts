@@ -1,16 +1,17 @@
 import { parseDateValue } from '../utils/dateInput';
 import { startWatch, type Stopwatch } from './stopwatch';
-import { isTried } from './runExercise';
-import type { AttemptResult, PracticeExercise, StemExercise, WrongCause } from './types';
+import { isCard, isTried } from './runExercise';
+import type { AttemptResult, PracticeExercise, StemExercise, StemReviews, WrongCause } from './types';
 
 const DAY_MS = 86_400_000;
 
-/** The exercises of one resource that are due. */
+/** The exercises of one resource that are due, or the formula cards. */
 export interface ReviewGroup {
+  key: string;
   /** Null for the exercises without a resource. */
   resourceId: string | null;
   title: string;
-  exercises: StemExercise[];
+  exercises: PracticeExercise[];
   /** The days since the oldest one was due. */
   late: number;
 }
@@ -18,20 +19,26 @@ export interface ReviewGroup {
 const daysBetween = (from: string, to: string) =>
   Math.round((parseDateValue(to)!.getTime() - parseDateValue(from)!.getTime()) / DAY_MS);
 
-/** The due exercises by resource, in the order of the server: the most overdue resource first. */
-export function reviewGroups(exercises: StemExercise[], today: string): ReviewGroup[] {
-  const groups = new Map<string | null, ReviewGroup>();
+/**
+ * The due exercises by resource, in the order of the server: the most overdue resource first. The cards
+ * come last, with the new ones after the others.
+ */
+export function reviewGroups({ exercises, newCards }: Pick<StemReviews, 'exercises' | 'newCards'>, today: string): ReviewGroup[] {
+  const groups = new Map<string, ReviewGroup>();
+  const cards: ReviewGroup = { key: 'cards', resourceId: null, title: 'Formula cards', exercises: [], late: 0 };
   for (const exercise of exercises) {
     if (!exercise.dueOn || exercise.dueOn > today) continue;
     const { resourceId } = exercise.where;
-    const group = groups.get(resourceId) ?? {
-      resourceId, title: exercise.resourceTitle ?? 'Without a resource', exercises: [], late: 0,
-    };
+    const key = resourceId ?? 'none';
+    const group = isCard(exercise)
+      ? cards
+      : (groups.get(key) ?? { key, resourceId, title: exercise.resourceTitle ?? 'Without a resource', exercises: [], late: 0 });
     group.exercises.push(exercise);
     group.late = Math.max(group.late, daysBetween(exercise.dueOn, today));
-    groups.set(resourceId, group);
+    if (group !== cards) groups.set(key, group);
   }
-  return [...groups.values()];
+  cards.exercises.push(...newCards);
+  return [...groups.values(), ...(cards.exercises.length ? [cards] : [])];
 }
 
 export interface Answer {
@@ -108,7 +115,7 @@ export const startRun = (exercises: PracticeExercise[], now: number): ReviewRunS
  * The saved session after a reload. It leaves out the exercises that are not due any more, such as
  * the ones that the user answered on another computer. Null means that nothing is left of it.
  */
-export function restoredRun({ session, watch }: ReviewRunState, due: StemExercise[], now: number): ReviewRunState | null {
+export function restoredRun({ session, watch }: ReviewRunState, due: PracticeExercise[], now: number): ReviewRunState | null {
   const byId = new Map(due.map((exercise) => [exercise._id, exercise]));
   const queue = session.queue.flatMap(({ _id: id }) => byId.get(id) ?? []);
   if (!queue.length) return null;

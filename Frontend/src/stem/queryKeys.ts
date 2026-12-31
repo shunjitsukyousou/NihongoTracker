@@ -19,6 +19,7 @@ export const stemKeys = {
   deletedLogs: ['stem', 'deletedLogs'],
   log: (id: string) => ['stem', 'log', id],
   exercises: (filter: StemExerciseFilter = {}) => ['stem', 'exercises', filter],
+  cards: (topic?: string) => ['stem', 'cards', topic ?? 'all'],
   reviews: ['stem', 'reviews'],
   settings: ['stem', 'settings'],
   goals: ['stem', 'goals'],

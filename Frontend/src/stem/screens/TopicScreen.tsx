@@ -1,13 +1,17 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Dumbbell, ListChecks, Pencil } from 'lucide-react';
+import { ArrowLeft, Dumbbell, ListChecks, Pencil, Plus } from 'lucide-react';
 import { getStemExercisesFn, getStemTopicFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
+import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
+import CardList from '../components/CardList';
+import CardModal from '../components/CardModal';
 import ExerciseList from '../components/ExerciseList';
 import KnownButton from '../components/KnownButton';
 import QuizLink from '../components/QuizLink';
@@ -22,9 +26,10 @@ import TopicNote from '../components/TopicNote';
 import { accuracyText, KIND_LABELS, minutesText } from '../labels';
 import { sortByNeed } from '../mistakes';
 import { stemKeys } from '../queryKeys';
-import { useStemSkills, useStemTopics } from '../queries';
+import { useStemCards, useStemSkills, useStemTopics } from '../queries';
 import type { SkillMap } from '../skillMap';
 import { quizText, STATE_LABELS, stateReason } from '../skillState';
+import { isCard } from '../runExercise';
 import { pathText, type TopicTree } from '../topicTree';
 import type { StemTopicDetail } from '../types';
 import { useTopicActions } from '../useTopicActions';
@@ -123,6 +128,8 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
 
       <TopicNote id={id} name={topic.name} />
 
+      <TopicCards id={id} />
+
       {skill && <SkillLinks topic={topic} tree={tree} map={map} />}
 
       {below.length > 0 && (
@@ -212,24 +219,48 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
   );
 }
 
+function TopicCards({ id }: { id: string }) {
+  const [adding, setAdding] = useState(false);
+  const { data, isError, error, isFetching, refetch } = useStemCards(id);
+  return (
+    <section className="space-y-3" aria-labelledby="stem-topic-cards">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="stem-topic-cards" className="text-xl font-semibold">
+          Formula cards
+        </h2>
+        <Button size="sm" onClick={() => setAdding(true)}>
+          <Plus className="h-4 w-4" />
+          Add card
+        </Button>
+      </div>
+      {isError && !data && <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />}
+      {data && data.length > 0 && <CardList cards={data} />}
+      {adding && <CardModal topics={[id]} onClose={() => setAdding(false)} />}
+    </section>
+  );
+}
+
 function TopicExercises({ id }: { id: string }) {
   const filter = { topic: id };
   const { data, isError, error, isFetching, refetch } = useQuery({
     queryKey: stemKeys.exercises(filter),
     queryFn: () => getStemExercisesFn(filter),
   });
+  // The cards have a list of their own.
+  const exercises = data?.filter((exercise) => !isCard(exercise));
+  if (exercises?.length === 0) return null;
   return (
     <section className="space-y-3" aria-labelledby="stem-topic-exercises">
       <h2 id="stem-topic-exercises" className="text-xl font-semibold">
         Exercises
       </h2>
-      {!data &&
+      {!exercises &&
         (isError ? (
           <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />
         ) : (
           <PageLoader />
         ))}
-      {data && <ExerciseList exercises={sortByNeed(data)} />}
+      {exercises && <ExerciseList exercises={sortByNeed(exercises)} />}
     </section>
   );
 }

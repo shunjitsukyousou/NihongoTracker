@@ -303,6 +303,9 @@
   "stem": {
     "deletedLogNotFound": "These logs are not in the list anymore",
     "attemptNotFound": "This attempt no longer exists.",
+    "cardNotFound": "This card no longer exists.",
+    "cardTextRequired": "Write a question and an answer.",
+    "cardTopicRequired": "Select a topic for the card.",
     "invalidDifficulty": "The difficulty must be from 1 to 5.",
     "exerciseExists": "Another exercise already has this number.",
     "exerciseNotFound": "Exercise not found.",

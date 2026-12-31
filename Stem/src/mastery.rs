@@ -62,9 +62,9 @@ impl Answer<'_> {
 /// What the app knows about a skill, apart from its answers.
 #[derive(Clone, Debug, Default)]
 pub struct Context {
-    /// The days with a right answer in a skill above, or in a quiz of this one.
+    /// The days with a right answer in a skill above, or in a quiz or a formula card of this one.
     pub practice: BTreeSet<NaiveDate>,
-    /// A log names the skill, or a quiz of it has an answer.
+    /// A log names the skill, or a quiz or a formula card of it has an answer.
     pub has_study: bool,
     pub known_since: Option<DateTime<Utc>>,
 }

@@ -251,7 +251,7 @@ impl<'a> Skills<'a> {
         let logs = logs::by_topic(store, &tree, &tried);
 
         let mut answers_of: HashMap<&str, Vec<Answer>> = HashMap::new();
-        for tried in &tried {
+        for tried in tried.iter().filter(|tried| !tried.exercise.is_card()) {
             let answers = answers(schedule, tried);
             for skill in tree.resolve(&tried.exercise.topics).into_iter().filter(|id| map.has(id)) {
                 answers_of.entry(skill).or_default().extend(answers.iter().cloned());
@@ -266,17 +266,27 @@ impl<'a> Skills<'a> {
             }
         }
         let mut quizzes: HashMap<&str, QuizScore> = HashMap::new();
-        let mut quiz_days: HashMap<&str, BTreeSet<NaiveDate>> = HashMap::new();
+        let mut recall_days: HashMap<&str, BTreeSet<NaiveDate>> = HashMap::new();
         for answer in &schedule.quizzes {
             let Some(skill) = tree.stands_for(&answer.skill).filter(|id| map.has(id)) else { continue };
             let score = quizzes.entry(skill).or_default();
             score.answers += 1;
             if answer.is_right {
                 score.right += 1;
-                quiz_days.entry(skill).or_default().insert(schedule.day_of(answer.date));
+                recall_days.entry(skill).or_default().insert(schedule.day_of(answer.date));
             }
         }
-        for (skill, days) in &quiz_days {
+        // A card counts like a quiz: to know a formula is not to solve a problem with it.
+        let mut with_cards: HashSet<&str> = HashSet::new();
+        for card in tried.iter().filter(|tried| tried.exercise.is_card()) {
+            let right = card.attempts.iter().filter(|attempt| attempt.result == Outcome::Right);
+            let days: Vec<NaiveDate> = right.map(|attempt| schedule.day_of(attempt.date)).collect();
+            for skill in tree.resolve(&card.exercise.topics).into_iter().filter(|id| map.has(id)) {
+                with_cards.insert(skill);
+                recall_days.entry(skill).or_default().extend(&days);
+            }
+        }
+        for (skill, days) in &recall_days {
             for id in map.below(skill, |_| false).into_iter().chain([*skill]) {
                 practice.entry(id).or_default().extend(days);
             }
@@ -285,7 +295,7 @@ impl<'a> Skills<'a> {
         let read = |id: &'a str| {
             let context = Context {
                 practice: practice.remove(id).unwrap_or_default(),
-                has_study: logs.contains_key(id) || quizzes.contains_key(id),
+                has_study: logs.contains_key(id) || quizzes.contains_key(id) || with_cards.contains(id),
                 known_since: known.get(id).map(|(_, date)| *date),
             };
             (id, mastery::read(answers_of.get(id).map_or(&[], Vec::as_slice), &context, today))

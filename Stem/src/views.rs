@@ -325,6 +325,25 @@ pub struct ExerciseFields {
     pub problem: String,
     /// The photos, oldest first.
     pub photos: Vec<PhotoView>,
+    /// Only a formula card has an answer. Its question is the text of `where`.
+    pub answer: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(TS), ts(rename = "StemCard"))]
+pub struct CardView {
+    #[serde(rename = "_id")]
+    pub id: String,
+    pub question: String,
+    pub answer: String,
+    pub topics: Vec<String>,
+    pub retired: bool,
+    pub tries: usize,
+    /// Null for a card without a try.
+    pub last_result: Option<Outcome>,
+    /// The day of the next review. Null for a retired card.
+    pub due_on: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -357,7 +376,8 @@ pub struct ExerciseView {
     pub due_on: Option<String>,
 }
 
-/// A number of a section that the user did not try yet. It has the ID that its first try gives it.
+/// A number of a section, or a formula card, that the user did not try yet. A number has the ID that its
+/// first try gives it.
 #[derive(Debug, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct UntriedExercise {
@@ -435,6 +455,8 @@ pub struct ReviewList {
     pub today: String,
     /// The resource with the most overdue exercise comes first, in the order of the book.
     pub exercises: Vec<ExerciseView>,
+    /// The formula cards without a try. All of them are due.
+    pub new_cards: Vec<UntriedExercise>,
     /// The first day after today that has reviews.
     pub next: Option<DueDay>,
     /// All exercises that come back, also later.

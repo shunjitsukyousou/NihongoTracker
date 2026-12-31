@@ -10,7 +10,7 @@ export function useDueReviews() {
   const { timezone, dayStartHour } = useTimezone();
   const query = useQuery({ queryKey: stemKeys.reviews, queryFn: getStemReviewsFn });
   const today = dayOf(new Date(), { timezone, dayStartHour, weekStartsOn: 1 });
-  const groups = reviewGroups(query.data?.exercises ?? [], today);
+  const groups = query.data ? reviewGroups(query.data, today) : [];
   return {
     query,
     today,

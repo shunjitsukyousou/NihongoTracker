@@ -1,10 +1,11 @@
 //! Reviews. An exercise with a wrong try, or one that the user marked as unsure, comes back until
-//! the user retires it.
+//! the user retires it. A formula card comes back from its first day.
 use std::collections::HashMap;
 
 use chrono::{DateTime, Days, NaiveDate, NaiveDateTime, Utc};
 use serde_json::Value;
 
+use crate::cards;
 use crate::error::{Error, Result};
 use crate::exercises::{self, Tried};
 use crate::model::{Outcome, Settings, SETTINGS_ID};
@@ -55,7 +56,7 @@ impl Schedule {
     /// The day when an exercise comes back. `None` means that it is not in the reviews.
     pub fn due_on(&self, tried: &Tried) -> Option<NaiveDate> {
         let has_wrong = tried.attempts.iter().any(|attempt| attempt.result == Outcome::Wrong);
-        if tried.exercise.retired || !(has_wrong || tried.exercise.unsure) {
+        if tried.exercise.retired || !(has_wrong || tried.exercise.unsure || tried.exercise.is_card()) {
             return None;
         }
         let tries = tried.attempts.iter();
@@ -83,7 +84,8 @@ pub fn list(store: &Store, schedule: &Schedule, days: usize) -> ReviewList {
 
     let next = all.iter().map(|(day, _)| *day).filter(|day| *day > today).min();
     let next = next.map(|day| DueDay { day: day.to_string(), count: all.iter().filter(|(due, _)| *due == day).count() });
-    let in_reviews = all.len();
+    let new_cards = cards::new_cards(store, &tried);
+    let in_reviews = all.len() + new_cards.len();
 
     let mut due: Vec<(NaiveDate, &Tried)> = all.into_iter().filter(|(day, _)| *day <= last).collect();
     let mut oldest: HashMap<Option<&str>, NaiveDate> = HashMap::new();
@@ -101,6 +103,7 @@ pub fn list(store: &Store, schedule: &Schedule, days: usize) -> ReviewList {
     ReviewList {
         today: today.to_string(),
         exercises: due.iter().map(|(_, tried)| exercises::view(store, &tree, schedule, tried)).collect(),
+        new_cards: new_cards.into_iter().map(|card| exercises::new_card_view(store, &tree, card)).collect(),
         next,
         in_reviews,
     }
