@@ -44,6 +44,15 @@ Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the deci
 - [ ] FSRS parameters from your own reviews
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
 
+## Speed
+
+Measured on 2026-12-30 with an invented library of 10,000 logs and 5,000 exercises.
+
+- [ ] Keep the STEM XP, the days, and the achievements in memory until a log changes. Each request computes them again under one lock, so the requests of Home wait for each other. This also helps the next two.
+- [ ] `App/src/taskbar.rs` computes the progress of today every 5 seconds, also when nothing changed.
+- [ ] The check for new rewards takes about 170 ms at each page load. The 7-day achievement in `achievements.rs` builds its list again for each log.
+- [ ] `OnThisDay` sends two requests for each past year. One request can have all years.
+
 ## Ideas to build
 
 Ideas that the owner wants to keep (2026-12-22 and 2026-12-24). None has a plan or a go-ahead yet, so ask before you start one. [declined-ideas.md](declined-ideas.md) has the ideas that the owner chose not to save, so do not suggest those again.
