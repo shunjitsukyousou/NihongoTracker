@@ -14,7 +14,7 @@ import SmallBar from './SmallBar';
  * wants no button here except Log.
  */
 export default function SmallPlaySession({ session }: { session: ICurrentPlaySession }) {
-  const { _id, media, speed } = session;
+  const { media, speed } = session;
   const hasSpeed = useShowsSpeed();
   return (
     <SmallBar
@@ -33,7 +33,7 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
         aria-label="Log"
         title="Log"
         // Without time to log, Home shows what waits.
-        onClick={() => openInMainWindow(_id ? `/?${LOG_SESSION}=${encodeURIComponent(_id)}` : '/')}
+        onClick={() => openInMainWindow(session._id ? `/?${LOG_SESSION}=${encodeURIComponent(session._id)}` : '/')}
       >
         <NotebookPen className="h-4 w-4" />
       </Button>

@@ -118,7 +118,7 @@ test('sets the size of the window by its content', async ({ page }) => {
   });
   await page.goto('/small-window?bare');
   await expect(page.getByRole('heading', { name: 'No session' })).toBeVisible();
-  await expect.poll(() => sizes.at(-1)).toEqual({ width: 320, height: 248 });
+  await expect.poll(() => sizes[sizes.length - 1]).toEqual({ width: 320, height: 248 });
   await page.getByRole('button', { name: 'Close' }).click();
   await expect.poll(() => isClosed).toBe(true);
 });
@@ -211,7 +211,7 @@ test('draws the frame of the bar, which a key makes see-through', async ({ page,
 
   breaks.isDue = true;
   await expect(page.getByRole('button', { name: 'Start break' })).toBeVisible();
-  await expect.poll(() => sizes.at(-1)).toEqual({ width: 270, height: 80 });
+  await expect.poll(() => sizes[sizes.length - 1]).toEqual({ width: 270, height: 80 });
 });
 
 test('sets a target for a game on Home', async ({ page, context }) => {
