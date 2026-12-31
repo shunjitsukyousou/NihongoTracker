@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, Undo2 } from 'lucide-react';
 import { markCoverFn, resetCoverFn, setCoverFn } from '../api/trackerApi';
 import type { IMediaDocument } from '../types';
+import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
 import { COVER_PIXELS, shrinkPhoto } from '../utils/photos';
 import Button from './ui/Button';
@@ -17,7 +18,7 @@ export default function TitleCover({ media, onClose }: { media: IMediaDocument; 
   const [mark, setMark] = useState<boolean | null>(null);
   const { contentId, type, sourceCover } = media;
   const isOwn = Boolean(sourceCover);
-  const isAdult = Boolean(type === 'vn' ? media.isAdultImage : media.isAdult);
+  const isAdult = hasAdultCover(media, type);
 
   const change = useMutation({
     mutationFn: (save: () => ReturnType<typeof resetCoverFn>) => save(),

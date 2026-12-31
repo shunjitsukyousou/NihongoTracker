@@ -6,7 +6,7 @@ import type { ILog, IMediaDocument } from '../types';
 export const CUSTOM_PROGRAM = 'custom';
 export type ProgramType = IMediaDocument['type'] | typeof CUSTOM_PROGRAM;
 
-type ProgramMedia = Omit<Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'originalLanguage' | 'contentImage' | 'isAdult'>, 'type'> & {
+type ProgramMedia = Omit<Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'originalLanguage' | 'contentImage' | 'isAdult' | 'isAdultImage'>, 'type'> & {
   type: ProgramType;
 };
 
@@ -136,7 +136,7 @@ interface ICustomProgramInput extends IProgramInput {
   logType: ILog['type'];
 }
 
-type ProgramTarget = Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult'>;
+type ProgramTarget = Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'isAdultImage'>;
 
 /** With `detected`, the time of that detected game moves to a play session of the new program. */
 export async function saveProgramFn(media: ProgramTarget, input: IProgramInput, detected?: string) {
@@ -146,6 +146,7 @@ export async function saveProgramFn(media: ProgramTarget, input: IProgramInput, 
     title: media.title,
     contentImage: media.contentImage,
     isAdult: media.isAdult,
+    isAdultImage: media.isAdultImage,
   };
   const { data } = await api.put<IProgram>(programPath(media.type, media.contentId), {
     ...input,

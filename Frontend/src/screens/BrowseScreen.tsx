@@ -22,6 +22,7 @@ import QueryError from '../components/ui/QueryError';
 import { useUserDataStore } from '../store/userData';
 import { useStatsLanguage } from '../store/statsLanguage';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
+import { hasAdultCover } from '../utils/adultCover';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
@@ -115,7 +116,7 @@ function BrowseCard({ item }: { item: IBrowseItem }) {
     (state) => state.user?.settings?.blurAdultContent ?? true
   );
   const image = item.contentImage || item.coverImage;
-  const shouldBlur = blurAdult && (item.isAdultImage || item.isAdult);
+  const shouldBlur = blurAdult && hasAdultCover(item);
   const path = `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.contentId)}`;
   const title = getMediaDisplayTitle(item);
   const meta = [

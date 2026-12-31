@@ -81,7 +81,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
 - A source that fails must not stop a log or a list.
 - `GET /api/media/sources/check` asks each source for one known title (`sources/check.rs`). Only the check-up page calls it, because it sends a request to each source. A source without its key is `off` and not `failed`.
-- `activity.rs` makes the feed from logs on each request. A feed entry has the ID of its log. The database stores only the pin.
+- `pinned_log.rs` has the log at the top of the profile (`GET /api/pinned-log`). The feed of the profile and the activity on Home are the list of logs (`GET /api/users/<name>/logs`), so there is no feed of its own. `canPin` of a log in that list is false when its date is unknown.
 - `texthooker.rs` keeps the sessions. Each line is a row of the table `lines`, and `attention.rs` analyzes a finished session. A session keeps its title in the cache, because it is not a log.
 - The page of the texthooker is in the repository `nihongo-texthooker`. It forwards its requests to this server, so `/api/texthooker` and the events of `rooms.rs` are a contract with it.
 - `rooms.rs` has the live rooms. They stay in memory for 24 hours, so a restart of the server ends them. The host device then opens the room again. Work in `rooms.rs` never waits, so all devices get the lines in the same order.
@@ -317,7 +317,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - The import reads only the CSV export of this app. The files of TheMoeWay, Manabe, VN Club Resurrection, and Kechimochi, and the log sync from the Manabe API, are gone. The settings have no Discord ID field.
 - VN routes and endings have no votes, moderation, or seed data. A route shows the characters, time, and logs of the owner, not a median of other readers.
 - The owner stays an admin after the deletion of all data.
-- All logs with a known date are in the feed, also older and imported ones.
+- All logs with a known date are in the activity, also older and imported ones.
 - A failed search is tried again after 30 seconds, not after 10 minutes.
 - A list or a status works while its source does not answer. The title follows later.
 - There is no AniList account link or sync, and no VNDB list import. AniList and VNDB are only sources of titles. A database of an older version loses its AniList link when it opens.
@@ -335,7 +335,7 @@ Done:
 - [x] Daily, weekly, and long-term goals, tags, and title statuses from logs
 - [x] Statistics, timeline, Insights, Wrapped, and the numbers of the immersion list
 - [x] Media search (AniList, VNDB, Jiten, TVmaze, IGDB, Google Books, YouTube), media pages, VN characters, the cache, Jiten difficulty for new titles, and Jiten lengths for the estimates of the immersion list
-- [x] Changes of the immersion list, media lists, and the feed with the pin
+- [x] Changes of the immersion list, media lists, and the pinned log
 - [x] The catalogue of popular titles, Browse, and the recommendations for the level and the taste of the user
 - [x] Texthooker sessions and live rooms (LunaHook needs nothing from the server)
 - [x] Phones: pairing, and the app in the browser of the phone

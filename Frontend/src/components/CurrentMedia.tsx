@@ -6,6 +6,7 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import ProgressBar from './ProgressBar';
 import { Skeleton } from './ui/Skeleton';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
+import { hasAdultCover } from '../utils/adultCover';
 import { languageName } from '../utils/immersionLanguages';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { useStudyScope } from '../store/studyScope';
@@ -35,8 +36,7 @@ function CurrentMediaRow({
 }) {
   const { formatNumber, formatRelativeDate } = useDateFormatting();
   const cover = item.contentImage || item.coverImage;
-  const blur =
-    blurAdult && (item.type === 'vn' ? item.isAdultImage : item.isAdult);
+  const blur = blurAdult && hasAdultCover(item);
   const title = getMediaDisplayTitle(item, item.mediaId);
   const { progress } = item;
 

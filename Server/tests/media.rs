@@ -453,58 +453,28 @@ async fn keeps_the_titles_of_a_list_outside_the_database() {
 }
 
 #[tokio::test]
-async fn shows_logs_in_the_feed() {
+async fn pins_a_log() {
     let (_sources, app) = online().await;
-    let mut logs = Vec::new();
-    for days in [3, 2, 1] {
-        let date = date_text(&(Utc::now() - Duration::days(days)));
-        let body = json!({ "type": "vn", "chars": 100, "mediaId": "v1", "date": date });
-        logs.push(add(&app, body).await["_id"].as_str().unwrap().to_string());
-    }
-    let hidden = add(&app, json!({ "type": "audio", "time": 5, "unknownDate": true })).await;
+    let date = date_text(&(Utc::now() - Duration::days(1)));
+    let log = add(&app, json!({ "type": "vn", "chars": 100, "mediaId": "v1", "date": date })).await["_id"].clone();
+    let hidden = add(&app, json!({ "type": "audio", "time": 5, "unknownDate": true })).await["_id"].clone();
+    let logs = get(&app, "/users/learner/logs?sortBy=chars").await;
+    assert_eq!((&logs[0]["canPin"], &logs[1]["canPin"]), (&json!(true), &json!(false)), "{logs}");
+    assert_eq!(get(&app, "/pinned-log").await, Value::Null);
 
-    let feed = get(&app, "/activities").await;
-    assert_eq!(ids(&feed["activities"], "_id"), [logs[2].as_str(), logs[1].as_str(), logs[0].as_str()], "the newest entry is first");
-    assert_eq!(call(&app, "POST", "/media/vn/v1/reviews", json!({})).await.0, 404, "titles have no reviews");
-    let entry = &feed["activities"][0];
-    assert_eq!((&entry["metadata"]["mediaTitle"], &entry["log"]["media"]["contentId"]), (&json!("Monogatari"), &json!("v1")));
-    assert_eq!((&entry["actor"]["username"], &entry["type"]), (&json!("learner"), &json!("immersion_log")));
-    assert_eq!(get(&app, "/activities?scope=global").await["activities"].as_array().unwrap().len(), 3);
-    assert_eq!(get(&app, "/activities?types=notable_immersion_session").await["activities"], json!([]));
-    assert_eq!(get(&app, "/activities?excludeTypes=notable_immersion_session").await["activities"].as_array().unwrap().len(), 3);
+    let path = |id: &Value| format!("/pinned-log/{}", id.as_str().unwrap());
+    assert_eq!(call(&app, "PUT", &path(&log), json!({})).await.0, 204);
+    let pinned = get(&app, "/pinned-log").await;
+    assert_eq!((&pinned["_id"], &pinned["media"]["contentId"], &pinned["canPin"]), (&log, &json!("v1"), &json!(true)));
+    assert_eq!(error(&app, "PUT", &path(&hidden), json!({})).await.1, "log.notFound", "a log without a date has no pin");
+    assert_eq!(error(&app, "PUT", "/pinned-log/x", json!({})).await.1, "log.notFound");
+    assert_eq!(get(&app, "/pinned-log").await["_id"], log);
 
-    let first = get(&app, "/activities?limit=2").await;
-    let cursor = first["nextCursor"].as_str().unwrap().replace('|', "%7C");
-    let second = get(&app, &format!("/activities?limit=2&before={cursor}")).await;
-    assert_eq!((ids(&second["activities"], "_id"), &second["nextCursor"]), (vec![logs[0].clone()], &Value::Null));
-    assert_eq!(error(&app, "GET", "/activities?before=x", json!({})).await.1, "activity.invalidCursor");
-    assert_eq!(error(&app, "GET", "/activities?types=x", json!({})).await.1, "activity.invalidType");
-
-    assert_eq!(call(&app, "PUT", &format!("/activities/{}/pin", logs[0]), json!({})).await.0, 200);
-    let profile = get(&app, "/activities?scope=user&username=learner").await;
-    assert_eq!((&profile["pinned"]["_id"], profile["activities"].as_array().unwrap().len()), (&json!(logs[0]), 2));
-    let path = format!("/activities/logs/{}", hidden["_id"].as_str().unwrap());
-    assert_eq!(error(&app, "POST", &path, json!({})).await.1, "activity.unavailable");
-    assert_eq!(call(&app, "POST", &format!("/activities/logs/{}", logs[0]), json!({})).await.1["activityId"], json!(logs[0]));
-
-    call(&app, "DELETE", &format!("/logs/{}", logs[0]), json!({})).await;
-    let profile = get(&app, "/activities?scope=user&username=learner").await;
-    assert_eq!((&profile["pinned"], profile["activities"].as_array().unwrap().len()), (&Value::Null, 2));
-}
-
-#[tokio::test]
-async fn gives_log_cards_their_feed_entry() {
-    let app = new_server();
-    let log = add(&app, json!({ "type": "audio", "time": 5 })).await["_id"].clone();
-    add(&app, json!({ "type": "audio", "time": 3, "unknownDate": true })).await;
-    let logs = get(&app, "/users/learner/logs?sortBy=time").await;
-    assert_eq!((&logs[0]["social"], &logs[1]["social"]), (&json!({ "activityId": log }), &Value::Null));
-    let entry = &get(&app, "/activities").await["activities"][0];
-    assert!(entry.get("reactionCounts").is_none() && entry.get("commentCount").is_none(), "{entry}");
-    let id = log.as_str().unwrap();
-    for (method, path) in [("PUT", format!("/activities/{id}/reaction")), ("GET", format!("/activities/{id}/comments"))] {
-        assert_eq!(call(&app, method, &path, json!({ "type": "like" })).await.0, 404, "{path}");
-    }
+    assert_eq!(call(&app, "DELETE", "/pinned-log", json!({})).await.0, 204);
+    assert_eq!(get(&app, "/pinned-log").await, Value::Null);
+    call(&app, "PUT", &path(&log), json!({})).await;
+    call(&app, "DELETE", &format!("/logs/{}", log.as_str().unwrap()), json!({})).await;
+    assert_eq!(get(&app, "/pinned-log").await, Value::Null, "a deleted log has no pin");
 }
 
 #[tokio::test]

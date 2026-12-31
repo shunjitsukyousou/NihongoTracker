@@ -8,6 +8,7 @@ import {
   useSessionTimerStore,
 } from '../store/sessionTimer';
 import StemSessionBar from '../stem/components/StemSessionBar';
+import { hasAdultCover } from '../utils/adultCover';
 import { isProblemTimer, type ImmersionSession } from '../utils/sessionTimer';
 import { titleLang } from '../utils/mediaTitle';
 
@@ -27,8 +28,7 @@ function ImmersionBar({ state }: { state: ImmersionSession }) {
 
   const running = Boolean(state.runningSince);
   const cover = state.media.coverImage || state.media.contentImage;
-  const blurred =
-    state.media.type === 'vn' ? state.media.isAdultImage : state.media.isAdult;
+  const blurred = hasAdultCover(state.media);
 
   return (
     <div className={`${PLACE} surface-raised flex items-center gap-2 p-2 shadow-lg`}>

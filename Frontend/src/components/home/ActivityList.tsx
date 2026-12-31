@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Award } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getActivityFeedFn } from '../../api/activitiesApi';
 import { getStemLogsFn } from '../../api/stemApi';
+import { getUserLogsFn } from '../../api/trackerApi';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { useStudy } from '../../hooks/useStudy';
@@ -18,7 +17,7 @@ import type { TopicTree } from '../../stem/topicTree';
 import type { StemLog } from '../../stem/types';
 import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
-import type { ILog, ISocialActivity } from '../../types';
+import type { ILog } from '../../types';
 import { parseDateValue } from '../../utils/dateInput';
 import { logLanguage } from '../../utils/immersionLanguages';
 import { getMediaDisplayTitle, textLang } from '../../utils/mediaTitle';
@@ -34,11 +33,13 @@ import MediaCover from './MediaCover';
 const LIMIT = 10;
 const COVER = 'h-16 w-11';
 
-type Entry = Mixed<ISocialActivity, StemLog>;
+type Entry = Mixed<ILog, StemLog>;
 
-const dateOf = ({ side, item }: Entry) => (side === 'first' ? item.occurredAt : item.date);
+/** The list has only logs with a date. */
+const dateOfLog = (log: ILog) => log.date!;
+const dateOf = ({ side, item }: Entry) => (side === 'first' ? dateOfLog(item) : item.date);
 
-/** The newest logs and achievements, one line for each, with the time of each day. */
+/** The newest logs, one line for each, with the time of each day. */
 export default function ActivityList() {
   const username = useUserDataStore((state) => state.user?.username);
   const scope = useStudyScope();
@@ -47,19 +48,19 @@ export default function ActivityList() {
   const [hasLanguages, hasStem] = [scope !== 'stem', scope !== 'languages'];
   const { data: study } = useStudy();
   const { tree } = useStemTopics(hasStem);
-  const feed = useQuery({
-    queryKey: ['socialActivities', 'home'],
-    queryFn: () => getActivityFeedFn({ scope: 'global', limit: LIMIT }),
+  const languages = useQuery({
+    queryKey: ['logs', username, 'newest'],
+    queryFn: () => getUserLogsFn(username!, { limit: LIMIT, onlyDated: true }),
     // Logs can arrive from the other computers through the sync, so read again after a minute.
     staleTime: 60_000,
-    enabled: hasLanguages,
+    enabled: hasLanguages && Boolean(username),
   });
   const stem = useQuery({
     queryKey: stemKeys.logs({ limit: LIMIT }),
     queryFn: () => getStemLogsFn({ limit: LIMIT }),
     enabled: hasStem,
   });
-  const used = [...(hasLanguages ? [feed] : []), ...(hasStem ? [stem] : [])];
+  const used = [...(hasLanguages ? [languages] : []), ...(hasStem ? [stem] : [])];
   const failed = used.find((query) => query.isError && !query.data);
 
   const rule = { timezone, dayStartHour, weekStartsOn: 1 as const };
@@ -79,7 +80,7 @@ export default function ActivityList() {
     if (failed) return <QueryError error={failed.error} onRetry={() => void failed.refetch()} retrying={failed.isFetching} />;
     if (used.some((query) => !query.data)) return <div className="skeleton h-96 rounded-box" />;
     const { items } = mixLogs(
-      { items: hasLanguages ? (feed.data?.activities ?? []) : [], dateOf: (item) => item.occurredAt, hasMore: false },
+      { items: hasLanguages ? (languages.data ?? []) : [], dateOf: dateOfLog, hasMore: false },
       { items: hasStem ? (stem.data?.logs ?? []) : [], dateOf: (log) => log.date, hasMore: false }
     );
     if (!items.length) return <p className="surface px-4 py-8 text-center text-base-content/70">Nothing logged yet</p>;
@@ -105,10 +106,8 @@ export default function ActivityList() {
                   <li key={`${entry.side}:${entry.item._id}`}>
                     {entry.side === 'second' ? (
                       <StemRow log={entry.item} tree={tree} />
-                    ) : entry.item.log ? (
-                      <LogRow log={entry.item.log} />
                     ) : (
-                      <OtherRow activity={entry.item} />
+                      <LogRow log={entry.item} />
                     )}
                   </li>
                 ))}
@@ -207,25 +206,6 @@ export function StemRow({ log, tree }: { log: StemLog; tree: TopicTree }) {
       note={note.filter(Boolean).join(', ')}
       minutes={log.minutes}
       xp={log.xp}
-    />
-  );
-}
-
-/** An entry whose log is gone. */
-function OtherRow({ activity }: { activity: ISocialActivity }) {
-  const text = (key: string) => {
-    const value = activity.metadata?.[key];
-    return typeof value === 'string' ? value : '';
-  };
-  return (
-    <Row
-      cover={
-        <div className={`flex shrink-0 items-center justify-center rounded-field bg-warning/15 ${COVER}`}>
-          <Award className="h-5 w-5 text-warning" aria-hidden="true" />
-        </div>
-      }
-      title={text('name') || text('mediaTitle') || text('description') || 'Update'}
-      note=""
     />
   );
 }

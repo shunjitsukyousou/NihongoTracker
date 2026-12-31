@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import type { IRelatedTitle } from '../../types';
+import { hasAdultCover } from '../../utils/adultCover';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 
 /** The cover and the name of a title of AniList or VNDB, with a link to its page. */
@@ -18,7 +19,7 @@ export default function TitleCard({
 }) {
   const image = item.contentImage || item.coverImage;
   const name = getMediaDisplayTitle(item);
-  const isBlurred = blurAdult && (item.isAdult || item.isAdultImage);
+  const isBlurred = blurAdult && hasAdultCover(item);
   return (
     <Link to={`/${item.type}/${encodeURIComponent(item.contentId)}`} className="group block">
       <div className="aspect-2/3 overflow-hidden rounded-field bg-base-300">

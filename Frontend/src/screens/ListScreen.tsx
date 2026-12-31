@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import RandomPickModal from '../components/RandomPickModal';
 
+import { hasAdultCover } from '../utils/adultCover';
 import { convertBBCodeToHtml } from '../utils/utils';
 import ColdTitlesModal from '../components/list/ColdTitlesModal';
 import UpNextModal from '../components/list/UpNextModal';
@@ -1265,7 +1266,7 @@ function MediaCard({
           <img
             src={media.contentImage || media.coverImage}
             alt={media.title.contentTitleNative}
-            className={`w-full h-full object-cover transition-transform duration-300 ${isStatusMenuOpen ? '' : 'group-hover:scale-105'} ${(media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) && user?.settings?.blurAdultContent ? 'filter blur-sm' : ''}`}
+            className={`w-full h-full object-cover transition-transform duration-300 ${isStatusMenuOpen ? '' : 'group-hover:scale-105'} ${hasAdultCover(media) && user?.settings?.blurAdultContent ? 'filter blur-sm' : ''}`}
             loading="lazy"
           />
         ) : (

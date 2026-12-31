@@ -32,11 +32,6 @@ pub fn release_year(media: &Value) -> Option<i64> {
     start.or_else(|| year(media["publishedDate"].as_str()))
 }
 
-/// The name for the feed, which prefers Latin letters.
-pub fn latin_name(media: &Value) -> Option<&str> {
-    TITLES.iter().rev().find_map(|name| media["title"][*name].as_str().filter(|text| !text.is_empty()))
-}
-
 /// All titles and synonyms, and the nicknames that a search result has.
 pub fn names(media: &Value) -> impl Iterator<Item = &str> {
     let synonyms = ["synonyms", "nicknames"].into_iter().flat_map(|field| media[field].as_array().into_iter().flatten());
@@ -101,7 +96,7 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
     statuses.chain(entries).chain(sessions).chain(forecasts).chain(nicknames).chain(covers).chain(series).collect()
 }
 
-/// The person who wrote a review or a comment.
+/// The owner, as a list shows its author.
 pub fn author(store: &Store) -> Value {
     let mut author = pick(owner(store), &["_id", "username", "avatar"]);
     author["avatar"] = json!(author["avatar"].as_str().unwrap_or_default());

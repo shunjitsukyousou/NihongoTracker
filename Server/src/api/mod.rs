@@ -1,4 +1,3 @@
-mod activities;
 mod anki;
 mod breaks;
 mod devices;
@@ -16,6 +15,7 @@ mod problems;
 mod game_pictures;
 mod game_saves;
 mod series;
+mod pinned_log;
 mod programs;
 mod quizzes;
 mod release_alerts;
@@ -892,10 +892,8 @@ fn api() -> Router<App> {
         .merge(game_pictures::routes())
         .merge(saved_lines::routes())
         .merge(series::routes())
-        .route("/activities", get(activities::feed))
-        .route("/activities/pin", delete(activities::unpin))
-        .route("/activities/logs/{id}", post(activities::of_log))
-        .route("/activities/{id}/pin", put(activities::pin))
+        .route("/pinned-log", get(pinned_log::read).delete(pinned_log::unpin))
+        .route("/pinned-log/{id}", put(pinned_log::pin))
         .fallback(missing)
         .method_not_allowed_fallback(missing)
 }

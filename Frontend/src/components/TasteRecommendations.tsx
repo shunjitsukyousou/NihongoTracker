@@ -16,6 +16,7 @@ import { BTN } from './ui/buttons';
 import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
+import { hasAdultCover } from '../utils/adultCover';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
@@ -206,8 +207,7 @@ function TasteGrid({
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
         {data.map((item) => {
           const image = item.contentImage || item.coverImage;
-          const shouldBlur =
-            blurAdult && (item.type === 'vn' ? item.isAdultImage : item.isAdult);
+          const shouldBlur = blurAdult && hasAdultCover(item);
           return (
             <Link
               key={item.contentId}

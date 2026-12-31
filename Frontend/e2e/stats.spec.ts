@@ -274,3 +274,29 @@ test('saves and copies a chart as an image', async ({ page, request, context }) 
   await expect(page.getByText('Image copied')).toBeVisible();
   expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toEqual(['image/png']);
 });
+
+test('names the tags of the filter in a saved picture', async ({ page, request }) => {
+  const tag = async (name: string) => (await (await request.post('/api/tags', { data: { name, color: '#3b82f6' } })).json())._id as string;
+  const [study] = [await tag('Study'), await tag('Fun')];
+  await addLog(request, { type: 'reading', time: 60, chars: 9000, description: 'Novel', tags: [study] });
+  await page.goto('/user/learner/stats?tab=reading&period=month');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: /^Tags/ }).click();
+  await page.getByRole('button', { name: 'Study', exact: true }).nth(0).click();
+  await page.getByRole('button', { name: 'Fun', exact: true }).nth(1).click();
+  // The texts of the picture are on the page only while the app makes it.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenTexts: seen });
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) for (const node of addedNodes) seen.push(node.textContent ?? '');
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Picture of Reading speed', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Save image' }).click();
+  await download;
+  const texts = await page.evaluate(() => (window as unknown as { seenTexts: string[] }).seenTexts.join('\n'));
+  expect(texts).toContain('With Study');
+  expect(texts).toContain('Without Fun');
+});

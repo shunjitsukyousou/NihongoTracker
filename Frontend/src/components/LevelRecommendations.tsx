@@ -24,6 +24,7 @@ import {
   ILevelRecommendationItem,
   LevelRecommendationCategory,
 } from '../types';
+import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
 import Button from './ui/Button';
 import DropdownSelect from './ui/DropdownSelect';
@@ -338,8 +339,7 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
     <div className={gridClass}>
       {data.items.map((item) => {
         const image = item.contentImage || item.coverImage;
-        const shouldBlur =
-          blurAdult && (item.type === 'vn' ? item.isAdultImage : item.isAdult);
+        const shouldBlur = blurAdult && hasAdultCover(item);
         const path = `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.contentId)}`;
         return (
           <div

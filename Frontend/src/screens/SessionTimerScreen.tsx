@@ -20,6 +20,7 @@ import {
   useSessionTimerStore,
 } from '../store/sessionTimer';
 import { useUserDataStore } from '../store/userData';
+import { hasAdultCover } from '../utils/adultCover';
 import {
   LONG_SESSION_MINUTES,
   isForgottenSession,
@@ -115,8 +116,7 @@ export default function SessionTimerScreen() {
 
   const running = Boolean(state.runningSince);
   const cover = state.media.coverImage || state.media.contentImage;
-  const blurred =
-    state.media.type === 'vn' ? state.media.isAdultImage : state.media.isAdult;
+  const blurred = hasAdultCover(state.media);
   const startedAt = new Date(state.startedAt).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',

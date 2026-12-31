@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { mediaTypeConfig } from '../../constants/mediaTypeConfig';
 import { useUserDataStore } from '../../store/userData';
 import type { ILog } from '../../types';
+import { hasAdultCover } from '../../utils/adultCover';
 
 interface CoverMedia {
   contentImage?: string | null;
@@ -22,7 +23,7 @@ export default function MediaCover({ type, media, className }: { type: ILog['typ
         <Icon className={`h-5 w-5 ${color}`} aria-hidden="true" />
       </div>
     );
-  const isAdult = type === 'vn' ? media?.isAdultImage : media?.isAdult;
+  const isAdult = hasAdultCover(media, type);
   return (
     <div className={`shrink-0 overflow-hidden rounded-field bg-base-300 ${className}`}>
       <img

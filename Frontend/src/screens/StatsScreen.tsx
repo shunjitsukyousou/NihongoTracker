@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BookCheck, ListFilter } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
-import { getUserStatsFn } from '../api/trackerApi';
+import { getUserStatsFn, getUserTagsByUsernameFn } from '../api/trackerApi';
 import ImmersionListStats from '../components/ImmersionListStats';
 import InsightsSection from '../components/insights/InsightsSection';
 import PeriodPicker from '../components/PeriodPicker';
@@ -112,6 +112,16 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
     return title ? [getMediaDisplayTitle(title)] : [];
   });
   const { includedTags, excludedTags } = filters;
+  const { data: tags = [] } = useQuery({
+    queryKey: ['tags', username],
+    queryFn: () => getUserTagsByUsernameFn(username),
+    enabled: includedTags.length + excludedTags.length > 0,
+  });
+  /** The names of the tags with these IDs, after a word such as "With". */
+  const tagsText = (word: string, ids: string[]) => {
+    const chosen = tags.filter((tag) => ids.includes(tag._id));
+    return chosen.length > 0 && `${word} ${chosen.map((tag) => tag.name).join(', ')}`;
+  };
   /** What a saved picture of a chart says about this page. */
   const details = [
     !titles.length || !hasFilters
@@ -125,8 +135,8 @@ export default function StatsScreen({ hasChoices = true }: { hasChoices?: boolea
       ? [
           rangeText(range, today),
           chosenTypesText(filters.types, STATS_TYPES),
-          includedTags.length > 0 && `With ${includedTags.join(', ')}`,
-          excludedTags.length > 0 && `Without ${excludedTags.join(', ')}`,
+          tagsText('With', includedTags),
+          tagsText('Without', excludedTags),
         ]
       : []),
   ].filter((text): text is string => Boolean(text));

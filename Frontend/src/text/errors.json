@@ -194,14 +194,6 @@
     "invalidImageType": "Only image files are allowed (JPEG, PNG, GIF, WebP, SVG)",
     "storageFailed": "Error uploading file to storage"
   },
-  "activity": {
-    "invalidId": "That activity ID is invalid",
-    "invalidCursor": "That feed cursor is invalid",
-    "invalidScope": "That feed scope is invalid",
-    "invalidType": "That activity type is invalid",
-    "unavailable": "This log cannot appear in the feed",
-    "notFound": "Activity not found"
-  },
   "levelRecommendations": {
     "dismissalLimit": "You reached the limit of hidden titles",
     "invalidMedia": "Choose a valid title to hide"
