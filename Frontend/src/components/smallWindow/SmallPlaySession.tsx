@@ -1,27 +1,59 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { NotebookPen } from 'lucide-react';
-import type { ICurrentPlaySession } from '../../api/programsApi';
+import { toast } from 'react-toastify';
+import { discardPlaySessionFn, type ICurrentPlaySession } from '../../api/programsApi';
 import { useShowsSpeed } from '../../hooks/useShowsSpeed';
+import { getApiErrorMessage } from '../../utils/apiError';
 import { titleLang } from '../../utils/mediaTitle';
 import { numberText } from '../../utils/numberText';
 import { paceText } from '../../utils/pace';
 import { playTargetSource } from '../../utils/playTime';
+import { parseTarget, savedTarget, saveTarget } from '../../utils/sessionTarget';
 import { LOG_SESSION, openInMainWindow } from '../../utils/smallWindow';
 import Button from '../ui/Button';
+import ResetQuestion from './ResetQuestion';
 import SmallBar from './SmallBar';
 
 /**
  * The time of a tracked program in the small window. It runs only while the program has the focus. The owner
- * wants no button here except Log.
+ * wants no button here except Log. A press on the time resets it, with its characters, after a question.
  */
 export default function SmallPlaySession({ session }: { session: ICurrentPlaySession }) {
   const { media, speed } = session;
+  const id = session._id;
   const hasSpeed = useShowsSpeed();
+  const queryClient = useQueryClient();
+  /** The session in the question. A log can end it before the answer. */
+  const [asked, setAsked] = useState<string | null>(null);
+  const reset = useMutation({
+    mutationFn: discardPlaySessionFn,
+    onSuccess: async (_, old) => {
+      await queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] });
+      // The target waits for the new time, after the bar forgot the old session.
+      const target = parseTarget(savedTarget());
+      if (target?.session === `play:${old}`) saveTarget({ ...target, session: null });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: () => setAsked(null),
+  });
   return (
     <SmallBar
       title={media.title.contentTitleNative}
       lang={titleLang(media)}
       seconds={session.seconds}
       running={session.counts}
+      onReset={id ? () => setAsked(id) : undefined}
+      question={
+        id && asked === id && (
+          <ResetQuestion
+            seconds={session.seconds}
+            loading={reset.isPending}
+            onReset={() => reset.mutate(id)}
+            onCancel={() => setAsked(null)}
+          />
+        )
+      }
       source={playTargetSource(session)}
       aside={hasSpeed && speed !== null && <ReadingSpeed speed={speed} usual={session.usualSpeed} />}
     >
@@ -33,7 +65,7 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
         aria-label="Log"
         title="Log"
         // Without time to log, Home shows what waits.
-        onClick={() => openInMainWindow(session._id ? `/?${LOG_SESSION}=${encodeURIComponent(session._id)}` : '/')}
+        onClick={() => openInMainWindow(id ? `/?${LOG_SESSION}=${encodeURIComponent(id)}` : '/')}
       >
         <NotebookPen className="h-4 w-4" />
       </Button>

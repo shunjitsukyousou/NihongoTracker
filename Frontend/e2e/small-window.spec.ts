@@ -158,11 +158,10 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(timer).not.toContainText('/h');
   live.speed = 9800;
   await expect(timer.getByText('9,800/h')).toHaveAttribute('title', '9,800 characters per hour, 12% faster');
-  // The owner wants only this button, also with the mouse over it.
-  const log = small.getByRole('button');
-  await expect(log).toHaveAccessibleName('Log');
+  // The owner wants only this button beside the time, also with the mouse over it.
+  const log = small.getByRole('button', { name: 'Log' });
   await log.hover();
-  await expect(log).toHaveCount(1);
+  await expect(small.getByRole('button')).toHaveText(['1:02:05', '']);
   await expect(log).toBeInViewport({ ratio: 1 });
   live.counts = false;
   await expect(timer).toContainText('Paused');
@@ -180,6 +179,7 @@ test('shows a tracked program in the small window and logs it in the main one', 
   live.speed = null;
   await expect(timer).toContainText('0:00');
   await expect(timer).not.toContainText('/h');
+  await expect(small.getByTitle('Reset the time')).toHaveCount(0);
   await log.click();
   await expect(page).toHaveURL(/\/$/);
 });
@@ -212,6 +212,50 @@ test('draws the frame of the bar, which a key makes see-through', async ({ page,
   breaks.isDue = true;
   await expect(page.getByRole('button', { name: 'Start break' })).toBeVisible();
   await expect.poll(() => sizes[sizes.length - 1]).toEqual({ width: 270, height: 80 });
+});
+
+test('resets the time of a game after a question', async ({ page, context }) => {
+  const { session } = await playGame(context);
+  let deleted = 0;
+  await context.route('**/api/play-sessions/one', async (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    deleted += 1;
+    Object.assign(session, { _id: null, seconds: 0, characters: undefined });
+    await route.fulfill({ status: 204 });
+  });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nihongo:session-target'))
+      localStorage.setItem('nihongo:session-target', JSON.stringify({ kind: 'minutes', amount: 90, session: 'play:one' }));
+  });
+  await page.setViewportSize({ width: 270, height: 44 });
+  await page.goto('/small-window?bare');
+  const time = page.getByTitle('Reset the time');
+  await expect(time).toHaveText('1:02:05');
+  const question = page.getByRole('alertdialog', { name: 'Reset 1:02:05?' });
+
+  // A try to drag the window at the time asks nothing.
+  const box = (await time.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 8, { steps: 4 });
+  await page.mouse.up();
+  await expect(question).toHaveCount(0);
+
+  await time.click();
+  await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(question.getByRole('button', { name: 'Reset' })).toBeInViewport({ ratio: 1 });
+  await expect(question.getByText('Reset 1:02:05?')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  expect(deleted).toBe(0);
+
+  await time.click();
+  await question.getByRole('button', { name: 'Reset' }).click();
+  await expect(page.getByRole('region', { name: 'Timer' })).toContainText('0:00');
+  await expect(question).toHaveCount(0);
+  expect(deleted).toBe(1);
+  // The target stays for the new time.
+  await expect(page.getByRole('progressbar', { name: 'Target' })).toHaveAttribute('aria-valuetext', '0 of 90 min');
 });
 
 test('sets a target for a game on Home', async ({ page, context }) => {
