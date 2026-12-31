@@ -20,6 +20,8 @@ pub trait SmallWindow: Send + Sync {
     fn close(&self);
     /// Puts it above a game that also stays on top.
     fn raise(&self);
+    /// Leaves it out of the pictures of the screen, or shows it in them again.
+    fn hide_from_pictures(&self, hides: bool);
     /// Sets its size in pixels of the page.
     fn resize(&self, width: f64, height: f64);
     /// Shows the game behind it and gives it the clicks, or ends this.

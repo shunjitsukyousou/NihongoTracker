@@ -52,6 +52,8 @@ impl SmallWindow for Window {
         self.note(&format!("{width} x {height}"));
     }
 
+    fn hide_from_pictures(&self, _hides: bool) {}
+
     fn toggle_see_through(&self) {}
 }
 

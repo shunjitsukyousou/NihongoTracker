@@ -154,6 +154,12 @@ impl small_window::SmallWindow for ForServer {
         nihongotracker::foreground::raise(self.0.state::<State>().handle.load(Ordering::SeqCst));
     }
 
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    fn hide_from_pictures(&self, hides: bool) {
+        #[cfg(windows)]
+        nihongotracker::foreground::hide_from_pictures(self.0.state::<State>().handle.load(Ordering::SeqCst), hides);
+    }
+
     fn resize(&self, width: f64, height: f64) {
         let app = self.0.clone();
         // The answers of the window can take a moment, and the server must not wait for them.

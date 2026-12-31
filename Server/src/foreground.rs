@@ -182,6 +182,19 @@ pub fn raise(window: isize) {
     }
 }
 
+/// Leaves a window of this program out of the pictures of the screen. Before Windows 10 version 2004, this changes
+/// nothing.
+#[cfg(windows)]
+pub fn hide_from_pictures(window: isize, hides: bool) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
+
+    // SAFETY: The call gets no pointers. Windows refuses the handle of a window that is gone.
+    unsafe {
+        SetWindowDisplayAffinity(window as HWND, if hides { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE });
+    }
+}
+
 /// The path of the file of a process.
 #[cfg(windows)]
 fn path_of(process_id: u32) -> Option<String> {
