@@ -1,9 +1,10 @@
-//! Breaks from the study on this computer. Phones cannot use these routes.
+//! Breaks from the study on this computer, and the timer that ran at a crash. Phones cannot use these routes.
 use std::sync::{Arc, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::middleware::from_fn;
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::Value;
@@ -13,6 +14,7 @@ use super::{App, Body};
 use crate::breaks::{self, Breaks};
 use crate::error::{ApiError, Result};
 use crate::notices::Notice;
+use crate::timer_mark::{TimerMark, SAVE_EVERY_SECONDS};
 
 impl App {
     pub(super) fn breaks(&self) -> MutexGuard<'_, Breaks> {
@@ -21,7 +23,24 @@ impl App {
 
     fn break_state(&self) -> Json<Value> {
         let limit = breaks::limit(&self.store());
-        Json(self.breaks().json(limit))
+        let mut state = self.breaks().json(limit);
+        state["crash"] = self.timer_mark().crash();
+        Json(state)
+    }
+
+    pub(super) fn timer_mark(&self) -> MutexGuard<'_, TimerMark> {
+        self.timer_mark.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Saves regularly that the app is alive while a timer runs.
+    pub(super) fn keep_timer_mark(&self) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(SAVE_EVERY_SECONDS)).await;
+                app.timer_mark().save(Utc::now());
+            }
+        });
     }
 
     /// Offers a break in a message of the operating system.
@@ -54,7 +73,13 @@ async fn end(State(app): State<App>) -> Json<Value> {
 async fn timer(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let runs = body["running"].as_bool().ok_or_else(|| ApiError::invalid("Tell if the timer runs"))?;
     app.breaks().set_timer(runs);
+    app.timer_mark().set(runs, Utc::now());
     Ok(app.break_state())
+}
+
+async fn forget_crash(State(app): State<App>) -> Json<Value> {
+    app.timer_mark().forget_crash();
+    app.break_state()
 }
 
 async fn settings(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
@@ -68,6 +93,7 @@ pub fn routes() -> Router<App> {
         .route("/breaks/start", post(start))
         .route("/breaks/end", post(end))
         .route("/breaks/timer", put(timer))
+        .route("/breaks/crash", delete(forget_crash))
         .route("/breaks/settings", put(settings))
         .layer(from_fn(only_this_computer))
 }

@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-route
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import MobileBottomNav from './components/MobileBottomNav';
+import CrashedTimerModal from './components/CrashedTimerModal';
 import SessionBar from './components/SessionBar';
 import { useUserDataStore } from './store/userData';
 import LocalOwnerGate from './contexts/LocalOwnerGate';
@@ -290,6 +291,7 @@ function App() {
         {user ? <Outlet /> : <LocalOwnerGate />}
       </main>
       {user && <SessionBar />}
+      {user && <CrashedTimerModal />}
       <MobileBottomNav />
     </div>
   );

@@ -204,7 +204,7 @@ pub struct Log {
     /// `slow_down.rs` reads them. No screen changes them after the save.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pace: Vec<u64>,
-    /// The words that the user looked up, from a tracked program with chibipop. A log without a
+    /// The words that the user looked up, from a tracked program with meikipop. A log without a
     /// count has none, because zero lookups is also a count. No screen changes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lookups: Option<u64>,

@@ -53,7 +53,7 @@ function Fields({ fields }: { fields: [string, ReactNode][] }) {
   );
 }
 
-const RESULT_TITLE = { right: 'Right!', wrong: 'Wrong', timeout: "Time's up!", skipped: 'Skipped', stopped: 'Stopped' } as const;
+const RESULT_TITLE = { right: 'Right!', wrong: 'Wrong', timeout: "Time's up!", skipped: 'Skipped' } as const;
 
 interface QuizMessageRowProps {
   message: QuizMessage;

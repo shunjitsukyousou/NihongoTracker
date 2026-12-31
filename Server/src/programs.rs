@@ -7,7 +7,6 @@ use std::process::Command;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 
-use crate::chibipop;
 use crate::covers;
 use crate::detection;
 use crate::error::{ApiError, Result};
@@ -16,6 +15,7 @@ use crate::insights::has_speed;
 use crate::languages;
 use crate::log::{date_text, new_id, parse_date, Log, LOG_TYPES};
 use crate::media;
+use crate::meikipop;
 use crate::store::{Change, Kind, Store};
 use crate::xp;
 
@@ -90,13 +90,23 @@ fn media_snapshot(kind: &str, id: &str, body: &Value) -> Value {
 
 pub fn list(store: &Store) -> Vec<Value> {
     let mut programs: Vec<Value> =
-        store.documents(Kind::Program).cloned().map(|program| with_language(store, program)).collect();
+        store.documents(Kind::Program).cloned().map(|program| with_language(store, with_meikipop(program))).collect();
     programs.sort_by(|a, b| text(&b["launchedAt"]).cmp(&text(&a["launchedAt"])));
     programs
 }
 
 pub fn read(store: &Store, kind: &str, id: &str) -> Option<Value> {
-    store.document(Kind::Program, &key(kind, id)).cloned()
+    store.document(Kind::Program, &key(kind, id)).cloned().map(with_meikipop)
+}
+
+/// The app started chibipop before meikipop. A program from that time keeps its choice.
+fn with_meikipop(mut program: Value) -> Value {
+    if let Some(old) = program.as_object_mut().and_then(|fields| fields.remove("chibipop")) {
+        if program["meikipop"].is_null() {
+            program["meikipop"] = old;
+        }
+    }
+    program
 }
 
 /// Adds the language and the current cover to the title of a program or a session.
@@ -172,7 +182,8 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         return Err(ApiError::new("programs.processRequired", 400, message));
     }
     let program_key = key(kind, id);
-    let old = store.document(Kind::Program, &program_key);
+    let old = read(store, kind, id);
+    let old = old.as_ref();
     let folder = |field: &str| match body[field].as_str().map(|folder| folder.trim().trim_matches('"')) {
         Some("") => Ok(Some(Value::Null)),
         Some(folder) if !Path::new(folder).is_absolute() => {
@@ -185,7 +196,7 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
     let game_folder = folder("folder")?
         .unwrap_or_else(|| old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()));
     let saves_folder = folder("savesFolder")?.unwrap_or_else(|| old.map_or(Value::Null, |old| old["savesFolder"].clone()));
-    let chibipop = body["chibipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["chibipop"] == true));
+    let meikipop = body["meikipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["meikipop"] == true));
     let program = json!({
         "_id": program_key,
         "mediaId": id,
@@ -194,7 +205,7 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "folder": game_folder,
         "savesFolder": saves_folder,
         "arguments": text(&body["arguments"]),
-        "chibipop": chibipop,
+        "meikipop": meikipop,
         "processName": process,
         "track": track,
         "media": media,
@@ -202,12 +213,12 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "createdAt": old.map_or_else(|| json!(date_text(&Utc::now())), |old| old["createdAt"].clone()),
         "launchedAt": old.map_or(Value::Null, |old| old["launchedAt"].clone()),
     });
-    if body["chibipop"] == true {
-        let typed = text(&body["chibipopPath"]);
+    if body["meikipop"] == true {
+        let typed = text(&body["meikipopPath"]);
         if !typed.is_empty() {
-            chibipop::set_path(store, &typed)?;
-        } else if chibipop::path(store).is_none() {
-            return Err(ApiError::new("programs.chibipopPath", 400, "Choose the program file of chibipop"));
+            meikipop::set_path(store, &typed)?;
+        } else if meikipop::path(store).is_none() {
+            return Err(ApiError::new("programs.meikipopPath", 400, "Choose the program file of meikipop"));
         }
     }
     store.apply(vec![Change::Put(Kind::Program, program_key, program.clone())])?;
@@ -281,11 +292,11 @@ pub fn launch(store: &mut Store, kind: &str, id: &str) -> Result<Value> {
     let mut program = read(store, kind, id).ok_or_else(not_linked)?;
     check(&text(&program["path"]))?;
     // The game starts last, so it gets the focus.
-    let problem = (program["chibipop"] == true).then(|| chibipop::start(chibipop::path(store).as_deref())).flatten();
+    let problem = (program["meikipop"] == true).then(|| meikipop::start(meikipop::path(store).as_deref())).flatten();
     start(&program)?;
     program["launchedAt"] = json!(date_text(&Utc::now()));
     store.apply(vec![Change::Put(Kind::Program, key(kind, id), program.clone())])?;
-    program["chibipopError"] = json!(problem);
+    program["meikipopError"] = json!(problem);
     Ok(program)
 }
 
@@ -1014,6 +1025,23 @@ mod tests {
         tracker.step(&mut store, Some(&window("game.exe")), start + Duration::seconds(1), 1.0).unwrap();
         let sessions = tracker.sessions(&store);
         assert_eq!((sessions.len(), &sessions[0]["seconds"]), (1, &json!(1)), "the discarded time does not return");
+    }
+
+    #[test]
+    fn keeps_the_choice_from_the_time_of_chibipop() {
+        let mut store = store_with_program("game.exe");
+        let body = json!({ "path": full("/games/old.exe") });
+        link(&mut store, "game", "g2", &body).unwrap();
+        let mut old = read(&store, "game", "g2").unwrap();
+        old.as_object_mut().unwrap().remove("meikipop");
+        old["chibipop"] = json!(true);
+        store.apply(vec![Change::Put(Kind::Program, key("game", "g2"), old)]).unwrap();
+
+        assert_eq!(read(&store, "game", "g2").unwrap()["meikipop"], true);
+        assert!(list(&store).iter().any(|program| program["meikipop"] == true && program["chibipop"].is_null()));
+        assert_eq!(link(&mut store, "game", "g2", &body).unwrap()["meikipop"], true);
+        let saved = store.document(Kind::Program, &key("game", "g2")).unwrap();
+        assert_eq!((&saved["meikipop"], &saved["chibipop"]), (&json!(true), &Value::Null));
     }
 
     #[test]
