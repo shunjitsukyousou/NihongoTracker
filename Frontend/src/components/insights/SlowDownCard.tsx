@@ -53,7 +53,7 @@ export default function SlowDownCard() {
           />
         </div>
         <p className="text-xs text-base-content/70">
-          Only sessions with a count of characters over time, from chibipop or the texthooker page.
+          Only sessions with a count of characters over time, from meikipop or the texthooker page.
         </p>
       </div>
     </section>

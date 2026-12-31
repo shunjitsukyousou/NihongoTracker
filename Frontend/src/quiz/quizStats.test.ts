@@ -19,7 +19,7 @@ it('puts the days into the parts of the chart, also the empty ones', () => {
   expect(months.map(({ sums }) => sums.quizzes)).toEqual([0, 0, 0, 2]);
 });
 
-it('counts each quiz of the app in a conquest as one card', () => {
+it('counts the quizzes of the app in a conquest', () => {
   const deck = (id: string, cards: number, parent: string | null = null, source?: 'app'): QuizDeck => ({
     _id: id, channel: 'm', name: id, title: id, instructions: '', parent, cards, createdAt: '', updatedAt: '', source,
   });
@@ -28,4 +28,7 @@ it('counts each quiz of the app in a conquest as one card', () => {
   expect(namesOf(index, state.decks)).toEqual(['algebra', 'own']);
   expect(conquestNumbers(state, index)).toEqual({ total: 7, conquered: 3 });
   expect(conquestNumbers({ ...state, decks: ['algebra', 'gone'] }, index)).toBeNull();
+  const words = buildDeckIndex([deck('words', 0, null, 'app'), deck('synonyms', 13, 'words', 'app'), deck('add', 0, 'words', 'app')]);
+  const done = ['synonyms:n01', 'synonyms:n02', 'antonyms:n01', 'add', 'synonyms'];
+  expect(conquestNumbers({ ...state, decks: ['words'], total: 0, conquered: 0, generators: done }, words), 'each question counts').toEqual({ total: 14, conquered: 3 });
 });
