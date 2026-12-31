@@ -1,7 +1,7 @@
 //! The statistics page of the profile.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{DateTime, Datelike, Days, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use crate::day::DayRule;
@@ -128,19 +128,10 @@ fn period(store: &Store, query: &Query, now: DateTime<Utc>) -> Period {
     Period { from: Some(rule.start_of(first)), to: None, days: count(first, today) }
 }
 
-/// The local time of a log for the charts. The day starts at the hour from the settings, and the
-/// time of day stays the real one.
+/// The day of a log for the charts. The day starts at the hour from the settings. A long period has
+/// thousands of logs, so the answer has only what the charts read.
 fn local_date(rule: DayRule, date: DateTime<Utc>) -> Value {
-    let day = rule.day_of(date);
-    let time = date.with_timezone(&rule.tz).time().with_nanosecond(0).unwrap_or_default();
-    json!({
-        "iso": day.and_time(time).format("%Y-%m-%dT%H:%M:%S").to_string(),
-        "year": day.year(), "month": day.month(), "day": day.day(),
-        "hour": time.hour(), "minute": time.minute(), "second": time.second(),
-        "dayKey": day.to_string(),
-        "monthKey": day.format("%Y-%m").to_string(),
-        "utcMillis": day.and_time(time).and_utc().timestamp_millis(),
-    })
+    json!({ "dayKey": rule.day_of(date).to_string() })
 }
 
 #[derive(Default)]
