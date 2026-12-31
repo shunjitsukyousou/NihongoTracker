@@ -11,6 +11,7 @@ import {
   getNextSkillsFn,
   getPracticeFn,
   getSectionMatchesFn,
+  getStemCardsFn,
   getStemGoalsFn,
   getStemLogsFn,
   getStemResourceFn,
@@ -32,6 +33,11 @@ export function useStemTopics(enabled = true) {
   const query = useQuery({ queryKey: stemKeys.topics, queryFn: getStemTopicsFn, enabled });
   const tree = useMemo(() => buildTopicTree(query.data ?? []), [query.data]);
   return { ...query, tree };
+}
+
+/** The formula cards of a topic with the topics below it, or all cards. */
+export function useStemCards(topic?: string) {
+  return useQuery({ queryKey: stemKeys.cards(topic), queryFn: () => getStemCardsFn(topic) });
 }
 
 /** The notes of the owner by the IDs of their topics. */

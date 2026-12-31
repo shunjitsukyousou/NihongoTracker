@@ -9,11 +9,17 @@ const answer = (of: StemExercise): Answer => ({ exercise: of, result: 'right', s
 const ids = (list: { _id: string }[]) => list.map(({ _id }) => _id).join('');
 
 it('groups the due exercises by resource', () => {
-  const groups = reviewGroups([
+  const reviews = [
     exercise('1', '2026-12-20', 'b'), exercise('2', '2026-12-18', 'b'), exercise('3', '2026-12-23', 'b'),
     exercise('4', '2026-12-22', null), exercise('5', null, 'a'),
-  ], '2026-12-22');
-  expect(groups.map((group) => [group.title, ids(group.exercises), group.late])).toEqual([['Book b', '12', 4], ['Without a resource', '4', 0]]);
+    { ...exercise('6', '2026-12-21', null), answer: 'A' }, { ...exercise('7', '2026-12-30', null), answer: 'A' },
+  ];
+  const newCards = [{ _id: '8', tries: 0, answer: 'A' } as UntriedExercise];
+  const read = (cards: UntriedExercise[]) =>
+    reviewGroups({ exercises: reviews, newCards: cards }, '2026-12-22').map((group) => [group.title, ids(group.exercises), group.late]);
+  const books = [['Book b', '12', 4], ['Without a resource', '4', 0]];
+  expect(read(newCards)).toEqual([...books, ['Formula cards', '68', 1]]);
+  expect(read([])).toEqual([...books, ['Formula cards', '6', 1]]);
 });
 
 it('answers, skips, and takes answers back in reverse', () => {

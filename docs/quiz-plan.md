@@ -92,7 +92,7 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 - A number in physics can have any unit of the same kind: `54 km/h` for 15 m/s. It can be rounded to three digits or more: `0.333` for 1/3.
 - `generators.test.ts` makes 150 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
 
-"Formula cards" in [later.md](later.md) can become STEM decks.
+The formula cards of STEM (`Stem/src/cards.rs`) stay apart from the quizzes, because they come back in the reviews.
 
 ## STEM Chinese
 

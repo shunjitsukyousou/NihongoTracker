@@ -171,3 +171,53 @@ test('keeps a note on a topic, and opens it in a review', async ({ page, request
   await expect(review.getByRole('heading', { level: 1 })).toHaveText('Exercise 2');
   await expect(review.getByText('Factor first')).toHaveCount(0);
 });
+
+test('adds formula cards, and reviews them from the first day', async ({ page }) => {
+  await page.goto('/stem/topics');
+  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('algebra');
+  await page.getByRole('link', { name: 'Algebra', exact: true }).click();
+  const cards = page.getByRole('region', { name: 'Formula cards' });
+  await cards.getByRole('button', { name: 'Add card' }).click();
+  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New card' }) });
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toContainText('Write a question.');
+  await dialog.getByLabel('Question').fill('Difference of squares');
+  await dialog.getByLabel('Answer').fill('$a^2-b^2=(a-b)(a+b)$');
+  await dialog.getByRole('button', { name: 'Save and add another' }).click();
+  await expect(dialog.getByLabel('Question')).toHaveValue('');
+  await dialog.getByLabel('Question').fill('Roots of $ax^2+bx+c$');
+  await dialog.getByLabel('Answer').fill('Quadratic formula');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cards.getByRole('listitem').filter({ hasText: 'New' })).toHaveCount(2);
+
+  await page.goto('/stem/reviews');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Formula cards' })).toContainText('2 due');
+  await page.getByRole('button', { name: 'Start Formula cards' }).click();
+  const review = page.getByRole('article', { name: 'Review' });
+  await expect(review).toContainText('New card');
+  // No answer counts before the card shows its own.
+  await page.keyboard.press('r');
+  await expect(review.getByRole('button', { name: 'Right' })).toHaveCount(0);
+  await page.keyboard.press(' ');
+  await expect(review.getByRole('region', { name: 'Answer' })).toBeVisible();
+  await page.keyboard.press('w');
+  await expect(page.getByText('2 of 2')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'The last answer' })).toHaveCount(0);
+  await expect(review.getByRole('region', { name: 'Answer' })).toHaveCount(0);
+  await review.getByRole('button', { name: 'Show answer' }).click();
+  await review.getByRole('button', { name: 'Right' }).click();
+  await expect(page.getByText('1 right, 1 wrong')).toBeVisible();
+
+  await page.goto('/stem/cards');
+  await expect(page.getByText(/^Next review/)).toHaveCount(2);
+  await page.getByRole('searchbox', { name: 'Search cards' }).fill('squares');
+  await page.getByRole('button', { name: 'Options for the card' }).click();
+  await page.getByRole('menuitem', { name: 'Show tries' }).click();
+  await expect(page.getByRole('heading', { name: '1 try' })).toBeVisible();
+  await page.getByRole('button', { name: 'Options for the card' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Delete|Confirm/ }).click();
+  await expect(page).toHaveURL(/\/stem\/cards$/);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Next review' })).toHaveCount(1);
+});

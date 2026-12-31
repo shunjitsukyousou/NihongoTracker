@@ -161,7 +161,7 @@ The results of the CSCA app do not come here (decided 2026-12-31). The owner bri
 | Mistake notebook | Part of this plan (step 4), by skill and cause |
 | Knowledge map | Built as the road of step 5. The color is the state, not the part of right answers |
 | Notes on a topic | Built (2026-12-31). A skill, a field, and a subject can have one |
-| Formula cards | After this plan. A card names its skill |
+| Formula cards | Built (2026-12-31). A card names its skill. Like a quiz, it is practice and never makes a skill solid |
 | Exam countdown | After this plan. An exam can be a set of target skills with a date |
 | The others | No change |
 

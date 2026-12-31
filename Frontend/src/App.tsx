@@ -101,6 +101,7 @@ const STEM_TITLES: Record<string, string> = {
   reviews: 'STEM reviews',
   practice: 'STEM practice',
   mistakes: 'STEM mistakes',
+  cards: 'Formula cards',
   session: 'Problem timer',
   stats: 'STEM statistics',
   resources: 'STEM resources',

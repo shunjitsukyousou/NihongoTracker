@@ -3,6 +3,7 @@
 //! `/api/stem`, and it runs the sync and the backups of both databases.
 mod api;
 mod backups;
+mod cards;
 #[cfg(test)]
 mod contract;
 mod day;

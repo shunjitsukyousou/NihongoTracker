@@ -13,7 +13,7 @@ const TABS = [
 ];
 
 /** The pages that belong to the reviews. */
-const REVIEW_PAGES = ['/stem/practice', '/stem/mistakes'];
+const REVIEW_PAGES = ['/stem/practice', '/stem/mistakes', '/stem/cards'];
 
 /** The second bar of the STEM screens, like `ProfileNavbar`. */
 export default function StemNavbar() {

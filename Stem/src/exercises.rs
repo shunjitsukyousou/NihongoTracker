@@ -21,7 +21,7 @@ use crate::views::{AttemptView, ExerciseCounts, ExerciseDetail, ExerciseFields, 
 use crate::xp;
 
 pub const MAX_NUMBER: i64 = 10_000;
-const MAX_PLACE: usize = 300;
+pub const MAX_PLACE: usize = 300;
 /// One day. A longer time is a timer that the user forgot.
 const MAX_SECONDS: i64 = 24 * 60 * 60;
 
@@ -95,10 +95,15 @@ fn find<'a>(store: &'a Store, id: &str) -> Result<Tried<'a>> {
     tried(store).into_iter().find(|tried| tried.exercise.id == id).ok_or_else(not_found)
 }
 
-/// Checks that the user has an exercise, which means that it has an attempt.
+/// The exercise with this ID that the user has, which means that it has an attempt or is a card.
+fn known<'a>(store: &'a Store, id: &str) -> Result<&'a Exercise> {
+    let has_try = || store.attempts().values().any(|attempt| attempt.exercise_id == id);
+    store.exercises().get(id).filter(|exercise| exercise.is_card() || has_try()).ok_or_else(not_found)
+}
+
+/// Checks that the user has an exercise.
 pub fn check(store: &Store, id: &str) -> Result<()> {
-    let has_try = store.attempts().values().any(|attempt| attempt.exercise_id == id);
-    if has_try && store.exercises().contains_key(id) { Ok(()) } else { Err(not_found()) }
+    known(store, id).map(|_| ())
 }
 
 /// The numbers of each topic, with the exercises of the topics below it.
@@ -138,6 +143,7 @@ fn fields(store: &Store, tree: &Tree, tried: &Tried) -> ExerciseFields {
         note: exercise.note.clone(),
         problem: tried.problem.into(),
         photos: tried.photos.iter().map(|photo| photo_view(photo)).collect(),
+        answer: exercise.answer.clone(),
     }
 }
 
@@ -177,8 +183,15 @@ pub fn untried_view(store: &Store, of: &Numbered, number: i64) -> UntriedExercis
         note: String::new(),
         problem: problems::text(store, &id).into(),
         photos: Vec::new(),
+        answer: None,
     };
     UntriedExercise { id, fields, tries: 0 }
+}
+
+/// A card without a try, as a review shows it.
+pub fn new_card_view(store: &Store, tree: &Tree, card: &Exercise) -> UntriedExercise {
+    let tried = Tried { exercise: card, attempts: Vec::new(), xp: Vec::new(), problem: problems::text(store, &card.id), photos: Vec::new() };
+    UntriedExercise { id: card.id.clone(), fields: fields(store, tree, &tried), tries: 0 }
 }
 
 pub fn view(store: &Store, tree: &Tree, schedule: &Schedule, tried: &Tried) -> ExerciseView {
@@ -229,7 +242,7 @@ pub struct Filter<'a> {
     /// A section, or `none` for the exercises of a resource that are in no section.
     pub section: Option<&'a str>,
     pub topic: Option<&'a str>,
-    /// Only the exercises with a wrong try.
+    /// Only the exercises with a wrong try. A card is no mistake to work on, because it comes back anyway.
     pub wrong: bool,
     /// Only the exercises with a wrong try for this reason, or `none` for one without a reason.
     pub cause: Option<&'a str>,
@@ -248,7 +261,7 @@ pub fn list(store: &Store, schedule: &Schedule, filter: &Filter) -> Vec<Exercise
         };
         section
             && filter.resource.is_none_or(|id| place.resource_id.as_deref() == Some(id))
-            && (!filter.wrong || wrong_tries(tried).next().is_some())
+            && (!filter.wrong || (!tried.exercise.is_card() && wrong_tries(tried).next().is_some()))
             && filter.cause.is_none_or(|cause| wrong_tries(tried).any(|attempt| attempt.cause.as_deref().unwrap_or("none") == cause))
             && filter.topic.is_none_or(|id| tree.with_above(&tried.exercise.topics).contains(id))
     });
@@ -278,7 +291,7 @@ pub fn read_one(store: &Store, schedule: &Schedule, id: &str) -> Result<Exercise
     Ok(ExerciseDetail { exercise, attempts: attempts.collect() })
 }
 
-fn new_exercise(id: String, place: Place, topics: Vec<String>) -> Exercise {
+pub fn new_exercise(id: String, place: Place, topics: Vec<String>) -> Exercise {
     Exercise {
         id,
         place,
@@ -289,6 +302,7 @@ fn new_exercise(id: String, place: Place, topics: Vec<String>) -> Exercise {
         unsure: false,
         retired: false,
         note: String::new(),
+        answer: None,
         other: Default::default(),
     }
 }
@@ -479,7 +493,7 @@ pub fn read_rows(store: &Store, of: &RowsOf, value: &Value) -> Result<Rows> {
         let mut exercise = match (known, old_exercise) {
             (Some(exercise), _) => exercise,
             // The row got another number, so the new exercise starts with the fields of the old one.
-            (None, Some(old)) => Exercise { id: exercise_id.clone(), ..old.clone() },
+            (None, Some(old)) => Exercise { id: exercise_id.clone(), answer: None, ..old.clone() },
             (None, None) => {
                 // A new exercise must have a topic, so a missing one is an error.
                 if row.get("topics").is_none() {
@@ -552,7 +566,8 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     };
     let mut changed = exercise.clone();
     change(store, &mut changed, body)?;
-    let place = match body.get("where").filter(|place| !place.is_null()) {
+    // The question of a card is its place, and `cards.rs` changes it.
+    let place = match body.get("where").filter(|place| !place.is_null() && !exercise.is_card()) {
         Some(value) => read_place(store, value, exercise.place.resource_id.as_deref())?,
         None => exercise.place.clone(),
     };
@@ -589,17 +604,22 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<String> {
     Ok(target)
 }
 
-/// Deletes all attempts of an exercise, and its problem.
+/// Deletes all attempts of an exercise, and its problem. A card without its answer is no card, so it
+/// goes too.
 pub fn delete(store: &mut Store, id: &str) -> Result<()> {
-    let attempts = find(store, id)?.attempts;
-    let mut changes: Vec<Change> = attempts.iter().map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
+    let exercise = known(store, id)?;
+    let attempts = store.attempts().values().filter(|attempt| attempt.exercise_id == id);
+    let mut changes: Vec<Change> = attempts.map(|attempt| Change::Delete(Kind::Attempt, attempt.id.clone())).collect();
     changes.extend(problems::removals(store, id));
+    if exercise.is_card() {
+        changes.push(Change::put(Exercise { answer: None, ..exercise.clone() }));
+    }
     store.apply(changes)
 }
 
 /// Adds an attempt that belongs to no log, such as an answer on the review screen. Returns its ID.
 pub fn add_attempt(store: &mut Store, id: &str, body: &Value, operation: Option<&str>) -> Result<String> {
-    let exercise = find(store, id)?.exercise;
+    let exercise = known(store, id)?;
     let attempt_id = operation.map_or_else(new_id, |key| id_of(&format!("attempt/{key}")));
     if store.attempts().contains_key(&attempt_id) {
         return Ok(attempt_id);
@@ -671,7 +691,8 @@ pub fn update_attempt(store: &mut Store, id: &str, body: &Value) -> Result<Strin
     Ok(exercise)
 }
 
-/// Takes an attempt back. Without its last attempt, the exercise goes, and its problem too.
+/// Takes an attempt back. Without its last attempt, the exercise goes, and its problem too. A card
+/// stays, and is new again.
 pub fn delete_attempt(store: &mut Store, id: &str) -> Result<()> {
     let exercise = store.attempts().get(id).ok_or_else(attempt_not_found)?.exercise_id.clone();
     let mut changes = vec![Change::Delete(Kind::Attempt, id.into())];

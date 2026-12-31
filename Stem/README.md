@@ -34,6 +34,7 @@ cargo clippy --all-targets
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
+| `cards.rs` | The formula cards |
 | `problems.rs` | What the problem of an exercise says, and photos of it and of the work |
 | `reviews.rs` | The exercises that are due, and the settings |
 | `scheduler.rs` | The trait of a scheduler, and FSRS-7 from the crate `fsrs` |
@@ -106,6 +107,14 @@ cargo clippy --all-targets
 - An exercise exists for the user only while it has an attempt. Its record stays, so an attempt from another computer still finds it. When the number is logged again after that, it is a new exercise with the same problem.
 - The API gives each attempt a `source`: `first` for the oldest one, then `review` or `redo`. The database keeps only `origin` (`log` or `review`), because an older log can come later, and two computers can both record a first try.
 
+### Formula cards
+
+- A card is an exercise with an `answer`, and its question is the text of `where`. So its tries count everywhere like the ones of an exercise. An older version of the app keeps the answer, and shows a card with a try as an exercise.
+- A card exists before its first try, and it is due from its first day (`newCards` of `/reviews`). It comes back also after right tries only, until the user retires it. When its last try goes, it is new again.
+- A delete takes the tries and the `answer`. The record stays, and without an answer it is no card.
+- A right answer is practice of the skill, like one in a quiz, so it stops the skill from fading. It never makes a skill solid.
+- `/practice` and `/exercises?wrong=true` leave the cards out.
+
 ### Problems and photos
 
 - An exercise can have the text of its problem and up to 12 photos. Both are optional. A photo shows the problem or the work (`PHOTO_KINDS`). The review screen shows only the problem, because the work has the answer.
@@ -122,7 +131,7 @@ cargo clippy --all-targets
 
 ### Reviews
 
-- An exercise is in the reviews when it has a wrong try, or when the user marked it as unsure. It stays until the user retires it. The exercises of a deleted resource do not come back.
+- An exercise is in the reviews when it has a wrong try, or when the user marked it as unsure. A formula card is always in them. It stays until the user retires it. The exercises of a deleted resource do not come back.
 - The due day is not in the database. `reviews::Schedule` computes it from all tries, so a sync joins the tries, and another scheduler or retention changes all due days at once. A later try in a log counts like a review.
 - A due day is at least one day after the last try. The days follow the time zone and `dayStartHour` of the user. `Server/` gives this rule with `Stem::with_days`, because this crate does not read the language database.
 - The desired retention is one record (`settings`), which all computers share.
@@ -209,8 +218,10 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/photos/{id}` | `DELETE` |
 | `/exercises/{id}/attempts` | `POST` with an optional `Idempotency-Key`. The answer has `attemptId` |
 | `/attempts/{id}` | `PATCH`, `DELETE` (undo) |
+| `/cards` | `GET` with `topic`. `POST` adds one, with an optional `Idempotency-Key` |
+| `/cards/{id}` | `PATCH`. The tries and the delete use `/exercises/{id}` |
 | `/practice` | `GET` with exercises of `topics` (IDs with commas between them). `count` is at most 50, and `source` is `tried` or `new`. The answer has another choice each time |
-| `/reviews` | `GET` with the exercises that are due. `days` (at most 30) adds the ones of the coming days |
+| `/reviews` | `GET` with the exercises that are due, and the new cards. `days` (at most 30) adds the ones of the coming days |
 | `/export/logs`, `/export/tries`, `/export/resources` | `GET`, as CSV |
 | `/insights` | `GET` |
 | `/wrapped` | `GET` with `year` and `month`. Without a year, the year of now. Without a month, the whole year |

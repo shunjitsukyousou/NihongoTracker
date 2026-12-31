@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarCheck, Dumbbell, NotebookPen, Settings } from 'lucide-react';
+import { CalendarCheck, Dumbbell, Layers, NotebookPen, Settings } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
@@ -54,6 +54,10 @@ export default function ReviewScreen() {
             <NotebookPen className="h-4 w-4" />
             Mistakes
           </Link>
+          <Link to="/stem/cards" className={BTN.action}>
+            <Layers className="h-4 w-4" />
+            Cards
+          </Link>
         </div>
         <Button appearance="ghost" shape="square" aria-label="Review settings" onClick={() => setSettingsOpen(true)}>
           <Settings className="h-5 w-5" />
@@ -69,7 +73,7 @@ export default function ReviewScreen() {
         <>
           <ul className="surface divide-y divide-base-300/60">
             {shown.map((group) => (
-              <li key={group.resourceId ?? 'none'} className="flex items-center gap-3 px-4 py-3">
+              <li key={group.key} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="font-medium break-words">{group.title}</h2>
                   <p className="text-sm text-base-content/70">
@@ -95,7 +99,7 @@ export default function ReviewScreen() {
           <p>No reviews due today</p>
           {!query.data.inReviews && (
             <p className="max-w-md text-sm text-base-content/70">
-              Exercises that you got wrong or marked as unsure come back here.
+              Exercises that you got wrong or marked as unsure come back here, and all your formula cards.
             </p>
           )}
         </div>

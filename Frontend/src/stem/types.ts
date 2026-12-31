@@ -357,6 +357,8 @@ export type ExerciseFields = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+  /** Only a formula card has an answer. Its question is the text of `where`. */
+  answer: string | null;
 };
 
 export type StemExercise = {
@@ -385,9 +387,27 @@ export type StemExercise = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+  /** Only a formula card has an answer. Its question is the text of `where`. */
+  answer: string | null;
 };
 
-/** A number of a section that the user did not try yet. It has the ID that its first try gives it. */
+export type StemCard = {
+  _id: string;
+  question: string;
+  answer: string;
+  topics: Array<string>;
+  retired: boolean;
+  tries: number;
+  /** Null for a card without a try. */
+  lastResult: AttemptResult | null;
+  /** The day of the next review. Null for a retired card. */
+  dueOn: string | null;
+};
+
+/**
+ * A number of a section, or a formula card, that the user did not try yet. A number has the ID that its
+ * first try gives it.
+ */
 export type UntriedExercise = {
   _id: string;
   tries: 0;
@@ -406,6 +426,8 @@ export type UntriedExercise = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+  /** Only a formula card has an answer. Its question is the text of `where`. */
+  answer: string | null;
 };
 
 export type PracticeExercise = StemExercise | UntriedExercise;
@@ -461,6 +483,8 @@ export type StemExerciseDetail = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+  /** Only a formula card has an answer. Its question is the text of `where`. */
+  answer: string | null;
 };
 
 /** The answer to a new attempt: its exercise, and the ID of the attempt for an undo. */
@@ -492,6 +516,8 @@ export type AddedAttempt = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+  /** Only a formula card has an answer. Its question is the text of `where`. */
+  answer: string | null;
 };
 
 /** A day with the number of its reviews. */
@@ -505,6 +531,8 @@ export type StemReviews = {
   today: string;
   /** The resource with the most overdue exercise comes first, in the order of the book. */
   exercises: Array<StemExercise>;
+  /** The formula cards without a try. All of them are due. */
+  newCards: Array<UntriedExercise>;
   /** The first day after today that has reviews. */
   next: DueDay | null;
   /** All exercises that come back, also later. */
@@ -541,6 +569,8 @@ export type StemLogRow = {
   problem: string;
   /** The photos, oldest first. */
   photos: Array<StemPhoto>;
+  /** Only a formula card has an answer. Its question is the text of `where`. */
+  answer: string | null;
 };
 
 export type LogResource = {
@@ -887,6 +917,14 @@ export type LogsChange = {
   /** Belongs to `date`. */
   dayOnly?: boolean;
   addTopics?: Array<string>;
+};
+
+/** The fields of a formula card. A new card needs `question`, `answer`, and `topics`. */
+export type CardChange = {
+  question?: string;
+  answer?: string;
+  topics?: Array<string>;
+  retired?: boolean;
 };
 
 /** An answer on the review screen. Without `date`, it is now. */

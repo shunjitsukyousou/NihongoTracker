@@ -11,6 +11,7 @@ import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { zonedDayTimeToUtc } from '../../utils/timezone';
 import { plural } from '../../utils/plural';
+import CardModal from '../components/CardModal';
 import ExerciseEditModal from '../components/ExerciseEditModal';
 import ExercisePhotos from '../components/ExercisePhotos';
 import ExerciseMoveModal from '../components/ExerciseMoveModal';
@@ -19,6 +20,7 @@ import TopicChips from '../components/TopicChips';
 import TryEditModal from '../components/TryEditModal';
 import { exerciseName, exercisePlace, secondsText, CAUSE_LABELS, SOURCE_LABELS, xpText } from '../labels';
 import { stemKeys } from '../queryKeys';
+import { isCard } from '../runExercise';
 import { useStemChange, useStemResources, useStemTopics } from '../queries';
 import type { StemAttempt, StemExerciseDetail } from '../types';
 
@@ -54,7 +56,8 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const resource = resources?.find((other) => other._id === where.resourceId);
   // A deleted resource has no page. Until the list arrives, the resource counts as not deleted.
   const hasPage = where.resourceId && (resource || !resources);
-  const back = hasPage ? `/stem/resources/${where.resourceId}?tab=exercises` : '/stem/logs';
+  const card = isCard(exercise) ? { _id: exercise._id, question: where.text ?? '', answer: exercise.answer ?? '', topics: exercise.topics } : null;
+  const back = card ? '/stem/cards' : hasPage ? `/stem/resources/${where.resourceId}?tab=exercises` : '/stem/logs';
   const leave = () => navigate(back, { replace: true });
   const remove = useStemChange(() => deleteStemExerciseFn(exercise._id), { onSuccess: leave });
   const removeTry = useStemChange((attempt: StemAttempt) => deleteStemAttemptFn(attempt._id), {
@@ -65,14 +68,16 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
   const hasProblem = Boolean(exercise.problem || exercise.photos.length);
   const askDelete = async () => {
     const confirmed = await confirmDialog(
-      `This deletes ${attempts.length === 1 ? 'its try' : `its ${attempts.length} tries`}${hasProblem ? ', and its text and photos' : ''}. The logs stay. You cannot undo this.`,
-      { title: `Delete “${exerciseName(where)}”?`, destructive: true },
+      `This deletes ${attempts.length === 1 ? 'its try' : `its ${attempts.length} tries`}${hasProblem ? ', and its text and photos' : ''}. ${card ? '' : 'The logs stay. '}You cannot undo this.`,
+      { title: card ? 'Delete this card?' : `Delete “${exerciseName(where)}”?`, destructive: true },
     );
     if (confirmed) remove.mutate(undefined);
   };
   const askDeleteTry = async (attempt: StemAttempt) => {
     const confirmed = await confirmDialog(
-      attempts.length === 1
+      attempts.length === 1 && card
+        ? 'This is its only try, so the card is new again.'
+        : attempts.length === 1
         ? `This is its only try, so the exercise goes too${hasProblem ? ', with its text and photos' : ''}.`
         : 'You cannot undo this.',
       { title: `Delete the try of ${formatDateOnly(attempt.date)}?`, destructive: true },
@@ -88,22 +93,22 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
         className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
       >
         <ArrowLeft className="h-4 w-4" />
-        {resource?.title ?? 'Logs'}
+        {card ? 'Formula cards' : (resource?.title ?? 'Logs')}
       </Link>
       <header className="surface space-y-3 p-4 sm:p-6">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold break-words sm:text-2xl">{exerciseName(where)}</h1>
+            <h1 className="text-xl font-bold break-words sm:text-2xl"><MathText text={exerciseName(where)} /></h1>
             {place && <p className="break-words text-base-content/80">{place}</p>}
           </div>
           <ActionMenu
-            label="Options for the exercise"
+            label={card ? 'Options for the card' : 'Options for the exercise'}
             actions={[
               { label: 'Edit', icon: Pencil, onSelect: () => setDialog({ kind: 'edit' }) },
               exercise.retired
                 ? { label: 'Bring back to the reviews', icon: RotateCcw, onSelect: () => retire.mutate(false) }
                 : { label: 'Retire from the reviews', icon: Archive, disabled: !exercise.dueOn, onSelect: () => retire.mutate(true) },
-              { label: 'Move', icon: MoveRight, onSelect: () => setDialog({ kind: 'move' }) },
+              ...(card ? [] : [{ label: 'Move', icon: MoveRight, onSelect: () => setDialog({ kind: 'move' }) }]),
               {
                 label: 'Delete',
                 icon: Trash2,
@@ -114,7 +119,7 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
           />
         </div>
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          {exercise.difficulty ? `Difficulty ${exercise.difficulty} of 5` : 'No difficulty'}
+          {card ? 'Formula card' : exercise.difficulty ? `Difficulty ${exercise.difficulty} of 5` : 'No difficulty'}
           {exercise.unsure && (
             <span className="badge badge-warning badge-soft badge-sm">Unsure</span>
           )}
@@ -126,15 +131,20 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
           )}
         </p>
         <TopicChips tree={tree} topics={exercise.topics} />
+        {card && (
+          <p className="overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={card.answer} /></p>
+        )}
         {exercise.note && (
           <p className="text-sm overflow-x-auto overflow-y-hidden break-words whitespace-pre-line"><MathText text={exercise.note} /></p>
         )}
       </header>
 
-      <div className="surface space-y-6 p-4 sm:p-6">
-        <ExercisePhotos exercise={exercise} kind="problem" title="Problem" />
-        <ExercisePhotos exercise={exercise} kind="work" title="Your work" />
-      </div>
+      {!card && (
+        <div className="surface space-y-6 p-4 sm:p-6">
+          <ExercisePhotos exercise={exercise} kind="problem" title="Problem" />
+          <ExercisePhotos exercise={exercise} kind="work" title="Your work" />
+        </div>
+      )}
 
       <section className="space-y-3" aria-labelledby="stem-tries">
         <h2 id="stem-tries" className="text-xl font-semibold">
@@ -183,7 +193,8 @@ function Exercise({ exercise }: { exercise: StemExerciseDetail }) {
         </ul>
       </section>
 
-      {dialog?.kind === 'edit' && (
+      {dialog?.kind === 'edit' && card && <CardModal card={card} topics={card.topics} onClose={close} />}
+      {dialog?.kind === 'edit' && !card && (
         <ExerciseEditModal exercise={exercise} tree={tree} onClose={close} />
       )}
       {dialog?.kind === 'move' && (

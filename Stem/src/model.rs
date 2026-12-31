@@ -377,7 +377,8 @@ pub struct Goal {
     pub other: Other,
 }
 
-/// A problem that the user tried. It exists for the user only while it has an attempt.
+/// A problem that the user tried. It exists for the user only while it has an attempt. A formula card
+/// is an exercise too, and it exists without an attempt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Exercise {
@@ -401,6 +402,9 @@ pub struct Exercise {
     pub retired: bool,
     #[serde(default)]
     pub note: String,
+    /// Only a formula card has an answer. `cards.rs` has the rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
     #[serde(flatten)]
     pub other: Other,
 }
@@ -409,6 +413,10 @@ pub struct Exercise {
 pub const UNRATED: i64 = 3;
 
 impl Exercise {
+    pub fn is_card(&self) -> bool {
+        self.answer.is_some()
+    }
+
     /// The rating of the user. An older version of the app can rate the exercise and keep the mark, so
     /// another difficulty is a rating.
     pub fn rating(&self) -> Option<i64> {

@@ -50,10 +50,11 @@ fn size<T: Ord>(groups: &Groups<T>) -> usize {
     groups.values().flatten().collect::<BTreeSet<_>>().len()
 }
 
-/// The user must be able to find the exercise, and did not retire it.
+/// The user must be able to find the exercise, and did not retire it. A practice has only problems, so
+/// it leaves out the cards.
 fn can_practice(store: &Store, tried: &Tried) -> bool {
     let place = &tried.exercise.place;
-    !tried.exercise.retired && (place.number.is_some() || place.text.is_some()) && reviews::is_visible(store, tried)
+    !tried.exercise.retired && !tried.exercise.is_card() && (place.number.is_some() || place.text.is_some()) && reviews::is_visible(store, tried)
 }
 
 /// The exercises with a try, as places in `tried`. The order is random, but the ones of today come last.
