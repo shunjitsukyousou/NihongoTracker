@@ -120,3 +120,14 @@ test('keeps the times of a log until it moves to another day', async ({ page, re
   const moved = await saved();
   expect([moved.startedAt, moved.endedAt, moved.dayOnly]).toEqual([undefined, undefined, undefined]);
 });
+
+for (const type of ['book', 'vn']) {
+  test(`shows the characters, the speed, and the time of a ${type} log`, async ({ page, request }) => {
+    await addLog(request, { type, description: '猫の話', chars: 6000, time: 30, ...(type === 'book' && { pages: 12 }) });
+    await page.goto('/user/learner');
+    await expect(page.locator('[data-tip="6,000 characters • 30 min • 12000 chars/hour"]').first()).toBeVisible();
+    await expect(page.locator('[data-tip="Reading speed: 12000 characters per hour"]').first()).toBeVisible();
+    await expect(page.locator('[data-tip="30 minutes spent reading"]').first()).toBeVisible();
+    await expect(page.locator('[data-tip="12 pages • 6,000 characters"]')).toHaveCount(type === 'book' ? 1 : 0);
+  });
+}

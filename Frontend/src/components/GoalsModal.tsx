@@ -27,11 +27,7 @@ import {
   Pencil,
   Save,
   CircleX,
-  Clock5,
-  BookCheck,
   BookOpen,
-  Play,
-  FileText,
   X,
   Clock12
 } from 'lucide-react';
@@ -39,35 +35,8 @@ import GoalLanguageSelect from './GoalLanguageSelect';
 import { languageName } from '../utils/immersionLanguages';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import ModalBackdrop from './ui/ModalBackdrop';
-
-/** Module scope: key names, never text. */
-const goalTypeConfig = {
-  time: {
-    label: 'Time (minutes)',
-    icon: Clock5,
-    color: 'text-primary'
-  },
-  chars: {
-    label: 'Characters',
-    icon: BookOpen,
-    color: 'text-secondary'
-  },
-  episodes: {
-    label: 'Episodes',
-    icon: Play,
-    color: 'text-accent'
-  },
-  pages: {
-    label: 'Pages',
-    icon: FileText,
-    color: 'text-info'
-  },
-  titles: {
-    label: 'Finished titles',
-    icon: BookCheck,
-    color: 'text-primary'
-  }
-};
+import { GOAL_TYPE_CONFIG, GOAL_TYPE_OPTIONS } from '../constants/goalTypeConfig';
+import DeleteGoalDialog from './DeleteGoalDialog';
 
 /** The target after a change of the type. The amounts of the other types are too large for titles. */
 const targetFor = (type: GoalType, target: number, titles: number) =>
@@ -207,7 +176,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
           g.isActive
       );
       if (existingGoal) {
-        validationErrors.duplicate = `You already have an active ${goalTypeConfig[goal.type as keyof typeof goalTypeConfig].label.toLowerCase()} goal`;
+        validationErrors.duplicate = `You already have an active ${GOAL_TYPE_CONFIG[goal.type as GoalType].label.toLowerCase()} goal`;
       }
     }
 
@@ -413,9 +382,9 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                         setErrors({});
                       }}
                     >
-                      {Object.entries(goalTypeConfig).map(([key, config]) => (
-                        <option key={key} value={key}>
-                          {config.label}
+                      {GOAL_TYPE_OPTIONS.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
                         </option>
                       ))}
                     </DropdownSelect>
@@ -656,7 +625,7 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
           ) : (
             <div className="space-y-3 max-h-64 overflow-y-auto">
               {goals.map((goal) => {
-                const config = goalTypeConfig[goal.type];
+                const config = GOAL_TYPE_CONFIG[goal.type];
                 const Icon = config.icon;
                 const isEditing = editingGoal === goal._id;
 
@@ -692,13 +661,11 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
                                 setErrors({});
                               }}
                             >
-                              {Object.entries(goalTypeConfig).map(
-                                ([key, config]) => (
-                                  <option key={key} value={key}>
-                                    {config.label}
-                                  </option>
-                                )
-                              )}
+                              {GOAL_TYPE_OPTIONS.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
                             </DropdownSelect>
                           </div>
                           <DropdownSelect
@@ -866,45 +833,13 @@ function GoalsModal({ isOpen, onClose, goals, username }: GoalsModalProps) {
       <ModalBackdrop onClose={onClose} />
 
       {dailyGoalToDelete && (
-        <dialog className="modal modal-bottom sm:modal-middle modal-open">
-          <div className="modal-box max-w-md">
-            <h3 className="font-bold text-lg mb-2">
-              Delete daily goal?
-            </h3>
-            <p className="text-base-content/70 mb-4">
-              {`This will remove your daily ${goalTypeConfig[dailyGoalToDelete.type].label.toLowerCase()} goal.`}
-            </p>
-            <div className="modal-action">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setDailyGoalToDelete(null)}
-                disabled={isDeletingGoal}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-error"
-                onClick={handleConfirmDeleteGoal}
-                disabled={isDeletingGoal}
-              >
-                {isDeletingGoal ? (
-                  <>
-                    <Spinner size="sm" />
-                    Deleting...
-                  </>
-                ) : (
-                  'Delete goal'
-                )}
-              </button>
-            </div>
-          </div>
-          <ModalBackdrop
-            onClose={() => setDailyGoalToDelete(null)}
-            disabled={isDeletingGoal}
-          />
-        </dialog>
+        <DeleteGoalDialog
+          title="Delete daily goal?"
+          text={`This will remove your daily ${GOAL_TYPE_CONFIG[dailyGoalToDelete.type].label.toLowerCase()} goal.`}
+          isDeleting={isDeletingGoal}
+          onDelete={handleConfirmDeleteGoal}
+          onClose={() => setDailyGoalToDelete(null)}
+        />
       )}
     </dialog>
   );
