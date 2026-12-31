@@ -181,6 +181,8 @@ export interface ILogsParams {
   mediaTitle?: string;
   start?: string;
   end?: string;
+  /** Leaves out the logs with an unknown date. */
+  onlyDated?: true;
   type?: ILog['type'] | ILog['type'][];
   sortBy?:
     | 'date'

@@ -94,6 +94,8 @@ export interface QuizMistake extends QuizCard {
   deckId: string;
   /** Null for a quiz of the app, because the server does not know it. */
   deckTitle: string | null;
+  /** A quiz of the app has none here. */
+  instructions?: string;
   missed: number;
   lastMissedAt: string;
 }

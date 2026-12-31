@@ -672,11 +672,16 @@ function LogForm({ start }: { start?: LogStart }) {
       return;
     }
 
-    setLogData(createInitialLogState('video'));
-    setDateInput('');
-    setSelectedTags([]);
-    setTouched({});
-    setErrors({});
+    if (failed.length) {
+      // The videos that stay in the list keep their shared date and tags.
+      loadVideoIntoForm(createInitialLogState('video'));
+    } else {
+      setLogData(createInitialLogState('video'));
+      setDateInput('');
+      setSelectedTags([]);
+      setTouched({});
+      setErrors({});
+    }
 
     void queryClient.invalidateQueries({
       predicate: (query) =>

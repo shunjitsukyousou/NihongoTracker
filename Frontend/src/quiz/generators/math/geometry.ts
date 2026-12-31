@@ -448,7 +448,9 @@ export const conics = group('conics', '圆锥曲线', [
       return { q: `求顶点在原点、焦点为 $${isX ? `\\left(${p},0\\right)` : `\\left(0,${p}\\right)`}$ 的抛物线方程`, a: `${isX ? 'y' : 'x'}^2=${sum([p.times(4), isX ? 'x' : 'y'])}`, note: '$y^2=2px$，焦点为 $\\left(\\frac{p}{2},0\\right)$' };
     }, 45),
     quiz('parabola-chord', '焦点弦', NUMBER, 'number', (d) => {
-      const [k, total] = [d.int(1, 6) * 2, d.int(5, 15)];
+      const k = d.int(1, 6) * 2;
+      // The sum of a focal chord is at least p.
+      const total = d.int(Math.max(5, k / 2), 15);
       return { q: `过抛物线 $y^2=${k}x$ 焦点的直线交抛物线于 $A$，$B$ 两点，且 $x_A+x_B=${total}$，求 $|AB|$`, a: fr(k, 2).plus(total), note: '$|AB|=x_A+x_B+p$' };
     }),
   ]),

@@ -41,6 +41,8 @@ import {
 } from '../utils/goalPeriod';
 import { parseDateValue } from '../utils/dateInput';
 import { goalUnit } from '../utils/goalUnits';
+import { getApiErrorMessage } from '../utils/apiError';
+import { toast } from 'react-toastify';
 import { daysPerTitle, goalTimeframePace } from '../utils/goalPace';
 import { useUserDataStore } from '../store/userData';
 import { languageName } from '../utils/immersionLanguages';
@@ -122,7 +124,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     mutationFn: deleteLongTermGoalFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [username, 'longTermGoals'] });
-    }
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
   // Update mutation
@@ -138,7 +141,8 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
       queryClient.invalidateQueries({ queryKey: [username, 'longTermGoals'] });
       setIsEditModalOpen(false);
       setEditingGoal(null);
-    }
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error))
   });
 
   const handleConfirmDeleteGoal = () => {
@@ -229,7 +233,10 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
     if (days === 0) return 'Due today!';
     if (days === 1) return '1 day left';
     if (days < 7) return `${days} ${plural(days, 'day', 'days')} left`;
-    if (days < 30) return `${Math.ceil(days / 7)} weeks left`;
+    if (days < 30) {
+      const weeks = Math.ceil(days / 7);
+      return `${weeks} ${plural(weeks, 'week', 'weeks')} left`;
+    }
 
     // Use average calendar month length so values like 364 days show 12 months.
     const averageDaysPerMonth = 365.2425 / 12;
@@ -813,9 +820,11 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 const periodErrors: Record<string, string> = {};
+                // A goal can still change after its target date, but a new date must not be in the past.
+                const hasNewTarget = editPeriod.targetDate !== goalInputDate(editingGoal.targetDate);
                 if (
                   !parseDateValue(editPeriod.targetDate) ||
-                  editPeriod.targetDate < goalDateKey(new Date(), timeZone)
+                  (hasNewTarget && editPeriod.targetDate < goalDateKey(new Date(), timeZone))
                 ) {
                   periodErrors.targetDate = 'Target date must be today or later';
                 }
@@ -838,7 +847,7 @@ function ImmersionGoals({ username }: { username: string | undefined }) {
                     : undefined,
                   totalTarget: Number(formData.get('totalTarget')),
                   startDate: editPeriod.startDate,
-                  targetDate: editPeriod.targetDate,
+                  targetDate: hasNewTarget ? editPeriod.targetDate : undefined,
                   displayTimeframe: formData.get('displayTimeframe') as
                     | 'daily'
                     | 'weekly'

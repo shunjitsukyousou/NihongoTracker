@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.1.5",
+    "changes": [
+      "Wrapped no longer counts the logs with an unknown date in the year and on the day that you saved them.",
+      "You can set a finished title back to In progress. Before, its page completed it again at once.",
+      "Your profile shows ten logs on each page again, also after you add old logs with an unknown date.",
+      "The text of About Me stays when you open its preview or another tab of the settings.",
+      "When a video of a list does not save, it keeps its date and tags for the next try.",
+      "You can correct a mistake in the edit window of a log, and pause or change a goal after its target date.",
+      "You can log a game with only its characters. A TV show needs its episodes or its time.",
+      "Plan a finish date for tomorrow also in the evening.",
+      "The quiz of your mistakes shows the instructions of each card.",
+      "The sync keeps the newest details of a title, and completes a title that you finished on two computers."
+    ]
+  },
+  {
     "version": "1.1.4",
     "changes": [
       "The Math channel has 618 quizzes that make new problems each time, one for each formula or concept, such as !quiz log-sum. They are in Chinese. Start a whole topic, or mix some of them.",
@@ -51,7 +66,6 @@
       "Practice STEM exercises of the skills that you choose, also when no review is due. New exercises of your books can be in it.",
       "The page Mistakes shows all STEM exercises that you got wrong, by skill and by reason.",
       "After a STEM mistake with the reason Concept, the app shows which needs of the skill are not solid.",
-      "Browse can show only adult titles, now also anime and manga from AniList: turn on Adult titles only.",
       "The activity chart of a title fits the time that you spent on it: days for a short one, weeks or months for a long one. Press a week or a month to see its days.",
       "Write math in LaTeX, such as $\\frac{a}{b}$, on quiz cards and in STEM problems and notes, and see it as a formula. You can type the answer of a quiz without LaTeX, such as a/b.",
       "Missed a quiz question only because of a typo? Type !right (or !r) to count it as right, or press Count as right in the reports.",
@@ -128,7 +142,6 @@
       "The table of your list and \"Pick for me\" can show how much of the words of a title you know, from your Anki cards. Choose the field with the word on the Anki page.",
       "Split your week between your languages and STEM, and compare the parts with the time that you studied: Goals, Your week.",
       "Anki counts only the reviews of today that you did not log yet. Reviews of earlier days do not add up anymore.",
-      "Split your week between your languages and STEM, and compare the parts with the time that you studied: Goals, Your week.",
       "Plan what to study on each day of the week, and see what you kept to: Goals, Your week. A missed day does not touch your streaks.",
       "Get three small challenges each week, from what you usually do, such as a bit more listening. They are on Home and in Goals, Your week, and you can refuse one.",
       "The icon of the app in the taskbar fills while you get closer to your goals of today.",

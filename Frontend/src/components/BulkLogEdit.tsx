@@ -134,7 +134,7 @@ export function BulkLogEditDialog({
       const hourValue = Number(hours || 0);
       const minuteValue = Number(minutes || 0);
       const total = hourValue * 60 + minuteValue;
-      if (!Number.isInteger(hourValue) || hourValue < 0 || hourValue > 24 ||
+      if ((!hours && !minutes) || !Number.isInteger(hourValue) || hourValue < 0 || hourValue > 24 ||
         !Number.isInteger(minuteValue) || minuteValue < 0 || minuteValue > 59 ||
         total > 1440) {
         return void toast.error('Check the selected field values');

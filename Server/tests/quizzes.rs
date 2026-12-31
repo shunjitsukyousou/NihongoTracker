@@ -187,6 +187,8 @@ async fn lists_the_cards_that_the_owner_misses() {
     assert_eq!(missed(&list), [("駅".into(), 2), ("後".into(), 1)]);
     assert_eq!((&list[1]["answers"], &list[1]["deckId"]), (&json!(["あと", "のち"]), &made["_id"]));
 
+    assert_eq!(list[1]["instructions"], "Type the reading.");
+
     // Three right answers in a row take a card from the list.
     finish(&app, report(&made, 10, &[("駅", true), ("駅", true)])).await;
     assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await.as_array().unwrap().len(), 2);

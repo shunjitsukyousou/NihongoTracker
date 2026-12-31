@@ -187,6 +187,11 @@ impl BothDay {
     }
 }
 
+/// The XP of the logs without a known date. It counts before the first period, as in the story.
+fn undated_xp(store: &Store) -> i64 {
+    store.logs().filter(|log| log.unknown_date).map(|log| log.xp).sum()
+}
+
 /// What the languages and STEM have together in a year or a month. The rest is in the summary of
 /// each side. A day counts for the streak only when both sides have study, as in `study.rs`.
 pub fn both(
@@ -204,7 +209,9 @@ pub fn both(
 
     let mut days: BTreeMap<NaiveDate, BothDay> = BTreeMap::new();
     for log in store.logs() {
-        days.entry(rule.day_of(log.date)).or_default().languages.get_or_insert_default().add(log);
+        // A log without a known date is in no period.
+        let Some(date) = log.known_date() else { continue };
+        days.entry(rule.day_of(date)).or_default().languages.get_or_insert_default().add(log);
     }
     for (day, study) in stem {
         days.entry(*day).or_default().stem = Some(study.minutes);
@@ -237,7 +244,7 @@ pub fn both(
     };
     let stem_xp = |from: NaiveDate, to: NaiveDate| -> f64 { stem_xp.range(from..to).map(|(_, xp)| xp).sum() };
     let level_before = |day: NaiveDate| {
-        let xp = language_xp(NaiveDate::MIN, day) + stem_xp(NaiveDate::MIN, day).round() as i64;
+        let xp = undated_xp(store) + language_xp(NaiveDate::MIN, day) + stem_xp(NaiveDate::MIN, day).round() as i64;
         level_for_xp(xp).max(1)
     };
     let first_year = days.keys().next().map_or(year, |day| day.year()).min(this_year).max(FIRST_YEAR);
@@ -274,7 +281,8 @@ pub fn report(
     let year = period.year;
     let (start, end) = (rule.start_of(period.first), rule.start_of(period.next));
     let before = rule.start_of(period.previous);
-    let mut logs: Vec<&Log> = store.logs().filter(|log| log.date >= start && log.date < end).collect();
+    let dated = || store.logs().filter(|log| !log.unknown_date);
+    let mut logs: Vec<&Log> = dated().filter(|log| log.date >= start && log.date < end).collect();
     logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
 
     let mut total = Sum::default();
@@ -299,8 +307,7 @@ pub fn report(
         }
         weekdays[day.weekday().num_days_from_sunday() as usize] += time;
         // A log of a chosen day has no hour, and its saved time is noon.
-        let parts = if log.unknown_date { Vec::new() } else { Moments::of(log).hours(rule) };
-        for (hour, part) in parts {
+        for (hour, part) in Moments::of(log).hours(rule) {
             hours[hour as usize] += time * part;
         }
         types.entry(&log.kind).or_default().push(log);
@@ -352,12 +359,14 @@ pub fn report(
     totals["listeningTime"] = json!(whole(listening));
 
     let mut previous: Option<Sum> = None;
-    store
-        .logs()
+    dated()
         .filter(|log| log.date >= before && log.date < start)
         .for_each(|log| previous.get_or_insert_default().add(log));
-    let level_at = |date| level_for_xp(store.logs().filter(|log| log.date < date).map(|log| log.xp).sum()).max(1);
-    let first_year = store.logs().map(|log| rule.day_of(log.date).year()).min().unwrap_or(year).min(this_year);
+    let level_at = |date| {
+        let xp: i64 = dated().filter(|log| log.date < date).map(|log| log.xp).sum();
+        level_for_xp(undated_xp(store) + xp).max(1)
+    };
+    let first_year = dated().map(|log| rule.day_of(log.date).year()).min().unwrap_or(year).min(this_year);
 
     let titles = titles(store, &logs);
     let report = |title: &Title| title.report(store);

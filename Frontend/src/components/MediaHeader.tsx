@@ -58,7 +58,7 @@ export default function MediaHeader() {
 
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [averageColor, setAverageColor] = useState<string>('#ffffff');
+  const [averageColor, setAverageColor] = useState<string>();
   const openLog = useOpenLog();
   const sessionStarter = useStartSession();
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
@@ -364,19 +364,17 @@ export default function MediaHeader() {
     }
   }, [mediaType, navigate, media]);
 
+  const cover = media?.contentImage;
   useEffect(() => {
-    async function getAvgColor() {
-      if (media?.contentImage) {
-        const color = await getAverageColorFn(media?.contentImage);
-        if (color) {
-          return setAverageColor(color.hex);
-        }
-        setAverageColor('#ffffff');
-      }
-    }
-
-    void getAvgColor();
-  }, [media]);
+    let isCurrent = true;
+    setAverageColor(undefined);
+    void getAverageColorFn(cover).then((color) => {
+      if (isCurrent) setAverageColor(color?.hex);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [cover]);
 
   const shouldBlur = media
     ? (media.type === 'vn' ? (media.isAdultImage ?? false) : media.isAdult) &&
@@ -405,11 +403,11 @@ export default function MediaHeader() {
         />
       )}
       <div
-        className={`h-48 sm:h-64 md:h-96 w-full bg-cover bg-center bg-no-repeat ${
+        className={`h-48 sm:h-64 md:h-96 w-full bg-base-300 bg-cover bg-center bg-no-repeat ${
           isLoadingMedia ? 'skeleton' : ''
         } ${shouldBlurBanner ? 'blur-sm' : ''}`}
         style={{
-          backgroundImage: `url(${!isLoadingMedia ? media?.coverImage : ''})`,
+          backgroundImage: media?.coverImage ? `url(${media.coverImage})` : undefined,
           backgroundColor: averageColor,
         }}
       >

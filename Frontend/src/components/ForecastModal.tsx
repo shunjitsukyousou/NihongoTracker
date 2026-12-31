@@ -16,6 +16,9 @@ import {
   SearchResultType,
 } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
+import { useTimezone } from '../hooks/useTimezone';
+import { addDays } from '../stem/studyDays';
+import { getDayKeyInTimezone } from '../utils/timezone';
 import { useUserDataStore } from '../store/userData';
 import { getApiErrorMessage } from '../utils/apiError';
 import Modal from './ui/Modal';
@@ -32,11 +35,7 @@ type InitialMedia = Pick<
   'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'trackLanguage'
 >;
 
-function tomorrow(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
+const dayAfterToday = (timezone: string) => addDays(getDayKeyInTimezone(new Date(), timezone), 1);
 
 function metricsForMedia(type: IMediaDocument['type']): ImmersionForecastMetric[] {
   if (type === 'anime' || type === 'tv show') return ['episodes'];
@@ -72,7 +71,9 @@ export default function ForecastModal({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultType[]>([]);
   const [selected, setSelected] = useState<InitialMedia | null>(null);
-  const [targetDate, setTargetDate] = useState(tomorrow());
+  const { timezone } = useTimezone();
+  const tomorrow = dayAfterToday(timezone);
+  const [targetDate, setTargetDate] = useState(tomorrow);
   const [targetMetric, setTargetMetric] = useState<ImmersionForecastMetric>(
     initialMedia ? defaultMetric(initialMedia.type) : 'chars'
   );
@@ -95,13 +96,14 @@ export default function ForecastModal({
     setSelected(initialMedia ?? null);
     setQuery('');
     setResults([]);
-    setTargetDate(forecast?.targetDate.slice(0, 10) ?? tomorrow());
+    setTargetDate(forecast?.targetDate.slice(0, 10) ?? dayAfterToday(timezone));
     setTargetMetric(
       forecast?.metric ?? (initialMedia ? defaultMetric(initialMedia.type) : 'chars')
     );
     setManualTotal(forecast ? String(forecast.targetTotal) : '');
     setResolvedTarget(undefined);
-  }, [forecast, initialMedia, open]);
+    setPaceWarning(null);
+  }, [forecast, initialMedia, open, timezone]);
 
   useEffect(() => {
     if (!open || !selected || forecast) {
@@ -200,6 +202,14 @@ export default function ForecastModal({
       }
     },
   });
+
+  const { reset: forgetSave } = mutation;
+  const { reset: forgetPreview } = previewMutation;
+  useEffect(() => {
+    if (!open) return;
+    forgetSave();
+    forgetPreview();
+  }, [open, forgetSave, forgetPreview]);
 
   const checkPaceAndSubmit = () => {
     const mediaId = forecast?.mediaId ?? selected?.contentId;
@@ -433,7 +443,7 @@ export default function ForecastModal({
                     setTargetDate(value);
                     setPaceWarning(null);
                   }}
-                  min={tomorrow()}
+                  min={tomorrow}
                   required
                   ariaLabel="Finish by"
                   className="focus:input-primary"

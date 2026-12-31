@@ -121,7 +121,8 @@ export const complex = group('complex-numbers', '复数', [
       return { q: `$(a+i)(${complexText(m, n)})$ 为纯虚数`, a: fr(n, m), note: '令 $ac-bd=0$' };
     }),
     quiz('equal-complex', '复数相等', '输入 x, y。', 'tuple', (d) => {
-      const [x, y, k] = [d.int(-6, 6), d.int(-6, 6), d.other(-4, 4)];
+      // With -1, both equations are the same.
+      const [x, y, k] = [d.int(-6, 6), d.int(-6, 6), d.other(-4, 4, -1)];
       return { q: `$(x+y)+(x${k > 0 ? '-' : '+'}${Math.abs(k) === 1 ? '' : Math.abs(k)}y)i=${complexText(x + y, x - k * y)}$`, a: `(${x},${y})`, note: '实部与虚部分别相等' };
     }, 60),
   ]),

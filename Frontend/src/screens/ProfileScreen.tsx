@@ -435,6 +435,7 @@ function ProfileScreen() {
       customEndDate?.toISOString(),
       backendSortBy,
       backendSortDirection,
+      showUnknownDates,
     ],
     queryFn: ({ pageParam }) =>
       getUserLogsFn(username as string, {
@@ -446,6 +447,7 @@ function ProfileScreen() {
         end: dateRange?.endDate?.toISOString(),
         sortBy: backendSortBy,
         sortDirection: backendSortDirection,
+        onlyDated: showUnknownDates ? undefined : true,
       }),
     getNextPageParam: (lastPage, allPages) => {
       if (!lastPage || lastPage.length === 0) return undefined;
@@ -464,15 +466,9 @@ function ProfileScreen() {
     enabled: Boolean(username) && scope !== 'stem',
   });
 
-  const displayedLogs = (() => {
-    const pages = logs?.pages ?? [];
-    const flattened = pages.flatMap((page) =>
-      Array.isArray(page) ? page : []
-    );
-    return showUnknownDates
-      ? flattened
-      : flattened.filter((log) => !log.unknownDate);
-  })();
+  const displayedLogs = (logs?.pages ?? []).flatMap((page) =>
+    Array.isArray(page) ? page : []
+  );
 
   // Group logs by playlistBatchId  - playlist batches become single entries
   type LogGroup = {
@@ -1489,9 +1485,9 @@ function ProfileScreen() {
                       end: dateRange?.endDate?.toISOString(),
                       sortBy: backendSortBy,
                       sortDirection: backendSortDirection,
+                      onlyDated: showUnknownDates ? undefined : true,
                     });
-                    return all.filter((log) => showUnknownDates || !log.unknownDate)
-                      .map((log) => log._id);
+                    return all.map((log) => log._id);
                   }}
                   selectedIds={selectedLogIds}
                   setSelectedIds={setSelectedLogIds}

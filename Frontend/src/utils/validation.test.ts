@@ -15,6 +15,18 @@ it('takes a light novel, free reading, or manga with only pages', () => {
   expect(errorsOf('vn', { readPages: 20 })).toEqual(['activity']);
 });
 
+it('takes a game with only characters', () => {
+  expect(errorsOf('game', { readChars: 5000 })).toEqual([]);
+  expect(errorsOf('game', {})).toEqual(['activity']);
+});
+
+it('needs an amount for a TV show and a book', () => {
+  expect(errorsOf('tv show', {})).toEqual(['episodes']);
+  expect(errorsOf('tv show', { watchedEpisodes: 1 })).toEqual([]);
+  expect(errorsOf('tv show', { minutes: 40 })).toEqual([]);
+  expect(errorsOf('book', {})).toEqual(['activity']);
+});
+
 it('takes a time above one day only when a timer measured it', () => {
   expect(errorsOf('game', { hours: 26 })).toEqual(['time']);
   expect(errorsOf('game', { hours: 26 }, 26 * 60)).toEqual([]);

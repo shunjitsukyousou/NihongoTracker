@@ -34,6 +34,15 @@ export const validateLogData = (
     }
   }
 
+  if (
+    logData.type === 'tv show' &&
+    touched.episodes &&
+    logData.watchedEpisodes <= 0 &&
+    logData.hours * 60 + logData.minutes <= 0
+  ) {
+    errors.episodes = 'Please enter the episodes watched or the time spent';
+  }
+
   if (logData.type === 'anime' && touched.episodes) {
     if (logData.watchedEpisodes <= 0) {
       errors.episodes = 'Please enter the number of episodes watched (must be greater than 0)';
@@ -58,7 +67,7 @@ export const validateLogData = (
     (touched.hours || touched.minutes) &&
     ['video', 'movie', 'audio', 'anki', 'quiz', 'other', 'game'].includes(logData.type || '')
   ) {
-    if (totalMinutes <= 0) {
+    if (totalMinutes <= 0 && logData.type !== 'game') {
       errors.time = 'Please enter the time spent (must be greater than 0)';
     } else if (totalMinutes > maxMinutes) {
       errors.time = 'Time seems unreasonably high (max: 24 hours)';
@@ -83,7 +92,7 @@ export const validateLogData = (
     }
   }
 
-  if (logData.type === 'manga' || logData.type === 'reading' || logData.type === 'light-novel') {
+  if (['manga', 'reading', 'light-novel', 'book'].includes(logData.type || '')) {
     if (
       (touched.pages || touched.chars || touched.hours || touched.minutes) &&
       logData.readPages <= 0 &&

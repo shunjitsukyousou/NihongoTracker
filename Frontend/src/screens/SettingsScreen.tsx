@@ -159,12 +159,15 @@ const AboutEditor = forwardRef<AboutEditorHandle, AboutEditorProps>(
   ) {
     const [length, setLength] = useState(aboutRef.current.length);
     const [value, setValue] = useState(aboutRef.current);
-    const [isDirty, setIsDirty] = useState(false);
+    const [isDirty, setIsDirty] = useState(aboutRef.current !== (initialValue || ''));
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const lengthTimeoutRef = useRef<number | null>(null);
 
-    // Sync when initialValue changes (e.g., on user data load)
+    // The preview and the other tabs remove the editor, so a new one must keep the draft of `aboutRef`.
+    const syncedValue = useRef(initialValue);
     useEffect(() => {
+      if (syncedValue.current === initialValue) return;
+      syncedValue.current = initialValue;
       if (initialValue !== undefined && initialValue !== value) {
         setValue(initialValue);
         setLength(initialValue.length);
@@ -483,6 +486,7 @@ function SettingsScreen() {
     mutationFn: updateUserFn,
     onSuccess: (data: ILoginResponse) => {
       toast.success('About updated');
+      setEdited(username.trim() !== data.username);
       setUser(data);
       aboutRef.current = data.about || '';
       void queryClient.invalidateQueries({

@@ -425,8 +425,7 @@ function MediaDetails() {
     totalEpisodeCount > 0 && totalEpisodesWatched >= totalEpisodeCount;
   const shouldAutoCompleteMedia =
     !mediaDocument?.isCompleted &&
-    (!isAutoCompleteSuppressed ||
-      mediaDocument?.mediaStatus === 'in_progress') &&
+    !isAutoCompleteSuppressed &&
     (isLastVolumeCompleted ||
       isCharacterProgressCompleted ||
       isEpisodeProgressCompleted);

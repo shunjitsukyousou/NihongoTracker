@@ -329,6 +329,7 @@ impl Log {
         let (time, chars, pages) = (positive(self.time), positive(self.chars), positive(self.pages));
         let missing = match kind {
             "video" | "movie" | "audio" | ANKI | QUIZ | "other" => self.time.is_none().then_some("time"),
+            "tv show" => (positive(self.episodes).is_none() && time.is_none()).then_some("episodes"),
             "vn" | "game" => (time.is_none() && chars.is_none()).then_some("time"),
             "reading" | "light-novel" | "manga" | "book" => {
                 (time.is_none() && chars.is_none() && pages.is_none()).then_some("pages")
