@@ -73,6 +73,10 @@ async fn characters_need_a_session_and_make_no_log() {
 async fn starts_without_detected_games() {
     let page = new_server();
     assert_eq!(get(&page, "/programs/detected").await, json!([]));
+    assert_eq!(get(&page, "/programs/ignored").await, json!([]));
+    let gone = json!({ "id": "c:\\games\\game.exe", "ignored": true });
+    assert_eq!(call(&page, "PUT", "/programs/ignored", gone).await.0, 204);
+    assert_eq!(call(&page, "PUT", "/programs/ignored", json!({ "ignored": true })).await.0, 400);
 }
 
 #[tokio::test]

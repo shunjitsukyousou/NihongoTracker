@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { Gamepad2 } from 'lucide-react';
+import { EyeOff, Gamepad2 } from 'lucide-react';
 import Button from '../ui/Button';
 import TitleSearch from './TitleSearch';
 import type { SearchResultType } from '../../types';
@@ -12,6 +12,7 @@ import {
   type IProgram,
 } from '../../api/programsApi';
 import { useDetectedGames } from '../../hooks/useDetectedGames';
+import { useIgnoreGame } from '../../hooks/useIgnoreGame';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { formatPlayTime } from '../../utils/playTime';
 
@@ -41,6 +42,8 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
 
+  const ignore = useIgnoreGame();
+
   const submitCustom = (event: FormEvent) => {
     event.preventDefault();
     saveCustom.mutate();
@@ -48,14 +51,26 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
 
   return (
     <li className="surface-muted space-y-3 p-4">
-      <div className="min-w-0">
-        <p className="truncate font-medium" title={game.title}>{game.title || game.process}</p>
-        <p className="truncate text-xs text-base-content/70" title={game.path}>
-          {game.process}
-          {game.engine ? ` · ${game.engine}` : ''}
-          {' · '}
-          {`${formatPlayTime(game.seconds)} played`}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium" title={game.title}>{game.title || game.process}</p>
+          <p className="truncate text-xs text-base-content/70" title={game.path}>
+            {game.process}
+            {game.engine ? ` · ${game.engine}` : ''}
+            {' · '}
+            {`${formatPlayTime(game.seconds)} played`}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          appearance="ghost"
+          loading={ignore.isPending}
+          aria-label={`Ignore ${game.title || game.process}`}
+          onClick={() => ignore.mutate(game)}
+        >
+          <EyeOff className="size-4" aria-hidden="true" />
+          Ignore
+        </Button>
       </div>
       <div className="join" role="group">
         {(['title', 'custom'] as const).map((option) => (

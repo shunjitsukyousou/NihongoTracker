@@ -8,6 +8,7 @@ import Button from '../components/ui/Button';
 import Spinner, { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
 import ProgramEditorModal from '../components/programs/ProgramEditorModal';
+import IgnoredGames from '../components/programs/IgnoredGames';
 import GameSavesModal from '../components/programs/GameSavesModal';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import {
@@ -203,6 +204,8 @@ export default function ProgramsScreen() {
           </ul>
         </>
       )}
+
+      <IgnoredGames />
 
       {savesOf && <GameSavesModal program={savesOf} onClose={() => setSavesOf(null)} />}
       <ProgramEditorModal
