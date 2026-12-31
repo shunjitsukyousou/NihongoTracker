@@ -2,6 +2,7 @@ import Spinner from './ui/Spinner';
 import { useQuery } from '@tanstack/react-query';
 import { getUserMediaStatsFn, IMediaStats } from '../api/trackerApi';
 import { ILog } from '../types';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 
 interface MediaStatsProps {
   mediaId: string;
@@ -10,6 +11,7 @@ interface MediaStatsProps {
 }
 
 function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
+  const { formatDateOnly } = useDateFormatting();
   const {
     data: stats,
     isLoading,
@@ -80,10 +82,7 @@ function MediaStats({ mediaId, mediaType, mediaName }: MediaStatsProps) {
     return num.toLocaleString();
   };
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return null;
-    return new Date(dateString).toLocaleDateString();
-  };
+  const formatDate = (date: string | null) => (date ? formatDateOnly(date) : null);
 
   const getMetricValue = (
     metric: string,

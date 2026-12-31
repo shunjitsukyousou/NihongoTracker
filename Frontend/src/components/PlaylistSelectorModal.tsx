@@ -16,6 +16,8 @@ import {
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { plural } from '../utils/plural';
+import { formatDateValue } from '../utils/dateInput';
+import { dayText } from '../utils/period';
 import { textLang, titleLang } from '../utils/mediaTitle';
 import { remainingRows } from '../utils/playlistRows';
 import { useEscape } from '../hooks/useEscape';
@@ -148,7 +150,7 @@ function VideoEditor({ override, onChange, onClose }: VideoEditorProps) {
               onClick={() => setShowCal((v) => !v)}
             >
               <Calendar className="w-3 h-3" />
-              {local.date.toLocaleDateString()}
+              {dayText(formatDateValue(local.date))}
             </button>
           )}
         </div>
@@ -399,7 +401,7 @@ export default function PlaylistSelectorModal({
                   onClick={() => setShowGlobalCal((v) => !v)}
                 >
                   <Calendar className="w-3.5 h-3.5" />
-                  {globalDate.toLocaleDateString()}
+                  {dayText(formatDateValue(globalDate))}
                 </button>
                 {showGlobalCal && (
                   <div
@@ -425,7 +427,7 @@ export default function PlaylistSelectorModal({
                 const durationLabel = formatMinutes(override.durationMinutes);
                 const dateLabel = override.unknownDate
                   ? 'Unknown date'
-                  : override.date.toLocaleDateString();
+                  : dayText(formatDateValue(override.date));
 
                 return (
                   <div

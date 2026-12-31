@@ -225,7 +225,7 @@ function MediaDetails() {
             : '';
 
           const haystack =
-            `${log.description || ''} ${tagsText} ${log.episodes ?? ''} ${log.pages ?? ''} ${log.chars ?? ''} ${log.time ?? ''} ${new Date(log.date).toLocaleDateString()}`.toLowerCase();
+            `${log.description || ''} ${tagsText} ${log.episodes ?? ''} ${log.pages ?? ''} ${log.chars ?? ''} ${log.time ?? ''} ${formatDateOnly(log.date)}`.toLowerCase();
 
           if (!haystack.includes(normalizedSearch)) {
             return false;
