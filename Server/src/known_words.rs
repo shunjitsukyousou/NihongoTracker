@@ -1,13 +1,13 @@
 //! Estimates how much of the words of a title the owner knows. The known words come from Anki, and the words of
 //! a title come from Jiten. Both stay in a file of their own, which is only a cache.
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::Path;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
+use crate::cache_file;
 use crate::immersion_list;
 use crate::log::{date_text, parse_date};
 use crate::store::{Kind, Store};
@@ -35,30 +35,18 @@ pub struct KnownWords {
     shares: HashMap<String, f64>,
 }
 
-fn connect(path: &Path) -> rusqlite::Result<Connection> {
-    let db = Connection::open(path)?;
-    db.execute_batch(SCHEMA)?;
-    Ok(db)
-}
-
 fn report<T>(result: rusqlite::Result<T>) -> Option<T> {
     result.map_err(|error| crate::problems::report(format!("The cache of known words failed: {error}"))).ok()
 }
 
 impl KnownWords {
     pub fn in_memory() -> Self {
-        let db = connect(Path::new(":memory:")).expect("SQLite can open a database in memory");
+        let db = cache_file::in_memory(SCHEMA);
         Self { db, known: HashSet::new(), shares: HashMap::new() }
     }
 
     pub fn open(path: &Path) -> Self {
-        if let Some(folder) = path.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
-        let opened = connect(path).or_else(|_| {
-            let _ = fs::remove_file(path);
-            connect(path)
-        });
+        let opened = cache_file::read_or_replace(path, "cache of known words", |path| cache_file::connect(path, SCHEMA));
         let Some(db) = report(opened) else { return Self::in_memory() };
         let known = db.prepare("SELECT word FROM known").and_then(|mut rows| rows.query_map([], |row| row.get(0))?.collect());
         let mut words = Self { known: report(known).unwrap_or_default(), db, shares: HashMap::new() };
@@ -199,6 +187,8 @@ pub fn status(store: &Store, words: &KnownWords, today: NaiveDate) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]

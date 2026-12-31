@@ -63,6 +63,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 - `kept_covers.rs` keeps the covers of the titles with a log or a status in `cache/covers/`, so the pages show them without internet. The names of the files are hashes of the addresses.
   - `App::keep_covers` looks for missing covers each 5 minutes and loads them one after another, with 2 seconds between them. `Images::download` checks the host and the size. The app asks a cover that its source refused again after a day.
   - The page asks for `GET /api/media/utils/kept-cover?url=` when a cover does not load. The phone port has this route too. The exported pictures and the color of the header read the kept cover first.
+- `cache_file.rs` opens the files in `cache/`, except the ones of covers and pictures. A damaged file starts empty, and the problem report says so.
 - `kept_answers.rs` keeps the Jiten details and the relations, recommendations, and facts of the titles with a log or a status in `cache/details.db`, so their pages open at once and without internet. You can delete this file.
   - `api/kept_answers.rs` gives the kept answer to the page, also an old one. It reads an answer older than a day again in the background, and the next visit shows the new one. A title without a log or a status still waits for its sources.
   - Each 30 minutes, `App::keep_answers` reads the missing answers, with 4 seconds between two titles, and removes the ones of titles that are gone.
