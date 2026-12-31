@@ -34,7 +34,7 @@ const mirror = (name: string, title: string, about: string, make: (x: number, y:
 
 export const geometry = group('analytic-geometry', '直线与圆', [
   group('quadrants', '象限与坐标轴', [
-    quiz('point-quadrant', '点所在的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('point-quadrant', '点所在的象限', '在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const [x, y] = [d.other(-9, 9), d.other(-9, 9)];
       return { q: `$(${x},${y})$`, a: x > 0 ? (y > 0 ? 1 : 4) : y > 0 ? 2 : 3, note: '1: $(+,+)$, 2: $(-,+)$, 3: $(-,-)$, 4: $(+,-)$' };
     }, 12),
@@ -80,7 +80,7 @@ export const geometry = group('analytic-geometry', '直线与圆', [
       const { x1, y1, x2, y2 } = twoPoints(d);
       return { q: `求点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的距离`, a: root((x1 - x2) ** 2 + (y1 - y2) ** 2), note: '$\\sqrt{(x_2-x_1)^2+(y_2-y_1)^2}$' };
     }, 45),
-    quiz('distance-origin', '点到原点的距离', VALUE, 'value', (d) => {
+    quiz('distance-origin', '点到原点的距离', '输入到原点的距离。', 'value', (d) => {
       const [x, y] = [d.other(-9, 9), d.other(-9, 9)];
       return { q: `$(${x},${y})$`, a: root(x * x + y * y), note: '$\\sqrt{x^2+y^2}$' };
     }),
@@ -219,11 +219,11 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     }, 45),
   ]),
   group('circles', '圆', [
-    quiz('circle-center', '由标准方程求圆心', POINT, 'tuple', (d) => {
+    quiz('circle-center', '由标准方程求圆心', '输入圆心的坐标。', 'tuple', (d) => {
       const [x, y] = [d.other(-9, 9), d.int(-9, 9)];
       return { q: `$${circle(x, y, d.int(1, 30))}$`, a: `(${x},${y})`, note: '$(x-a)^2+(y-b)^2=r^2$ 的圆心为 $(a,b)$' };
     }, 16),
-    quiz('circle-radius', '由标准方程求半径', VALUE, 'value', (d) => {
+    quiz('circle-radius', '由标准方程求半径', '输入半径。', 'value', (d) => {
       const square = d.is() ? d.int(1, 10) ** 2 : d.int(2, 40);
       return { q: `$${circle(d.int(-9, 9), d.int(-9, 9), square)}$`, a: root(square), note: '等号右边是 $r^2$' };
     }, 16),
@@ -239,11 +239,11 @@ export const geometry = group('analytic-geometry', '直线与圆', [
       const [[x, y], m, n] = [place(d, 4), d.int(-4, 4), d.other(-4, 4)];
       return { q: `求以 $(${x - m},${y - n})$，$(${x + m},${y + n})$ 为直径端点的圆的方程`, a: circle(x, y, m * m + n * n), note: '圆心是直径的中点' };
     }, 75),
-    quiz('circle-general-center', '由一般方程求圆心', POINT, 'tuple', (d) => {
+    quiz('circle-general-center', '由一般方程求圆心', '输入圆心的坐标。', 'tuple', (d) => {
       const [x, y] = [d.other(-6, 6), d.other(-6, 6)];
       return { q: `$${generalCircle(x, y, d.int(1, 20))}$`, a: `(${x},${y})`, note: '$x^2+y^2+Dx+Ey+F=0$ 的圆心为 $\\left(-\\frac{D}{2},-\\frac{E}{2}\\right)$' };
     }),
-    quiz('circle-general-radius', '由一般方程求半径', VALUE, 'value', (d) => {
+    quiz('circle-general-radius', '由一般方程求半径', '输入半径。', 'value', (d) => {
       const [x, y, square] = [d.int(-5, 5), d.other(-5, 5), d.is() ? d.int(1, 6) ** 2 : d.int(2, 20)];
       return { q: `$${generalCircle(x, y, square)}$`, a: root(square), note: '$r=\\frac{1}{2}\\sqrt{D^2+E^2-4F}$' };
     }, 60),
@@ -298,14 +298,13 @@ function anyHyperbola(d: Dice) {
 }
 /** Both points on the axis at this distance. */
 const onAxis = (distance: string, isX: boolean) => (isX ? `(\\pm${distance},0)` : `(0,\\pm${distance})`);
-const POINTS = '输入两个点，可以用 ±，例如 (±3,0)。';
 const TWO_FOCI = '已知 $F_1$，$F_2$ 是曲线';
 
 const ellipseWith = (d: Dice) => d.pick([[4, 1, 2], [9, 1, 3], [9, 4, 3], [16, 1, 4], [16, 4, 4], [16, 9, 4], [25, 9, 5], [25, 16, 5], [25, 4, 5], [36, 4, 6], [36, 16, 6]]);
 
 export const conics = group('conics', '圆锥曲线', [
   group('ellipse', '椭圆', [
-    quiz('ellipse-axis', '长轴在哪条轴上', '输入 x 或 y。', 'word', (d) => {
+    quiz('ellipse-axis', '长轴在哪条轴上', '长轴在哪条轴上？输入 x 或 y。', 'word', (d) => {
       const { isX, text } = anyEllipse(d);
       return { q: `$${text}$`, a: isX ? ['x'] : ['y'], note: '分母大的对应长轴' };
     }, 10),
@@ -313,23 +312,23 @@ export const conics = group('conics', '圆锥曲线', [
       const { c2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: root(c2), note: '$c^2=a^2-b^2$' };
     }, 20),
-    quiz('ellipse-foci', '焦点', POINTS, 'list', (d) => {
+    quiz('ellipse-foci', '焦点', '输入两个焦点，可以用 ±，例如 (±3,0)。', 'list', (d) => {
       const { c2, isX, text } = anyEllipse(d);
       return { q: `$${text}$`, a: onAxis(root(c2), isX), note: '$c^2=a^2-b^2$，焦点在长轴上' };
     }),
-    quiz('ellipse-vertices', '长轴端点', POINTS, 'list', (d) => {
+    quiz('ellipse-vertices', '长轴端点', '输入长轴的两个端点，可以用 ±，例如 (±3,0)。', 'list', (d) => {
       const { a2, isX, text } = anyEllipse(d);
       return { q: `$${text}$`, a: onAxis(root(a2), isX), note: '$(\\pm a,0)$ 或 $(0,\\pm a)$' };
     }, 20),
-    quiz('ellipse-long', '长轴长', VALUE, 'value', (d) => {
+    quiz('ellipse-long', '长轴长', '输入长轴长。', 'value', (d) => {
       const { a2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: surd(2, a2), note: '长轴长为 $2a$，不是 $a$' };
     }, 16),
-    quiz('ellipse-short', '短轴长', VALUE, 'value', (d) => {
+    quiz('ellipse-short', '短轴长', '输入短轴长。', 'value', (d) => {
       const { b2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: surd(2, b2), note: '短轴长为 $2b$，不是 $b$' };
     }, 16),
-    quiz('ellipse-eccentricity', '离心率', VALUE, 'value', (d) => {
+    quiz('ellipse-eccentricity', '离心率', '输入离心率。', 'value', (d) => {
       const { a2, c2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: rootOf(fr(c2, a2)), note: '$e=\\frac{c}{a}=\\sqrt{1-\\frac{b^2}{a^2}}$' };
     }),
@@ -371,7 +370,7 @@ export const conics = group('conics', '圆锥曲线', [
     }, 75),
   ]),
   group('hyperbola', '双曲线', [
-    quiz('hyperbola-axis', '焦点在哪条轴上', '输入 x 或 y。', 'word', (d) => {
+    quiz('hyperbola-axis', '焦点在哪条轴上', '焦点在哪条轴上？输入 x 或 y。', 'word', (d) => {
       const { isX, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: isX ? ['x'] : ['y'], note: '看哪一项为正，而不是看分母大小' };
     }, 10),
@@ -379,23 +378,23 @@ export const conics = group('conics', '圆锥曲线', [
       const { c2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: root(c2), note: '$c^2=a^2+b^2$' };
     }, 20),
-    quiz('hyperbola-foci', '焦点', POINTS, 'list', (d) => {
+    quiz('hyperbola-foci', '焦点', '输入两个焦点，可以用 ±，例如 (±3,0)。', 'list', (d) => {
       const { c2, isX, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: onAxis(root(c2), isX), note: '$c^2=a^2+b^2$，焦点在正项对应的轴上' };
     }),
-    quiz('hyperbola-focal', '焦距', VALUE, 'value', (d) => {
+    quiz('hyperbola-focal', '焦距', '输入焦距。', 'value', (d) => {
       const { c2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: surd(2, c2), note: '焦距为 $2c$，其中 $c^2=a^2+b^2$' };
     }, 20),
-    quiz('hyperbola-real', '实轴长', VALUE, 'value', (d) => {
+    quiz('hyperbola-real', '实轴长', '输入实轴长。', 'value', (d) => {
       const { a2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: surd(2, a2), note: '实轴长为 $2a$，$a^2$ 是正项的分母' };
     }, 16),
-    quiz('hyperbola-imaginary', '虚轴长', VALUE, 'value', (d) => {
+    quiz('hyperbola-imaginary', '虚轴长', '输入虚轴长。', 'value', (d) => {
       const { b2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: surd(2, b2), note: '虚轴长为 $2b$，$b^2$ 是负项的分母' };
     }, 16),
-    quiz('hyperbola-eccentricity', '离心率', VALUE, 'value', (d) => {
+    quiz('hyperbola-eccentricity', '离心率', '输入离心率。', 'value', (d) => {
       const { a2, c2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: rootOf(fr(c2, a2)), note: '$e=\\frac{c}{a}=\\sqrt{1+\\frac{b^2}{a^2}}$' };
     }),
@@ -461,7 +460,7 @@ export const conics = group('conics', '圆锥曲线', [
       const isTurned = d.is() && kind === 2;
       return { q: `$${isTurned ? sum([n, 'x^2'], [m, 'y^2']) : sum([m, 'x^2'], [n, 'y^2'])}=1$`, a: [['圆', 'circle', 'c'], ['椭圆', 'ellipse', 'e'], ['双曲线', 'hyperbola', 'h']][kind], note: '系数相等：圆；同为正：椭圆；异号：双曲线' };
     }, 12),
-    quiz('conic-foci-axis', 'mx^2+ny^2=1 的焦点在哪条轴上', '输入 x 或 y。', 'word', (d) => {
+    quiz('conic-foci-axis', 'mx^2+ny^2=1 的焦点在哪条轴上', '焦点在哪条轴上？输入 x 或 y。', 'word', (d) => {
       const [m, isHyperbola] = [d.int(1, 9), d.is()];
       const n = isHyperbola ? -d.int(1, 9) : d.other(1, 9, m);
       const isTurned = d.is();

@@ -50,6 +50,9 @@ export interface QuizRun {
   isStopping?: boolean;
 }
 
+/** Whether an answer was right at once. Only these count for a conquest and a review. */
+export const isFirstTry = ({ right, tries }: Pick<QuizAnswer, 'right' | 'tries'>) => right && tries === 1;
+
 /** Only a test or a card with choices ends a question with a wrong answer. */
 export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped';
 
@@ -160,6 +163,7 @@ export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   startedAt: new Date(run.startedAt).toISOString(),
   endedAt: new Date(Math.max(now, run.startedAt)).toISOString(),
   answers: run.answers,
+  ...(run.mode === 'review' && { kind: run.mode }),
   ...(run.mode === 'test' && { kind: run.mode, decks: run.decks, total: run.cards.length }),
   ...(run.mode === 'conquest' && { kind: run.mode, decks: run.decks, ...run.conquest }),
 });
@@ -180,6 +184,6 @@ export function scoreOf({ answers, kind, total }: QuizReportInput) {
 /** The cards of a conquest that are done after this report, or null for another kind of quiz. */
 export function conquestOf({ kind, answers, conquered = 0, total = 0 }: QuizReportInput) {
   if (kind !== 'conquest') return null;
-  const done = conquered + answers.filter(({ right, tries }) => right && tries === 1).length;
+  const done = conquered + answers.filter(isFirstTry).length;
   return { done, total, isOver: done >= total };
 }

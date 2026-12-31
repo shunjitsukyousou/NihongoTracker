@@ -1,5 +1,6 @@
+import type { QuizReview } from '../api/quizApi';
 import { anotherProblem, bankCards, makeProblem, makeProblems, withTitles } from './generators';
-import { pickCards, type QuizRun, type RunCard } from './run';
+import { isFirstTry, pickCards, type QuizRun, type RunCard } from './run';
 import { useQuizStore } from './store';
 
 // Import this file only from the page of the quizzes. The generators are large, and `store.ts` is on each page.
@@ -48,4 +49,44 @@ export function askAgain() {
   const longer = run && withAgain(run);
   if (longer) useQuizStore.setState({ run: longer });
   return Boolean(longer);
+}
+
+/** The right answers in a row that a missed quiz needs. `PRACTICE` in `Server/src/quiz_reviews.rs` is the same. */
+const AFTER_MISS = 3;
+/** After this many misses of a quiz, it waits for the next review, so a review always ends. */
+const MAX_MISSES = 3;
+
+/** `count` problems of one quiz. A quiz that keeps its questions gives different ones. */
+function problemsOf(id: string, count: number, asked: string[], random: () => number): RunCard[] {
+  const known = [...asked];
+  return Array.from({ length: count }).flatMap(() => {
+    const card = anotherProblem(id, known, random);
+    if (card?.variant) known.push(card.variant);
+    return card ?? [];
+  });
+}
+
+/**
+ * The questions of a review, about `count` of them from the start of `due`. They do not show the title of
+ * their quiz, because the owner must see alone what a problem needs.
+ */
+export function reviewQuestions(due: Pick<QuizReview, 'deckId' | 'questions'>[], count: number | null, random = Math.random): RunCard[] {
+  const cards: RunCard[] = [];
+  for (const { deckId, questions } of due) {
+    if (count !== null && cards.length >= count) break;
+    cards.push(...problemsOf(deckId, questions, [], random));
+  }
+  return pickCards(cards, null, random);
+}
+
+/** Puts more problems of a missed quiz at the end of a review, as many as it needs to be learned again. */
+export function withMissed(run: QuizRun, random = Math.random): QuizRun {
+  const place = run.answers.length;
+  const last = run.answers[place - 1];
+  if (run.mode !== 'review' || !last || isFirstTry(last)) return run;
+  const ofQuiz = ({ deckId }: { deckId: string }) => deckId === last.deckId;
+  if (run.answers.filter((answer) => ofQuiz(answer) && !isFirstTry(answer)).length >= MAX_MISSES) return run;
+  const missing = AFTER_MISS - run.cards.slice(place).filter(ofQuiz).length;
+  const asked = run.cards.flatMap((card) => (ofQuiz(card) && card.variant ? [card.variant] : []));
+  return missing > 0 ? { ...run, cards: [...run.cards, ...problemsOf(last.deckId, missing, asked, random)] } : run;
 }

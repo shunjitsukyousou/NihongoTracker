@@ -149,6 +149,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
     );
   }
   if (message.kind === 'result') {
+    const quiz = message.showsQuiz ? index.byId.get(message.deckId)?.deck : undefined;
     return (
       <Embed
         tone={message.outcome === 'right' || message.isCorrected ? 'success' : 'error'}
@@ -160,6 +161,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             ...(message.note
               ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} lang={lang(message.note)} className="whitespace-pre-line" />] as [string, ReactNode]]
               : []),
+            ...(quiz ? ([['Quiz', <span key="quiz" lang={lang(quiz.title)}>{quiz.title}</span>]] as [string, ReactNode][]) : []),
             ['Score', `${message.right} of ${message.done}`],
           ]}
         />

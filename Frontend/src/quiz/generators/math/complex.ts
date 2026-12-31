@@ -127,17 +127,17 @@ export const complex = group('complex-numbers', '复数', [
     }, 60),
   ]),
   group('complex-equations', '方程', [
-    quiz('complex-linear', '解关于 z 的方程', COMPLEX, 'value', (d) => {
+    quiz('complex-linear', '解关于 z 的方程', '解出 z，写成 a+bi 的形式。', 'value', (d) => {
       const [w, a, b] = [any(d, 4), any(d, 3), any(d, 5)];
       const right = times(w, a);
       return { q: `$(${z(a)})z${b[0] > 0 ? '+' : '-'}${Math.abs(b[0])}=${complexText(right[0] + b[0], right[1])}$`, a: z(w), note: '先移项，再作除法' };
     }, 90),
-    quiz('complex-shifted', '含平移的方程', COMPLEX, 'value', (d) => {
+    quiz('complex-shifted', '含平移的方程', '解出 z，写成 a+bi 的形式。', 'value', (d) => {
       const [w, a, m] = [any(d, 4), any(d, 3), d.other(-4, 4)];
       const right = times([w[0], w[1] + m], a);
       return { q: `$(z${m > 0 ? '+' : '-'}${Math.abs(m) === 1 ? '' : Math.abs(m)}i)(${z(a)})=${z(right)}$`, a: z(w), note: '先作除法，再移项' };
     }, 90),
-    quiz('conjugate-equation', '含 z 与其共轭的方程', COMPLEX, 'value', (d) => {
+    quiz('conjugate-equation', '含 z 与其共轭的方程', '解出 z，写成 a+bi 的形式。', 'value', (d) => {
       const [w, k] = [any(d, 6), d.int(2, 4)];
       return { q: `$${k}z+\\bar{z}=${complexText((k + 1) * w[0], (k - 1) * w[1])}$`, a: z(w), note: '设 $z=a+bi$，比较实部与虚部' };
     }, 60),
@@ -158,12 +158,12 @@ export const complex = group('complex-numbers', '复数', [
     }),
   ]),
   group('complex-plane', '复平面', [
-    quiz('complex-quadrant', '复数对应点的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('complex-quadrant', '复数对应点的象限', '对应的点在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const [a, isTurned] = [any(d, 9), d.is()];
       const [re, im] = isTurned ? times(a, [0, 1]) : a;
       return { q: `$${isTurned ? `i(${z(a)})` : z(a)}$`, a: re > 0 ? (im > 0 ? 1 : 4) : im > 0 ? 2 : 3, note: '$a+bi$ 对应点 $(a,b)$' };
     }, 16),
-    quiz('complex-argument', '辐角', '输入 0 到 360 度之间的角度。', 'number', (d) => {
+    quiz('complex-argument', '辐角', '输入辐角，用 0 到 360 度之间的角度。', 'number', (d) => {
       const [text, angle] = d.pick<[string, number]>([['1+i', 45], ['-1+i', 135], ['-1-i', 225], ['1-i', 315], ['1+\\sqrt{3}i', 60], ['-1+\\sqrt{3}i', 120], ['\\sqrt{3}+i', 30], ['-\\sqrt{3}+i', 150], ['\\sqrt{3}-i', 330], ['-1-\\sqrt{3}i', 240], ['i', 90], ['-i', 270], ['-1', 180]]);
       const k = d.int(1, 3);
       return { q: `$${k === 1 ? text : `${k}(${text})`}$`, a: [`${angle}^\\circ`, angle, piTimes(angle, 180)], note: '$\\tan\\theta=\\frac{b}{a}$，并注意点所在的象限' };

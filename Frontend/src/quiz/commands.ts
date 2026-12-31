@@ -1,9 +1,12 @@
-/** A conquest leaves out the cards that were right at the first try. */
-export type QuizMode = 'practice' | 'test' | 'conquest';
+/**
+ * A conquest leaves out the cards that were right at the first try. A review has the quizzes of the app
+ * that come back today.
+ */
+export type QuizMode = 'practice' | 'test' | 'conquest' | 'review';
 
 export interface StartCommand {
   kind: 'start';
-  /** More than one quiz for a mix. The name `mistakes` is the quiz of the missed cards. */
+  /** More than one quiz for a mix, and none for a review. The name `mistakes` is the quiz of the missed cards. */
   names: string[];
   /** Null for all cards, which is the default. */
   count: number | null;
@@ -23,6 +26,9 @@ export type Command =
 /** The name of the quiz with the most missed cards of a channel. */
 export const MISTAKES = 'mistakes';
 
+/** The questions of a review without a number. */
+const REVIEW_QUESTIONS = 20;
+
 /** Reads a message that starts with "!". Full-width letters of a Japanese keyboard count too. */
 export function readCommand(message: string): Command | null {
   const words = message.normalize('NFKC').trim().toLowerCase().replace(/\s*\+\s*/g, '+').split(/\s+/);
@@ -33,6 +39,11 @@ export function readCommand(message: string): Command | null {
   // The short form costs less of the time of the next question.
   if ((command === '!right' || command === '!r') && !name) return { kind: 'right' };
   if ((command === '!again' || command === '!a') && !name) return { kind: 'again' };
+  if (command === '!review') {
+    const isNumber = /^\d+$/.test(name ?? '') && Number(name) > 0;
+    if (options.length || (name && name !== 'all' && !isNumber)) return { kind: 'unknown', text: options[0] ?? name };
+    return { kind: 'start', names: [], count: isNumber ? Number(name) : name ? null : REVIEW_QUESTIONS, mode: 'review' };
+  }
   if (command !== '!quiz') return { kind: 'unknown', text: command };
   const names = [...new Set((name ?? '').split('+').filter(Boolean))];
   if (!names.length) return { kind: 'list' };

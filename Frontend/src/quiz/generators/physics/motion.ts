@@ -37,7 +37,7 @@ export const motion = group('kinematics', '运动的描述与直线运动', [
       const name = d.pick(isVector ? VECTORS : SCALARS);
       return { q: name, a: isVector ? WORDS.vector : WORDS.scalar, note: REASONS[name] ?? (isVector ? '既有大小又有方向，按平行四边形定则相加' : '只有大小，按代数法则相加') };
     }, 12),
-    quiz('count-vectors', '数一数矢量的个数', '输入个数。', 'number', (d) => {
+    quiz('count-vectors', '数一数矢量的个数', '其中有几个矢量？输入个数。', 'number', (d) => {
       const count = d.int(0, 4);
       const vectors = d.shuffled(VECTORS).slice(0, count);
       return { q: d.shuffled([...vectors, ...d.shuffled(SCALARS).slice(0, 4 - count)]).join('、'), a: count, note: `矢量：${vectors.join('、') || '没有'}` };

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_skills, quiz_stats, quizzes, user};
+use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_reviews, quiz_skills, quiz_stats, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -102,6 +102,12 @@ pub async fn conquest(State(app): State<App>, RawQuery(query): RawQuery) -> Resu
     let params = Params::new(query);
     let decks: Vec<&str> = params.all("deck").collect();
     Ok(Json(quiz_conquest::conquest(&app.store(), channel(&params)?, &decks, params.one("restart") == Some("true"))?))
+}
+
+/// The quizzes of the app of all channels, with the day when each one comes back.
+pub async fn reviews(State(app): State<App>) -> Json<Value> {
+    let store = app.store();
+    Json(quiz_reviews::list(&store, &app.stem, user::day_rule(&store), Utc::now()))
 }
 
 pub async fn conquests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {

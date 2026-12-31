@@ -86,11 +86,11 @@ export const trigonometry = group('trigonometry', '三角函数', [
       const top = d.int(1, 2 * below - 1);
       return { q: `$${piTimes(top + 2 * below * d.pick([-2, -1, 1, 2, 3]), below)}$`, a: piTimes(top, below), note: '加上或减去 $2\\pi$ 的整数倍' };
     }, 25),
-    quiz('angle-quadrant', '角所在的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('angle-quadrant', '角所在的象限', '在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const angle = 90 * d.int(-9, 9) + d.pick([10, 30, 45, 60, 80]);
       return { q: `$${angle % 15 === 0 ? written(d, angle) : `${angle}^\\circ`}$`, a: quadrantOf(angle), note: '先化到 $0^\\circ$ 与 $360^\\circ$ 之间' };
     }, 20),
-    quiz('radian-quadrant', '1、2、3 等弧度所在的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('radian-quadrant', '1、2、3 等弧度所在的象限', '在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const angle = d.other(-6, 7);
       return { q: `${angle} 弧度的角`, a: quadrantOf((angle * 180) / Math.PI), note: '$1$ 弧度约为 $57.3^\\circ$' };
     }, 20),
@@ -360,7 +360,7 @@ export const trigonometry = group('trigonometry', '三角函数', [
       const [w, n, m] = [d.int(1, 4), d.int(1, 3), d.pick([3, 4, 6])];
       return { q: `由 $y=\\sin ${w === 1 ? '' : w}x$ 得到 $y=\\sin\\left(${w === 1 ? '' : w}x+${piTimes(n, m)}\\right)$`, a: piTimes(n, m * w), note: '$\\omega x+\\varphi=\\omega\\left(x+\\frac{\\varphi}{\\omega}\\right)$' };
     }, 25),
-    quiz('tan-domain', '正切函数无意义的点', '输入最小的正数 x。', 'value', (d) => {
+    quiz('tan-domain', '正切函数无意义的点', '输入使函数无意义的最小正数 x。', 'value', (d) => {
       const w = d.int(1, 6);
       return { q: `$y=\\tan ${w === 1 ? '' : w}x$`, a: piTimes(1, 2 * w), note: '$\\tan$ 后的角不能为 $\\frac{\\pi}{2}+k\\pi$' };
     }, 16),
@@ -382,7 +382,7 @@ export const trigonometry = group('trigonometry', '三角函数', [
       const c = d.int(Math.abs(a - b) + 1, a + b - 1);
       return { q: `在 $\\triangle ABC$ 中，$a=${a}$，$b=${b}$，$c=${c}$，求 $\\cos C$`, a: fr(a * a + b * b - c * c, 2 * a * b), note: '$\\cos C=\\frac{a^2+b^2-c^2}{2ab}$' };
     }, 60),
-    quiz('triangle-area', '由两边及夹角求面积', VALUE, 'value', (d) => {
+    quiz('triangle-area', '由两边及夹角求面积', '输入三角形的面积。', 'value', (d) => {
       const [a, b, C] = [d.int(1, 10), d.int(1, 10), d.pick([30, 45, 60, 90, 120, 135, 150])];
       const square = { 30: 1, 150: 1, 45: 2, 135: 2, 60: 3, 120: 3, 90: 4 }[C]!;
       return { q: `$a=${a}$，$b=${b}$，$C=${C}^\\circ$`, a: surd(fr(a * b, 4), square), note: '$S=\\frac{1}{2}ab\\sin C$' };
