@@ -23,7 +23,9 @@
       "Type stop in a quiz to end it after the question on the screen, which you can still answer or skip.",
       "After a crash or a power cut, a running timer is paused where the app stopped, and the app asks if the time since then counts.",
       "The Chinese channel has the 511 practice questions of STEM Chinese from the CSCA app, in 32 quizzes. Start one kind, such as !quiz synonyms, or a whole part, such as !quiz reading 20.",
-      "Launch starts meikipop in place of chibipop. Choose its path in Settings, This computer. Your games keep their choice."
+      "Launch starts meikipop in place of chibipop. Choose its path in Settings, This computer. Your games keep their choice.",
+      "The app syncs Anki and logs your reviews by itself, 5 minutes before your day ends. A day that it missed gets its log later, on its own date. Turn it off on the Anki page.",
+      "If Anki is closed at that time, the app opens it. You can turn this off on each computer."
     ]
   },
   {

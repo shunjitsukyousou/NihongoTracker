@@ -1,6 +1,6 @@
 //! Anki decks that count toward a language. AnkiConnect, an add-on of Anki, gives the decks and the
-//! time of their reviews. The owner logs this time by hand, so a deck keeps the ID of the newest
-//! review that a log or a skip covers.
+//! time of their reviews. The owner logs this time, or `anki_log.rs` does it before the day ends, so a
+//! deck keeps the ID of the newest review that a log or a skip covers.
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
@@ -19,6 +19,10 @@ pub const DEFAULT_URL: &str = "http://127.0.0.1:8765";
 /// AnkiConnect answers at once while Anki is open. A long wait means that Anki is busy or closed.
 const TIMEOUT: Duration = Duration::from_secs(5);
 const VERSION: i64 = 6;
+/// AnkiConnect answers only after the sync with AnkiWeb.
+const SYNC_TIMEOUT: Duration = Duration::from_secs(120);
+/// AnkiConnect gives this error when the owner does not use AnkiWeb.
+const NO_ANKIWEB: &str = "auth not configured";
 /// A deck can have many thousand notes.
 pub(crate) const NOTES_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) const NOTES_IN_REQUEST: usize = 500;
@@ -38,8 +42,11 @@ const MAX_DECKS: usize = 100;
 const REVIEW_ID: usize = 0;
 const REVIEW_TIME: usize = 7;
 
+/// The code of the error while Anki is closed or busy.
+pub const UNAVAILABLE: &str = "ankiConnect.unavailable";
+
 fn unavailable(message: impl Into<String>) -> ApiError {
-    ApiError::new("ankiConnect.unavailable", 502, message)
+    ApiError::new(UNAVAILABLE, 502, message)
 }
 
 fn not_found() -> ApiError {
@@ -103,6 +110,41 @@ impl AnkiConnect {
             .collect();
         let results = self.call("multi", json!({ "actions": actions })).await?;
         results.as_array().cloned().into_iter().flatten().map(read_answer).collect()
+    }
+
+    /// The reviews after `loggedUntil` of the attached decks, as lists of rows with the index of their deck.
+    pub async fn unlogged(&self, attached: &[Value]) -> Result<Vec<(usize, Value)>> {
+        let names = self.deck_names().await?;
+        self.reviews_of(attached, &names).await
+    }
+
+    async fn reviews_of(&self, attached: &[Value], names: &[String]) -> Result<Vec<(usize, Value)>> {
+        let owners = owners(attached, names);
+        let requests: Vec<(String, i64)> = owners
+            .iter()
+            .map(|(name, index)| ((*name).clone(), attached[*index]["loggedUntil"].as_i64().unwrap_or_default()))
+            .collect();
+        let rows = self.reviews(&requests).await?;
+        Ok(owners.into_iter().map(|(_, index)| index).zip(rows).collect())
+    }
+
+    /// Syncs Anki with AnkiWeb, so the reviews of a phone arrive. Without an account there is nothing to sync.
+    pub async fn sync(&self) -> Result<()> {
+        match self.call_within(SYNC_TIMEOUT, "sync", json!({})).await {
+            Err(error) if error.message.contains(NO_ANKIWEB) => Ok(()),
+            answer => answer.map(drop),
+        }
+    }
+
+    /// Whether AnkiConnect is on this computer. Only then can the app open Anki.
+    pub fn is_here(&self) -> bool {
+        let url = reqwest::Url::parse(&self.url).ok();
+        url.and_then(|url| url.host_str().map(|host| ["127.0.0.1", "localhost", "[::1]"].contains(&host))).unwrap_or(false)
+    }
+
+    /// Whether nothing listens at the address. A busy Anki accepts the connection and answers late.
+    pub async fn is_closed(&self) -> bool {
+        self.http.get(&self.url).send().await.is_err_and(|error| error.is_connect())
     }
 }
 
@@ -237,17 +279,24 @@ pub struct Pending {
     pub until: i64,
 }
 
+/// The ID of a row of `cardReviews`, which is the time of the review in milliseconds.
+pub(crate) fn review_id(row: &Value) -> Option<i64> {
+    row[REVIEW_ID].as_i64()
+}
+
 impl Pending {
     fn add(&mut self, rows: &Value) {
-        for row in rows.as_array().into_iter().flatten() {
-            let (Some(id), Some(time)) = (row[REVIEW_ID].as_i64(), row[REVIEW_TIME].as_i64()) else { continue };
-            // Anki writes a manual change of the due date as a review without time.
-            if time > 0 {
-                self.reviews += 1;
-                self.time += time;
-            }
-            self.until = self.until.max(id);
+        rows.as_array().into_iter().flatten().for_each(|row| self.add_row(row));
+    }
+
+    pub(crate) fn add_row(&mut self, row: &Value) {
+        let (Some(id), Some(time)) = (review_id(row), row[REVIEW_TIME].as_i64()) else { return };
+        // Anki writes a manual change of the due date as a review without time.
+        if time > 0 {
+            self.reviews += 1;
+            self.time += time;
         }
+        self.until = self.until.max(id);
     }
 
     fn view(&self) -> Value {
@@ -294,12 +343,7 @@ pub async fn overview(anki: &AnkiConnect, attached: Vec<Value>) -> Value {
             return json!({ "connected": false, "error": error.message, "ankiDecks": [], "decks": decks });
         }
     };
-    let owners = owners(&attached, &names);
-    let requests: Vec<(String, i64)> = owners
-        .iter()
-        .map(|(name, index)| ((*name).clone(), attached[*index]["loggedUntil"].as_i64().unwrap_or_default()))
-        .collect();
-    let rows = match anki.reviews(&requests).await {
+    let rows = match anki.reviews_of(&attached, &names).await {
         Ok(rows) => rows,
         Err(error) => {
             let decks: Vec<Value> = attached.into_iter().map(|deck| with_pending(deck, Some(&names), None)).collect();
@@ -310,7 +354,7 @@ pub async fn overview(anki: &AnkiConnect, attached: Vec<Value>) -> Value {
         .iter()
         .map(|deck| Pending { until: deck["loggedUntil"].as_i64().unwrap_or_default(), ..Pending::default() })
         .collect();
-    for ((_, index), rows) in owners.iter().zip(&rows) {
+    for (index, rows) in &rows {
         pending[*index].add(rows);
     }
     let decks: Vec<Value> = attached.into_iter().zip(pending).map(|(deck, total)| with_pending(deck, Some(&names), Some(total))).collect();
@@ -399,7 +443,8 @@ pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
         deck["language"] = json!(read_language(store, body)?);
     }
     if let Some(until) = read_time(&body["loggedUntil"])? {
-        deck["loggedUntil"] = json!(until);
+        // The app can log the reviews while a log form is open, and the form then sends an older review.
+        deck["loggedUntil"] = json!(until.max(deck["loggedUntil"].as_i64().unwrap_or_default()));
     }
     deck["updatedAt"] = json!(date_text(&Utc::now()));
     store.apply(vec![Change::Put(Kind::AnkiDeck, id.into(), deck.clone())])?;

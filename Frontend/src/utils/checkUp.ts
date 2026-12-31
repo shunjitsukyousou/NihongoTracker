@@ -87,8 +87,20 @@ export function checkPhone({ enabled, problem, phones }: IPhoneAccess): Check {
   return { state: 'ok', text: count ? `${count} ${plural(count, 'phone is', 'phones are')} connected.` : 'Ready for a phone.' };
 }
 
-export function checkAnki({ connected, decks }: IAnkiOverview): Check {
+export function checkAnki({ connected, decks, autoLog: { isOn, problem } }: IAnkiOverview): Check {
   if (!decks.length) return { state: 'off', text: 'No deck counts for your study time.' };
+  if (isOn && problem?.part === 'open')
+    return {
+      state: 'problem',
+      text: `Anki did not open for the last automatic log: ${problem.text}.`,
+      help: 'Open Anki to log these reviews. If the app does not find Anki, choose its file on the Anki page.',
+    };
+  if (isOn && problem)
+    return {
+      state: 'problem',
+      text: `Anki did not sync before the last automatic log: ${problem.text}.`,
+      help: 'Press Sync in Anki. It can ask which side to keep.',
+    };
   if (!connected)
     return {
       state: 'off',

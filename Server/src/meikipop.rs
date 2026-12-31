@@ -1,10 +1,6 @@
 //! Starts meikipop, the dictionary for the text of a game, together with a linked program.
 //! Its path stays on this computer. The app never closes meikipop, because the owner can use it elsewhere.
-use std::path::Path;
-
-use serde_json::json;
-
-use crate::error::{ApiError, Result};
+use crate::error::Result;
 use crate::foreground;
 use crate::programs;
 use crate::store::Store;
@@ -17,15 +13,7 @@ pub fn path(store: &Store) -> Option<String> {
 
 /// Keeps the path. An empty text removes it.
 pub fn set_path(store: &mut Store, path: &str) -> Result<()> {
-    let path = path.trim().trim_matches('"');
-    if path.is_empty() {
-        return store.set_sync_info(&[(PATH, None)]);
-    }
-    if !Path::new(path).is_absolute() || !Path::new(path).is_file() {
-        let message = format!("{path} does not exist");
-        return Err(ApiError::new("programs.missing", 404, message).params(json!({ "path": path })));
-    }
-    store.set_sync_info(&[(PATH, Some(path))])
+    programs::set_path(store, PATH, path)
 }
 
 /// Starts meikipop when it does not run. Gives the reason when it did not start.

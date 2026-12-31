@@ -3,6 +3,7 @@ import { checkAnki, checkBackup, checkBackupCopy, checkCovers, checkKnownWords, 
 
 const same = (text: string) => text;
 const sync = { connected: true, repository: 'me/data', lastSyncAt: 'today', lastError: null, pending: 0, syncing: false };
+const autoLog = { isOn: true, at: '', problem: null };
 const deck = { _id: 'a', name: 'Core', language: 'ja', loggedUntil: 0, createdAt: '', found: true, pending: null };
 
 test('a failed backup says when the last good one was', () => {
@@ -46,7 +47,7 @@ test('counts the covers on the computer', () => {
 test('a part that the owner does not use is off, not broken', () => {
   expect(checkSync({ ...sync, connected: false }, same).state).toBe('off');
   expect(checkPhone({ enabled: false, problem: null, fixedAddress: null, addresses: [], hasCode: false, phones: [] }).state).toBe('off');
-  expect(checkAnki({ connected: false, error: null, ankiDecks: [], decks: [] }).state).toBe('off');
+  expect(checkAnki({ connected: false, error: null, ankiDecks: [], decks: [], autoLog }).state).toBe('off');
   expect(checkSource({ name: 'IGDB', state: 'off', problem: null })).toEqual({ state: 'off', text: 'It has no key, so Jiten finds the games.' });
 });
 
@@ -54,8 +55,11 @@ test('says what does not work', () => {
   expect(checkSync({ ...sync, pending: 2 }, same).text).toBe('Last sync: today. 2 changes wait for the next one.');
   expect(checkSync({ ...sync, lastError: 'GitHub refused the token' }, same).state).toBe('problem');
   expect(checkPhone({ enabled: false, problem: 'Port 3001 is not free', fixedAddress: null, addresses: [], hasCode: false, phones: [] }).state).toBe('problem');
-  expect(checkAnki({ connected: false, error: null, ankiDecks: [], decks: [deck] }).state).toBe('off');
-  expect(checkAnki({ connected: true, error: null, ankiDecks: [], decks: [{ ...deck, found: false }] }).text).toContain('Core');
+  expect(checkAnki({ connected: false, error: null, ankiDecks: [], decks: [deck], autoLog }).state).toBe('off');
+  expect(checkAnki({ connected: true, error: null, ankiDecks: [], decks: [{ ...deck, found: false }], autoLog }).text).toContain('Core');
+  const failed = { ...autoLog, problem: { part: 'sync' as const, text: 'no connection' } };
+  expect(checkAnki({ connected: true, error: null, ankiDecks: [], decks: [deck], autoLog: failed }).text).toContain('no connection');
+  expect(checkAnki({ connected: true, error: null, ankiDecks: [], decks: [deck], autoLog: { ...failed, isOn: false } }).state).toBe('ok');
   expect(checkSource({ name: 'IGDB', state: 'failed', problem: 'status 401' }).help).toContain('key');
   expect(checkSource({ name: 'VNDB', state: 'failed', problem: 'status 403' }).help).not.toContain('key');
 });

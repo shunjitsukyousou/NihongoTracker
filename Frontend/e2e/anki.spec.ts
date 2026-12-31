@@ -88,3 +88,25 @@ test('estimates the known words of a title', async ({ page, request }) => {
   await pick.getByRole('button', { name: '80%' }).click();
   await expect(pick.getByRole('link')).toContainText('You know about 91% of its words');
 });
+
+test('turns off the automatic log, and the start of Anki', async ({ page, request }) => {
+  await request.post('/api/anki/decks', { data: { name: 'Mining', language: 'ja' } });
+  await page.goto('/anki');
+  const card = page.getByRole('region', { name: 'Automatic log' });
+  const open = card.getByRole('checkbox', { name: /Open Anki/ });
+  await expect(open).toBeChecked();
+  await card.getByLabel('Path of Anki').fill('/no/such/anki');
+  await card.getByRole('button', { name: 'Save path' }).click();
+  await expect(card.getByText('/no/such/anki does not exist')).toBeVisible();
+  await open.click();
+  await expect(open).not.toBeChecked();
+  await expect(card.getByLabel('Path of Anki')).toHaveCount(0);
+
+  const automatic = card.getByRole('checkbox', { name: /log the reviews at 11:55/ });
+  await expect(automatic).toBeChecked();
+  await automatic.click();
+  await expect(automatic).not.toBeChecked();
+  await expect(open).toHaveCount(0);
+  await page.reload();
+  await expect(automatic).not.toBeChecked();
+});

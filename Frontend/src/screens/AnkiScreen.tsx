@@ -8,6 +8,7 @@ import Field from '../components/ui/Field';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
+import AnkiAutoLog from '../components/anki/AnkiAutoLog';
 import AnkiWordsModal from '../components/anki/AnkiWordsModal';
 import {
   attachAnkiDeckFn,
@@ -90,7 +91,7 @@ export default function AnkiScreen() {
     );
   }
 
-  const { connected, ankiDecks, decks } = overview.data;
+  const { connected, ankiDecks, decks, autoLog } = overview.data;
   const attachedNames = new Set(decks.map((deck) => deck.name));
   const freeDecks = ankiDecks.filter((name) => !attachedNames.has(name));
   const selectedDeck = freeDecks.includes(deckName) ? deckName : (freeDecks[0] ?? '');
@@ -279,6 +280,8 @@ export default function AnkiScreen() {
           </section>
         ))
       )}
+
+      {decks.length > 0 && <AnkiAutoLog autoLog={autoLog} />}
 
       {choosingWords && <AnkiWordsModal deck={choosingWords} onClose={() => setChoosingWords(null)} />}
     </PageContainer>

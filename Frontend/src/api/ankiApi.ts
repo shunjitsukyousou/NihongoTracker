@@ -23,11 +23,25 @@ export interface IAnkiDeck {
   pending: IAnkiPending | null;
 }
 
+/** The logs that the app makes before the day ends. */
+export interface IAnkiAutoLog {
+  isOn: boolean;
+  /** The moment of the run of today. */
+  at: string;
+  /** Why the last run did not open Anki or did not sync it. */
+  problem: { part: 'open' | 'sync'; text: string } | null;
+}
+
 export interface IAnkiOverview {
   connected: boolean;
   error: string | null;
   ankiDecks: string[];
   decks: IAnkiDeck[];
+  autoLog: IAnkiAutoLog;
+}
+
+export async function setAnkiAutoLogFn(isOn: boolean): Promise<void> {
+  await api.put('anki/auto-log', { isOn });
 }
 
 interface IAttachAnkiDeck {
