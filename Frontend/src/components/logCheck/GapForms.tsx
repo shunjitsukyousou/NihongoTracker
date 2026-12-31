@@ -92,7 +92,7 @@ function GapForm({ log, left, onNext, onFilled }: GapFormProps) {
       pages: number('pages'),
     };
     const problems = validateUpdateLogData({
-      description: title,
+      name: title,
       type: log.type,
       hours: number('hours'),
       minutes: number('minutes'),

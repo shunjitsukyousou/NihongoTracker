@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test';
 import { addLog, expect, test } from './test';
 
 /** Opens the edit form of the only log on the profile. The first page of a new browser can be the profile. */
-async function openEdit(page: Page) {
+async function openEdit(page: Page, name = 'Podcast') {
   await page.goto('/user/learner');
-  const log = page.getByRole('article', { name: 'Log entry: Podcast' });
+  const log = page.getByRole('article', { name: `Log entry: ${name}` });
   await log.getByRole('button', { name: 'Log options' }).click();
   await log.getByRole('button', { name: 'Edit', exact: true }).click();
   return page.getByRole('dialog').filter({ hasText: 'Update Log' });
@@ -131,3 +131,55 @@ for (const type of ['book', 'vn']) {
     await expect(page.locator('[data-tip="12 pages • 6,000 characters"]')).toHaveCount(type === 'book' ? 1 : 0);
   });
 }
+
+test('keeps the description of a log empty in the edit form', async ({ page, request }) => {
+  const media = { type: 'anime', episodes: 2, mediaData: { contentTitleNative: '猫の話', contentTitleRomaji: 'Neko', episodes: 12 } };
+  await addLog(request, { ...media, mediaId: '7' });
+  let form = await openEdit(page, '猫の話');
+  const text = () => form.getByPlaceholder('Enter description');
+  /** Saves the form, and gives the description that the server then has. */
+  const save = async () => {
+    const saved = page.waitForResponse((answer) => answer.request().method() === 'PATCH');
+    await form.getByRole('button', { name: 'Update Log' }).click();
+    const answer = await saved;
+    expect(answer.ok(), await answer.text()).toBe(true);
+    await expect(form).toBeHidden();
+    return (await answer.json()).description;
+  };
+
+  await expect(text()).toHaveValue('');
+  expect(await save()).toBe('');
+
+  form = await openEdit(page, '猫の話');
+  await expect(text()).toHaveValue('');
+  await text().fill('With a friend');
+  expect(await save()).toBe('With a friend');
+  await expect(page.getByRole('paragraph').filter({ hasText: 'With a friend' })).toBeVisible();
+
+  form = await openEdit(page, '猫の話');
+  await expect(text()).toHaveValue('With a friend');
+  await text().fill('');
+  expect(await save()).toBe('');
+  await expect(page.getByRole('article', { name: 'Log entry: 猫の話' })).not.toContainText('With a friend');
+});
+
+test('shows no description that only repeats the title', async ({ page, request }) => {
+  // An older version saved the title as the description after an edit.
+  await addLog(request, {
+    type: 'anime', episodes: 2, description: '猫の話', mediaId: '7', mediaData: { contentTitleNative: '猫の話', episodes: 12 },
+  });
+  let form = await openEdit(page, '猫の話');
+  await expect(form.getByPlaceholder('Enter description')).toHaveValue('');
+  await page.keyboard.press('Escape');
+
+  // A log without a title keeps its name.
+  await addLog(request, { type: 'audio', time: 30, description: 'Podcast', mediaTitle: 'Podcast' });
+  form = await openEdit(page);
+  await expect(form.getByPlaceholder('Title of the work')).toHaveValue('Podcast');
+  await expect(form.getByPlaceholder('Enter description')).toHaveValue('');
+  await form.getByPlaceholder('Title of the work').fill('Radio');
+  await form.getByRole('button', { name: 'Update Log' }).click();
+  await expect(form).toBeHidden();
+  form = await openEdit(page, 'Radio');
+  await expect(form.getByPlaceholder('Enter description')).toHaveValue('');
+});
