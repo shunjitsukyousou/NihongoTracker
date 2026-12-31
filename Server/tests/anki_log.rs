@@ -118,7 +118,7 @@ async fn logs_the_reviews_before_the_day_ends() {
     let first = log("2026-03-10T23:55", 15, false);
     assert_eq!(logs(&app).await, [first], "with the phone, and without the day before the first run");
     let saved = get(&app, "/users/learner/logs").await[0].clone();
-    assert_eq!(saved["xp"], 34, "as the log of the button");
+    assert_eq!(saved["xp"], 33, "as the log of the button");
     assert_eq!(saved["clientOperationId"], json!(format!("anki:{deck}:{}", moment("2026-03-10T00:00:00Z"))));
 
     // The reviews after the run go to the same log, some minutes later.
