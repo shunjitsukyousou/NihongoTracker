@@ -15,7 +15,7 @@ export interface StartCommand {
 export type Command =
   /** `right` counts the last missed question as right. */
   | { kind: 'list' | 'reports' | 'mistakes' | 'right' }
-  /** Asks one more question of the last kind. */
+  /** Asks one more question of the last kind, or starts the last quiz again when none is running. */
   | { kind: 'again' }
   | StartCommand
   | { kind: 'unknown'; text: string };

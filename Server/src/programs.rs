@@ -419,6 +419,8 @@ struct Detection {
     characters: u64,
     /// None while nobody counts them.
     lookups: Option<u64>,
+    /// The user does not want to see it. It then stays saved, and its time does not count.
+    ignored: bool,
     first_seen: DateTime<Utc>,
     last_seen: DateTime<Utc>,
 }
@@ -448,6 +450,7 @@ impl Detection {
             "seconds": self.seconds,
             "characters": self.characters,
             "lookups": self.lookups,
+            "ignored": self.ignored,
             "firstSeenAt": date_text(&self.first_seen),
             "lastSeenAt": date_text(&self.last_seen),
         })
@@ -468,6 +471,7 @@ impl Detection {
             seconds: seconds(saved),
             characters: saved["characters"].as_u64().unwrap_or(0),
             lookups: saved["lookups"].as_u64(),
+            ignored: saved["ignored"] == true,
             first_seen: date("firstSeenAt")?,
             last_seen: date("lastSeenAt")?,
         })
@@ -593,6 +597,13 @@ impl Tracker {
         if let (None, Some(focus)) = (program, focus) {
             self.detect(focus, now, step);
         }
+        // A linked program is not ignored anymore, also after the user unlinks it.
+        if let (Some(_), Some(focus)) = (program, focus) {
+            let id = program_id(focus);
+            if self.detected.get(&id).is_some_and(|found| found.ignored) {
+                self.detected.remove(&id);
+            }
+        }
         if let Some(program) = program {
             let program_key = text(&program["_id"]);
             let session = self.open.entry(program_key.clone()).or_insert_with(|| {
@@ -615,7 +626,7 @@ impl Tracker {
             session["lastSeenAt"] = json!(date_text(&now));
         }
 
-        self.detected.retain(|_, found| now - found.last_seen < Duration::days(DETECTION_DAYS));
+        self.detected.retain(|_, found| found.ignored || now - found.last_seen < Duration::days(DETECTION_DAYS));
         let gone = store.document_ids(Kind::DetectedGame).filter(|id| !self.detected.contains_key(*id));
         changes.extend(gone.map(|id| Change::Delete(Kind::DetectedGame, id.to_string())));
 
@@ -702,9 +713,13 @@ impl Tracker {
             seconds: 0.0,
             characters: 0,
             lookups: None,
+            ignored: false,
             first_seen: now,
             last_seen: now,
         });
+        if found.ignored {
+            return;
+        }
         // The title can change with the chapter. The newest one is the best search text.
         found.focus.title.clone_from(&focus.title);
         found.seconds += step.max(0.0);
@@ -739,7 +754,8 @@ impl Tracker {
             }
             return Ok(true);
         }
-        let Some(found) = self.detected.get_mut(&program_id(&focus)) else { return Ok(false) };
+        let found = self.detected.get_mut(&program_id(&focus)).filter(|found| !found.ignored);
+        let Some(found) = found else { return Ok(false) };
         found.characters += characters;
         found.lookups = lookups.map(|lookups| lookups + found.lookups.unwrap_or(0)).or(found.lookups);
         Ok(true)
@@ -747,10 +763,34 @@ impl Tracker {
 
     /// The games without a program that had the focus long enough, newest first.
     pub fn detected(&self) -> Vec<Value> {
-        let mut found: Vec<(&String, &Detection)> =
-            self.detected.iter().filter(|(_, found)| found.seconds >= DETECT_AFTER_SECONDS).collect();
+        self.detections(false)
+    }
+
+    /// The games that the user ignored, newest first.
+    pub fn ignored(&self) -> Vec<Value> {
+        self.detections(true)
+    }
+
+    fn detections(&self, ignored: bool) -> Vec<Value> {
+        let mut found: Vec<(&String, &Detection)> = self
+            .detected
+            .iter()
+            .filter(|(_, found)| found.seconds >= DETECT_AFTER_SECONDS && found.ignored == ignored)
+            .collect();
         found.sort_by_key(|(_, found)| std::cmp::Reverse(found.last_seen));
         found.into_iter().map(|(id, found)| found.json(id)).collect()
+    }
+
+    /// Hides a detection, or shows it again. A detection that is gone needs no change.
+    pub fn set_ignored(&mut self, store: &mut Store, id: &str, ignored: bool) -> Result<()> {
+        let id = normal_id(id);
+        let Some(mut found) = self.detected.get(&id).cloned() else {
+            return Ok(());
+        };
+        found.ignored = ignored;
+        store.apply(vec![Change::Put(Kind::DetectedGame, id.clone(), found.saved())])?;
+        self.detected.insert(id, found);
+        Ok(())
     }
 
     /// Moves the time of a detection to a play session of the program that the user linked to it.
@@ -1115,6 +1155,37 @@ mod tests {
         let old = now + Duration::days(DETECTION_DAYS + 1);
         Tracker::default().step(&mut store, None, old, 1.0).unwrap();
         assert_eq!(store.documents(Kind::DetectedGame).count(), 0, "a game that nobody links goes away");
+    }
+
+    #[test]
+    fn ignores_a_detected_game() {
+        let mut store = Store::in_memory().unwrap();
+        let focus = Focus { title: "桜の詩".into(), ..window("sakura.exe") };
+        let id = full("/games/sakura.exe");
+        let now = Utc::now();
+        let mut tracker = Tracker::default();
+        tracker.step(&mut store, Some(&focus), now, 90.0).unwrap();
+        tracker.set_ignored(&mut store, &id, true).unwrap();
+        tracker.step(&mut store, Some(&focus), now, 90.0).unwrap();
+        let body = json!({ "path": id, "characters": 50 });
+        assert!(!tracker.add_characters(&store, &body).unwrap());
+        assert!(tracker.detected().is_empty());
+        assert_eq!(tracker.ignored()[0]["seconds"], 90, "the time of an ignored game does not count");
+
+        let mut second = Tracker::default();
+        let later = now + Duration::days(DETECTION_DAYS + 1);
+        second.step(&mut store, Some(&focus), later, 90.0).unwrap();
+        assert_eq!((second.detected().len(), second.ignored().len()), (0, 1), "it stays ignored");
+
+        second.set_ignored(&mut store, &id, false).unwrap();
+        second.step(&mut store, Some(&focus), later, 90.0).unwrap();
+        assert_eq!((second.detected().len(), second.ignored().len()), (1, 0));
+
+        second.set_ignored(&mut store, &id, true).unwrap();
+        link(&mut store, "vn", "v1", &json!({ "path": id })).unwrap();
+        second.step(&mut store, Some(&focus), later, 1.0).unwrap();
+        assert!(second.ignored().is_empty(), "a linked game is not ignored");
+        assert_eq!(second.sessions(&store).len(), 1);
     }
 
     #[test]
