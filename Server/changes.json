@@ -2,6 +2,8 @@
   {
     "version": "1.1.5",
     "changes": [
+      "The overview of your profile has a new look: your level, the last 52 weeks, and the levels of each language and STEM are at the top, and the activity is a short list by day.",
+      "Point at a day in the calendar of your profile to see its times. Press it to see all that you logged on that day.",
       "Wrapped no longer counts the logs with an unknown date in the year and on the day that you saved them.",
       "You can set a finished title back to In progress. Before, its page completed it again at once.",
       "Your profile shows ten logs on each page again, also after you add old logs with an unknown date.",

@@ -39,7 +39,6 @@ test('shows the dated logs after many logs with an unknown date', async ({ page,
     await addLog(request, { type: 'audio', time: 10, description: `Old ${index}`, unknownDate: true });
   }
   await page.goto('/user/learner');
-  await page.getByRole('button', { name: 'All activity' }).click();
   await page.getByRole('button', { name: 'Logs', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Log entry: Podcast' })).toBeVisible();
 });
@@ -58,7 +57,7 @@ test('corrects a mistake in the edit form of a log', async ({ page, request }) =
   await form.getByPlaceholder('Hours').fill('1');
   await save.click();
   await expect(form).toBeHidden();
-  await expect(log).toContainText('1h 30m');
+  await expect(log).toContainText('1 h 30 min');
 });
 
 test('pauses a goal after its target date', async ({ page, request }) => {

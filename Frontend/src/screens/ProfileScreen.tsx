@@ -1,81 +1,62 @@
-import { Link, useOutletContext } from 'react-router-dom';
-import LogCard from '../components/LogCard';
-import PlaylistBatchCard from '../components/PlaylistBatchCard';
-import { getPinnedLogFn } from '../api/pinnedLogApi';
-import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
-import ProfileLevels from '../components/ProfileLevels';
-import ProfileStatsBand from '../components/ProfileStatsBand';
-import ImmersionGoals from '../components/ImmersionGoals';
-import StudyGoals from '../components/StudyGoals';
-import StemGoals from '../stem/components/StemGoals';
-import ImmersionHeatmap from '../components/ImmersionHeatmap';
-import FavoriteCharacters from '../components/FavoriteCharacters';
-import FavoriteMedia from '../components/FavoriteMedia';
-import CurrentMedia from '../components/CurrentMedia';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
-  getUserLogsFn,
-} from '../api/trackerApi';
-import { achievementIcon } from '../utils/achievementIcon';
-import { achievementDescription, achievementName } from '../utils/achievementText';
-import { useAchievements } from '../hooks/useAchievements';
-import AchievementFeedItem from '../components/achievements/AchievementFeedItem';
-import { AchievementDetailModal } from '../components/achievements/AchievementCard';
-import { RARITY_COLOR, rarityTint } from '../components/achievements/rarity';
-import {
-  OutletProfileContextType,
-  UnifiedFeedItem,
-  UnifiedFeedFilter,
-  IAchievement,
-  ILog,
-  AchievementCategory,
-  AchievementRarity,
-  ProfileWidgetId,
-} from '../types';
-import {
-  resolveProfileLayout,
-} from '../utils/profileWidgets';
-import { useUserDataStore } from '../store/userData';
-import { DayPicker } from 'react-day-picker';
-import { useToday } from '../hooks/useToday';
-import { logDateRange, pickedDayText } from '../utils/logDateFilter';
-import { useTitleMatches } from '../hooks/useTitleMatches';
-import { renderMarkdownWithSpoilers } from '../utils/markdown';
-import MarkdownContent from '../components/ui/MarkdownContent';
-import {
-  Search,
-  Funnel,
-  Clock,
-  ChevronDown,
-  ListFilter,
-  ArrowUp,
   ArrowDown,
-  LayoutList,
-  Trophy,
-  Star,
+  ArrowUp,
+  ChevronDown,
+  Clock,
+  Funnel,
+  ListFilter,
+  Search,
   Tag,
   X,
 } from 'lucide-react';
-import { buttonClass } from '../components/ui/buttons';
-import Spinner from '../components/ui/Spinner';
-import StudyScopeSwitch from '../components/StudyScopeSwitch';
+import { DayPicker } from 'react-day-picker';
+import { Link, useOutletContext } from 'react-router-dom';
+import { getPinnedLogFn } from '../api/pinnedLogApi';
+import { getUserLogsFn } from '../api/trackerApi';
+import AchievementFeedItem from '../components/achievements/AchievementFeedItem';
+import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
+import CurrentMedia from '../components/CurrentMedia';
+import FavoriteCharacters from '../components/FavoriteCharacters';
+import FavoriteMedia from '../components/FavoriteMedia';
+import LogCard from '../components/LogCard';
+import PlaylistBatchCard from '../components/PlaylistBatchCard';
+import ActivityDays, { type ActivityEntry } from '../components/profile/ActivityDays';
+import ProfileAchievements from '../components/profile/ProfileAchievements';
+import ProfileGoals from '../components/profile/ProfileGoals';
+import ProfileLevels from '../components/profile/ProfileLevels';
+import ProfileTotals from '../components/profile/ProfileTotals';
+import SideCard from '../components/profile/SideCard';
+import StudyCalendar from '../components/profile/StudyCalendar';
+import Button from '../components/ui/Button';
 import QueryError from '../components/ui/QueryError';
-import { useStudyScope } from '../store/studyScope';
-import StemLogCard from '../stem/components/StemLogCard';
+import Spinner from '../components/ui/Spinner';
+import { useAchievements } from '../hooks/useAchievements';
+import { useTitleMatches } from '../hooks/useTitleMatches';
+import { useToday } from '../hooks/useToday';
 import SelectableStemLog from '../stem/components/SelectableStemLog';
-import StemLogBrowser from '../stem/components/StemLogBrowser';
+import StemLogCard from '../stem/components/StemLogCard';
 import StemSelectionBar from '../stem/components/StemSelectionBar';
 import { useStemLogPages, useStemTopics } from '../stem/queries';
 import type { StemLog } from '../stem/types';
 import { useStemSelection } from '../stem/useStemSelection';
-import { mixLogs } from '../utils/mixLogs';
-import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
-import AchievementGlyph from '../components/achievements/AchievementGlyph';
+import { useUserDataStore } from '../store/userData';
+import {
+  AchievementCategory,
+  AchievementRarity,
+  ILog,
+  OutletProfileContextType,
+  ProfileWidgetId,
+  UnifiedFeedFilter,
+  UnifiedFeedItem,
+} from '../types';
+import { achievementDescription, achievementName } from '../utils/achievementText';
+import { logDateRange, pickedDayText } from '../utils/logDateFilter';
 import { getLogTypeLabel, typeOptions } from '../utils/logTypes';
-import PictureButton from '../components/PictureButton';
-import { useShownLanguage } from '../hooks/useShownLanguage';
 import { dropdownKeys } from '../utils/menuKeys';
+import { mixLogs } from '../utils/mixLogs';
+import { sideCards, topRows } from '../utils/profileWidgets';
 
 const NO_STEM_LOGS: StemLog[] = [];
 
@@ -123,12 +104,11 @@ function ProfileScreen() {
   const { user: loggedUser } = useUserDataStore();
   const weekStartsOn = loggedUser?.settings?.weekStartsOn ?? 1;
   const { today, zone } = useToday();
-  const [showFullAbout, setShowFullAbout] = useState(false);
-  const aboutContentRef = useRef<HTMLDivElement | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const isTitleMatch = useTitleMatches(searchTerm);
   const [filterType, setFilterType] = useState<
     | 'all'
+    | 'stem'
     | 'anime'
     | 'manga'
     | 'light-novel'
@@ -168,26 +148,20 @@ function ProfileScreen() {
     | 'points'
   >('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const aboutText = user?.about?.trim() ?? '';
-  const aboutHtml = aboutText ? renderMarkdownWithSpoilers(aboutText) : '';
-  const [shouldCollapseAbout, setShouldCollapseAbout] = useState(false);
-  const showAboutPreview = shouldCollapseAbout && !showFullAbout;
-  const aboutPreviewHeight = 224;
+  const [showFilters, setShowFilters] = useState(false);
+  const typeName = filterType === 'all' ? 'All Types' : filterType === 'stem' ? 'STEM' : getLogTypeLabel(filterType);
   const [feedKind, setFeedKind] = useState<UnifiedFeedFilter>('all');
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
   const [visibleActivityCount, setVisibleActivityCount] = useState(limit);
 
-  const feedKindOptions: Array<{
-    label: string;
-    value: UnifiedFeedFilter;
-    icon: React.ElementType;
-  }> = [
-    { label: 'All activity', value: 'all', icon: Star },
-    { label: 'Logs', value: 'logs', icon: LayoutList },
-    { label: 'Achievements', value: 'achievements', icon: Trophy },
+  const feedKindOptions: Array<{ label: string; value: UnifiedFeedFilter }> = [
+    { label: 'All', value: 'all' },
+    { label: 'Logs', value: 'logs' },
+    { label: 'Achievements', value: 'achievements' },
   ];
   const showsLogs = feedKind === 'all' || feedKind === 'logs';
-  const showsAchievements = feedKind === 'all' || feedKind === 'achievements';
+  // A type belongs to logs, so a chosen one leaves out the achievements.
+  const showsAchievements = feedKind === 'achievements' || (feedKind === 'all' && filterType === 'all');
 
   const sortFieldOptions =
     feedKind === 'achievements'
@@ -217,10 +191,6 @@ function ProfileScreen() {
             { value: 'rarity', label: 'Rarity' },
             { value: 'points', label: 'Points' },
           ];
-
-  useEffect(() => {
-    setShowFullAbout(false);
-  }, [username, aboutText]);
 
   // "All activity" is one feed, so its page size must include both logs and
   // achievements. Reset whenever a filter changes and reveal another combined
@@ -259,37 +229,6 @@ function ProfileScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedKind]);
-
-  useEffect(() => {
-    const content = aboutContentRef.current;
-
-    if (!content || !aboutHtml) {
-      setShouldCollapseAbout(false);
-      return;
-    }
-
-    const updateShouldCollapse = () => {
-      const contentHeight = content.scrollHeight;
-      const nextValue = contentHeight > aboutPreviewHeight + 1;
-      setShouldCollapseAbout((current) =>
-        current === nextValue ? current : nextValue
-      );
-    };
-
-    updateShouldCollapse();
-
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-
-    const observer = new ResizeObserver(() => {
-      updateShouldCollapse();
-    });
-
-    observer.observe(content);
-
-    return () => observer.disconnect();
-  }, [aboutHtml]);
 
   const isValidLogType = (
     value: string
@@ -330,13 +269,11 @@ function ProfileScreen() {
     { today, zone, weekStartsOn }
   );
 
-  const scope = useStudyScope();
-  // STEM logs have no type of media and a request of their own, so they join only the newest logs of all types.
-  const canMix = filterType === 'all' && sortBy === 'date' && sortDirection === 'desc';
-  const withStem = scope === 'both' && showsLogs && canMix;
-  const activityTitle = scope === 'languages' ? 'Immersion Activity' : 'Study Activity';
-  const shownLanguage = useShownLanguage();
-  const activityDetails = [scope !== 'stem' && shownLanguage, scope !== 'languages' && 'STEM', 'Last 24 weeks'].filter((text) => text !== false);
+  // STEM logs have a request of their own without another order, so they join only the newest logs.
+  const canMix = sortBy === 'date' && sortDirection === 'desc';
+  const wantsStem = showsLogs && (filterType === 'all' || filterType === 'stem');
+  const withStem = wantsStem && canMix;
+  const hasFilters = searchTerm.trim() !== '' || filterType !== 'all' || dateFilter !== 'all';
   const stemFilter = {
     ...(dateRange
       ? { from: dateRange.startDate.toISOString(), to: dateRange.endDate.toISOString() }
@@ -344,7 +281,7 @@ function ProfileScreen() {
     ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
   };
   const stem = useStemLogPages(stemFilter, withStem);
-  const { tree } = useStemTopics(scope === 'both');
+  const { tree } = useStemTopics();
   const stemLogs = withStem ? stem.logs : NO_STEM_LOGS;
   const hasMoreStem = withStem && stem.query.hasNextPage;
 
@@ -374,7 +311,7 @@ function ProfileScreen() {
         limit,
         page: pageParam as number,
         search: searchTerm,
-        type: filterType !== 'all' ? filterType : undefined,
+        type: filterType !== 'all' && filterType !== 'stem' ? filterType : undefined,
         start: dateRange?.startDate?.toISOString(),
         end: dateRange?.endDate?.toISOString(),
         sortBy: backendSortBy,
@@ -395,7 +332,7 @@ function ProfileScreen() {
     },
     initialPageParam: 1,
     staleTime: Infinity,
-    enabled: Boolean(username) && scope !== 'stem',
+    enabled: Boolean(username) && filterType !== 'stem',
   });
 
   const displayedLogs = (logs?.pages ?? []).flatMap((page) =>
@@ -503,7 +440,7 @@ function ProfileScreen() {
   // The pinned log uses the filters of the feed too.
   const isPinShown = (log: ILog) => {
     if (feedKind === 'achievements') return false;
-    if (feedKind === 'logs' && filterType !== 'all' && log.type !== filterType) return false;
+    if (filterType !== 'all' && log.type !== filterType) return false;
     const term = searchTerm.trim().toLowerCase();
     const hasTerm = (text?: string) => Boolean(text?.toLowerCase().includes(term));
     const isFound =
@@ -515,7 +452,7 @@ function ProfileScreen() {
   // The pinned log shows above the feed, so it is not repeated in its place.
   const pinnedLogId = pinnedLog?._id ?? null;
   const pinnedCard = pinnedLog && (
-    <LogCard log={pinnedLog} user={username} actor={{ username: username ?? '', avatar: user?.avatar }} pinned />
+    <LogCard log={pinnedLog} user={username} pinned isRow />
   );
 
   // Do not sort by a field that only one type has, such as XP or rarity.
@@ -529,7 +466,7 @@ function ProfileScreen() {
       sortDate: new Date(log.date ?? 0),
       data: log,
     }));
-    const achievementItems: UnifiedFeedItem[] = filteredAchievements.map(
+    const achievementItems: UnifiedFeedItem[] = (showsAchievements ? filteredAchievements : []).map(
       (a) => ({
         kind: 'achievement',
         sortDate: new Date(a.unlockedAt),
@@ -592,7 +529,7 @@ function ProfileScreen() {
       const diff = valueB - valueA;
       return sortDirection === 'asc' ? -diff : diff;
     });
-  }, [displayedLogs, filteredAchievements, sortBy, sortDirection, pinnedLogId, stemLogs]);
+  }, [displayedLogs, filteredAchievements, showsAchievements, sortBy, sortDirection, pinnedLogId, stemLogs]);
 
   const visibleUnifiedFeed = unifiedFeed.slice(0, visibleActivityCount);
   const hasMoreUnifiedActivity =
@@ -621,238 +558,154 @@ function ProfileScreen() {
     if (mixedLogs.loadSecond) void stem.query.fetchNextPage();
   };
 
-  const profileLayout = resolveProfileLayout(user?.profileLayout);
-
-  // Left-column widgets keyed by id: rendered in the order/visibility the
-  // owner configured in Settings → Profile (see resolveProfileLayout).
-  const widgetNodes: Partial<Record<ProfileWidgetId, React.ReactNode>> = {
-    profileStats:
-      username ? (
-        <ProfileStatsBand username={username} />
-      ) : null,
-    about: (
-      <div className="card w-full surface">
-        <div className="card-body w-full p-4 sm:p-6">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <h2 className="card-title">About</h2>
-            <Link
-              to="/settings"
-              className="btn btn-ghost btn-xs text-primary"
-            >
-              Edit profile
-            </Link>
-          </div>
-          {aboutHtml ? (
-            <div className="space-y-3">
-              <div className="relative">
-                <MarkdownContent
-                  ref={aboutContentRef}
-                  className={`prose prose-sm max-w-none text-base-content/90 ${
-                    showAboutPreview ? 'max-h-56 overflow-hidden' : ''
-                  }`}
-                  html={aboutHtml}
-                />
-                {showAboutPreview && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-base-100 via-base-100/90 to-transparent" />
-                )}
-              </div>
-              {shouldCollapseAbout && (
-                <div className="flex justify-center">
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className="link link-hover link-primary text-sm"
-                    onClick={() => setShowFullAbout((value) => !value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setShowFullAbout((value) => !value);
-                      }
-                    }}
-                    aria-expanded={showFullAbout}
-                  >
-                    {showFullAbout ? 'Show less' : 'Read more'}
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="text-base-content/70 text-sm">
-              Add a short introduction from Settings → Profile Information.
-            </p>
-          )}
-        </div>
-      </div>
-    ),
-    favorites: username ? (
-      <FavoriteMedia
-        favorites={user?.favorites ?? []}
-        username={username}
-        blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
-      />
-    ) : null,
-    favoriteCharacters: <FavoriteCharacters blurAdult={loggedUser?.settings?.blurAdultContent ?? false} />,
-    currentMedia: username ? (
-      <CurrentMedia
-        username={username}
-        blurAdult={loggedUser?.settings?.blurAdultContent ?? false}
-      />
-    ) : null,
-    progressStats: (
-      <div className="card w-full surface">
-        <div className="card-body w-full p-4 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="card-title">Progress Stats</h2>
-            {scope !== 'stem' && <StatsLanguageSwitcher />}
-          </div>
-          <ProfileLevels />
-        </div>
-      </div>
-    ),
-    immersionActivity: (
-      <div className="card w-full surface overflow-visible">
-        <div className="card-body w-full p-4 sm:p-6 overflow-visible">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <h2 className="card-title">{activityTitle}</h2>
-            <PictureButton title={activityTitle} details={activityDetails} />
-          </div>
-          {username && (
-            <ImmersionHeatmap
-              accent={user?.customization}
-            />
-          )}
-        </div>
-      </div>
-    ),
-    immersionGoals: username ? (
-      <div className="space-y-5">
-        {scope === 'both' && <StudyGoals />}
-        {scope !== 'stem' && <ImmersionGoals username={username} />}
-        {scope !== 'languages' && <StemGoals title="STEM goals" />}
-      </div>
-    ) : null,
-    achievements: username ? (
-      <AchievementShowcaseWidget username={username} />
-    ) : null,
+  const blurAdult = loggedUser?.settings?.blurAdultContent ?? false;
+  const topParts: Partial<Record<ProfileWidgetId, React.ReactNode>> = {
+    profileStats: <ProfileTotals />,
+    immersionActivity: <StudyCalendar accent={user?.customization} />,
+    progressStats: <ProfileLevels />,
   };
+  const sideParts: Partial<Record<ProfileWidgetId, React.ReactNode>> = username
+    ? {
+        currentMedia: <CurrentMedia username={username} />,
+        immersionGoals: <ProfileGoals username={username} />,
+        favorites: <FavoriteMedia favorites={user?.favorites ?? []} username={username} blurAdult={blurAdult} />,
+        favoriteCharacters: <FavoriteCharacters blurAdult={blurAdult} />,
+        achievements: <ProfileAchievements username={username} />,
+      }
+    : {};
+  const rows = topRows(user?.profileLayout);
+  const cards = sideCards(user?.profileLayout);
 
-  // Left-column widgets actually rendered (visible, owner rules, node exists).
-  // When none remain, collapse to a single centered column of just the activity.
-  const leftWidgets = profileLayout.filter(({ id, visible }) => {
-    if (!visible) return false;
-    return Boolean(widgetNodes[id]);
+  const logEntry = ({ key, logs, isPlaylistGroup }: LogGroup): ActivityEntry => ({
+    key,
+    date: logs[0].unknownDate ? null : (logs[0].date ?? null),
+    node: isPlaylistGroup ? <PlaylistBatchCard logs={logs} user={username} /> : <LogCard log={logs[0]} user={username} isRow />,
   });
-  const hasLeftColumn = leftWidgets.length > 0;
+  const groupOfLog = new Map(groupedLogs.map((group) => [group.logs[0]._id, group]));
+
+  const allEntries = visibleUnifiedFeed.flatMap((item): ActivityEntry[] => {
+    if (item.kind === 'achievement')
+      return [{ key: `achievement:${item.data.key}`, date: item.sortDate, node: <AchievementFeedItem achievement={item.data} /> }];
+    if (item.kind === 'stem') return [{ key: item.data._id, date: item.sortDate, node: <StemLogCard log={item.data} tree={tree} isRow /> }];
+    // A playlist shows once, at the place of its first log.
+    const group = groupOfLog.get(item.data._id);
+    return group ? [logEntry(group)] : [];
+  });
+  const logEntries = mixedLogs.items.flatMap((mixed): ActivityEntry[] => {
+    if (mixed.side === 'second')
+      return [
+        {
+          key: mixed.item._id,
+          date: mixed.item.date,
+          node: <SelectableStemLog log={mixed.item} tree={tree} selection={stemSelection} isRow />,
+        },
+      ];
+    if (!mixed.item.isPlaylistGroup && mixed.item.logs[0]._id === pinnedLogId) return [];
+    const entry = logEntry(mixed.item);
+    return [
+      {
+        ...entry,
+        node: (
+          <SelectableLogRow ids={mixed.item.logs.map((log) => log._id)} selectedIds={selectedLogIds} setSelectedIds={setSelectedLogIds}>
+            {entry.node}
+          </SelectableLogRow>
+        ),
+      },
+    ];
+  });
+  const achievementEntries = filteredAchievements.map((item): ActivityEntry => ({
+    key: item.key,
+    date: item.unlockedAt,
+    node: <AchievementFeedItem achievement={item} />,
+  }));
+  const entries = { all: allEntries, logs: logEntries, achievements: achievementEntries }[feedKind];
+  const isLoadingLogs = showsLogs && ((filterType !== 'stem' && !logs) || (withStem && stem.query.isLoading));
+  const isLoadingMore = isFetchingNextPage || stem.query.isFetchingNextPage;
+  const more = {
+    all: hasMoreUnifiedActivity ? () => void loadMoreUnifiedActivity() : null,
+    logs: hasNextPage || hasMoreStem ? loadMoreLogs : null,
+    achievements: null,
+  }[feedKind];
+  const emptyText = hasFilters || achievementCategory !== 'all' ? 'No activity matches your filters' : 'No activity yet';
+  const filterCount = [
+    showsLogs && filterType !== 'all',
+    showsAchievements && achievementCategory !== 'all',
+    dateFilter !== 'all',
+    showUnknownDates,
+    sortBy !== 'date' || sortDirection !== 'desc',
+  ].filter(Boolean).length;
 
   return (
-    <div className="flex flex-col items-center py-4 sm:py-8 px-4 sm:px-6">
-      <div className="w-full max-w-7xl">
-        <StudyScopeSwitch className="mb-4" />
-        <div
-          className={
-            hasLeftColumn
-              ? 'grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-10'
-              : 'flex justify-center'
-          }
-        >
-          {hasLeftColumn && (
-            <div className="flex flex-col shrink gap-4 md:gap-5">
-              {leftWidgets.map(({ id }) => (
-                <div key={id} className="contents">
-                  {widgetNodes[id]}
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div
-            className={`flex flex-col gap-4 md:gap-5 ${
-              hasLeftColumn ? '' : 'w-full max-w-3xl'
-            }`}
-          >
-            {scope === 'stem' ? (
-              <>
-                <h2 className="card-title">STEM logs</h2>
-                <StemLogBrowser />
-              </>
-            ) : (
-            <>
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <h2 className="card-title">{username}'s Activity</h2>
-                  <Link to="/log-check" className={buttonClass({ appearance: 'ghost', size: 'sm' })}>
-                    Check logs
-                  </Link>
-                </div>
-                <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
-                  <div
-                    tabIndex={0}
-                    role="button"
-                    className="btn btn-outline gap-2 justify-start"
-                  >
-                    {(() => {
-                      const Icon = feedKindOptions.find(
-                        (o) => o.value === feedKind
-                      )?.icon;
-                      return Icon ? <Icon className="w-4 h-4" /> : null;
-                    })()}
-                    {feedKindOptions.find((o) => o.value === feedKind)?.label}
-                    <ChevronDown className="w-4 h-4 ml-auto" />
+    <div className="flex flex-col items-center px-4 py-4 sm:px-6 sm:py-6">
+      <div className="w-full max-w-7xl space-y-5">
+        {rows.length > 0 && (
+          <div className="surface divide-y divide-base-300">
+            {rows.map((row) => (
+              <div key={row[0]} className="flex flex-wrap gap-x-12 gap-y-6 p-4 sm:p-6">
+                {row.map((id) => (
+                  <div key={id} className={id === 'profileStats' ? 'min-w-0 flex-[1_1_16rem]' : 'min-w-0 flex-[999_1_35rem]'}>
+                    {topParts[id]}
                   </div>
-                  <ul
-                    tabIndex={0}
-                    className="dropdown-content menu surface-raised z-[1] w-48 p-2"
-                  >
-                    {feedKindOptions.map((option) => {
-                      const Icon = option.icon;
-                      return (
-                        <li key={option.value}>
-                          <button
-                            type="button"
-                            className={
-                              feedKind === option.value ? 'active' : ''
-                            }
-                            onClick={() => setFeedKind(option.value)}
-                          >
-                            <Icon className="w-4 h-4" />
-                            {option.label}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-start gap-5">
+          <section className="surface min-w-0 flex-[999_1_35rem]" aria-label="Activity">
+            <div className="flex flex-col gap-3.5 p-4 sm:px-6 sm:pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Activity</h2>
+                <Link to="/log-check" className="link-hover text-sm text-base-content/70">
+                  Check logs
+                </Link>
               </div>
 
               <div className="flex flex-col gap-4">
-                <div className="flex flex-col lg:flex-row lg:flex-wrap gap-4">
-                  <div className="flex-1 min-w-[180px] lg:max-w-md">
-                    <label className="input flex items-center gap-2">
-                      <Search className="w-5 h-5 opacity-70" />
-                      <input
-                        type="text"
-                        className="grow"
-                        placeholder="Search logs..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                      />
-                    </label>
+                <div className="flex flex-wrap gap-2.5">
+                  <div className="join" role="group" aria-label="Show">
+                    {feedKindOptions.map(({ label, value }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={feedKind === value}
+                        className={feedKind === value ? 'join-item btn btn-primary btn-sm' : 'join-item btn btn-outline btn-sm'}
+                        onClick={() => setFeedKind(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
-
+                  <label className="input input-sm flex min-w-40 flex-1 items-center gap-2">
+                    <Search className="h-4 w-4 text-base-content/70" aria-hidden="true" />
+                    <input
+                      type="text"
+                      className="grow"
+                      aria-label="Search activity"
+                      placeholder="Search"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                  </label>
+                  <Button size="sm" appearance="outline" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
+                    <ListFilter className="h-4 w-4" aria-hidden="true" />
+                    Filters
+                    {filterCount > 0 && <span className="badge badge-primary badge-xs">{filterCount}</span>}
+                  </Button>
+                </div>
+                {showFilters && (
                   <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-                    {/* Type Filter Dropdown (logs only) */}
                     {showsLogs && (
                       <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
-                          className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
+                          className="btn btn-outline btn-sm gap-2 w-full sm:w-auto justify-start"
                         >
                           <Funnel className="w-4 h-4" />
                           {filterType === 'all'
                             ? 'All Types'
-                            : getLogTypeLabel(filterType)}
+                            : typeName}
                           <ChevronDown className="w-4 h-4 ml-auto" />
                         </div>
                         <ul
@@ -861,6 +714,7 @@ function ProfileScreen() {
                         >
                           {[
                             { value: 'all', label: 'All Types' },
+                            { value: 'stem', label: 'STEM' },
                             ...FILTER_TYPES,
                           ].map((option) => (
                             <li key={option.value}>
@@ -873,6 +727,7 @@ function ProfileScreen() {
                                   const value = option.value;
                                   if (
                                     value === 'all' ||
+                                    value === 'stem' ||
                                     isValidLogType(value)
                                   ) {
                                     setFilterType(value as typeof filterType);
@@ -887,13 +742,12 @@ function ProfileScreen() {
                       </div>
                     )}
 
-                    {/* Category Filter Dropdown (achievements only) */}
-                    {showsAchievements && (
+                    {feedKind === 'achievements' && (
                       <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none" onKeyDown={dropdownKeys}>
                         <div
                           tabIndex={0}
                           role="button"
-                          className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
+                          className="btn btn-outline btn-sm gap-2 w-full sm:w-auto justify-start"
                         >
                           <Tag className="w-4 h-4" />
                           {achievementCategoryOptions.find(
@@ -930,7 +784,7 @@ function ProfileScreen() {
                       <div
                         tabIndex={0}
                         role="button"
-                        className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
+                        className="btn btn-outline btn-sm gap-2 w-full sm:w-auto justify-start"
                       >
                         <Clock className="w-4 h-4" />
                         {dateFilter === 'all'
@@ -1001,7 +855,7 @@ function ProfileScreen() {
                       <div
                         tabIndex={0}
                         role="button"
-                        className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
+                        className="btn btn-outline btn-sm gap-2 w-full sm:w-auto justify-start"
                       >
                         <ListFilter className="w-4 h-4" />
                         Sort:{' '}
@@ -1067,16 +921,15 @@ function ProfileScreen() {
                       </ul>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* Custom Date Range (when selected) - Now below the main filter row */}
-                {dateFilter === 'custom' && (
+                {showFilters && dateFilter === 'custom' && (
                   <div className="flex flex-col sm:flex-row gap-3 w-full">
                     <div className="dropdown dropdown-bottom flex-1 sm:flex-none">
                       <div
                         tabIndex={0}
                         role="button"
-                        className="btn btn-outline w-full sm:w-auto"
+                        className="btn btn-outline btn-sm w-full sm:w-auto"
                       >
                         {customStartDate
                           ? pickedDayText(customStartDate)
@@ -1129,7 +982,7 @@ function ProfileScreen() {
                         role="button"
                         aria-disabled={!customStartDate}
                         // eslint-disable-next-line no-restricted-syntax -- not a <button>: the tabIndex and aria-disabled above carry the semantics.
-                        className={`btn btn-outline w-full sm:w-auto ${!customStartDate ? 'btn-disabled' : ''}`}
+                        className={`btn btn-outline btn-sm w-full sm:w-auto ${!customStartDate ? 'btn-disabled' : ''}`}
                       >
                         {customEndDate
                           ? pickedDayText(customEndDate)
@@ -1204,7 +1057,7 @@ function ProfileScreen() {
 
                     {showsLogs && filterType !== 'all' && (
                       <div className="badge badge-secondary badge-sm gap-1">
-                        Type: {filterType}
+                        Type: {typeName}
                         <button
                           className="ml-1 hover:bg-secondary-focus rounded-full"
                           onClick={() => setFilterType('all')}
@@ -1312,49 +1165,26 @@ function ProfileScreen() {
               </div>
             </div>
 
-            {scope === 'both' && showsLogs && !canMix && (
-              <p className="text-sm text-base-content/70">
-                STEM logs show only with All Types and Newest First.
-              </p>
+            {wantsStem && !canMix && (
+              <p className="px-4 pb-4 text-sm text-base-content/70 sm:px-6">STEM logs show only with Newest First.</p>
             )}
             {withStem && stem.query.isError && (
-              <QueryError
-                error={stem.query.error}
-                onRetry={() => void stem.query.refetch()}
-                retrying={stem.query.isFetching}
-              />
+              <div className="px-4 pb-4 sm:px-6">
+                <QueryError error={stem.query.error} onRetry={() => void stem.query.refetch()} retrying={stem.query.isFetching} />
+              </div>
             )}
-            {/* Unified feed: achievements + log cards mixed chronologically */}
-            {feedKind === 'achievements' ? (
-              // Show ONLY achievements
-              filteredAchievements.length === 0 ? (
-                <div className="card w-full surface p-4">
-                  <p className="text-center text-base-content/70">
-                    {unlocked.length === 0
-                      ? 'No achievements yet'
-                      : 'No achievements match your filters'}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {filteredAchievements.map((item) => (
-                    <AchievementFeedItem key={item.key} achievement={item} />
-                  ))}
-                </div>
-              )
-            ) : feedKind === 'logs' ? (
-              // Show ONLY logs (original log card rendering)
-              <>
+            {feedKind === 'logs' && (
+              <div className="space-y-3 px-4 not-empty:pb-4 sm:px-6">
                 {stemSelection.chosen.length > 0 && <StemSelectionBar selection={stemSelection} isMixed />}
                 <BulkLogToolbar
-                  title={scope === 'both' ? 'Language logs' : undefined}
+                  title="Language logs"
                   shownIds={displayedLogs.map((log) => log._id)}
                   loadAllIds={async () => {
                     const all = await getUserLogsFn(username as string, {
                       limit: 0,
                       page: 1,
                       search: searchTerm,
-                      type: filterType !== 'all' ? filterType : undefined,
+                      type: filterType !== 'all' && filterType !== 'stem' ? filterType : undefined,
                       start: dateRange?.startDate?.toISOString(),
                       end: dateRange?.endDate?.toISOString(),
                       sortBy: backendSortBy,
@@ -1369,250 +1199,49 @@ function ProfileScreen() {
                     customStartDate?.toISOString(), customEndDate?.toISOString(),
                     showUnknownDates, backendSortBy, backendSortDirection])}
                 />
-                {pinnedCard}
-                {logs?.pages ? (
-                  mixedLogs.items.map((mixed) => {
-                    if (mixed.side === 'second') {
-                      return (
-                        <SelectableStemLog
-                          key={mixed.item._id}
-                          log={mixed.item}
-                          tree={tree}
-                          selection={stemSelection}
-                        />
-                      );
-                    }
-                    const entry = mixed.item;
-                    if (!entry.isPlaylistGroup && entry.logs[0]._id === pinnedLogId) {
-                      return null;
-                    }
-                    const card = entry.isPlaylistGroup ? (
-                      <PlaylistBatchCard
-                        key={entry.key}
-                        logs={entry.logs}
-                        user={username}
-                      />
-                    ) : (
-                      <LogCard
-                        key={entry.logs[0]._id}
-                        log={entry.logs[0]}
-                        user={username}
-                       
-                      />
-                    );
-                    return (
-                      <SelectableLogRow
-                        key={entry.key}
-                        ids={entry.logs.map((log) => log._id)}
-                        selectedIds={selectedLogIds}
-                        setSelectedIds={setSelectedLogIds}
-                      >
-                        {card}
-                      </SelectableLogRow>
-                    );
-                  })
-                ) : (
-                  <div className="card w-full surface p-4">
-                    <p className="text-center">No logs available</p>
-                  </div>
-                )}
-                {logs?.pages && displayedLogs.length === 0 && stemLogs.length === 0 ? (
-                  <div className="card w-full surface p-4">
-                    <div className="alert alert-info">
-                      <span>No logs match your search criteria</span>
-                    </div>
-                  </div>
-                ) : null}
-                <button
-                  className="btn btn-primary w-full sm:btn-wide mt-2 self-center"
-                  onClick={loadMoreLogs}
-                  disabled={!(hasNextPage || hasMoreStem) || isFetchingNextPage || stem.query.isFetchingNextPage}
-                >
-                  {isFetchingNextPage || stem.query.isFetchingNextPage ? (
-                    <Spinner size="sm" />
-                  ) : hasNextPage || hasMoreStem ? (
-                    'Load More'
-                  ) : (
-                    'Nothing more to load'
-                  )}
-                </button>
-              </>
-            ) : (
-              // Show ALL: unified chronological mix
-              <>
-                {pinnedCard}
-                {unifiedFeed.length === 0 && !pinnedLog ? (
-                  <div className="card w-full surface p-4">
-                    <p className="text-center text-base-content/70">
-                      No activity yet
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {visibleUnifiedFeed.map((item) => {
-                      if (item.kind === 'achievement') {
-                        return (
-                          <AchievementFeedItem key={`ach-${item.data.key}`} achievement={item.data} />
-                        );
-                      }
-                      if (item.kind === 'stem') {
-                        return <StemLogCard key={item.data._id} log={item.data} tree={tree} />;
-                      }
-                      // Log: find group
-                      const log = item.data;
-                      const groupKey =
-                        log.playlistBatchId?.trim() || `single:${log._id}`;
-                      const entry = groupedLogs.find((g) => g.key === groupKey);
-                      if (!entry) return null;
-                      // Skip non-representative logs in a group
-                      if (entry.logs[0]._id !== log._id) return null;
-                      return entry.isPlaylistGroup ? (
-                        <PlaylistBatchCard
-                          key={entry.key}
-                          logs={entry.logs}
-                          user={username}
-                        />
+              </div>
+            )}
+            {pinnedCard && (
+              <section aria-label="Pinned">
+                <h3 className="bg-base-200 px-4 py-2 text-sm font-semibold sm:px-6">Pinned</h3>
+                <div className="p-2 sm:p-3">{pinnedCard}</div>
+              </section>
+            )}
+            <ActivityDays entries={entries} hasDays={sortBy === 'date'} hasTimes={feedKind !== 'achievements' && !hasFilters} />
+            {!entries.length && !pinnedCard && (
+              <div className="flex justify-center px-4 py-8 text-base-content/70">{isLoadingLogs ? <Spinner /> : emptyText}</div>
+            )}
+            {more && (
+              <div className="flex justify-center px-4 pt-1 pb-5">
+                <Button onClick={more} loading={isLoadingMore}>
+                  Load more
+                </Button>
+              </div>
+            )}
+          </section>
+          {cards.length > 0 && (
+            <div className="flex min-w-0 flex-[1_1_21rem] flex-col gap-5">
+              {cards.map(([first, second]) =>
+                second ? (
+                  <SideCard key={first} title="Favorites">
+                    <div className="space-y-4">
+                    {[first, second].map((id) =>
+                      id === 'favorites' ? (
+                        <FavoriteMedia key={id} favorites={user?.favorites ?? []} username={username ?? ''} blurAdult={blurAdult} isPart />
                       ) : (
-                        <LogCard
-                          key={entry.logs[0]._id}
-                          log={entry.logs[0]}
-                          user={username}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-                {logs?.pages &&
-                displayedLogs.length === 0 &&
-                filteredAchievements.length === 0 &&
-                stemLogs.length === 0 ? (
-                  <div className="card w-full surface p-4">
-                    <div className="alert alert-info">
-                      <span>No activity matches your search criteria</span>
-                    </div>
-                  </div>
-                ) : null}
-                {hasMoreUnifiedActivity && (
-                  <button
-                    className="btn btn-primary w-full sm:btn-wide mt-2 self-center"
-                    onClick={() => void loadMoreUnifiedActivity()}
-                    disabled={isFetchingNextPage}
-                  >
-                    {isFetchingNextPage ? (
-                      <Spinner size="sm" />
-                    ) : (
-                      'Load More'
+                        <FavoriteCharacters key={id} blurAdult={blurAdult} isPart />
+                      )
                     )}
-                  </button>
-                )}
-              </>
-            )}
-            </>
-            )}
-          </div>
+                    </div>
+                  </SideCard>
+                ) : (
+                  <Fragment key={first}>{sideParts[first]}</Fragment>
+                )
+              )}
+            </div>
+          )}
         </div>
       </div>
-    </div>
-  );
-}
-
-// ─── Achievement Showcase Widget ─────────────────────────────────────────────
-
-function AchievementShowcaseWidget({ username }: { username: string }) {
-  const { data: achievements, isLoading } = useAchievements();
-
-  const [selected, setSelected] = useState<IAchievement | null>(null);
-
-  const earned = achievements?.filter((a) => a.isEarned) ?? [];
-  const topAchievements = [...earned]
-    .sort((a, b) => {
-      const rarityOrder = {
-        secret: 0,
-        legendary: 1,
-        epic: 2,
-        rare: 3,
-        uncommon: 4,
-        common: 5,
-      };
-      return (rarityOrder[a.rarity] ?? 6) - (rarityOrder[b.rarity] ?? 6);
-    })
-    .slice(0, 6);
-
-  if (!isLoading && earned.length === 0) return null;
-
-  return (
-    <div className="card w-full surface">
-      <div className="card-body w-full p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="card-title text-base">Achievements</h2>
-          <Link
-            to={`/user/${username}/achievements`}
-            className="btn btn-ghost btn-xs opacity-60 hover:opacity-100"
-          >
-            View all
-          </Link>
-        </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {[...Array(6)].map((_, i) => (
-              <div
-                key={i}
-                className="skeleton aspect-square w-full rounded-xl"
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {topAchievements.map((a) => {
-              const color = RARITY_COLOR[a.rarity] ?? RARITY_COLOR.common;
-              return (
-                <button
-                  key={a.key}
-                  type="button"
-                  onClick={() => setSelected(a)}
-                  title={achievementName(a.key)}
-                  className="group flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-base-300 bg-base-200/40 p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200 hover:shadow-lg"
-                >
-                  <div
-                    className="flex items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105"
-                    style={{
-                      width: 52,
-                      height: 52,
-                      background: rarityTint(a.rarity, '14'),
-                      borderColor: rarityTint(a.rarity, '40'),
-                    }}
-                  >
-                    <AchievementGlyph slug={achievementIcon(a.key)} pixels={32} color={color} />
-                  </div>
-                  <span className="line-clamp-2 w-full text-center text-xs font-semibold leading-tight text-base-content/90">
-                    {achievementName(a.key)}
-                  </span>
-                  <span
-                    className="text-xs font-medium capitalize leading-none"
-                    style={{ color }}
-                  >
-                    {a.rarity}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {earned.length > 0 && (
-          <p className="text-xs opacity-40 mt-3">
-            {earned.length} achievement{earned.length !== 1 ? 's' : ''} earned
-          </p>
-        )}
-      </div>
-
-      {selected && (
-        <AchievementDetailModal
-          achievement={selected}
-          onClose={() => setSelected(null)}
-        />
-      )}
     </div>
   );
 }

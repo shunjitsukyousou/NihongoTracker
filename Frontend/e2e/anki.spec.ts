@@ -18,7 +18,7 @@ test('logs the time of a deck with the options of the other logs', async ({ page
   expect(saved).toMatchObject({ type: 'anki', time: 65, xp: 146, mediaTitle: 'Mining', dayOnly: true });
   await page.goto('/user/learner');
   const log = page.getByRole('article', { name: 'Log entry: Mining' });
-  await expect(log).toContainText('Time: 1h 5m');
+  await expect(log).toContainText('1 h 5 min');
   await expect(log).toContainText('146 XP');
 });
 
@@ -26,7 +26,7 @@ test('edits an old Anki log, which has the type Other', async ({ page, request }
   await addLog(request, { type: 'other', time: 60, description: 'Anki: Mining' });
   await page.goto('/user/learner');
   const log = page.getByRole('article', { name: 'Log entry: Anki: Mining' });
-  await expect(log).toContainText('Time: 1h 0m');
+  await expect(log).toContainText('1 h');
   const form = page.getByRole('dialog').filter({ hasText: 'Update Log' });
   const openEdit = async () => {
     await log.getByRole('button', { name: 'Log options' }).click();
@@ -37,7 +37,7 @@ test('edits an old Anki log, which has the type Other', async ({ page, request }
   await form.getByPlaceholder('Minutes').fill('30');
   await form.getByRole('button', { name: 'Update Log' }).click();
   await expect(form).toBeHidden();
-  await expect(log).toContainText('Time: 1h 30m');
+  await expect(log).toContainText('1 h 30 min');
 
   await openEdit();
   await choose(page, 'Other', 'Anki');

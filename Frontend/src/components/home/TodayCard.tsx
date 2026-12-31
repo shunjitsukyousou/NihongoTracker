@@ -9,12 +9,12 @@ import { useUserDataStore } from '../../store/userData';
 import { chartBuckets } from '../../utils/period';
 import { numberText } from '../../utils/numberText';
 import { plural } from '../../utils/plural';
+import GoalLine from '../GoalLine';
 import QueryError from '../ui/QueryError';
 import { useHomeGoals } from './useHomeGoals';
 
 const DAYS = 14;
 const GOAL_LIMIT = 4;
-const GOAL_COLORS = { both: 'bg-base-content', languages: 'bg-primary', stem: 'bg-accent' } as const;
 const TITLE = 'text-sm font-semibold';
 
 /** The time of today, the goals, and the last days of the chosen kind of study. */
@@ -125,23 +125,7 @@ function Goals() {
       {goals.length ? (
         <ul className="space-y-3">
           {goals.slice(0, GOAL_LIMIT).map((goal) => (
-            <li key={goal.id} className="space-y-1.5">
-              <div className="flex justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate font-medium">{goal.name}</span>
-                <span className="shrink-0 text-base-content/70 tabular-nums">{goal.text}</span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label={goal.name}
-                aria-valuetext={goal.text}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(goal.percent)}
-                className="h-2 overflow-hidden rounded-full bg-base-300"
-              >
-                <div className={`h-full rounded-full ${GOAL_COLORS[goal.side]}`} style={{ width: `${goal.percent}%` }} />
-              </div>
-            </li>
+            <GoalLine key={goal.id} goal={goal} />
           ))}
         </ul>
       ) : isLoading ? (

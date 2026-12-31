@@ -15,8 +15,9 @@ use crate::uploads::{self, Crop, File, Slot};
 use crate::user::{self, owner};
 
 const MAX_ABOUT: usize = 2000;
-const PROFILE_WIDGETS: [&str; 9] = [
-    "profileStats", "about", "favorites", "favoriteCharacters", "currentMedia", "progressStats", "immersionActivity",
+/// Keep this list equal to the lists in `Frontend/src/utils/profileWidgets.ts`.
+const PROFILE_WIDGETS: [&str; 8] = [
+    "profileStats", "favorites", "favoriteCharacters", "currentMedia", "progressStats", "immersionActivity",
     "immersionGoals", "achievements",
 ];
 /// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
