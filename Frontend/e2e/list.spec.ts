@@ -170,7 +170,7 @@ test('asks about a log draft on the way back to a filtered list', async ({ page,
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await page.getByPlaceholder(/^Search by title/).fill('猫');
   await expect(page).toHaveURL(/view=list/);
-  await expect(page.getByText('長い話')).toHaveCount(0);
+  await expect(page.getByText('Showing 1 of 3 items')).toBeVisible();
   await page.getByRole('button', { name: 'Log', exact: true }).first().click();
   const pages = page.getByPlaceholder('Number of pages');
   await pages.fill('12');
