@@ -233,6 +233,7 @@ impl App {
         self.close_phone_port();
         self.sockets.close().await;
         self.save_play_sessions();
+        self.timer_mark().close();
         self.store().checkpoint();
         self.stem.checkpoint();
     }

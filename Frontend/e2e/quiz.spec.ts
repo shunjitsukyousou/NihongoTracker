@@ -833,6 +833,54 @@ test('counts a quiz of the app as one card of a conquest', async ({ page }) => {
   await expect(chat(page).getByText('A conquest asks each question once.')).toBeVisible();
 });
 
+test('asks the questions of the app for Chinese, and brings a missed one back', async ({ page, request }) => {
+  await request.put('/api/users/me/immersion-languages', { data: { languages: ['ja', 'zh'] } });
+  await page.goto('/quiz?channel=zh');
+  const chinese = page.getByRole('textbox', { name: 'Message #chinese' });
+  const say = async (text: string) => {
+    await chinese.fill(text);
+    await chinese.press('Enter');
+  };
+  /** The choices of the question on the screen, without their letters. */
+  const choices = async () => {
+    const rows = await chat(page).getByRole('list', { name: 'Choices' }).last().getByRole('button').allInnerTexts();
+    return rows.map((row) => row.replace(/^[A-I]\s*/, ''));
+  };
+  await say('!quiz');
+  await expect(chat(page).getByText('CSCA 理科中文')).toBeVisible();
+  await expect(chat(page).getByText('511 cards in 37 quizzes')).toBeVisible();
+
+  await say('!quiz ba-sentences 1');
+  await expect(chat(page).getByText('选出语序正确的把字句。 1 of 1')).toBeVisible();
+  const asked = await choices();
+  expect(asked).toHaveLength(4);
+  await say('s');
+  await expect(chat(page).getByText('Skipped')).toBeVisible();
+  await expect(chat(page).getByText('把字句的结构')).toBeVisible();
+  const answer = (await chat(page).getByText(/^[A-D]\. /).first().innerText()).replace(/^[A-D]\. /, '');
+  expect(asked).toContain(answer);
+
+  await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+  await expect(page.getByText('Missed 1 time')).toBeVisible();
+  await page.getByRole('button', { name: 'Quiz these' }).click();
+  await expect(chat(page).getByText('把字句：选出语序正确的把字句。 1 of 1')).toBeVisible();
+  const again = await choices();
+  expect([...again].sort()).toEqual([...asked].sort());
+  await chat(page).getByRole('list', { name: 'Choices' }).last().getByRole('button').nth(again.indexOf(answer)).click();
+  await expect(chat(page).getByText('1 of 1 (100%)')).toBeVisible();
+
+  // Each question is a card of a conquest, and the blanks of one text come one after another.
+  await say('!quiz passage-words conquest');
+  await expect(chat(page).getByText('从词库中选词填空。 1 of 15')).toBeVisible();
+  const text = page.getByRole('region', { name: 'Text' });
+  const first = await text.innerText();
+  await say('s');
+  await expect(chat(page).getByText('从词库中选词填空。 2 of 15')).toBeVisible();
+  expect(await text.innerText()).toBe(first);
+  await say('stop');
+  await expect(chat(page).getByText('0 of 15 cards')).toBeVisible();
+});
+
 test('shows the text that some questions share beside them', async ({ page, request }) => {
   const passage = `${'長い文章です。'.repeat(150)}\n**最後**の行`;
   const cards = ['一', '二'].map((question) => ({ question, answers: ['はい'], note: '', options: ['はい', 'いいえ'], passage: 't' }));

@@ -543,7 +543,8 @@ pub fn mark_logged(store: &mut Store, body: &Value) -> Result<()> {
 
 /// The cards that the owner missed and did not learn since, the most missed first. A card that its
 /// deck no longer has is left out. A generated problem never comes back with the same numbers, so its
-/// quiz counts as one card, with the last missed problem. Only the page knows the quizzes of the app.
+/// quiz counts as one card, with the last missed problem. A question of the app that comes back has a
+/// variant and is a card of its own. Only the page knows the quizzes of the app.
 pub fn mistakes(store: &Store, channel: &str) -> Value {
     #[derive(Default)]
     struct Score<'a> {
@@ -569,16 +570,20 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
         }
     }
     let is_open = |score: &Score| score.missed > 0 && score.right_in_a_row < LEARNED;
-    let generated = scores.iter().filter(|(_, score)| is_open(score)).filter_map(|((deck, _, _), score)| {
+    let generated = scores.iter().filter(|(_, score)| is_open(score)).filter_map(|((deck, _, variant), score)| {
         let problem = score.problem?;
-        Some(json!({
+        let mut mistake = json!({
             "deckId": deck, "deckTitle": null, "generated": true, "question": problem["question"], "answers": [problem["answer"]],
             "note": problem["note"], "missed": score.missed, "lastMissedAt": score.last_missed,
-        }))
+        });
+        if let Some(variant) = variant {
+            mistake["variant"] = json!(variant);
+        }
+        Some(mistake)
     });
     let mut found: Vec<Value> = generated.collect();
     // The scores have no order of their own.
-    found.sort_by_key(|mistake| mistake["deckId"].as_str().map(String::from));
+    found.sort_by_key(|mistake| [&mistake["deckId"], &mistake["variant"]].map(|part| part.as_str().map(String::from)));
     for deck in store.documents(Kind::QuizDeck).filter(|deck| deck["channel"] == channel) {
         let id = deck["_id"].as_str().unwrap_or_default();
         for (card, variant) in deck["cards"].as_array().into_iter().flatten().zip(variants(deck)) {

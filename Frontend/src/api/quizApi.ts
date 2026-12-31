@@ -17,9 +17,9 @@ export interface QuizCard {
   check?: Check;
   /** The time for the question, when it is not the one of all cards. */
   seconds?: number;
-  /** A problem that a quiz of the app made. It comes back with other numbers. */
+  /** A question of a quiz of the app. Without a `variant`, it comes back with other numbers. */
   generated?: boolean;
-  /** The server gives it to cards of a deck with the same question. An answer sends it back. */
+  /** The server gives it to cards of a deck with the same question. A question of the app has its ID here. An answer sends it back. */
   variant?: string;
 }
 
@@ -40,7 +40,7 @@ export interface QuizDeck extends QuizDeckFields {
   cards: number;
   createdAt: string;
   updatedAt: string;
-  /** `app` for a quiz that comes with the app and makes its problems. The server does not know it. */
+  /** `app` for a quiz that comes with the app. The server does not know it. */
   source?: 'app';
 }
 
@@ -139,10 +139,13 @@ type DeckCard = QuizCard & { deckId: string; instructions: string };
 /** The open cards of a conquest. `round` is null before its first report. */
 export interface QuizConquest {
   round: string | null;
-  /** All cards of the own quizzes. The page adds the quizzes of the app, each one as one card. */
+  /** All cards of the own quizzes. The page adds the ones of the app. */
   total: number;
   cards: DeckCard[];
-  /** The quizzes of the app that are right at the first try. */
+  /**
+   * What is right at the first try in the quizzes of the app: the ID of a quiz that makes its problems, or
+   * `<ID of the quiz>:<variant>` for a question.
+   */
   generators: string[];
 }
 

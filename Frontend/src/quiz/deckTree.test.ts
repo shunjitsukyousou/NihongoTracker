@@ -33,6 +33,14 @@ it('puts the quizzes of the app last, in their own order, and says what is in th
   expect(mixText([byId.get('add')!])).toBe('1 quiz with new problems');
 });
 
+it('counts the questions of a quiz of the app that keeps them as cards', () => {
+  const app = (id: string, parent: string | null, cards: number): QuizDeck => ({ ...deck(id, parent, cards), source: 'app' });
+  const { byId, tops } = buildDeckIndex([app('words', null, 0), app('synonyms', 'words', 13), app('antonyms', 'words', 12)]);
+  expect([...byId.values()].map(sizeText)).toEqual(['25 cards in 2 quizzes', '13 cards', '12 cards']);
+  expect([byId.get('words')!.banks, byId.get('words')!.generators]).toEqual([['synonyms', 'antonyms'], []]);
+  expect(mixText(tops)).toBe('25 cards');
+});
+
 it('keeps a quiz without its parent, and the quizzes of a circle', () => {
   expect(outline(buildDeckIndex([deck('a', 'gone'), deck('b', 'c'), deck('c', 'b')]))).toEqual(['a 1', 'b 2', 'b › c 1']);
 });

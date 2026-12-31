@@ -19,23 +19,29 @@ pub fn progress(report: &Value) -> (u64, u64) {
     (report["conquered"].as_u64().unwrap_or(0) + new, report["total"].as_u64().unwrap_or(1))
 }
 
+/// The name of a card of the app. A quiz that makes new problems is one card, by its ID. A question that
+/// comes back has a variant. `Frontend/src/quiz/questions.ts` reads the same text.
+fn app_key(answer: &Value) -> Option<String> {
+    let deck = answer["deckId"].as_str()?;
+    Some(answer["variant"].as_str().map_or_else(|| deck.into(), |variant| format!("{deck}:{variant}")))
+}
+
 /// What is right at the first try in the newest round of `reports`, which are the ones of the same decks.
-/// A quiz of the app makes new problems, so it counts as one card, by its ID.
-fn conquered<'a>(reports: &[&'a Value]) -> (HashSet<CardKey<'a>>, BTreeSet<&'a str>) {
+fn conquered<'a>(reports: &[&'a Value]) -> (HashSet<CardKey<'a>>, BTreeSet<String>) {
     let own = reports.iter().filter(|report| report["round"] == reports[0]["round"]);
     let answers = own.flat_map(|report| report["answers"].as_array().into_iter().flatten()).filter(|answer| is_first_try(answer));
     let (generated, saved): (Vec<&Value>, Vec<&Value>) = answers.partition(|answer| answer["generated"] == true);
-    (saved.into_iter().map(card_key).collect(), generated.into_iter().filter_map(|answer| answer["deckId"].as_str()).collect())
+    (saved.into_iter().map(card_key).collect(), generated.into_iter().filter_map(app_key).collect())
 }
 
 /// The state of a round. Only the page knows the quizzes of the app, so it adds them to the numbers.
-struct State<'a> {
+struct State {
     total: usize,
     open: Vec<Value>,
-    generators: BTreeSet<&'a str>,
+    generators: BTreeSet<String>,
 }
 
-fn state<'a>(store: &Store, ids: &[&str], reports: &[&'a Value]) -> Result<State<'a>> {
+fn state(store: &Store, ids: &[&str], reports: &[&Value]) -> Result<State> {
     let own: Vec<&str> = ids.iter().copied().filter(|id| store.document(Kind::QuizDeck, id).is_some()).collect();
     let mut open = match cards(store, &own)? {
         Value::Array(cards) => cards,

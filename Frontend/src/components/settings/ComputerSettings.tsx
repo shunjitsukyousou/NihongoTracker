@@ -15,8 +15,8 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { keyTestText } from '../../utils/keyTest';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
-import ChibipopCard from './ChibipopCard';
 import DataFolderCard from './DataFolderCard';
+import MeikipopCard from './MeikipopCard';
 import ScreenshotKeyCard from './ScreenshotKeyCard';
 
 interface Service {
@@ -227,7 +227,7 @@ export default function ComputerSettings({ settings, onEdit }: {
           Save
         </Button>
       </form>
-      <ChibipopCard />
+      <MeikipopCard />
       <ScreenshotKeyCard />
       <DataFolderCard folder={settings.dataFolder} onSaved={keep} />
     </div>
