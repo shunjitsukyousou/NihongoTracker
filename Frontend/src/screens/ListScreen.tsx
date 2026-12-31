@@ -1162,9 +1162,10 @@ function MediaCard({
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
 
   // `isolate` keeps the z-40 card controls below the z-40 app header.
+  // The browser skips the work for the cards outside of the window. That would cut off an open menu.
   return (
     <div
-      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg'} ${config.borderColor} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
+      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'} ${config.borderColor} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
       onClick={handleCardClick}
     >
       {selectionMode && (
@@ -1229,34 +1230,37 @@ function MediaCard({
               <Circle className="w-4 h-4" />
             )}
           </button>
-          <ul
-            tabIndex={0}
-            className="dropdown-content z-50 menu p-1 surface-raised w-36 text-sm"
-          >
-            {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
-              <li key={key}>
+          {/* A long list has hundreds of cards, so only the open menu is on the page. */}
+          {isStatusMenuOpen && (
+            <ul
+              tabIndex={0}
+              className="dropdown-content z-50 menu p-1 surface-raised w-36 text-sm"
+            >
+              {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
+                <li key={key}>
+                  <button
+                    className={`gap-2 ${currentStatus === key ? 'active' : ''}`}
+                    onClick={() => onSetStatus(media, key)}
+                  >
+                    <cfg.icon className="w-3 h-3" />
+                    {cfg.label}
+                  </button>
+                </li>
+              ))}
+              <li>
+                <div className="divider my-1"></div>
+              </li>
+              <li>
                 <button
-                  className={`gap-2 ${currentStatus === key ? 'active' : ''}`}
-                  onClick={() => onSetStatus(media, key)}
+                  className="gap-2 text-error"
+                  onClick={() => onRemoveMedia(media)}
                 >
-                  <cfg.icon className="w-3 h-3" />
-                  {cfg.label}
+                  <Trash2 className="w-3 h-3" />
+                  Remove
                 </button>
               </li>
-            ))}
-            <li>
-              <div className="divider my-1"></div>
-            </li>
-            <li>
-              <button
-                className="gap-2 text-error"
-                onClick={() => onRemoveMedia(media)}
-              >
-                <Trash2 className="w-3 h-3" />
-                Remove
-              </button>
-            </li>
-          </ul>
+            </ul>
+          )}
         </div>
       )}
 
