@@ -6,6 +6,7 @@ use crate::error::{ApiError, Result};
 use crate::goals::{check_types, entries, read_language, week_start, TITLES};
 use crate::log::{date_text, new_id, parse_date};
 use crate::stats::number;
+use crate::shared_study::Shared;
 use crate::store::{Change, Kind, Store};
 use crate::user::{day_rule, owner_id};
 
@@ -16,7 +17,7 @@ fn date(goal: &Value, field: &str) -> DateTime<Utc> {
     goal[field].as_str().and_then(parse_date).unwrap_or_default()
 }
 
-fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
+fn progress(store: &Store, shared: &Shared, goal: &Value, now: DateTime<Utc>) -> Value {
     let rule = day_rule(store);
     let today = rule.day_of(now);
     let week = week_start(store, today);
@@ -24,7 +25,7 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
     let is_titles = goal["type"] == TITLES;
 
     let (mut total, mut in_day, mut in_week, mut in_month) = (0.0, 0.0, 0.0, 0.0);
-    for (date, amount) in entries(store, goal).filter(|(date, _)| *date <= now) {
+    for (date, amount) in entries(store, shared, goal).filter(|(date, _)| *date <= now) {
         let day = rule.day_of(date);
         if day < start || day > target {
             continue;
@@ -80,16 +81,16 @@ fn progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
     })
 }
 
-fn with_progress(store: &Store, goal: &Value, now: DateTime<Utc>) -> Value {
+fn with_progress(store: &Store, shared: &Shared, goal: &Value, now: DateTime<Utc>) -> Value {
     let mut goal = goal.clone();
-    goal["progress"] = progress(store, &goal, now);
+    goal["progress"] = progress(store, shared, &goal, now);
     goal
 }
 
-pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
+pub fn list(store: &Store, shared: &Shared, now: DateTime<Utc>) -> Value {
     let mut goals: Vec<&Value> = store.documents(Kind::LongTermGoal).collect();
     goals.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
-    let goals: Vec<Value> = goals.into_iter().map(|goal| with_progress(store, goal, now)).collect();
+    let goals: Vec<Value> = goals.into_iter().map(|goal| with_progress(store, shared, goal, now)).collect();
     json!({ "goals": goals })
 }
 
@@ -135,20 +136,20 @@ fn edit(mut goal: Value, body: &Value, today: NaiveDate, now: DateTime<Utc>) -> 
     Ok(goal)
 }
 
-fn save(store: &mut Store, id: &str, goal: Value, body: &Value) -> Result<Value> {
+fn save(store: &mut Store, shared: &Shared, id: &str, goal: Value, body: &Value) -> Result<Value> {
     let now = Utc::now();
     let goal = edit(goal, body, day_rule(store).day_of(now), now)?;
     store.apply(vec![Change::Put(Kind::LongTermGoal, id.into(), goal.clone())])?;
-    Ok(with_progress(store, &goal, now))
+    Ok(with_progress(store, shared, &goal, now))
 }
 
-pub fn create(store: &mut Store, body: &Value) -> Result<Value> {
+pub fn create(store: &mut Store, shared: &Shared, body: &Value) -> Result<Value> {
     let id = new_id();
     let goal = json!({
         "_id": id, "user": owner_id(store), "mediaType": null, "displayTimeframe": "daily", "isActive": true,
         "createdAt": date_text(&Utc::now()),
     });
-    save(store, &id, goal, body)
+    save(store, shared, &id, goal, body)
 }
 
 fn find(store: &Store, id: &str) -> Result<Value> {
@@ -156,9 +157,9 @@ fn find(store: &Store, id: &str) -> Result<Value> {
     goal.ok_or_else(|| ApiError::new("goal.notFound", 404, "Goal not found"))
 }
 
-pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
+pub fn update(store: &mut Store, shared: &Shared, id: &str, body: &Value) -> Result<Value> {
     let goal = find(store, id)?;
-    save(store, id, goal, body)
+    save(store, shared, id, goal, body)
 }
 
 pub fn delete(store: &mut Store, id: &str) -> Result<()> {

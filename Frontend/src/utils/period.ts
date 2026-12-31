@@ -114,3 +114,9 @@ export function sideMinutes(days: StudyDay[], range: DayRange) {
   const stem = own.reduce((sum, day) => sum + (day.stem?.minutes ?? 0), 0);
   return { languages, stem, both: languages + stem };
 }
+
+/** The minutes of STEM study in one language, or in all of them, in a range. */
+export function sharedMinutes(days: StudyDay[], range: DayRange, language?: string) {
+  const own = days.filter(({ day }) => isInRange(day, range)).flatMap(({ shared = {} }) => Object.entries(shared));
+  return own.reduce((sum, [code, minutes]) => sum + (!language || code === language ? minutes : 0), 0);
+}

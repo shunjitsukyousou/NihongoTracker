@@ -17,7 +17,7 @@ const hours = (minutes: number | null) => (minutes === null ? null : Math.round(
 
 /** The hours of this year as a line that climbs beside the one of last year. */
 export default function YearRace({ scope }: { scope: StudyScope }) {
-  const { data, error, isFetching, refetch } = useLanguageStudy();
+  const { data, error, isFetching, refetch } = useLanguageStudy(scope);
   const { primary } = useThemeColors(1);
   const language = useStatsLanguage();
   const shownLanguage = useShownLanguage();

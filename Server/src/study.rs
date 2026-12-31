@@ -8,7 +8,8 @@ use crate::day::{streaks, DayRule};
 use crate::languages;
 use crate::log::Log;
 use crate::stats::{minutes, number};
-use crate::stem::Study;
+use crate::shared_study::{whole_xp, Shared};
+use crate::stem::{FromStem, Study};
 use crate::store::Store;
 
 /// The numbers of some language logs, such as the ones of one day.
@@ -42,9 +43,24 @@ fn rounded(minutes: f64) -> Value {
     number((minutes * 100.0).round() / 100.0)
 }
 
+fn shared_totals(shared: &Shared) -> BTreeMap<&str, f64> {
+    let mut totals = BTreeMap::new();
+    for entry in shared.of(None) {
+        *totals.entry(entry.language.as_str()).or_default() += entry.minutes;
+    }
+    totals
+}
+
+fn shared_view(languages: &BTreeMap<&str, f64>) -> Value {
+    languages.iter().map(|(language, minutes)| (language.to_string(), rounded(*minutes))).collect()
+}
+
 /// The study of the user on both sides. A day of the languages needs a log, and a day of STEM needs
 /// a log or a review. A day counts for the streak of both only when both sides have study.
-pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: DateTime<Utc>) -> Value {
+///
+/// Shared study counts for the days and the XP of its language. Its time is only in `stem` and in
+/// `shared`, so the sum of both sides has it once.
+pub fn report(store: &Store, rule: DayRule, stem: &Study, FromStem { xp: stem_xp, shared }: &FromStem, now: DateTime<Utc>) -> Value {
     let today = rule.day_of(now);
     let mut days: BTreeMap<NaiveDate, Day> = BTreeMap::new();
     let mut by_language: BTreeMap<&str, BTreeSet<NaiveDate>> = BTreeMap::new();
@@ -60,6 +76,22 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
         day.all.add(log);
         day.by_language.entry(language).or_default().add(log);
         by_language.entry(language).or_default().insert(date);
+    }
+    let shared_days = shared.minutes_by_day(rule);
+    for (date, languages) in &shared_days {
+        for (language, minutes) in languages {
+            let xp = whole_xp(*minutes);
+            let day = days.entry(*date).or_default();
+            day.all.xp += xp;
+            day.by_language.entry(language).or_default().xp += xp;
+            by_language.entry(language).or_default().insert(*date);
+        }
+    }
+    for entry in shared.of(None) {
+        totals.entry(&entry.language).or_default();
+    }
+    for (language, sum) in &mut totals {
+        sum.xp += shared.xp(Some(language));
     }
     let with_stem: BTreeMap<&str, BTreeSet<NaiveDate>> = by_language
         .iter()
@@ -86,6 +118,9 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
             entry["languages"] = day.all.view();
             entry["byLanguage"] = day.by_language.iter().map(|(id, sum)| (id.to_string(), sum.view())).collect();
         }
+        if let Some(languages) = shared_days.get(date) {
+            entry["shared"] = shared_view(languages);
+        }
         if let Some(day) = stem.get(date) {
             entry["stem"] = json!({
                 "minutes": rounded(day.minutes), "reviewMinutes": rounded(day.review_minutes),
@@ -101,9 +136,10 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, stem_xp: i64, now: Dat
         "totals": {
             "languages": {
                 "minutes": rounded(store.logs().map(minutes).sum()),
-                "xp": store.logs().map(|log| log.xp).sum::<i64>(),
+                "xp": store.logs().map(|log| log.xp).sum::<i64>() + shared.xp(None),
             },
             "byLanguage": totals.iter().map(|(id, sum)| (id.to_string(), sum.view())).collect::<Map<_, _>>(),
+            "shared": shared_view(&shared_totals(shared)),
             "stem": { "minutes": rounded(stem.values().map(|day| day.minutes).sum()), "xp": stem_xp },
         },
         "streaks": {

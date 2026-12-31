@@ -81,6 +81,9 @@ struct ResourceChange {
     image: Option<String>,
     #[ts(optional = nullable)]
     length: Option<LengthView>,
+    /// The code of the language that its time also counts for.
+    #[ts(optional = nullable)]
+    language: Option<String>,
     topics: Option<Vec<String>>,
     #[ts(as = "Option<Rating>", optional)]
     level: Option<i64>,
@@ -430,6 +433,7 @@ async fn the_routes_read_all_fields_of_the_request_types() {
         link: text("https://example.com/a"),
         image: text("https://example.com/b"),
         length: Some(LengthView { unit: "lectures".into(), total: 12 }),
+        language: text("zh"),
         topics: Some(vec![first.clone()]),
         level: Some(4),
         status: text("paused"),

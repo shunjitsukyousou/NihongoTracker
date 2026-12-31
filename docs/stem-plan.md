@@ -12,7 +12,7 @@ Track study of Math, Physics, Chemistry, and Biology (and later programming) in 
 - A resource is divided into sections (chapters, topics, lectures), like the routes of a visual novel.
 - Topics form a tree: Subject → Field → Topic, for example Math → Combinatorics → Newton's binomial. A resource, a section, a log, or an exercise can have more than one value at each level, and a topic can sit under more than one parent.
 - Each exercise is recorded one by one as right or wrong, with where it is (not its content). Exercises that were wrong come back in spaced repetition reviews.
-- STEM gives XP for exercises, not for time. It is a category beside reading and listening. Every node of the tree has XP and a level, and each level is the sum of the levels below it: topics add up to fields, fields to subjects, subjects to STEM, and STEM and languages to the total.
+- STEM gives XP for exercises, not for time. Only a resource in a language gives XP for its time, to that language (decided 2026-12-31). STEM is a category beside reading and listening. Every node of the tree has XP and a level, and each level is the sum of the levels below it: topics add up to fields, fields to subjects, subjects to STEM, and STEM and languages to the total.
 - Streaks are separate for each language and each STEM subject.
 - The STEM data and code stay separate from the language data and code. The frontend shows both, alone or combined.
 - The texthooker does not apply to STEM. Logs are manual.

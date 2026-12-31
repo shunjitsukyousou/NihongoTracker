@@ -1,6 +1,7 @@
 import { getLevelsFn, type LevelNode, type Levels } from '../api/levelsApi';
 import { celebrateLog } from '../store/logCelebration';
 import type { ILogCelebration, INamedLevelUp } from '../types';
+import { languageName } from '../utils/immersionLanguages';
 import type { TopicTree } from './topicTree';
 
 const bar = ({ xp, level, levelXp, nextLevelXp }: LevelNode) =>
@@ -19,6 +20,8 @@ export function stemCelebration(xp: number, before: Levels, after: Levels, tree:
     levelUps: [
       ...subjects.flatMap(({ _id: id, name }) => up(name, before.stem.topics[id], after.stem.topics[id])),
       ...up('STEM', before.stem, after.stem),
+      // STEM in a language raises the level of the language too.
+      ...Object.entries(after.languages.byLanguage).flatMap(([code, level]) => up(languageName(code), before.languages.byLanguage[code], level)),
       ...up('Total', before.total, after.total),
     ],
   };

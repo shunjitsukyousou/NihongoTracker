@@ -8,8 +8,10 @@ use crate::day::DayRule;
 use crate::languages;
 use crate::log::{category, date_text, positive, Category, Log, ANKI, QUIZ};
 use crate::media;
+use crate::shared_study::Shared;
 use crate::stats::{has_episode_time, minutes, number, user_stats};
 use crate::status::finished_track;
+use crate::stem::FromStem;
 use crate::store::{Kind, Store};
 use crate::study_day::Moments;
 use crate::user::day_rule;
@@ -313,7 +315,7 @@ pub fn logs<'a>(store: &'a Store, query: &Query, now: DateTime<Utc>) -> Vec<&'a 
     logs
 }
 
-pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
+pub fn report(store: &Store, shared: &Shared, query: &Query, now: DateTime<Utc>) -> Value {
     let rule = query.rule;
     let period = period(store, query, now);
     let mut logs = logs_of_all_types(store, query, &period);
@@ -329,7 +331,7 @@ pub fn report(store: &Store, query: &Query, now: DateTime<Utc>) -> Value {
         .copied()
         .filter(|log| !log.unknown_date && category(&log.kind) == Some(Category::Reading))
         .collect();
-    let stats = user_stats(store, day_rule(store), now, 0);
+    let stats = user_stats(store, day_rule(store), now, &FromStem { xp: 0, shared: shared.clone() });
 
     let mut report = json!({
         "totals": totals(&logs, period.days),
