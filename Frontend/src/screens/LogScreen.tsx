@@ -1801,7 +1801,7 @@ function LogForm({ start }: { start?: LogStart }) {
                                 min="1"
                                 max={logData.volumes}
                                 placeholder="1"
-                                className="input input-sm w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                className="input input-sm w-12 px-1 text-center"
                                 onInput={preventNegativeValues}
                                 onChange={(e) => {
                                   if (e.target.value === '') {

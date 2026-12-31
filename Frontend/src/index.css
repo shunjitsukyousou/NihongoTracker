@@ -163,6 +163,18 @@ html, body {
   padding-bottom: calc(4rem + env(safe-area-inset-bottom));
 }
 
+/* Number fields have no arrows. The arrow keys still change the number.
+   Unlayered on purpose: the `appearance` of the daisyUI `input` would win over a layer. */
+input[type="number"] {
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 /* react-toastify uses its light palette by default. Follow the app theme.
    Its stylesheet loads later and sets these on :root, so set them on the container. */
 .Toastify {
