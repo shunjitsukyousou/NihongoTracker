@@ -492,17 +492,19 @@ export async function exportTitlesCSVFn() {
   return (await api.get<Blob>('users/export/titles', { responseType: 'blob' })).data;
 }
 
+/** The minutes of a month. The parts add up to `totalTime`. */
+interface IMonthMinutes {
+  totalTime: number;
+  readingTime: number;
+  listeningTime: number;
+  ankiTime: number;
+  quizTime: number;
+  otherTime: number;
+}
+
 interface IDashboardHours {
-  currentMonth: {
-    totalTime: number;
-    readingTime: number;
-    listeningTime: number;
-  };
-  previousMonth: {
-    totalTime: number;
-    readingTime: number;
-    listeningTime: number;
-  };
+  currentMonth: IMonthMinutes;
+  previousMonth: IMonthMinutes;
 }
 
 export async function getDashboardHoursFn(username: string | undefined, language?: string) {
