@@ -188,7 +188,8 @@ async fn counts_goals_for_today_and_this_week() {
     let goals = get(&app, "/goals/daily/learner").await;
     assert_eq!(goals["goalProgress"][all["_id"].as_str().unwrap()], 44);
     assert_eq!(goals["goalProgress"][vn["_id"].as_str().unwrap()], 400);
-    assert_eq!(get(&app, "/users/learner/dashboard").await["currentMonth"], json!({ "totalTime": 44, "readingTime": 20, "listeningTime": 24 }));
+    let month = json!({ "totalTime": 44, "readingTime": 20, "listeningTime": 24, "ankiTime": 0, "quizTime": 0, "otherTime": 0 });
+    assert_eq!(get(&app, "/users/learner/dashboard").await["currentMonth"], month);
 }
 
 fn day(offset: i64) -> String {

@@ -50,6 +50,22 @@ test('switches Home between languages, STEM, and both', async ({ page, request }
   await expect(goOn.getByRole('article')).toHaveCount(0);
 });
 
+test('shows the time of Anki and quizzes in the month on Home', async ({ page, request }) => {
+  await addLog(request, { type: 'audio', time: 60 });
+  await page.goto('/');
+  const card = page.getByRole('region').filter({ hasText: 'Compared with the same days of last month' });
+  const rows = card.getByRole('listitem');
+  await expect(rows).toHaveText([/^Reading/, /^Listening1 h/, /^STEM/]);
+
+  await addLog(request, { type: 'anki', time: 30 });
+  await addLog(request, { type: 'quiz', time: 90 });
+  await page.reload();
+  await expect(rows).toHaveText([/^Reading/, /^Listening1 h/, /^Anki30 min/, /^Quiz1.5 h/, /^STEM/]);
+  await expect(card).toContainText('3 h');
+  await choose(page, 'STEM');
+  await expect(rows).toHaveText([/^STEM/]);
+});
+
 test('logs a title again from Home, and hides it', async ({ page, request }) => {
   const image = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   const book = { type: 'book', mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本', contentImage: image } };

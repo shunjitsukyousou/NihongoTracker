@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getDashboardHoursFn } from '../../api/trackerApi';
+import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { useStudy } from '../../hooks/useStudy';
 import { useStatsLanguage } from '../../store/statsLanguage';
 import { useStudyScope } from '../../store/studyScope';
@@ -56,6 +57,13 @@ export default function MonthCard() {
         { name: 'Reading', now: currentMonth.readingTime, before: previousMonth.readingTime, color: 'bg-primary' },
         { name: 'Listening', now: currentMonth.listeningTime, before: previousMonth.listeningTime, color: 'bg-primary' }
       );
+      const { anki, quiz, other } = MEDIA_TYPE_LABELS;
+      const more: Row[] = [
+        { name: anki, now: currentMonth.ankiTime, before: previousMonth.ankiTime, color: 'bg-primary' },
+        { name: quiz, now: currentMonth.quizTime, before: previousMonth.quizTime, color: 'bg-primary' },
+        { name: other, now: currentMonth.otherTime, before: previousMonth.otherTime, color: 'bg-primary' },
+      ];
+      rows.push(...more.filter(({ now, before }) => now || before));
     }
     if (scope !== 'languages') {
       const now = sideMinutes(study.data.days, month).stem;

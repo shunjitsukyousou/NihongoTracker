@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::day::{streaks, DayRule};
 use crate::level::{level_for_xp, xp_for_level};
-use crate::log::{category, date_text, positive, Category, Log};
+use crate::log::{category, date_text, positive, Category, Log, ANKI, QUIZ};
 use crate::store::Store;
 use crate::xp::EPISODE_MINUTES;
 
@@ -61,7 +61,7 @@ pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>, stem_xp: i64
     stats
 }
 
-/// Hours of this month and of the same part of the last month.
+/// Minutes of this month and of the same part of the last month. The parts of a month add up to its total.
 pub fn dashboard(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
     let today = rule.day_of(now);
     let month = today.with_day(1).expect("each month has a first day");
@@ -70,16 +70,22 @@ pub fn dashboard(store: &Store, rule: DayRule, now: DateTime<Utc>) -> Value {
     let same_day = last_month.with_day(today.day().min(last_day)).expect("day is in the month");
     let sum = |from: DateTime<Utc>, to: DateTime<Utc>| {
         let (mut total, mut reading, mut listening) = (0.0, 0.0, 0.0);
+        let (mut anki, mut quiz, mut other) = (0.0, 0.0, 0.0);
         for log in store.logs().filter(|log| !log.unknown_date && log.date >= from && log.date <= to) {
             let time = minutes(log);
             total += time;
             match category(&log.kind) {
                 Some(Category::Reading) => reading += time,
                 Some(Category::Listening) => listening += time,
-                None => {}
+                None if log.kind == ANKI => anki += time,
+                None if log.kind == QUIZ => quiz += time,
+                None => other += time,
             }
         }
-        json!({ "totalTime": number(total), "readingTime": number(reading), "listeningTime": number(listening) })
+        json!({
+            "totalTime": number(total), "readingTime": number(reading), "listeningTime": number(listening),
+            "ankiTime": number(anki), "quizTime": number(quiz), "otherTime": number(other),
+        })
     };
     json!({
         "currentMonth": sum(rule.start_of(month), now),
@@ -152,5 +158,22 @@ mod tests {
         let now = Utc.with_ymd_and_hms(2026, 4, 1, 12, 0, 0).unwrap();
         let totals = dashboard(&store, DayRule::new("UTC", 0), now);
         assert_eq!(totals["previousMonth"]["totalTime"], json!(60), "the morning of March 1 counts, the evening does not");
+    }
+
+    #[test]
+    fn the_parts_of_a_month_add_up_to_its_total() {
+        let mut store = Store::in_memory().unwrap();
+        let date = Utc.with_ymd_and_hms(2026, 3, 5, 12, 0, 0).unwrap();
+        let logs = [("vn", 10.0), ("audio", 20.0), ("anki", 40.0), ("quiz", 80.0), ("other", 160.0)].map(|(kind, time)| {
+            Change::PutLog(Box::new(Log { id: kind.into(), kind: kind.into(), time: Some(time), date, ..Log::default() }))
+        });
+        store.apply(logs.into()).unwrap();
+        let expected = json!({
+            "totalTime": 310, "readingTime": 10, "listeningTime": 20, "ankiTime": 40, "quizTime": 80, "otherTime": 160,
+        });
+        let now = Utc.with_ymd_and_hms(2026, 3, 20, 12, 0, 0).unwrap();
+        assert_eq!(dashboard(&store, DayRule::new("UTC", 0), now)["currentMonth"], expected);
+        let next_month = Utc.with_ymd_and_hms(2026, 4, 20, 12, 0, 0).unwrap();
+        assert_eq!(dashboard(&store, DayRule::new("UTC", 0), next_month)["previousMonth"], expected);
     }
 }

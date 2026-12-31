@@ -18,6 +18,7 @@
       "Going back from a log form to a filtered list asks about your draft first, and returns to the same place of the list.",
       "Today, This week, and the other dates of your logs start at the start of your day, on your profile, on a title, and in the STEM logs.",
       "The timeline of the statistics shows the whole week also when your week starts on Sunday.",
+      "The month on Home shows the time of Anki, quizzes, and other study too, so its rows add up to the total.",
       "All dates are in English, also on a computer in another language.",
       "Lists have no Public switch anymore, because only you see them.",
       "Type stop in a quiz to end it after the question on the screen, which you can still answer or skip.",
