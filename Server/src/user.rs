@@ -29,7 +29,6 @@ pub fn default_settings() -> Value {
         "hiddenRecentMedia": [],
         "profileLayout": [],
         "homeLayout": [],
-        "notificationsLastViewedAt": null,
         "insightsDigest": { "weekly": false, "monthly": false }
     })
 }
@@ -42,7 +41,6 @@ fn default_user(username: &str) -> Value {
         "avatar": "",
         "banner": "",
         "about": "",
-        "titles": [],
         "favorites": [],
         "createdAt": now,
         "updatedAt": now,

@@ -10,7 +10,6 @@ export interface MediaListFormValues {
   title: string;
   description: string;
   isRanked: boolean;
-  isPublic: boolean;
   /** Set for a list that fills itself. */
   filter?: IListFilter;
 }
@@ -37,7 +36,6 @@ function MediaListFormModal({
     title: '',
     description: '',
     isRanked: false,
-    isPublic: true,
   });
 
   const [fillsItself, setFillsItself] = useState(false);
@@ -53,7 +51,6 @@ function MediaListFormModal({
       title: list?.title ?? '',
       description: list?.description ?? '',
       isRanked: list?.isRanked ?? false,
-      isPublic: list?.isPublic ?? true,
     });
   }, [open, list]);
 
@@ -152,18 +149,6 @@ function MediaListFormModal({
             />
             <span>Ranked list: show numbered positions</span>
           </label>}
-
-          <label className="label cursor-pointer justify-start gap-3">
-            <input
-              type="checkbox"
-              className="toggle toggle-primary"
-              checked={values.isPublic}
-              onChange={(e) =>
-                setValues((prev) => ({ ...prev, isPublic: e.target.checked }))
-              }
-            />
-            <span>Public: anyone can see this list</span>
-          </label>
 
           <div className="modal-action">
             <button type="button" className="btn btn-ghost" onClick={onClose}>

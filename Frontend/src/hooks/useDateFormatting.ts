@@ -2,8 +2,6 @@ import { useTimezone } from './useTimezone';
 import {
   formatDateInTimezone,
   formatRelativeDateInTimezone,
-  getCurrentTimeInTimezone,
-  getDayBoundsInTimezone,
   getLocale,
 } from '../utils/timezone';
 
@@ -17,11 +15,6 @@ export function useDateFormatting() {
 
   const formatRelativeDate = (date: Date | string) =>
     formatRelativeDateInTimezone(date, timezone);
-
-  const getCurrentTime = () => getCurrentTimeInTimezone(timezone);
-
-  const getDayBounds = (date: Date | string) =>
-    getDayBoundsInTimezone(date, timezone);
 
   const formatDateOnly = (date: Date | string) =>
     formatDateInTimezone(date, timezone, {
@@ -61,8 +54,6 @@ export function useDateFormatting() {
     formatNumber,
     formatDate,
     formatRelativeDate,
-    getCurrentTime,
-    getDayBounds,
     formatDateOnly,
     formatDateTime,
     formatTime,

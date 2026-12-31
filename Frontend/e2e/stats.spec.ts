@@ -146,6 +146,16 @@ test('shows the numbers of a period by type, with filters', async ({ page, reque
   await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('本');
 });
 
+test('has the first Sunday of a week in the timeline', async ({ page, request }) => {
+  expect((await request.put('/api/users', { multipart: { weekStartsOn: '0' } })).ok()).toBe(true);
+  // March 8, 2026 is a Sunday.
+  const mediaData = { contentTitleNative: '日曜の本' };
+  await addLog(request, { type: 'book', time: 60, mediaId: 'b1', mediaData, date: '2026-03-08T15:00:00.000Z' });
+  await page.clock.setFixedTime(new Date('2026-03-11T15:00:00.000Z'));
+  await page.goto('/user/learner/stats?tab=timeline&period=week');
+  await expect(page.getByRole('region', { name: 'Timeline' })).toContainText('日曜の本');
+});
+
 test('shows the makers with the most time', async ({ page, request }) => {
   const book = (id: string, name: string, authors: string[]) => ({ mediaId: id, mediaData: { contentTitleNative: name, authors } });
   await addLog(request, { type: 'book', time: 60, ...book('b1', '猫の本', ['猫太郎']) });

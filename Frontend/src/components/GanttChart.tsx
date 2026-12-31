@@ -12,9 +12,11 @@ import {
 } from 'lucide-react';
 import { IGanttMediaItem } from '../types';
 import { MEDIA_TYPE_COLORS } from '../constants/mediaColors';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getLocale } from '../utils/timezone';
 import { textLang } from '../utils/mediaTitle';
-import { useUserDataStore } from '../store/userData';
+import { parseDateValue } from '../utils/dateInput';
+import type { PeriodName } from '../utils/period';
 import { plural } from '../utils/plural';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -47,38 +49,6 @@ function endOfLocalDay(date: Date): Date {
   return next;
 }
 
-function startOfWeek(date: Date, weekStartsOn: 0 | 1): Date {
-  const next = startOfLocalDay(date);
-  const day = next.getDay();
-  const diff = (day - weekStartsOn + 7) % 7;
-  next.setDate(next.getDate() - diff);
-  return next;
-}
-
-function endOfWeek(date: Date, weekStartsOn: 0 | 1): Date {
-  const start = startOfWeek(date, weekStartsOn);
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return endOfLocalDay(end);
-}
-
-function endOfMonth(date: Date): Date {
-  const end = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-  return endOfLocalDay(end);
-}
-
-function endOfYear(date: Date): Date {
-  const end = new Date(date.getFullYear(), 11, 31);
-  return endOfLocalDay(end);
-}
-
-function parseLocalDate(value: string): Date | null {
-  if (!value) return null;
-  const [y, m, d] = value.split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d);
-}
-
 function formatMinutes(mins: number): string {
   if (!mins) return '-';
   const h = Math.floor(mins / 60);
@@ -86,14 +56,6 @@ function formatMinutes(mins: number): string {
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 function truncate(str: string, max: number): string {
@@ -111,8 +73,6 @@ interface TimelineColumn {
 
 type TimelineUnit = 'day' | 'month';
 
-type TimeFilter = 'week' | 'month' | 'year' | 'all' | 'custom';
-
 type SortOption =
   | 'title-asc'
   | 'title-desc'
@@ -124,13 +84,14 @@ type SortOption =
 
 interface GanttChartProps {
   items: IGanttMediaItem[];
-  timeFilter: TimeFilter;
+  period: PeriodName;
   selectedType: string;
   sortBy: SortOption;
   minLogs: string;
   maxLogs: string;
-  customStart: string;
-  customEnd: string;
+  /** The first and the last day. Without one, the chart uses the logs. */
+  first?: string;
+  last?: string;
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -152,17 +113,14 @@ const DENSITY_THRESHOLDS = [1, 5, 12, 20]; // days/column → opacity steps
 
 export default function GanttChart({
   items,
-  timeFilter,
+  period,
   selectedType,
   sortBy,
   minLogs,
   maxLogs,
-  customStart,
-  customEnd,
+  first,
+  last,
 }: GanttChartProps) {
-  const weekStartsOn = useUserDataStore(
-    (state) => state.user?.settings?.weekStartsOn ?? 1,
-  );
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerScrollRef = useRef<HTMLDivElement>(null);
@@ -271,46 +229,17 @@ export default function GanttChart({
       return { start: null as Date | null, end: null as Date | null };
     }
 
-    const now = new Date();
-
-    if (timeFilter === 'all') {
-      return { start: allTimeBounds.start, end: allTimeBounds.end };
-    }
-
-    if (timeFilter === 'week') {
-      return {
-        start: startOfWeek(now, weekStartsOn),
-        end: endOfWeek(now, weekStartsOn),
-      };
-    }
-
-    if (timeFilter === 'month') {
-      return {
-        start: new Date(now.getFullYear(), now.getMonth(), 1),
-        end: endOfMonth(now),
-      };
-    }
-
-    if (timeFilter === 'year') {
-      return {
-        start: new Date(now.getFullYear(), 0, 1),
-        end: endOfYear(now),
-      };
-    }
-
-    const parsedStart = parseLocalDate(customStart);
-    const parsedEnd = parseLocalDate(customEnd);
-    const start = parsedStart
-      ? startOfLocalDay(parsedStart)
-      : allTimeBounds.start;
-    const end = parsedEnd ? endOfLocalDay(parsedEnd) : allTimeBounds.end;
+    const firstDay = parseDateValue(first);
+    const lastDay = parseDateValue(last);
+    const start = firstDay ?? allTimeBounds.start;
+    const end = lastDay ? endOfLocalDay(lastDay) : allTimeBounds.end;
 
     if (start > end) {
       return { start: end, end: start };
     }
 
     return { start, end };
-  }, [allTimeBounds, timeFilter, customStart, customEnd, weekStartsOn]);
+  }, [allTimeBounds, first, last]);
 
   const rangeStart = range.start;
   const rangeEnd = range.end;
@@ -318,11 +247,11 @@ export default function GanttChart({
   const rangeEndKey = rangeEnd ? toDayKey(rangeEnd) : null;
 
   const unit = useMemo<TimelineUnit>(() => {
-    if (timeFilter === 'week' || timeFilter === 'month') {
+    if (period === 'week' || period === 'month') {
       return 'day';
     }
 
-    if (timeFilter === 'custom') {
+    if (period === 'today' || period === 'custom') {
       if (!rangeStart || !rangeEnd) return 'month';
       const start = startOfLocalDay(rangeStart).getTime();
       const end = endOfLocalDay(rangeEnd).getTime();
@@ -331,7 +260,7 @@ export default function GanttChart({
     }
 
     return 'month';
-  }, [timeFilter, rangeStart, rangeEnd]);
+  }, [period, rangeStart, rangeEnd]);
 
   const baseColWidth = unit === 'day' ? DAY_COL_WIDTH : MONTH_COL_WIDTH;
   const colWidth = Math.round(baseColWidth * zoom);
@@ -423,7 +352,7 @@ export default function GanttChart({
         const isNewMonth = cur.getDate() === 1 || cur.getMonth() !== prevMonth;
         const key = toDayKey(cur);
         const label =
-          timeFilter === 'week'
+          period === 'week'
             ? cur.toLocaleDateString(getLocale(), { weekday: 'short' })
             : String(cur.getDate());
         const topLabel = isNewMonth
@@ -444,7 +373,7 @@ export default function GanttChart({
       return { columns: cols, minDate: start, maxDate: end };
     }
 
-    const padMonths = timeFilter === 'all' ? 1 : 0;
+    const padMonths = period === 'total' ? 1 : 0;
 
     minD.setDate(1);
     minD.setMonth(minD.getMonth() - padMonths);
@@ -474,7 +403,7 @@ export default function GanttChart({
     }
 
     return { columns: cols, minDate: minD, maxDate: maxD };
-  }, [filtered, rangeStart, rangeEnd, timeFilter, unit]);
+  }, [filtered, rangeStart, rangeEnd, period, unit]);
 
   // Scroll to show the most recent columns by default
   useEffect(() => {
@@ -956,6 +885,7 @@ function GanttTooltip({
   onNavigate: (mediaId: string, type: string) => void;
   onHoverChange: (isHovering: boolean) => void;
 }) {
+  const { formatDateOnly } = useDateFormatting();
   const color = MEDIA_TYPE_COLORS[item.type] ?? '#888';
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
@@ -1055,13 +985,13 @@ function GanttTooltip({
         <div className="mt-2 text-xs text-base-content/70 space-y-0.5">
           <div>
             <span className="font-medium">Started:</span>{' '}
-            {formatDate(item.firstLogDate)}
+            {formatDateOnly(item.firstLogDate)}
           </div>
           <div>
             <span className="font-medium">
               {item.isCompleted ? 'Completed:' : 'Last log:'}
             </span>{' '}
-            {formatDate(
+            {formatDateOnly(
               item.isCompleted && item.completedAt
                 ? item.completedAt
                 : item.lastLogDate

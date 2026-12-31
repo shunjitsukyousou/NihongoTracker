@@ -7,6 +7,7 @@ import { BTN } from '../../components/ui/buttons';
 import SmallWindowButton from '../../components/smallWindow/SmallWindowButton';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import { KeyLine } from '../../components/ui/KeyCaps';
+import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useKeys } from '../../hooks/useKeys';
 import useNow from '../../hooks/useNow';
@@ -24,7 +25,6 @@ import { confirmDiscard, pressTimer } from '../timerActions';
 import LogFormScreen from './LogFormScreen';
 
 const timeText = (ms: number) => formatSessionTime(Math.floor(ms / 1000));
-const clockText = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /**
  * The problem timer. With `log=1`, it shows the log form of the timer. The small window opens it with
@@ -68,6 +68,8 @@ export default function TimerScreen() {
 }
 
 function Run({ timer }: { timer: ProblemTimer }) {
+  const { formatTime } = useDateFormatting();
+  const clockText = (at: number) => formatTime(new Date(at));
   const navigate = useNavigate();
   const now = useNow(true, timer);
   const view = readTimer(timer, now);

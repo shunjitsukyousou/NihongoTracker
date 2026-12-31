@@ -13,7 +13,8 @@ interface GuardProps {
 
 const isSamePath = (current: Location, next: Location) => current.pathname === next.pathname;
 
-function WebUnsavedChangesGuard({ dirty, bypassRef, isSameForm = isSamePath }: GuardProps) {
+/** Ask before a navigation discards a form draft. The router supports one blocker at a time. */
+export default function UnsavedChangesGuard({ dirty, bypassRef, isSameForm = isSamePath }: GuardProps) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty &&
@@ -60,13 +61,4 @@ function WebUnsavedChangesGuard({ dirty, bypassRef, isSameForm = isSamePath }: G
       <p>Leaving now will discard the changes in this form.</p>
     </Modal>
   );
-}
-
-/**
- * Ask before a navigation discards a form draft on the web.
- * The native app has its own guard in `NativeNavigation`. Use `useNativeUnsavedChanges` there.
- * The router supports one blocker at a time.
- */
-export default function UnsavedChangesGuard(props: GuardProps) {
-  return <WebUnsavedChangesGuard {...props} />;
 }

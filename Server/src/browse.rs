@@ -16,7 +16,6 @@ use crate::xp::round;
 pub const MAX_PAGE: usize = 50;
 const SHOWN_GENRES: usize = 3;
 const MAX_GENRES: usize = 80;
-const TRENDING_DAYS: i64 = 7;
 const POPULAR_DAYS: i64 = 365;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -202,7 +201,6 @@ pub fn browse(
         item["genres"] = genres(title.media).take(SHOWN_GENRES).collect();
         item["year"] = json!(release_year(title.media));
         item["readers"] = json!(readers(store, title.id(), now - Duration::days(POPULAR_DAYS)));
-        item["trendingReaders"] = json!(readers(store, title.id(), now - Duration::days(TRENDING_DAYS)));
         item["rating"] = json!(rating.map(|rating| round(rating, 10.0)));
         item
     };

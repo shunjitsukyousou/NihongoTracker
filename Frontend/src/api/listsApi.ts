@@ -26,7 +26,6 @@ interface IMediaListPayload {
   title: string;
   description?: string;
   isRanked?: boolean;
-  isPublic?: boolean;
   filter?: IListFilter;
   entries?: Array<{
     mediaId: string;

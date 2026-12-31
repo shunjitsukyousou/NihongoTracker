@@ -26,6 +26,8 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import { useToday } from '../hooks/useToday';
+import { logDateRange, pickedDayText } from '../utils/logDateFilter';
 import { useTitleLogs } from '../hooks/useTitleLogs';
 import TitleChart from '../components/title/TitleChart';
 import TitleCalendar from '../components/title/TitleCalendar';
@@ -51,7 +53,8 @@ function MediaDetails() {
     useOutletContext<OutletMediaContextType>();
   const { user: currentUser } = useUserDataStore();
   const weekStartsOn = currentUser?.settings?.weekStartsOn ?? 1;
-  const { getCurrentTime, getDayBounds, formatDateOnly } = useDateFormatting();
+  const { today, zone } = useToday();
+  const { formatDateOnly } = useDateFormatting();
 
   const [visibleLogsCount, setVisibleLogsCount] = useState(10);
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
@@ -95,56 +98,11 @@ function MediaDetails() {
   // Get user's logs for this media
   const { data: logs, isLoading: logsLoading } = useTitleLogs(username, mediaDocument);
 
-  const dateRange = (() => {
-    switch (dateFilter) {
-      case 'today': {
-        const now = getCurrentTime();
-        const bounds = getDayBounds(now);
-        return { startDate: bounds.start, endDate: bounds.end };
-      }
-      case 'week': {
-        const now = getCurrentTime();
-        const todayBounds = getDayBounds(now);
-        const weekStart = new Date(todayBounds.start);
-        weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() - weekStartsOn + 7) % 7));
-        weekStart.setHours(0, 0, 0, 0);
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekStart.getDate() + 6);
-        weekEnd.setHours(23, 59, 59, 999);
-        return { startDate: weekStart, endDate: weekEnd };
-      }
-      case 'month': {
-        const now = getCurrentTime();
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        const monthEnd = new Date(
-          now.getFullYear(),
-          now.getMonth() + 1,
-          0,
-          23,
-          59,
-          59,
-          999
-        );
-        return { startDate: monthStart, endDate: monthEnd };
-      }
-      case 'year': {
-        const now = getCurrentTime();
-        const yearStart = new Date(now.getFullYear(), 0, 1);
-        const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
-        return { startDate: yearStart, endDate: yearEnd };
-      }
-      case 'custom': {
-        if (customStartDate && customEndDate) {
-          const startBounds = getDayBounds(customStartDate);
-          const endBounds = getDayBounds(customEndDate);
-          return { startDate: startBounds.start, endDate: endBounds.end };
-        }
-        return null;
-      }
-      default:
-        return null;
-    }
-  })();
+  const dateRange = logDateRange(
+    dateFilter,
+    { start: customStartDate, end: customEndDate },
+    { today, zone, weekStartsOn }
+  );
 
   const { mutate: autoCompleteMedia } = useMutation({
     mutationFn: (payload: {
@@ -225,7 +183,7 @@ function MediaDetails() {
             : '';
 
           const haystack =
-            `${log.description || ''} ${tagsText} ${log.episodes ?? ''} ${log.pages ?? ''} ${log.chars ?? ''} ${log.time ?? ''} ${new Date(log.date).toLocaleDateString()}`.toLowerCase();
+            `${log.description || ''} ${tagsText} ${log.episodes ?? ''} ${log.pages ?? ''} ${log.chars ?? ''} ${log.time ?? ''} ${formatDateOnly(log.date)}`.toLowerCase();
 
           if (!haystack.includes(normalizedSearch)) {
             return false;
@@ -528,9 +486,9 @@ function MediaDetails() {
   const getCustomRangeLabel = () => {
     if (!customStartDate && !customEndDate) return 'Select range';
     const startLabel = customStartDate
-      ? formatDateOnly(customStartDate)
+      ? pickedDayText(customStartDate)
       : 'Start';
-    const endLabel = customEndDate ? formatDateOnly(customEndDate) : 'End';
+    const endLabel = customEndDate ? pickedDayText(customEndDate) : 'End';
     return `${startLabel} → ${endLabel}`;
   };
 
@@ -897,7 +855,7 @@ function MediaDetails() {
                           className="btn btn-outline w-full sm:w-auto justify-between"
                         >
                           {customStartDate
-                            ? formatDateOnly(customStartDate)
+                            ? pickedDayText(customStartDate)
                             : 'Start date'}
                           <Clock4 className="w-4 h-4 opacity-70" />
                         </div>
@@ -938,7 +896,7 @@ function MediaDetails() {
                           className={`btn btn-outline w-full sm:w-auto justify-between ${!customStartDate ? 'btn-disabled' : ''}`}
                         >
                           {customEndDate
-                            ? formatDateOnly(customEndDate)
+                            ? pickedDayText(customEndDate)
                             : 'End date'}
                           <Clock4 className="w-4 h-4 opacity-70" />
                         </div>

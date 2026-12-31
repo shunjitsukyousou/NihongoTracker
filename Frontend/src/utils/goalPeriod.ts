@@ -18,6 +18,9 @@ export function goalDateKey(now: Date, timeZone: string): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+/** The first target date that the form of a goal offers. */
+export const nextNewYear = (now: Date, timeZone: string) => `${Number(goalDateKey(now, timeZone).slice(0, 4)) + 1}-01-01`;
+
 export function goalPeriodFromPreset(
   preset: GoalPeriodPreset,
   timeZone: string,

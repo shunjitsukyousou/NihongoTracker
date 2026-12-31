@@ -9,11 +9,7 @@ Changelog.md
 .github/*
 !.github/workflows/
 !.github/scripts/
-migrateClubMediaVotings.mongo.js
-fix-anilist-images.ts
 vite.config.ts.timestamp-*
-seedAchievements.ts
-backfillAchievements.ts
 
 # Logs
 logs
@@ -45,9 +41,6 @@ dist-ssr
 *.sw?
 skills-lock.json
 *.tsbuildinfo
-
-# Local planning notes
-PLAN_MIGRACION_ANILIST.md
 
 # Data folder of older versions and backup files
 Backend/data/

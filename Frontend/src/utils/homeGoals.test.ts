@@ -4,9 +4,8 @@ import type { IDailyGoalsResponse, ILongTermGoal } from '../types';
 import { homeGoals } from './homeGoals';
 
 const topicName = (id: string) => ({ math: 'Math' })[id];
-const day = { date: '', time: 0, chars: 0, episodes: 0, pages: 0, completed: { time: false, chars: false, episodes: false, pages: false } };
 const immersion = (goals: IDailyGoalsResponse['goals'], goalProgress: Record<string, number>): IDailyGoalsResponse => ({
-  goals, goalProgress, todayProgress: day, weeklyProgress: day,
+  goals, goalProgress,
 });
 const stem = (goal: Partial<StemGoal>): StemGoal => ({
   _id: 's', metric: 'minutes', topic: null, resource: null, resourceTitle: null, dates: null, period: 'daily', target: 60, progress: 45, ...goal,
@@ -56,7 +55,7 @@ describe('homeGoals', () => {
   it('shows titles only in a period that needs a full one', () => {
     const progress = {
       goalId: 't', totalProgress: 2, requiredPerTimeframe: 10 / 365, remainingDays: 364, remainingTarget: 10,
-      isOnTrack: true, timeframeName: 'today', progressToday: 0, progressThisWeek: 1,
+      isOnTrack: true, progressToday: 0, progressThisWeek: 1,
     };
     const goal: ILongTermGoal = {
       _id: 't', type: 'titles', mediaType: 'vn', totalTarget: 12, startDate: '2026-01-01', targetDate: '2026-12-31',

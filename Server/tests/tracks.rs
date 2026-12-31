@@ -200,9 +200,9 @@ async fn plans_each_language() {
     let (status, plan) = call(&app, "POST", "/goals/forecasts", body("zh")).await;
     assert_eq!((status, &plan["startingProgress"]), (201, &json!(5)));
     let plans = get(&app, "/goals/forecasts").await["forecasts"].clone();
-    let mut current: Vec<_> = plans.as_array().unwrap().iter().map(|plan| plan["progress"]["currentProgress"].as_i64()).collect();
-    current.sort();
-    assert_eq!(current, [Some(3), Some(5)]);
+    let mut left: Vec<_> = plans.as_array().unwrap().iter().map(|plan| plan["progress"]["remaining"].as_i64()).collect();
+    left.sort();
+    assert_eq!(left, [Some(7), Some(9)], "5 and 3 of the 12 episodes are done");
     assert_eq!(call(&app, "POST", "/goals/forecasts", body("zh")).await.0, 409);
 }
 

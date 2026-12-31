@@ -125,7 +125,7 @@ async fn starts_a_new_plan_for_a_repeat() {
     assert_eq!(call(&app, "POST", "/goals/forecasts", body).await.0, 409);
     repeat(&app, "DELETE", json!({})).await;
     let plans = get(&app, "/goals/forecasts").await["forecasts"].clone();
-    assert_eq!(plans[0]["progress"]["currentProgress"], 13, "a cancelled repeat moves its plan too");
+    assert_eq!(plans[0]["progress"]["remaining"], 0, "a cancelled repeat moves its plan too");
 }
 
 #[tokio::test]
@@ -232,7 +232,6 @@ async fn counts_finished_titles_for_goals() {
     let goals = get(&app, "/goals/daily/learner").await;
     let progress = |goal: &Value| goals["goalProgress"][goal["_id"].as_str().unwrap()].clone();
     assert_eq!((progress(&all), progress(&vn), progress(&zh)), (json!(3), json!(2), json!(1)), "an open title does not count");
-    assert_eq!(goals["weeklyProgress"]["completed"]["time"], false, "a goal in titles completes no other total");
     for media_type in ["video", "audio"] {
         let (status, error) = short(json!({ "type": "titles", "target": 1, "mediaType": media_type })).await;
         assert_eq!((status, &error["code"]), (400, &json!("goal.invalidType")), "nobody finishes a {media_type}");

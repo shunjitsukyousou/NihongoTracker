@@ -186,7 +186,7 @@ fn comfort(store: &Store, wanted: Category, months: &[Month], now: DateTime<Utc>
         let found = samples.iter().filter(|(date, ..)| *date >= start && *date < end);
         let found: Vec<(f64, f64)> = found.map(|(_, difficulty, hours)| (*difficulty, *hours)).collect();
         let hours: f64 = found.iter().map(|(_, hours)| hours).sum();
-        ((hours >= least_hours).then(|| weighted_median(found)).flatten(), hours)
+        (hours >= least_hours).then(|| weighted_median(found)).flatten()
     };
     let jiten = |value: f64| round(value / 100.0 * JITEN_MAX, 100.0);
     let xp_now = category_xp(store, wanted);
@@ -199,8 +199,8 @@ fn comfort(store: &Store, wanted: Category, months: &[Month], now: DateTime<Utc>
         // The XP at that time is the XP of now without the later logs.
         let later: i64 = logs.iter().filter(|log| log.date >= end).map(|log| log.xp).sum();
         let level = continuous_level((xp_now - later) as f64);
-        let (recent, _) = median(end - Duration::days(HISTORY_DAYS), end, HISTORY_MIN_HOURS);
-        let (in_month, hours) = median(month.start, end, 1.0);
+        let recent = median(end - Duration::days(HISTORY_DAYS), end, HISTORY_MIN_HOURS);
+        let in_month = median(month.start, end, 1.0);
         let level_comfort = jiten(effective_comfort(level, None));
         last = jiten(effective_comfort(level, recent));
         if level_comfort > 0.0 {
@@ -209,10 +209,7 @@ fn comfort(store: &Store, wanted: Category, months: &[Month], now: DateTime<Utc>
         points.push(json!({
             "month": month.key,
             "comfort": number(last),
-            "levelComfort": number(level_comfort),
-            "recentDifficulty": recent.map(|value| number(jiten(value))),
             "monthDifficulty": in_month.map(|value| number(jiten(value))),
-            "taggedHours": number(round(hours, 10.0)),
         }));
     }
     json!({
@@ -236,7 +233,6 @@ pub fn report(store: &Store, months_ago: Option<f64>, now: DateTime<Utc>) -> Val
         .unwrap_or(DEFAULT_COMPARE_MONTHS);
     let comfort = [Category::Reading, Category::Listening].map(|kind| comfort(store, kind, &months, now));
     json!({
-        "generatedAt": date_text(&now),
         "months": months.iter().map(|month| month.key.as_str()).collect::<Vec<_>>(),
         "readingSpeed": reading_speed(store, &months, now, months_ago),
         "comfort": comfort,

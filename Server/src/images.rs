@@ -148,8 +148,6 @@ pub fn average_color(bytes: &[u8]) -> Result<Value> {
         "rgb": format!("rgb({red},{green},{blue})"),
         "rgba": format!("rgba({red},{green},{blue},{})", f64::from(alpha) / 255.0),
         "hex": format!("#{red:02x}{green:02x}{blue:02x}"),
-        "hexa": format!("#{red:02x}{green:02x}{blue:02x}{alpha:02x}"),
         "isDark": is_dark,
-        "isLight": !is_dark,
     }))
 }

@@ -8,6 +8,7 @@ import {
 import { IImmersionForecast } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
 import { textLang } from '../utils/mediaTitle';
+import { dayText } from '../utils/period';
 import Button from './ui/Button';
 import ForecastModal from './ForecastModal';
 import Modal from './ui/Modal';
@@ -111,9 +112,7 @@ export default function ImmersionPlanner() {
                       </span>
                       <span className="text-xs text-base-content/70 flex items-center gap-1">
                         <CalendarClock className="w-3 h-3" />
-                        {new Date(
-                          `${forecast.targetDate.slice(0, 10)}T00:00:00`
-                        ).toLocaleDateString()}
+                        {dayText(forecast.targetDate.slice(0, 10))}
                       </span>
                     </div>
                   </div>

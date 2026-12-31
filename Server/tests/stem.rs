@@ -378,7 +378,7 @@ async fn the_main_level_counts_languages_and_stem() {
     assert_eq!((&levels["stem"]["level"], &levels["stem"]["topics"][&topic]["ownXp"]), (&json!(1), &json!(200.0)));
 
     let stats = get(&app, "/users/me").await["stats"].clone();
-    assert_eq!((&stats["userXp"], &stats["userLevel"], &stats["listeningXp"]), (&json!(470), &json!(2), &json!(270)));
+    assert_eq!((&stats["userXp"], &stats["userLevel"]), (&json!(470), &json!(2)));
     let saved = add(&app, json!({ "type": "audio", "time": 120 })).await;
     assert_eq!(saved["celebration"]["xp"]["current"], 740, "the animation of a language log shows the same total");
     assert_eq!(saved["celebration"]["levelUp"], json!({ "from": 2, "to": 3 }));

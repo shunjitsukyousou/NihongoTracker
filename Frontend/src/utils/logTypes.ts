@@ -57,7 +57,6 @@ export const READING_TYPES = [
 /** The types whose titles have episodes. */
 export const EPISODE_TYPES: readonly string[] = ['anime', 'tv show'];
 
-/** Label of a log type, for lists that build their own options. */
 /** The chosen types in words. Empty when the user chose all of them. */
 export function chosenTypesText(types: string[], all: readonly string[]): string {
   if (types.length === all.length) return '';

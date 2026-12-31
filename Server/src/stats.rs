@@ -8,7 +8,7 @@ use crate::day::{streaks, DayRule};
 use crate::level::{level_for_xp, xp_for_level};
 use crate::log::{category, date_text, positive, Category, Log};
 use crate::store::Store;
-use crate::xp::{category_xp, EPISODE_MINUTES};
+use crate::xp::EPISODE_MINUTES;
 
 /// Writes whole numbers without a decimal point.
 pub fn number(value: f64) -> Value {
@@ -46,8 +46,6 @@ pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>, stem_xp: i64
     let mut stats = json!({});
     let languages: i64 = store.logs().map(|log| log.xp).sum();
     level_fields(&mut stats, "user", languages + stem_xp, has_logs || stem_xp > 0);
-    level_fields(&mut stats, "reading", category_xp(store, Category::Reading), has_logs);
-    level_fields(&mut stats, "listening", category_xp(store, Category::Listening), has_logs);
 
     let today = rule.day_of(now);
     let days: BTreeSet<NaiveDate> = store
@@ -60,10 +58,6 @@ pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>, stem_xp: i64
     let (current, longest) = streaks(&days, today);
     stats["currentStreak"] = json!(current);
     stats["longestStreak"] = json!(longest);
-    stats["lastStreakDate"] = match days.last() {
-        Some(day) => json!(format!("{day}T00:00:00.000Z")),
-        None => Value::Null,
-    };
     stats
 }
 

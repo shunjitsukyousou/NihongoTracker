@@ -38,7 +38,8 @@ import {
 } from '../utils/profileWidgets';
 import { useUserDataStore } from '../store/userData';
 import { DayPicker } from 'react-day-picker';
-import { useDateFormatting } from '../hooks/useDateFormatting';
+import { useToday } from '../hooks/useToday';
+import { logDateRange, pickedDayText } from '../utils/logDateFilter';
 import { useTitleMatches } from '../hooks/useTitleMatches';
 import { renderMarkdownWithSpoilers } from '../utils/markdown';
 import MarkdownContent from '../components/ui/MarkdownContent';
@@ -77,13 +78,6 @@ import { useShownLanguage } from '../hooks/useShownLanguage';
 import { dropdownKeys } from '../utils/menuKeys';
 
 const NO_STEM_LOGS: StemLog[] = [];
-
-/** The shared date formatter adds time and zone unless opted out. */
-const DATE_ONLY: Intl.DateTimeFormatOptions = {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-};
 
 const RARITY_ORDER: Record<AchievementRarity, number> = {
   common: 0,
@@ -128,8 +122,7 @@ function ProfileScreen() {
   const { user, username } = useOutletContext<OutletProfileContextType>();
   const { user: loggedUser } = useUserDataStore();
   const weekStartsOn = loggedUser?.settings?.weekStartsOn ?? 1;
-  const { getCurrentTime, getDayBounds, formatDateOnly, formatDate } =
-    useDateFormatting();
+  const { today, zone } = useToday();
   const [showFullAbout, setShowFullAbout] = useState(false);
   const aboutContentRef = useRef<HTMLDivElement | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -331,69 +324,11 @@ function ProfileScreen() {
     ].includes(value);
   };
 
-  // Function to get date range based on filter
-  const getDateRange = () => {
-    const now = getCurrentTime();
-    const today = getDayBounds(now);
-
-    switch (dateFilter) {
-      case 'today': {
-        return {
-          startDate: today.start,
-          endDate: today.end,
-        };
-      }
-      case 'week': {
-        const weekStart = new Date(today.start);
-        weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() - weekStartsOn + 7) % 7));
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekStart.getDate() + 6);
-        weekEnd.setHours(23, 59, 59, 999);
-        return {
-          startDate: weekStart,
-          endDate: weekEnd,
-        };
-      }
-      case 'month': {
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        const monthEnd = new Date(
-          now.getFullYear(),
-          now.getMonth() + 1,
-          0,
-          23,
-          59,
-          59
-        );
-        return {
-          startDate: monthStart,
-          endDate: monthEnd,
-        };
-      }
-      case 'year': {
-        const yearStart = new Date(now.getFullYear(), 0, 1);
-        const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
-        return {
-          startDate: yearStart,
-          endDate: yearEnd,
-        };
-      }
-      case 'custom': {
-        if (customStartDate && customEndDate) {
-          const startBounds = getDayBounds(customStartDate);
-          const endBounds = getDayBounds(customEndDate);
-          return {
-            startDate: startBounds.start,
-            endDate: endBounds.end,
-          };
-        }
-        return null;
-      }
-      default:
-        return null;
-    }
-  };
-
-  const dateRange = getDateRange();
+  const dateRange = logDateRange(
+    dateFilter,
+    { start: customStartDate, end: customEndDate },
+    { today, zone, weekStartsOn }
+  );
 
   const scope = useStudyScope();
   // STEM logs have no type of media and a request of their own, so they join only the newest logs of all types.
@@ -428,9 +363,8 @@ function ProfileScreen() {
       username,
       searchTerm,
       filterType,
-      dateFilter,
-      customStartDate?.toISOString(),
-      customEndDate?.toISOString(),
+      dateRange?.startDate.toISOString(),
+      dateRange?.endDate.toISOString(),
       backendSortBy,
       backendSortDirection,
       showUnknownDates,
@@ -1145,7 +1079,7 @@ function ProfileScreen() {
                         className="btn btn-outline w-full sm:w-auto"
                       >
                         {customStartDate
-                          ? formatDateOnly(customStartDate)
+                          ? pickedDayText(customStartDate)
                           : 'Start Date'}
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -1198,7 +1132,7 @@ function ProfileScreen() {
                         className={`btn btn-outline w-full sm:w-auto ${!customStartDate ? 'btn-disabled' : ''}`}
                       >
                         {customEndDate
-                          ? formatDateOnly(customEndDate)
+                          ? pickedDayText(customEndDate)
                           : 'End Date'}
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -1300,7 +1234,7 @@ function ProfileScreen() {
                     {dateFilter !== 'all' && (
                       <div className="badge badge-accent badge-sm gap-1">
                         {dateFilter === 'custom'
-                          ? `${(customStartDate && formatDate(customStartDate, DATE_ONLY)) || 'Start'} to ${(customEndDate && formatDate(customEndDate, DATE_ONLY)) || 'End'}`
+                          ? `${(customStartDate && pickedDayText(customStartDate)) || 'Start'} to ${(customEndDate && pickedDayText(customEndDate)) || 'End'}`
                           : dateFilter === 'today'
                             ? 'Today'
                             : dateFilter === 'week'

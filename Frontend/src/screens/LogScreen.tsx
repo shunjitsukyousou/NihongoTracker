@@ -528,7 +528,6 @@ function LogForm({ start }: { start?: LogStart }) {
         stats: updatedUser.stats || user.stats,
         avatar: updatedUser.avatar ?? user.avatar,
         banner: updatedUser.banner ?? user.banner,
-        titles: updatedUser.titles || user.titles,
         settings: updatedUser.settings ?? user.settings,
         about: updatedUser.about ?? user.about,
       };

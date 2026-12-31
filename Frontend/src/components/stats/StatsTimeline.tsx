@@ -6,7 +6,6 @@ import { useTimezone } from '../../hooks/useTimezone';
 import { useTitleMatches } from '../../hooks/useTitleMatches';
 import type { DayRange, PeriodName } from '../../utils/period';
 import { STATS_TYPES } from '../../utils/statsReport';
-import { timelineRange } from '../../utils/timelineRange';
 import GanttChart from '../GanttChart';
 import DropdownSelect from '../ui/DropdownSelect';
 import QueryError from '../ui/QueryError';
@@ -30,6 +29,7 @@ interface StatsTimelineProps {
   titles?: string;
   language?: string;
   period: PeriodName;
+  /** The first and the last day of the whole period, also when it is not over yet. */
   range: DayRange;
 }
 
@@ -40,9 +40,7 @@ export default function StatsTimeline({ username, types, titles, language, perio
   const [maxLogs, setMaxLogs] = useState('');
   const [search, setSearch] = useState('');
   const { timezone } = useTimezone();
-  const timeFilter = period === 'total' ? 'all' : period === 'today' ? 'custom' : period;
-  const [customStart, customEnd] = timeFilter === 'custom' ? [range.from ?? '', range.to ?? ''] : ['', ''];
-  const { start, end } = timelineRange(timeFilter, customStart, customEnd);
+  const { from: start, to: end } = range;
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['gantt', username, timezone, start, end, language, titles],
     queryFn: () => getGanttDataFn(username, { language, timezone, start, end, titles }),
@@ -75,13 +73,13 @@ export default function StatsTimeline({ username, types, titles, language, perio
         <div data-gantt-root className="relative">
           <GanttChart
             items={items}
-            timeFilter={timeFilter}
+            period={period}
             selectedType={types.length === 1 ? types[0] : 'all'}
             sortBy={sort}
             minLogs={minLogs}
             maxLogs={maxLogs}
-            customStart={customStart}
-            customEnd={customEnd}
+            first={start}
+            last={end}
           />
         </div>
       ) : error ? (

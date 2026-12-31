@@ -128,8 +128,6 @@ pub fn recommend(store: &Store, catalogue: &Snapshot, category: Category, filter
     let items = titles.iter().take(filters.limit).map(|(entry, difficulty, ..)| {
         let mut item = card(&entry.media);
         item["jitenDifficulty"] = entry.media["jitenDifficulty"].clone();
-        // The other readers of the site. This app has no other people.
-        item["readers"] = json!(0);
         item["fit"] = json!(if *difficulty > comfort { "challenge" } else { "comfortable" });
         item["bonusPercent"] = json!(round((xp::multiplier(Some(*difficulty), comfort) - 1.0) * 100.0, 1.0) as i64);
         item

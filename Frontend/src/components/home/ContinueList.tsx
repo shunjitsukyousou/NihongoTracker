@@ -103,7 +103,7 @@ export default function ContinueList() {
     if (!user) return;
     try {
       const fresh = await getUserFn(user.username);
-      setUser({ ...user, stats: fresh.stats ?? user.stats, titles: fresh.titles ?? user.titles });
+      setUser({ ...user, stats: fresh.stats ?? user.stats });
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     }

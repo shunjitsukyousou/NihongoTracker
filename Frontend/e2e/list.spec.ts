@@ -163,3 +163,23 @@ test('opens the status menu of a card in full', async ({ page, request }) => {
   await remove.click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+test('asks about a log draft on the way back to a filtered list', async ({ page, request }) => {
+  await addTitles(request);
+  await page.goto(LIST);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByPlaceholder(/^Search by title/).fill('猫');
+  await expect(page).toHaveURL(/view=list/);
+  await expect(page.getByText('Showing 1 of 3 items')).toBeVisible();
+  await page.getByRole('button', { name: 'Log', exact: true }).first().click();
+  const pages = page.getByPlaceholder('Number of pages');
+  await pages.fill('12');
+  await page.goBack();
+  const question = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' });
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(pages).toHaveValue('12');
+  await page.goBack();
+  await question.getByRole('button', { name: 'Discard' }).click();
+  await expect(page).toHaveURL(/\/user\/learner\/list\?.*view=list/);
+  await expect(page.getByPlaceholder(/^Search by title/)).toHaveValue('猫');
+});

@@ -57,7 +57,7 @@ fn present(store: &Store, list: &Value, entries: &[Value]) -> Value {
     }
     let mut view = pick(
         list,
-        &["_id", "title", "description", "isRanked", "isPublic", "filter", "clonedFrom", "createdAt", "updatedAt"],
+        &["_id", "title", "description", "isRanked", "filter", "createdAt", "updatedAt"],
     );
     view["user"] = author(store);
     view["entryCount"] = json!(entries.len());
@@ -80,7 +80,7 @@ fn sorted<'a>(store: &'a Store, field: &str) -> Vec<&'a Value> {
     lists
 }
 
-/// The filters of the page that shows all public lists.
+/// The filters of the page that shows all lists.
 #[derive(Default)]
 pub struct Query<'a> {
     pub search: Option<&'a str>,
@@ -131,8 +131,6 @@ fn find(store: &Store, id: &str) -> Result<Value> {
 pub fn read(store: &Store, id: &str, filled: &FilledLists) -> Result<Value> {
     let list = find(store, id)?;
     let mut view = present(store, &list, shown(&list, filled));
-    let original = list["clonedFrom"].as_str().and_then(|id| store.document(Kind::MediaList, id));
-    view["clonedFrom"] = json!(original.map(|list| pick(list, &["_id", "title", "user"])));
     if let Some(found) = filled.get(id) {
         (view["entries"], view["unknown"]) = (json!(found.entries), json!(found.unknown));
         return Ok(json!({ "list": view }));
@@ -197,10 +195,8 @@ fn edit(list: &mut Value, body: &Value) -> Result<()> {
         }
         list["description"] = json!(description);
     }
-    for field in ["isRanked", "isPublic"] {
-        if let Some(value) = body[field].as_bool() {
-            list[field] = json!(value);
-        }
+    if let Some(is_ranked) = body["isRanked"].as_bool() {
+        list["isRanked"] = json!(is_ranked);
     }
     if !body["filter"].is_null() {
         if !entries(list).is_empty() {
@@ -237,8 +233,8 @@ fn save(store: &mut Store, mut list: Value, message: &str) -> Result<Value> {
 
 fn new_list(store: &Store) -> Value {
     json!({
-        "_id": new_id(), "user": owner_id(store), "description": "", "isRanked": false, "isPublic": true,
-        "entries": [], "clonedFrom": null, "createdAt": date_text(&Utc::now()),
+        "_id": new_id(), "user": owner_id(store), "description": "", "isRanked": false,
+        "entries": [], "createdAt": date_text(&Utc::now()),
     })
 }
 
