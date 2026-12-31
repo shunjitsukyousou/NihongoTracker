@@ -18,12 +18,10 @@ import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
 import { makeProblem, readMistakes, withTitles } from './generators';
-import {
-  conquestQuestions, currentCard, limitMs, pickCards, pickQuestions, questionMs, startRun, type ConquestRound, type RunCard,
-} from './run';
+import { askAgain, conquestQuestions, pickQuestions } from './questions';
+import { currentCard, limitMs, pickCards, questionMs, startRun, type ConquestRound, type RunCard } from './run';
 import {
   answerQuestion,
-  askAgain,
   beginRun,
   countLastAsRight,
   endQuestion,

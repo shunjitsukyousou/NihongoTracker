@@ -13,7 +13,6 @@ import {
   resumedRun,
   rightCount,
   settled,
-  withAgain,
   withRight,
   type Outcome,
   type QuizRun,
@@ -112,14 +111,6 @@ export function endQuestion(outcome: Exclude<Outcome, 'right' | 'wrong'>, now = 
   useQuizStore.setState((state) =>
     state.run ? finishQuestion(state, settled(state.run, outcome, now), outcome, now) : state,
   );
-}
-
-/** Puts one more question of the last kind after the one on the screen. Gives false without an answer before it. */
-export function askAgain() {
-  const { run } = useQuizStore.getState();
-  const longer = run && withAgain(run);
-  if (longer) useQuizStore.setState({ run: longer });
-  return Boolean(longer);
 }
 
 /** The time counts only while the question is on the screen. */
