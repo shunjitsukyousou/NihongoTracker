@@ -182,8 +182,8 @@ pub fn raise(window: isize) {
     }
 }
 
-/// Leaves a window of this program out of the pictures of the screen. Before Windows 10 version 2004, this changes
-/// nothing.
+/// Leaves a window of this program out of the pictures of the screen. Before Windows 10 version 2004, the pictures
+/// have a black area in its place.
 #[cfg(windows)]
 pub fn hide_from_pictures(window: isize, hides: bool) {
     use windows_sys::Win32::Foundation::HWND;
