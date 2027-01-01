@@ -88,7 +88,8 @@ async fn sends_each_digest_once() {
 
     let summary = get(&server, "/notifications/summary").await;
     assert_eq!(summary["totalCount"], 2);
-    let items = &summary["sections"][0]["items"];
+    let found = get(&server, "/notifications/list").await;
+    let items = &found["items"];
     let weekly = items.as_array().unwrap().iter().find(|item| item["labelKey"] == "insights.weeklyTitle").unwrap();
     assert_eq!(weekly["label"], "Your week: 2.5 h of immersion and 337 XP");
     assert_eq!((&weekly["bodyKey"], &weekly["meta"]["change"]), (&json!("insights.trendUp"), &json!("150")));
@@ -98,7 +99,7 @@ async fn sends_each_digest_once() {
     assert_eq!((&weekly["meta"]["count"], &monthly["meta"]["count"]), (&json!("0"), &json!("1")), "the first log unlocks one");
 
     assert_eq!(call(&server, "PATCH", "/notifications/read", json!({})).await.0, 204);
-    assert_eq!(get(&server, "/notifications/summary").await, json!({ "totalCount": 0, "sections": [] }));
+    assert_eq!(get(&server, "/notifications/summary").await, json!({ "totalCount": 0 }));
     let list = get(&server, "/notifications/list?page=1&limit=1").await;
     assert_eq!((&list["total"], &list["hasMore"], &list["items"][0]["isRead"]), (&json!(2), &json!(true), &json!(true)));
     let id = list["items"][0]["id"].as_str().unwrap();
