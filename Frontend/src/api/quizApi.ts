@@ -80,7 +80,7 @@ export interface QuizReportInput {
   startedAt: string;
   endedAt: string;
   answers: QuizAnswer[];
-  kind?: 'practice' | 'test' | 'conquest';
+  kind?: 'practice' | 'test' | 'conquest' | 'review';
   decks?: string[];
   /** The questions of a test, also the ones after a stop, or all cards of the quizzes of a conquest. */
   total?: number;
@@ -162,6 +162,19 @@ export interface ConquestState {
   lastAt: string;
 }
 
+/** Where the owner is with a quiz of the app. `again` is a learned quiz after a miss. */
+export type QuizStep = 'practice' | 'check' | 'learned' | 'again';
+
+export interface QuizReview {
+  deckId: string;
+  channel: string;
+  step: QuizStep;
+  /** The right answers in a row that end the step. */
+  questions: number;
+  /** YYYY-MM-DD, also a day before today. Null in the first practice. */
+  dueOn: string | null;
+}
+
 export interface QuizTotals {
   answers: number;
   right: number;
@@ -196,6 +209,7 @@ export const quizKeys = {
   time: ['quiz', 'results', 'time'],
   conquests: (channel: string) => ['quiz', 'results', 'conquests', channel],
   stats: (channel: string, range: DayRange) => ['quiz', 'results', 'stats', channel, range],
+  reviews: ['quiz', 'results', 'reviews'],
   tests: (channel: string) => ['quiz', 'results', 'tests', channel],
 } as const;
 
@@ -279,6 +293,11 @@ export async function getConquestFn(channel: string, deckIds: string[], isRestar
 
 export async function getConquestsFn(channel: string) {
   return (await api.get<ConquestState[]>('quiz/conquests', { params: { channel } })).data;
+}
+
+/** The quizzes of the app of all channels. The ones to review first are at the start. */
+export async function getQuizReviewsFn() {
+  return (await api.get<{ quizzes: QuizReview[] }>('quiz/reviews')).data.quizzes;
 }
 
 export async function getQuizStatsFn(channel: string, range: DayRange) {

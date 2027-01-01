@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { isWithin, mixText, nodesAbove, pathText, searchDecks, sizeText, toggleInMix, type DeckIndex, type DeckNode } from '../deckTree';
 import { deckLang } from '../language';
+import { reviewText } from '../reviews';
+import { useQuizReviews } from '../useQuizReviews';
 
 interface DeckBrowserProps {
   index: DeckIndex;
@@ -19,6 +21,7 @@ interface DeckBrowserProps {
  * them on all levels. The mix stays while the owner opens other levels.
  */
 export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: DeckBrowserProps) {
+  const { today, byId: reviews } = useQuizReviews();
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -104,7 +107,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
               <span className="block break-words" lang={deckLang(deck)}>{deck.title}</span>
               <span className="block text-xs break-words text-base-content/70">
                 {path && `${path}, `}
-                {sizeText(node)}
+                {[sizeText(node), reviewText(node, reviews, today)].filter(Boolean).join(', ')}
               </span>
             </span>
           );

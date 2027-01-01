@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Hash } from 'lucide-react';
+import { Hash, RotateCw } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { getQuizSkillsFn, quizKeys, type QuizDeck } from '../api/quizApi';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
+import Button from '../components/ui/Button';
 import { BTN } from '../components/ui/buttons';
 import { useQuizChannels, useQuizDecks, type QuizChannel } from '../quiz/channels';
 import { buildDeckIndex, namesFor } from '../quiz/deckTree';
@@ -16,6 +17,8 @@ import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
 import { MISTAKES } from '../quiz/commands';
 import { generatedDecks } from '../quiz/generators';
 import { useQuizChat } from '../quiz/useQuizChat';
+import { useQuizReviews } from '../quiz/useQuizReviews';
+import { plural } from '../utils/plural';
 import { KEEP_SCROLL } from '../utils/keepScroll';
 
 const TABS = [
@@ -83,7 +86,9 @@ interface ChannelGroupProps {
 }
 
 function ChannelGroup({ title, channels, selected, onSelect }: ChannelGroupProps) {
+  const { due } = useQuizReviews();
   if (!channels.length) return null;
+  const waiting = (id: string) => due.filter(({ channel }) => channel === id).length;
   return (
     <>
       <h2 className="hidden px-2 pt-3 pb-1 text-xs text-base-content/70 md:block">{title}</h2>
@@ -101,6 +106,11 @@ function ChannelGroup({ title, channels, selected, onSelect }: ChannelGroupProps
         >
           <Hash className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{name}</span>
+          {waiting(id) > 0 && (
+            <span className="badge badge-primary badge-xs ml-auto tabular-nums" title={`${waiting(id)} to review`}>
+              {waiting(id)}
+            </span>
+          )}
         </button>
       ))}
     </>
@@ -131,10 +141,12 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
     setParentId(parent);
   };
   const chat = useQuizChat({ channel, index, isOpen: tab === 'chat' && editing === null, onOpen });
-  const start = (name: string) => {
+  const send = (message: string) => {
     onOpen('chat');
-    chat.send(`!quiz ${name}`);
+    chat.send(message);
   };
+  const start = (name: string) => send(`!quiz ${name}`);
+  const waiting = useQuizReviews().due.filter((review) => review.channel === channel.id).length;
 
   const { data: skills } = useQuery({ queryKey: quizKeys.skills, queryFn: getQuizSkillsFn, enabled: skill !== null });
   const startSkill = (wanted: string, skillOf: Record<string, string>) => {
@@ -171,6 +183,12 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
             </button>
           ))}
         </div>
+        {waiting > 0 && !chat.run && (
+          <Button size="sm" variant="primary" className="ml-auto" onClick={() => send('!review')}>
+            <RotateCw className="h-4 w-4" />
+            Review {waiting} {plural(waiting, 'quiz', 'quizzes')}
+          </Button>
+        )}
       </div>
       {tab === 'chat' && (
         <QuizChat

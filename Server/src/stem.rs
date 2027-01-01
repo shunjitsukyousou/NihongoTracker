@@ -207,6 +207,12 @@ mod on {
             days.collect()
         }
 
+        /// The day when each quiz comes back, from the first answer of each day, oldest first. The
+        /// scheduler and the desired retention are the ones of the STEM reviews.
+        pub fn due_days(&self, quizzes: &[&[(NaiveDate, bool)]]) -> Vec<Option<NaiveDate>> {
+            self.0.due_days(quizzes)
+        }
+
         /// The study in a language that the owner learns.
         pub fn shared(&self) -> Shared {
             let entries = self.0.in_languages().into_iter();
@@ -400,6 +406,15 @@ mod off {
 
         pub fn study(&self, _rule: DayRule) -> Study {
             Study::new()
+        }
+
+        /// Without the scheduler, each right day in a row doubles the wait.
+        pub fn due_days(&self, quizzes: &[&[(NaiveDate, bool)]]) -> Vec<Option<NaiveDate>> {
+            let due = |tries: &&[(NaiveDate, bool)]| {
+                let right = tries.iter().rev().take_while(|(_, is_right)| *is_right).count();
+                tries.last()?.0.checked_add_days(chrono::Days::new(1 << right.min(8)))
+            };
+            quizzes.iter().map(due).collect()
         }
 
         pub fn shared(&self) -> Shared {

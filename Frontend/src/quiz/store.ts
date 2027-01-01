@@ -24,7 +24,8 @@ export type QuizMessage = { id: string } & (
   | { kind: 'note'; text: string }
   | { kind: 'list' }
   | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; passage?: string; number: number; total: number }
-  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean }
+  /** `showsQuiz` names the quiz, which a review hides in the question. */
+  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean; showsQuiz?: boolean }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
 );
@@ -69,7 +70,7 @@ const withMessages = ({ chats }: QuizState, channel: string, messages: NewMessag
 export const say = (channel: string, ...messages: NewMessage[]) =>
   useQuizStore.setState((state) => ({ chats: withMessages(state, channel, messages) }));
 
-const PREFIX = { practice: '', test: 'Test: ', conquest: 'Conquest: ' } as const;
+const PREFIX = { practice: '', review: '', test: 'Test: ', conquest: 'Conquest: ' } as const;
 
 /** The question on the screen, or the report when the quiz is over. */
 function nextMessages(run: QuizRun, now: number): NewMessage[] {
@@ -101,23 +102,28 @@ function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: n
   const next = nextMessages(run, now);
   const result: NewMessage = {
     kind: 'result', deckId: last.deckId, outcome, answer: last.answer, note: last.note, right: rightCount(run.answers), done: run.answers.length,
+    ...(run.mode === 'review' && { showsQuiz: true }),
   };
   return { ...state, run: isEnd(next) ? null : run, chats: withMessages(state, run.channel, [...before, result, ...next]) };
 }
 
-export function answerQuestion(text: string, now = Date.now()) {
+/** Changes a run after an answer, such as more questions. It comes from the page, which has the generators. */
+export type Extend = (run: QuizRun) => QuizRun;
+const asItIs: Extend = (run) => run;
+
+export function answerQuestion(text: string, now = Date.now(), extend = asItIs) {
   useQuizStore.setState((state) => {
     if (!state.run) return state;
     const typed: NewMessage = { kind: 'user', text };
     const { run, isRight } = answered(state.run, text, now);
-    if (run.answers.length > state.run.answers.length) return finishQuestion(state, run, isRight ? 'right' : 'wrong', now, [typed]);
+    if (run.answers.length > state.run.answers.length) return finishQuestion(state, extend(run), isRight ? 'right' : 'wrong', now, [typed]);
     return { run, chats: withMessages(state, run.channel, [typed]) };
   });
 }
 
-export function endQuestion(outcome: Exclude<Outcome, 'right' | 'wrong'>, now = Date.now()) {
+export function endQuestion(outcome: Exclude<Outcome, 'right' | 'wrong'>, now = Date.now(), extend = asItIs) {
   useQuizStore.setState((state) =>
-    state.run ? finishQuestion(state, settled(state.run, outcome, now), outcome, now) : state,
+    state.run ? finishQuestion(state, extend(settled(state.run, outcome, now)), outcome, now) : state,
   );
 }
 

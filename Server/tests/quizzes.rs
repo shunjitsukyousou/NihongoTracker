@@ -669,3 +669,54 @@ fn conquer_all(deck: &Value, cards: &Value) -> Value {
     body["conquered"] = json!(0);
     body
 }
+
+#[tokio::test]
+async fn the_quizzes_of_the_app_come_back() {
+    let app = new_server();
+    let (one, two) = ("a".repeat(24), "b".repeat(24));
+    let quiz = |days_ago: i64, kind: &str, answers: &[(&str, bool)]| {
+        let ended = Utc::now() - Duration::days(days_ago);
+        let answers = answers.iter().map(|(deck, right)| {
+            json!({ "deckId": deck, "question": "1+1", "answer": "2", "note": "", "typed": "", "right": right, "tries": 1, "seconds": 3, "generated": true })
+        });
+        json!({
+            "channel": MATH, "title": "Mix", "kind": kind, "startedAt": ended.to_rfc3339(), "endedAt": ended.to_rfc3339(),
+            "answers": answers.collect::<Vec<_>>(),
+        })
+    };
+    let states = async || {
+        let answer = get(&app, "/quiz/reviews").await;
+        let quizzes = answer["quizzes"].as_array().unwrap().iter();
+        let states: Vec<Value> = quizzes.map(|quiz| json!([quiz["deckId"], quiz["step"], quiz["questions"], quiz["dueOn"].is_string()])).collect();
+        (states, answer)
+    };
+    finish(&app, quiz(9, "practice", &[(&one, true), (&one, true), (&one, true), (&two, true)])).await;
+    let (found, answer) = states().await;
+    assert_eq!(found, [json!([one, "check", 2, true]), json!([two, "practice", 2, false])]);
+    assert!(answer["quizzes"][0]["dueOn"].as_str() < answer["today"].as_str());
+    assert_eq!(answer["quizzes"][0]["channel"], MATH);
+
+    let review = finish(&app, quiz(8, "review", &[(&one, true), (&one, true)])).await;
+    assert_eq!(review["kind"], "review");
+    let (found, answer) = states().await;
+    assert_eq!(found[0], json!([one, "learned", 1, true]));
+    let ended = review["endedAt"].as_str().unwrap()[..10].to_string();
+    assert!(answer["quizzes"][0]["dueOn"].as_str().unwrap() > ended.as_str());
+
+    // A miss brings it back at once, and a deleted report takes its answers out.
+    let missed = finish(&app, quiz(0, "practice", &[(&one, false), (&one, true)])).await;
+    let (found, answer) = states().await;
+    assert_eq!((&found[0], &answer["quizzes"][0]["dueOn"]), (&json!([one, "again", 2, true]), &answer["today"]));
+    call(&app, "DELETE", &format!("/quiz/reports/{}", missed["_id"].as_str().unwrap()), json!({})).await;
+    assert_eq!(states().await.0[0][1], "learned");
+
+    // A failed check also comes back.
+    finish(&app, quiz(1, "practice", &[(&two, true), (&two, true)])).await;
+    finish(&app, quiz(0, "review", &[(&two, false)])).await;
+    assert!(states().await.0.contains(&json!([two, "practice", 3, true])));
+
+    // The cards of an own quiz do not come back.
+    let own = create(&app, deck("n5")).await;
+    finish(&app, report(&own, 1, &[("駅", true), ("駅", true), ("駅", true)])).await;
+    assert_eq!(states().await.0.len(), 2);
+}

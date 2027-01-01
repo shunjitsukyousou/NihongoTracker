@@ -32,6 +32,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. The session of each quiz or mix stays until all cards are right or the owner types `!quiz <name> conquest restart` |
+| Review | The quizzes of the app come back, as in the CSCA app (2026-12-31). 3 right in a row end the practice, a review checks the quiz 2 times on a later day without its name, and then it returns when the owner is about to forget it. A miss needs 3 right ones in a row again. `!review` asks about 20 questions, `!review 50` or `!review all` more |
 | Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. During a quiz, `!again` asks one more of the last kind |
 | Built-in decks | The owner will provide the data later (2026-12-29). The code of Kotoba has the MIT license, but its lists come from many sources |
 
@@ -81,7 +82,7 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 - `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
 - The group `csca` of each channel has the topics that come from `pack-csca`. New topics are beside it, as the owner asked (2026-12-30).
 - The name gives the ID, and the reports have the ID. So never change a name.
-- A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find.
+- A mix shows the title of each quiz before its instructions (`withTitles`), because a formula alone does not say what to find. A review hides the title, so the instructions must say what to find when the question does not.
 - `checks.ts` compares what an answer means: a value, an expanded or a factored form, a list, a point, or a set of numbers. It also has `parts` (a centre and a radius), `condition` (m>n>0), `vector` (2/3 OA + 1/3 OB), `quantity` (a number with or without its unit, `units.ts`), `ratio` (1:3:5), `letters` (three points), and `periodic` (π/6+2kπ, or an interval with k). `periodic` compares the values for many k, so each start of the same solution is right. `expression.ts` reads the formula. `50%` counts only for 0.5, and `1 1/2` only for 1.5. An expanded form has no more terms than the answer.
 - A quiz for one combination of steps is in a group that ends with `-combined`, so the owner can train the combination alone. Its note numbers the steps.
 - A question with four statements became one statement with yes or no, so a mistake shows the fact that the owner does not know.

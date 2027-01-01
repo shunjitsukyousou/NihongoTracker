@@ -306,7 +306,7 @@ export const functions = group('functions', '函数', [
     }),
   ]),
   group('same-functions', '同一函数', [
-    quiz('same-function-domain', '定义域是否相同', YES_NO, 'word', (d) => {
+    quiz('same-function-domain', '定义域是否相同', '定义域相同吗？输入“是”或“否”（也可输入 y / n）。', 'word', (d) => {
       const [f, g, isSame] = d.pick<[string, string, boolean]>([
         ['x', '\\frac{x^2}{x}', false], ['x', '(\\sqrt{x})^2', false], ['x', '\\sqrt[3]{x^3}', true], ['|x|', '\\sqrt{x^2}', true], ['\\ln x^2', '2\\ln x', false],
         ['x+1', '\\frac{x^2-1}{x-1}', false], ['1', 'x^0', false], ['1', '\\sin^2x+\\cos^2x', true], ['x', '\\ln e^x', true], ['x', 'e^{\\ln x}', false],

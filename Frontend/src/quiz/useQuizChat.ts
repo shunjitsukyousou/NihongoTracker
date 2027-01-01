@@ -6,6 +6,7 @@ import {
   getConquestFn,
   getQuizCardsFn,
   getQuizMistakesFn,
+  getQuizReviewsFn,
   getQuizTestsFn,
   type QuizReportInput,
 } from '../api/quizApi';
@@ -17,7 +18,9 @@ import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
-import { askAgain, conquestQuestions, openBankCards, pickQuestions } from './questions';
+import { useToday } from '../hooks/useToday';
+import { dueQuizzes } from './reviews';
+import { askAgain, conquestQuestions, openBankCards, pickQuestions, reviewQuestions, withMissed } from './questions';
 import { refreshResults } from './refresh';
 import { currentCard, limitMs, pickCards, questionMs, startRun, type ConquestRound, type RunCard } from './run';
 import {
@@ -70,6 +73,7 @@ interface ChatOptions {
 export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
+  const { today } = useToday();
   const messages = useQuizStore((state) => state.chats[channel.id]) ?? NO_MESSAGES;
   const anyRun = useQuizStore((state) => state.run);
   const run = anyRun?.channel === channel.id ? anyRun : null;
@@ -86,7 +90,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
 
   useEffect(() => {
     if (!run || run.since === null) return undefined;
-    const timer = window.setTimeout(() => endQuestion('timeout'), limitMs(run) - questionMs(run, Date.now()));
+    const timer = window.setTimeout(() => endQuestion('timeout', undefined, withMissed), limitMs(run) - questionMs(run, Date.now()));
     return () => window.clearTimeout(timer);
   }, [run]);
 
@@ -141,7 +145,8 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     setIsLoading(true);
     try {
       const ids = chosen.map(({ deck }) => deck._id);
-      const title = isMistakes ? `Mistakes in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
+      const ofChannel = isMistakes ? 'Mistakes' : mode === 'review' ? 'Review' : null;
+      const title = ofChannel ? `${ofChannel} in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
       const id = newOperationId();
       let cards: RunCard[];
       let round: ConquestRound | undefined;
@@ -166,6 +171,10 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
           return note(`You got every card of ${title} right at the first try. Type !quiz ${names.join('+')} conquest restart to start again.`);
         }
         round = { round: state.round ?? id, total, conquered: total - openCards.length - open.length };
+      } else if (mode === 'review') {
+        const due = dueQuizzes(await getQuizReviewsFn(), today).filter(({ deckId }) => index.byId.has(deckId));
+        cards = reviewQuestions(due, count);
+        if (!cards.length) return note(`Nothing to review in #${channel.name} today.`);
       } else if (!isMistakes) {
         const saved = own.length ? await getQuizCardsFn(own) : [];
         cards = pickQuestions([...saved, ...banks.flatMap((bank) => bankCards(bank))], generators, count);
@@ -201,6 +210,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
   };
 
   const again = () => {
+    if (run?.mode === 'review') return note('A review asks a missed quiz again by itself.');
     if (run?.mode && run.mode !== 'practice') return note(`A ${run.mode} asks each question once.`);
     if (run?.isStopping) return note('The quiz ends after this question.');
     if (run) return askAgain() ? note('One more of this kind comes after this question.') : note('Answer a question first.');
@@ -214,10 +224,10 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     const card = run && currentCard(run);
     if (run && card) {
       // An order can also be the answer, as s for seconds.
-      if (isCardRight(text, card, run.rule)) return answerQuestion(text);
+      if (isCardRight(text, card, run.rule)) return answerQuestion(text, undefined, withMissed);
       const order = readOrder(text);
       if (order) say(channel.id, { kind: 'user', text });
-      if (order === 'skip') return endQuestion('skipped');
+      if (order === 'skip') return endQuestion('skipped', undefined, withMissed);
       if (order === 'stop') {
         stopAfterQuestion();
         return note('The quiz ends after this question.');
@@ -225,7 +235,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     }
     const command = readCommand(text);
     if (!command) {
-      if (run) return answerQuestion(text);
+      if (run) return answerQuestion(text, undefined, withMissed);
       say(channel.id, { kind: 'user', text });
       return note('No quiz is running. Type !quiz for the list.');
     }
@@ -234,7 +244,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     if (command.kind === 'right') return countAsRight();
     if (command.kind === 'again') return again();
     if (command.kind === 'start') return void start(command);
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !right, !again, !mistakes, or !reports.`);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !review, !right, !again, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
 

@@ -1,4 +1,4 @@
-import { group, NUMBER, POINT, quiz, VALUE, yes, YES_NO } from '../quiz';
+import { group, NUMBER, POINT, quiz, VALUE, yes } from '../quiz';
 import { fr, root, signed, sum, surd, type Dice } from '../tools';
 
 const VECTOR = '输入向量，例如 (2,-1)。';
@@ -97,7 +97,7 @@ export const vectors = group('vectors', '平面向量', [
     }, 45),
   ]),
   group('vector-directions', '平行与垂直', [
-    quiz('perpendicular-check', '判断是否垂直', YES_NO, 'word', (d) => {
+    quiz('perpendicular-check', '判断是否垂直', '两个向量垂直吗？输入“是”或“否”（也可输入 y / n）。', 'word', (d) => {
       const [a, k] = [any(d, 5), d.pick([1, 2, -1])];
       const b: [number, number] = d.is() ? [-a[1] * k || 0, a[0] * k] : [a[1] * k + d.pick([0, 1]), a[0] * k];
       return { q: given(a, b), a: yes(a[0] * b[0] + a[1] * b[1] === 0), note: '$\\vec{a}\\perp\\vec{b}$ 即 $x_1x_2+y_1y_2=0$' };
@@ -132,7 +132,7 @@ export const vectors = group('vectors', '平面向量', [
       ]);
       return { q: `$${text}$`, a: [result], note: '$\\overrightarrow{AB}+\\overrightarrow{BC}=\\overrightarrow{AC}$，$\\overrightarrow{AB}-\\overrightarrow{AC}=\\overrightarrow{CB}$' };
     }, 16),
-    quiz('vector-parallelogram', '平行四边形 ABCD 中', '输入两个字母，例如 AC。', 'word', (d) => {
+    quiz('vector-parallelogram', '平行四边形 ABCD 中', '在平行四边形 ABCD 中，输入两个字母，例如 AC。', 'word', (d) => {
       const [text, ...results] = d.pick([
         ['\\overrightarrow{AB}+\\overrightarrow{AD}', 'AC'], ['\\overrightarrow{AB}-\\overrightarrow{AD}', 'DB'], ['\\overrightarrow{AD}-\\overrightarrow{AB}', 'BD'],
         ['\\overrightarrow{BA}+\\overrightarrow{BC}', 'BD'], ['\\overrightarrow{CB}+\\overrightarrow{CD}', 'CA'], ['\\overrightarrow{AC}-\\overrightarrow{AB}', 'BC', 'AD'],

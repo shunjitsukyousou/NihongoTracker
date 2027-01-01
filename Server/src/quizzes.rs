@@ -10,6 +10,7 @@ use crate::day::DayRule;
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::quiz_files;
+use crate::quiz_reviews::REVIEW;
 use crate::log::{date_text, is_id, new_id, parse_date};
 use crate::store::{Change, Kind, Store};
 
@@ -391,6 +392,9 @@ fn read_answer(answer: &Value) -> Option<Value> {
 fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if matches!(body["kind"].as_str(), None | Some("practice")) {
         return Some(json!({}));
+    }
+    if body["kind"] == REVIEW {
+        return Some(json!({ "kind": REVIEW }));
     }
     let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
     let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
