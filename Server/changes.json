@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.6",
+    "changes": [
+      "The form of a tag opens the same color picker as the other color settings. You can still type the code of a color."
+    ]
+  },
+  {
     "version": "1.1.5",
     "changes": [
       "The overview of your profile has a new look: your level, the last 52 weeks, and the levels of each language and STEM are at the top, and the activity is a short list by day.",

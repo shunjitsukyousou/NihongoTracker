@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-toastify';
-import Wheel from '@uiw/react-color-wheel';
 import Button from './ui/Button';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
@@ -70,9 +69,13 @@ export default function TagModal({ tag, submitLabel, pending, onSubmit, onClose 
           >
             {name || 'Preview'}
           </div>
-          <div style={{ width: '200px', height: '200px' }}>
-            <Wheel color={color} onChange={(picked: { hex: string }) => setColor(picked.hex)} />
-          </div>
+          <input
+            type="color"
+            className="h-10 w-20 cursor-pointer surface"
+            aria-label="Pick a color"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+          />
           <input
             type="text"
             className="input input-sm w-full text-center"

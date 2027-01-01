@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import '../utils/gsapReducedMotion';
-import { confetti } from '@tsparticles/confetti';
+import confetti from 'canvas-confetti';
 
 interface LevelUpAnimationProps {
   /** Names another level than the main one. */
