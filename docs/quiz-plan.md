@@ -83,7 +83,7 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 | 2 | Physics of `pack-csca`, split by formula: 360 quizzes in 69 groups. All kinds of question without a picture | Built (2026-12-30) |
 | 2b | The questions of physics with a picture, and new ones around them: 44 quizzes in 9 groups. Graphs of motion, force, waves, and gases, field lines, and curved paths | Built (2026-12-30) |
 | 3a | Trigonometry that `pack-csca` does not have, by the skills of the map: equations, inequalities, inverse functions, graphs, more formulas, triangles, and polar coordinates. 135 quizzes in 14 groups | Built (2026-12-30) |
-| 3b | Other Math that `pack-csca` does not have, such as calculus and matrices | Open |
+| 3b | The other skills of the Math map that had no quiz: 298 skills, such as number theory, calculus, matrices, differential equations, and numerical methods. 900 quizzes in 18 fields. Each of the 388 skills now has at least one | Built (2027-01-01) |
 
 - STEM Chinese is not in these batches, because its questions cannot be made from numbers. See the next part.
 - `Frontend/src/quiz/generators/` has them. `quiz(name, title, ask, kind, make, seconds)` is one generator, and `group` holds some.
@@ -99,7 +99,7 @@ All their texts are in Chinese, as in `pack-csca`, because the owner decided it 
 - The mistakes count a generator as one card, because its numbers never come back. "Quiz these" makes a new problem of it. A conquest counts it as one card too, and asks each open one once. Anki does not get its problems.
 - A test and a conquest have no `!again` while they run, because each question counts.
 - A number in physics can have any unit of the same kind: `54 km/h` for 15 m/s. It can be rounded to three digits or more: `0.333` for 1/3.
-- `generators.test.ts` makes 40 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
+- `generators.test.ts` makes 40 problems of each generator. It computes the answer again when the question is a formula, and tries real numbers in inequalities, equations, domains, and ranges. `math/calculus.test.ts` computes derivatives, integrals, limits, series, and the solutions of differential equations again. Read some problems of a new generator with words by eye, because no test can compute them. Look at the pictures of a new kind too. `figures.test.ts` finds only the texts that hide each other.
 
 The formula cards of STEM (`Stem/src/cards.rs`) stay apart from the quizzes, because they come back in the reviews.
 
