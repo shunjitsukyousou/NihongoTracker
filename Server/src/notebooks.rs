@@ -1,5 +1,5 @@
-//! The story notes of a title: their switch, their categories, the note for the next log, and the connected
-//! titles. `note_pages.rs` has the pages. STEM has one notebook, which is always on.
+//! What belongs to a notebook: the categories and the note for the next log, and for a title also the switch
+//! and the connected titles. `note_pages.rs` has the pages. STEM has one notebook, which is always on.
 use std::collections::BTreeSet;
 
 use chrono::Utc;
@@ -57,17 +57,24 @@ pub fn topic() -> Category {
     category(&("topic", "Topic", "info"))
 }
 
+/// The ID of the records of a notebook.
+fn key_of(notebook: &Notebook) -> String {
+    notebook.title().map_or_else(|| note_pages::STEM.into(), |(kind, id)| key(&kind, &id))
+}
+
+/// A new record with the notebook that it belongs to. STEM has no `mediaId`.
+fn record_of(notebook: &Notebook) -> Value {
+    notebook.title().map_or_else(|| json!({ "type": note_pages::STEM }), |(kind, id)| json!({ "type": kind, "mediaId": id }))
+}
+
 fn saved<'a>(store: &'a Store, notebook: &Notebook) -> Option<&'a Value> {
-    let (kind, id) = notebook.title()?;
-    store.document(Kind::Notebook, &key(&kind, &id))
+    store.document(Kind::Notebook, &key_of(notebook))
 }
 
 pub fn categories(store: &Store, notebook: &Notebook) -> Vec<Category> {
-    if *notebook == Notebook::Stem {
-        return OF_STEM.iter().map(category).collect();
-    }
+    let first: &[_] = if *notebook == Notebook::Stem { &OF_STEM } else { &OF_TITLE };
     let Some(own) = saved(store, notebook).and_then(|saved| saved["categories"].as_array()) else {
-        return OF_TITLE.iter().map(category).collect();
+        return first.iter().map(category).collect();
     };
     let text = |value: &Value, field: &str| value[field].as_str().unwrap_or_default().to_string();
     own.iter().map(|item| Category { id: text(item, "id"), name: text(item, "name"), color: text(item, "color") }).collect()
@@ -101,39 +108,43 @@ fn read_categories(items: &Value) -> Result<Vec<Category>> {
     Ok(found)
 }
 
-/// Changes the switch or the categories of a title. A missing field stays.
+/// Changes the switch or the categories. A missing field stays, and STEM has no switch.
 pub fn update(store: &mut Store, notebook: &Notebook, body: &Value) -> Result<()> {
-    let Some((kind, id)) = notebook.title() else { return Err(ApiError::invalid("Invalid notebook")) };
-    let mut record = saved(store, notebook).cloned().unwrap_or_else(|| json!({ "type": kind, "mediaId": id }));
-    if let Some(is_on) = body["isOn"].as_bool() {
+    let mut record = saved(store, notebook).cloned().unwrap_or_else(|| record_of(notebook));
+    if let Some(is_on) = body["isOn"].as_bool().filter(|_| *notebook != Notebook::Stem) {
         record["isOn"] = json!(is_on);
     }
     if !body["categories"].is_null() {
         record["categories"] = json!(read_categories(&body["categories"])?);
     }
-    store.apply(vec![Change::Put(Kind::Notebook, key(&kind, &id), record)])
+    store.apply(vec![Change::Put(Kind::Notebook, key_of(notebook), record)])
 }
 
 fn draft(store: &Store, notebook: &Notebook) -> String {
-    let record = notebook.title().and_then(|(kind, id)| store.document(Kind::NoteDraft, &key(&kind, &id)));
-    record.and_then(|record| record["text"].as_str()).unwrap_or_default().into()
+    store.document(Kind::NoteDraft, &key_of(notebook)).and_then(|record| record["text"].as_str()).unwrap_or_default().into()
 }
 
 /// Keeps the note for the next log. It is a record of its own, so a change of the categories on another
 /// computer does not replace it. An empty text removes it.
 pub fn save_draft(store: &mut Store, notebook: &Notebook, text: &Value) -> Result<()> {
-    let Some((kind, id)) = notebook.title() else { return Err(ApiError::invalid("Invalid notebook")) };
     let text = text.as_str().ok_or_else(|| ApiError::invalid("Invalid note"))?;
     if text.chars().count() > MAX_DRAFT {
         return Err(note_pages::too_long(MAX_DRAFT));
     }
-    let key = key(&kind, &id);
+    let key = key_of(notebook);
     if text.trim().is_empty() {
         let is_saved = store.document(Kind::NoteDraft, &key).is_some();
         return if is_saved { store.apply(vec![Change::Delete(Kind::NoteDraft, key)]) } else { Ok(()) };
     }
-    let record = json!({ "type": kind, "mediaId": id, "text": text, "updatedAt": date_text(&Utc::now()) });
+    let mut record = record_of(notebook);
+    (record["text"], record["updatedAt"]) = (json!(text), json!(date_text(&Utc::now())));
     store.apply(vec![Change::Put(Kind::NoteDraft, key, record)])
+}
+
+/// Removes the note that a log took. A page can save its last letters after the log form read the note, and
+/// then the newer text stays.
+pub fn take_draft(store: &mut Store, notebook: &Notebook, taken: &str) -> Result<()> {
+    if draft(store, notebook) == taken { save_draft(store, notebook, &json!("")) } else { Ok(()) }
 }
 
 fn ends(connection: &Value) -> Option<[Ref; 2]> {

@@ -61,6 +61,13 @@ async fn save_draft(State(app): State<App>, Body(body): Body) -> Result<StatusCo
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// A log has the note now.
+async fn take_draft(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let notebook = Notebook::read(body["type"].as_str(), body["mediaId"].as_str())?;
+    notebooks::take_draft(&mut app.store(), &notebook, body["text"].as_str().unwrap_or_default())?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Connects two titles, or takes the connection away with `isConnected: false`.
 async fn connect(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
     let notebook = Notebook::read(body["type"].as_str(), body["mediaId"].as_str())?;
@@ -141,6 +148,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/notes/colors", get(colors))
         .route("/notes/notebook", get(read_notebook).patch(change_notebook))
         .route("/notes/draft", put(save_draft))
+        .route("/notes/draft/taken", post(take_draft))
         .route("/notes/connections", post(connect))
         .route("/notes/characters", post(add_character))
         .route("/notes/find", get(find))

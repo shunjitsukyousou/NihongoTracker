@@ -206,3 +206,42 @@ test('mentions the pages of other titles', async ({ page, request }) => {
   await page.goto(`/vn/${near}/notes`);
   await expect(page.getByRole('region', { name: 'Connected stories' }).getByRole('link', { name: '潮待ちの灯台' })).toBeVisible();
 });
+
+test('has one notebook for STEM, with the topics and the note of the study', async ({ page, request }) => {
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const chain = topics.find((other: { name: string }) => other.name === 'Chain rule')._id;
+  await request.put(`/api/stem/topics/${chain}/note`, { data: { text: 'Outside first: $x^2$' } });
+  await addPage(request, { type: 'stem', category: 'mistake', name: 'Forgot the limits' });
+  await page.goto('/stem');
+  await page.getByRole('navigation', { name: 'STEM' }).getByRole('link', { name: 'Notes' }).click();
+  await expect(page).toHaveURL(/\/stem\/notes$/);
+  const pages = page.getByRole('region', { name: 'Pages' });
+  const categories = page.getByRole('list', { name: 'Categories' });
+  await expect(pages.getByRole('link')).toHaveCount(2);
+  await categories.getByRole('button', { name: /^Topics/ }).click();
+  await expect(pages.getByRole('link')).toHaveText([/Chain rule.*Math/]);
+
+  // The topics come from the tree, so nobody edits their category.
+  await page.getByRole('button', { name: 'Edit categories' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Add category' });
+  await expect(form.getByLabel('Name of category 1')).toHaveValue('Theorems');
+  await form.getByLabel('Name of category 1').fill('Results');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(categories.getByRole('button', { name: /^Results/ })).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'Note for the next log' }).fill('It clicked');
+  await page.getByRole('button', { name: 'Log this session' }).click();
+  await expect(page).toHaveURL(/\/stem\/log$/);
+  await expect(page.getByRole('textbox', { name: 'Note', exact: true })).toHaveValue('It clicked');
+  await page.goBack();
+  await page.getByRole('button', { name: 'Log this session' }).click();
+  await page.getByRole('button', { name: 'Topic', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Algebra', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Select' }).click();
+  await page.getByRole('textbox', { name: 'Minutes', exact: true }).first().fill('20');
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page).toHaveURL(/\/stem\/notes$/);
+  await expect(page.getByRole('textbox', { name: 'Note for the next log' })).toHaveValue('');
+  const { logs } = await (await request.get('/api/stem/logs')).json();
+  expect(logs.map((log: { note: string }) => log.note)).toEqual(['It clicked']);
+});

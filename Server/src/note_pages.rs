@@ -21,7 +21,7 @@ use crate::store::{Change, Kind, Store};
 use crate::title_match::normalize;
 
 /// The value of `type` for the notebook of STEM, which has one for all subjects.
-const STEM: &str = "stem";
+pub const STEM: &str = "stem";
 
 const MAX_NAME: usize = 200;
 const MAX_NAMES: usize = 20;

@@ -120,6 +120,11 @@ export async function saveNoteDraftFn(notebook: Notebook, text: string) {
   await api.put('notes/draft', { ...notebook, text });
 }
 
+/** Removes the note that a log took. A newer text on the server stays. */
+export async function takeNoteDraftFn(notebook: Notebook, text: string) {
+  await api.post('notes/draft/taken', { ...notebook, text });
+}
+
 export async function connectNotebookFn(notebook: Notebook, other: { type: string; mediaId: string }, isConnected: boolean) {
   return (await api.post<INotebook>('notes/connections', { ...notebook, other, isConnected })).data;
 }
