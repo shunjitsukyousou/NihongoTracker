@@ -18,6 +18,7 @@ import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
+import { lessonsOf, newLessons } from './lessons';
 import { usePageVisible } from '../hooks/usePageVisible';
 import { useToday } from '../hooks/useToday';
 import { dueQuizzes } from './reviews';
@@ -58,10 +59,12 @@ interface ChatOptions {
   /** Whether the chat is the open tab. */
   isOpen: boolean;
   onOpen: (tab: 'reports' | 'mistakes') => void;
+  /** Shows lessons. With `command`, they come before its quiz. */
+  onLesson: (lessons: string[], deckIds: string[], command?: StartCommand) => void;
 }
 
 /** The chat of one channel: what the owner sends, and what the bot does with it. */
-export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
+export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOptions) {
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
   const { today } = useToday();
@@ -136,6 +139,11 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     setIsLoading(true);
     try {
       const ids = chosen.map(({ deck }) => deck._id);
+      if (mode === 'practice' && !command.isAfterLesson && lessonsOf(index, ids).length) {
+        const answered = new Set((await getQuizReviewsFn()).map(({ deckId }) => deckId));
+        const lessons = newLessons(index, ids, (id) => answered.has(id));
+        if (lessons.length) return onLesson(lessons, ids, { ...command, isAfterLesson: true });
+      }
       const ofChannel = isMistakes ? 'Mistakes' : mode === 'review' ? 'Review' : null;
       const title = ofChannel ? `${ofChannel} in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
       const id = newOperationId();
@@ -200,6 +208,15 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     return undefined;
   };
 
+  const openLesson = (names: string[]) => {
+    const last = [...messages].reverse().find((message) => message.kind === 'result');
+    const named = [...index.byId.values()].filter(({ deck }) => names.includes(deck.name)).map(({ deck }) => deck._id);
+    const ids = names.length ? named : last?.kind === 'result' ? [last.deckId] : [];
+    const lessons = lessonsOf(index, ids);
+    if (lessons.length) return onLesson(lessons, ids);
+    return note(ids.length ? 'No lesson for this.' : 'Type !lesson and the name of a quiz.');
+  };
+
   const again = () => {
     if (run?.mode === 'review') return note('A review asks a missed quiz again by itself.');
     if (run?.mode && run.mode !== 'practice') return note(`A ${run.mode} asks each question once.`);
@@ -234,10 +251,11 @@ export function useQuizChat({ channel, index, isOpen, onOpen }: ChatOptions) {
     if (command.kind === 'list') return say(channel.id, { kind: 'list' });
     if (command.kind === 'right') return countAsRight();
     if (command.kind === 'again') return again();
+    if (command.kind === 'lesson') return openLesson(command.names);
     if (command.kind === 'start') return void start(command);
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !review, !right, !again, !mistakes, or !reports.`);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !review, !lesson, !right, !again, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
 
-  return { messages, run, isLoading, send, retry: save };
+  return { messages, run, isLoading, send, start: (command: StartCommand) => void start(command), retry: save };
 }

@@ -720,6 +720,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
 
   // A Chinese word finds a quiz, takes a Chinese answer, and a mix says what each problem asks for.
   await say('!quiz number-sets 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText('正确吗？')).toBeVisible();
   await say('是');
   await say('否');
@@ -728,6 +729,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await expect(page.getByRole('option', { name: /^移项 CSCA › 代数/ })).toBeVisible();
   // An answer can have two parts, with their names in Chinese.
   await say('!quiz arithmetic-both 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^输入 a_1 和 d/)).toBeVisible();
   const known = await chat(page).getByRole('listitem').last().locator('annotation').allTextContents();
   const [[m, first], [n, second]] = known.flatMap((latex) => [...latex.matchAll(/^a_\{(\d+)\}=(-?\d+)$/g)].map((match) => [Number(match[1]), Number(match[2])]));
@@ -867,6 +869,7 @@ test('asks the questions of the app for Chinese, and brings a missed one back', 
   await expect(chat(page).getByText('511 cards in 37 quizzes')).toBeVisible();
 
   await say('!quiz ba-sentences 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText('选出语序正确的把字句。 1 of 1')).toBeVisible();
   const asked = await choices();
   expect(asked).toHaveLength(4);

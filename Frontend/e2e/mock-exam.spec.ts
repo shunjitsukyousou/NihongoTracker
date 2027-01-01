@@ -12,7 +12,6 @@ const handIn = async (page: Page) => {
 };
 
 test('takes a mock exam in any order, also after a reload, and shows its result', async ({ page }) => {
-  await page.goto('/quiz?channel=zh');
   await page.goto(`/quiz?channel=${MATH}&tab=mock`);
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('1 of 48')).toBeVisible();

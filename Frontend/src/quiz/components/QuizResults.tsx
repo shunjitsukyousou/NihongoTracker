@@ -31,6 +31,7 @@ import { useQuizTime } from '../../hooks/useUnloggedTime';
 import { useAddToAnki } from '../useAddToAnki';
 import CardContent from './CardContent';
 import CardText from './CardText';
+import LessonButton from './LessonButton';
 import QuizTimes from './QuizTimes';
 
 const PAGE = 20;
@@ -251,6 +252,7 @@ export function QuizMistakes({ channel, onStart }: { channel: QuizChannel; onSta
             <span className="text-error">
               Missed {card.missed} {plural(card.missed, 'time', 'times')}
             </span>
+            <LessonButton deckId={card.deckId} />
             {!card.generated && (
               <Button size="sm" appearance="ghost" disabled={anki.isAdding} onClick={() => anki.add(() => [card])}>
                 Add to Anki

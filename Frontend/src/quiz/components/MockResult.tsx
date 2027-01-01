@@ -17,6 +17,7 @@ import { topicTitle } from '../mockPaper';
 import { refreshResults } from '../refresh';
 import CardContent from './CardContent';
 import CardText from './CardText';
+import LessonButton from './LessonButton';
 
 interface MockResultProps {
   report: QuizReport;
@@ -147,6 +148,7 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
                         Practice this
                       </Button>
                     )}
+                    <LessonButton deckId={question.deckId} />
                     {question.tries > 0 && (
                       <Button size="sm" appearance="ghost" disabled={correct.isPending} onClick={() => correct.mutate(question)}>
                         Count as right

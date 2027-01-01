@@ -13,6 +13,8 @@ export interface StartCommand {
   mode: QuizMode;
   /** Opens all cards of a conquest again. */
   isRestart?: boolean;
+  /** The owner saw the lessons of the quiz, so it starts now. */
+  isAfterLesson?: boolean;
 }
 
 export type Command =
@@ -20,6 +22,8 @@ export type Command =
   | { kind: 'list' | 'reports' | 'mistakes' | 'right' }
   /** Asks one more question of the last kind, or starts the last quiz again when none is running. */
   | { kind: 'again' }
+  /** Without a name, the lesson of the last answered quiz. */
+  | { kind: 'lesson'; names: string[] }
   | StartCommand
   | { kind: 'unknown'; text: string };
 
@@ -44,8 +48,9 @@ export function readCommand(message: string): Command | null {
     if (options.length || (name && name !== 'all' && !isNumber)) return { kind: 'unknown', text: options[0] ?? name };
     return { kind: 'start', names: [], count: isNumber ? Number(name) : name ? null : REVIEW_QUESTIONS, mode: 'review' };
   }
-  if (command !== '!quiz') return { kind: 'unknown', text: command };
   const names = [...new Set((name ?? '').split('+').filter(Boolean))];
+  if (command === '!lesson') return options.length ? { kind: 'unknown', text: options[0] } : { kind: 'lesson', names };
+  if (command !== '!quiz') return { kind: 'unknown', text: command };
   if (!names.length) return { kind: 'list' };
   let count: number | null = null;
   let mode: QuizMode = 'practice';
