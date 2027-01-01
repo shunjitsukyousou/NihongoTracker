@@ -1,14 +1,14 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 313 of the 388 skills have no lesson. 18 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 300 of the 388 skills have no lesson. 13 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
 | Field | Skills | Without a lesson | Lesson for some quizzes |
 | --- | --- | --- | --- |
 | Algebra | 28 | 0 | 0 |
-| Sets and logic | 6 | 5 | 1 |
-| Functions | 21 | 8 | 4 |
+| Sets and logic | 6 | 0 | 0 |
+| Functions | 21 | 0 | 0 |
 | Geometry | 20 | 13 | 1 |
 | Trigonometry | 14 | 7 | 7 |
 | Vectors | 7 | 5 | 0 |
@@ -25,44 +25,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 38 | 3 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 313 | 18 |
-
-## Sets and logic
-
-Quizzes since 2027-01-01, no lesson:
-
-- Statements, and, or, not
-- Necessary and sufficient conditions
-- "For all" and "there exists"
-- Direct proof and proof by contradiction
-- Mathematical induction
-
-Lesson for some quizzes (the number without one):
-
-- Sets and intervals (1 of 19)
-
-## Functions
-
-Older quizzes, no lesson:
-
-- Piecewise functions
-- Shifts, stretches, and reflections of graphs
-- Exponential and logarithmic equations
-- Growth and decay
-
-Quizzes since 2027-01-01, no lesson:
-
-- Graphs of polynomials
-- Rational functions and asymptotes
-- Zeros and intersections of graphs
-- Hyperbolic functions and their inverses
-
-Lesson for some quizzes (the number without one):
-
-- Functions, domain, and range (1 of 18)
-- Quadratic functions and their graphs (4 of 5)
-- Largest and smallest values of quadratics (1 of 3)
-- Increasing and decreasing functions (1 of 9)
+| All | 388 | 300 | 13 |
 
 ## Geometry
 

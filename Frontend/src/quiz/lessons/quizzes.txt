@@ -15,20 +15,16 @@ set-builder | set_notation
 set-intervals | set_ops_interval
 complement-interval | set_complement
 complement-ray | set_complement
-interval-notation | -
 set-relations | set_relation
 number-sets | set_notation
 inclusion-exclusion | -
 function-values | function_value
-function-value | -
-piecewise-value | -
 domains | domain
 domain-composite | domain_composite
 ranges | range
 inverse-functions | inverse_function
 parity | parity
 monotonicity | monotonicity_basic
-monotone-order | -
 power-functions | power_function
 same-functions | same_function
 domain-root-over-square | domain
@@ -268,6 +264,41 @@ radical-equations | radical_equation
 mean-inequality-min | mean_inequality
 mean-inequality-max | mean_inequality
 partial-fraction-split | partial_fraction
+
+# Math: Sets and logic
+interval-notation | interval_notation
+truth-value | compound_statements
+related-statements | related_statements
+necessary-sufficient | necessary_sufficient
+quantified-statements | quantifiers
+negated-quantifiers | negated_quantifiers
+proof-methods | proof_methods
+number-claims | integer_proofs
+induction-proofs | induction
+
+# Math: Functions
+function-value | function_evaluate
+piecewise-value | function_evaluate
+vertex-x | quadratic_vertex
+vertex-form | quadratic_vertex
+vertex | quadratic_vertex
+quadratic-extreme | quadratic_vertex
+graph-distance | zeros_distance
+graph-shift | graph_transformations
+monotone-order | monotone_inequality
+exp-equation | exp_equation
+exp-equation-bases | exp_equation
+exp-equation-hidden | exp_equation
+log-equation | log_equation
+log-equation-square | log_equation
+exponential-models | growth_decay
+polynomial-functions | polynomial_graph
+rational-functions | rational_asymptotes
+function-zeros | function_zeros
+hyperbolic-value | hyperbolic_functions
+hyperbolic-from-other | hyperbolic_functions
+hyperbolic-identities | hyperbolic_functions
+inverse-hyperbolic | inverse_hyperbolic
 
 # Physics
 point-mass | reference_frame_particle
