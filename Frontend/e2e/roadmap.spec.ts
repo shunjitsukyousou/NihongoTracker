@@ -55,3 +55,40 @@ test('opens the panel over the road in a narrow window', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 });
+
+test('opens a module with a double click, and returns to its skill after a quiz', async ({ page }) => {
+  await page.goto('/stem/map');
+  const road = page.getByRole('region', { name: 'Road' });
+  await road.getByRole('button', { name: /Geometry/ }).dblclick();
+  await expect(page.getByRole('heading', { name: 'Geometry', level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('complementary', { name: 'Geometry' })).toBeVisible();
+  await road.getByRole('button', { name: /Geometry/ }).dblclick();
+
+  await expect(road.getByRole('button', { name: /Ellipse/ })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY), 'a module opens at its top').toBe(0);
+  const stop = road.getByRole('button', { name: /Ellipse/ });
+  await stop.click();
+  await page.getByRole('complementary', { name: 'Ellipse' }).getByRole('link', { name: 'Quiz' }).click();
+  const chat = page.getByRole('list', { name: 'Messages' });
+  await expect(chat.getByText(/1 of 10$/)).toBeVisible();
+  const back = chat.getByRole('link', { name: 'Back to the map' });
+  await expect(back).toHaveCount(0);
+  const message = page.getByRole('textbox', { name: 'Message #math' });
+  for (const text of ['stop', 's']) {
+    await message.fill(text);
+    await message.press('Enter');
+  }
+  await expect(chat.getByText('You started this quiz from Ellipse on the map.')).toBeVisible();
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Geometry', level: 1 })).toBeVisible();
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await expect(stop).toBeInViewport();
+});
+
+test('opens a module with a double click in a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/stem/map');
+  await page.getByRole('button', { name: /^2\s*Sets and logic/ }).dblclick();
+  await expect(page.getByRole('heading', { name: 'Sets and logic', level: 1 })).toBeVisible();
+});

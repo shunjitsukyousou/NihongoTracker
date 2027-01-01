@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ListChecks, MapPin } from 'lucide-react';
 import { updateStemSkillFn } from '../../api/stemApi';
 import Button from '../../components/ui/Button';
@@ -215,10 +215,12 @@ interface RoadFrameProps {
   legend: typeof SKILL_LOOKS;
   /** The panel of a stop. `overlay` is for a narrow window, where the panel is over the road. */
   panel: (id: string, overlay?: { top: number; onClose: () => void }) => ReactNode;
+  /** Opens the page of a stop. */
+  onOpen?: (id: string) => void;
 }
 
 /** The road with its panel: beside it, or below the picked stop in a narrow window. */
-function RoadFrame({ stops, here, legend, panel }: RoadFrameProps) {
+function RoadFrame({ stops, here, legend, panel, onOpen }: RoadFrameProps) {
   const { params, set } = useAddressFilters();
   const { ref, width } = useWidth();
   const layout = useMemo(() => layRoad(stops.length, width), [stops.length, width]);
@@ -228,6 +230,13 @@ function RoadFrame({ stops, here, legend, panel }: RoadFrameProps) {
   const close = () => set('at', null);
   const isOver = width > 0 && layout.isNarrow;
   useEscape(close, isOver && Boolean(chosen));
+  const isReady = width > 0;
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    // A link to a stop shows it. Back restores the position by itself, and a pick does not move the page.
+    if (isReady && chosen && navigationType === 'PUSH') ref.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady]);
   return (
     <div className="relative flex flex-wrap items-start gap-5">
       <section className="surface min-w-0 flex-[999_1_35rem]" aria-label="Road">
@@ -240,6 +249,7 @@ function RoadFrame({ stops, here, legend, panel }: RoadFrameProps) {
               here={here}
               picked={picked}
               onPick={(id) => set('at', isOver && id === chosen ? null : id)}
+              onOpen={onOpen}
             />
           )}
         </div>
@@ -290,6 +300,7 @@ function ModuleRoad({ road, nameOf, openModule }: { road: Roadmap; nameOf: (id: 
       stops={stops}
       here={road.current?.id}
       legend={MODULE_LOOKS}
+      onOpen={openModule}
       panel={(id, overlay) => {
         const place = road.modules.findIndex((other) => other.id === id);
         const module = road.modules[place];
@@ -335,10 +346,17 @@ interface SkillRoadProps {
 function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
   const navigate = useNavigate();
   const { params } = useAddressFilters();
+  const { pathname } = useLocation();
   const here = road.nextIn(module);
   const picked = params.get('at') ?? here;
   const needs = map.get(picked ?? '')?.needs ?? [];
   const nameOf = (id: string) => tree.get(id)?.name ?? '';
+  /** This road with the skill picked, because the next skill can change after its quiz. */
+  const placeOf = (id: string) => {
+    const query = new URLSearchParams(params);
+    query.set('at', id);
+    return `${pathname}?${query}`;
+  };
   const stops = module.skills.map((id): RoadStop => {
     const look = road.state(id);
     const waits = look === 'later' ? road.waitsFor(id) : undefined;
@@ -373,7 +391,7 @@ function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
             actions={
               <>
                 <KnownButton id={id} tree={tree} map={map} />
-                <QuizLink id={id} tree={tree} />
+                <QuizLink id={id} tree={tree} origin={{ to: placeOf(id), name: nameOf(id) }} />
               </>
             }
             lists={[

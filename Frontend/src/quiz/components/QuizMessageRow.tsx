@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { MessageCircleQuestionMark, Plus, RotateCw, SquareStack } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Map as MapIcon, MessageCircleQuestionMark, Plus, RotateCw, SquareStack } from 'lucide-react';
 import { getQuizDeckFn, type QuizReportInput } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
+import { BTN } from '../../components/ui/buttons';
 import MathText from '../../components/ui/MathText';
 import UserAvatar from '../../components/UserAvatar';
 import { formatSessionTime } from '../../hooks/useSessionElapsed';
@@ -104,6 +106,17 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
   }
   if (message.kind === 'note') return <p className="break-words"><MathText text={message.text} /></p>;
+  if (message.kind === 'return') {
+    return (
+      <>
+        <p className="break-words">You started this quiz from {message.name} on the map.</p>
+        <Link to={message.to} className={`${BTN.action} mt-2`}>
+          <MapIcon className="h-4 w-4" />
+          Back to the map
+        </Link>
+      </>
+    );
+  }
   if (message.kind === 'list') {
     return (
       <Embed title={index.tops.length ? `Quizzes in #${channel.name}` : `No quizzes in #${channel.name} yet`}>

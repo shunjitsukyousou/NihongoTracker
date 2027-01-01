@@ -21,10 +21,12 @@ interface RoadProps {
   here?: string;
   picked?: string;
   onPick: (id: string) => void;
+  /** Opens the page of a stop after a double click. */
+  onOpen?: (id: string) => void;
 }
 
 /** A road with a stop for each module or skill, in the order to take them. */
-export default function Road({ stops, width, layout, here, picked, onPick }: RoadProps) {
+export default function Road({ stops, width, layout, here, picked, onPick, onOpen }: RoadProps) {
   const { points, line, height, thickness, isNarrow } = layout;
   const place = stops.findIndex((stop) => stop.id === here);
   const isFinished = place < 0 && stops.every((stop) => isPassed(stop.look));
@@ -55,7 +57,11 @@ export default function Road({ stops, width, layout, here, picked, onPick }: Roa
               <button
                 type="button"
                 aria-pressed={stop.id === picked}
-                onClick={() => onPick(stop.id)}
+                onClick={(event) => {
+                  // The second click of a double click must not close the panel.
+                  if (!onOpen || event.detail < 2) onPick(stop.id);
+                }}
+                onDoubleClick={onOpen && (() => onOpen(stop.id))}
                 className={
                   isNarrow
                     ? 'group flex w-full cursor-pointer items-center gap-3.5 text-left'

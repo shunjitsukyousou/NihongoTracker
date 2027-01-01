@@ -62,7 +62,7 @@ function resultText(messages: QuizMessage[]) {
 }
 
 function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
-  const last = messages[messages.length - 1];
+  const last = [...messages].reverse().find(({ kind }) => kind !== 'return');
   const answers = run?.answers ?? (last?.kind === 'report' ? last.report.answers : []);
   const answer = answers[answers.length - 1];
   if (run?.since === null) return 'The quiz is paused.';
