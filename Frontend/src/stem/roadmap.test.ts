@@ -66,6 +66,18 @@ describe('buildRoadmap', () => {
     expect(back.waitsFor('inequalities')).toBeUndefined();
   });
 
+  it('goes on after a mark, and returns to a skill that was left out', () => {
+    const start = road();
+    const [algebra] = start.modules;
+    expect(start.nextAfter(algebra, 'numbers')).toBe('equations');
+    expect(start.nextAfter(algebra, 'inequalities'), 'the mark covers the others').toBeUndefined();
+    const extra = road({ equations: 'solid' }, null, [...topics, topic('motion2', 'physics', 2)]);
+    expect(extra.nextAfter(extra.modules[0], 'numbers'), 'a done skill is left out').toBe('inequalities');
+    const [, , calculus] = start.modules;
+    expect(start.nextAfter({ ...calculus, skills: ['sets', 'limits', 'series'] }, 'series')).toBeUndefined();
+    expect(start.nextAfter({ ...calculus, skills: ['sets', 'limits'] }, 'limits')).toBe('sets');
+  });
+
   it('puts a started skill before a new one, and does not go back for a fading one', () => {
     const map = road({ numbers: 'fading', sets: 'learning' });
     expect(map.nextIn(map.modules[0])).toBe('equations');

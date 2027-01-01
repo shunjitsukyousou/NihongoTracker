@@ -39,7 +39,7 @@ export default function RoadPanel({ title, detail, to, actions, lists, onClose, 
     <aside
       ref={ref}
       aria-label={title}
-      className={onClose ? 'surface-raised absolute inset-x-2 z-10' : 'surface min-w-0 flex-[1_1_18rem]'}
+      className={onClose ? 'surface-raised absolute inset-x-2 z-10' : 'surface follow-site-header min-w-0 flex-[1_1_18rem] lg:sticky lg:top-[calc(var(--site-header-offset)+1rem)] lg:max-h-[calc(100dvh-var(--site-header-offset)-2rem)] lg:overflow-y-auto'}
       style={onClose ? { top } : undefined}
     >
       <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">

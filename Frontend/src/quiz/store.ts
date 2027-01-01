@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { QuizAnswer, QuizReportInput } from '../api/quizApi';
 import { newOperationId } from '../utils/operationId';
-import type { StartCommand } from './commands';
+import type { QuizOrigin, StartCommand } from './commands';
 import {
   answered,
   currentCard,
@@ -29,6 +29,8 @@ export type QuizMessage = { id: string } & (
   | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean; showsQuiz?: boolean; isReported?: boolean }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
+  /** Comes after the report of a quiz that started from the STEM map. */
+  | ({ kind: 'return' } & QuizOrigin)
 );
 
 type NewMessage = QuizMessage extends infer Message ? (Message extends unknown ? Omit<Message, 'id'> & { id?: string } : never) : never;
@@ -84,7 +86,10 @@ function nextMessages(run: QuizRun, now: number): NewMessage[] {
       { kind: 'question', deckId: card.deckId, title, instructions, question: card.question, options: card.options, passage: card.passage, number: answers.length + 1, total: cards.length },
     ];
   }
-  return [{ kind: 'report', id: run.id, report: reportOf(run, now), state: 'saving' }];
+  return [
+    { kind: 'report', id: run.id, report: reportOf(run, now), state: 'saving' },
+    ...(run.origin ? [{ kind: 'return' as const, ...run.origin }] : []),
+  ];
 }
 
 const isEnd = (messages: NewMessage[]) => messages.every(({ kind }) => kind !== 'question');
@@ -94,8 +99,8 @@ export function beginRun(run: QuizRun, now = Date.now()) {
 }
 
 /** Keeps the command of a quiz that started. A repeat of a conquest goes on with it and does not restart it. */
-export const keepStart = (channel: string, { kind, names, count, mode }: StartCommand) =>
-  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode } } }));
+export const keepStart = (channel: string, { kind, names, count, mode, origin }: StartCommand) =>
+  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode, ...(origin && { origin }) } } }));
 
 /** Adds the result and the next question in one step, so there is no wait between them. */
 function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: number, before: NewMessage[] = []): QuizState {

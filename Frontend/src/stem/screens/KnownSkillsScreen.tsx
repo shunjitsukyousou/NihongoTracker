@@ -1,8 +1,9 @@
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { updateStemSkillFn } from '../../api/stemApi';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
+import BackLink from '../components/BackLink';
 import { useSkillChange, useStemSkills, useStemTopics } from '../queries';
 import { isKnown } from '../skillState';
 
@@ -29,13 +30,7 @@ export default function KnownSkillsScreen() {
   const known = shown.filter((topic) => isKnown(map.get(topic._id))).length;
   return (
     <div className="space-y-4">
-      <Link
-        to={field ? `/stem/topics/${id}` : '/stem/topics'}
-        className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {field?.name ?? 'Topics'}
-      </Link>
+      <BackLink to={field ? `/stem/topics/${id}` : '/stem/topics'} label={field?.name ?? 'Topics'} />
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-3xl font-bold">What do you know?</h1>
         {shown.length > 0 && (

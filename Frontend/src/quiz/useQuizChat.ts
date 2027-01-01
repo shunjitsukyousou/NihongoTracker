@@ -16,7 +16,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import { newOperationId } from '../utils/operationId';
 import { isCardRight } from './answers';
 import type { QuizChannel } from './channels';
-import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
+import { MISTAKES, readCommand, readOrder, type QuizOrigin, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
 import { examOf, examQuizzes } from './mockPaper';
@@ -207,7 +207,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
       }
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
-      beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards, isUntimed: mode !== 'test' && !useTimeLimit.getState().hasLimit }, Date.now()));
+      beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards, isUntimed: mode !== 'test' && !useTimeLimit.getState().hasLimit, origin: command.origin }, Date.now()));
       keepStart(channel.id, command);
     } catch (error) {
       note(getApiErrorMessage(error));
@@ -245,7 +245,8 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     return last ? void start(last) : note('No quiz to repeat. Type !quiz for the list.');
   };
 
-  const send = (input: string) => {
+  /** `origin` is the page that sends the command of a quiz. */
+  const send = (input: string, origin?: QuizOrigin) => {
     const text = input.trim();
     if (!text) return;
     const card = run && currentCard(run);
@@ -271,7 +272,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     if (command.kind === 'right') return countAsRight();
     if (command.kind === 'again') return again();
     if (command.kind === 'lesson') return openLesson(command.names);
-    if (command.kind === 'start') return void start(command);
+    if (command.kind === 'start') return void start({ ...command, origin });
     if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !new, !review, !lesson, !right, !again, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
