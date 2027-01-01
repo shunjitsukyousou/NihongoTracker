@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { confetti } from '@tsparticles/confetti';
+import confetti from 'canvas-confetti';
 import { CheckCircle2 } from 'lucide-react';
 import { getMediaFn, getUserLogsFn } from '../../api/trackerApi';
 import { useNextTitles } from '../../hooks/useNextTitles';

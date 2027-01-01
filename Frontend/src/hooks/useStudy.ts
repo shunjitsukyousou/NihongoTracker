@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getChallengesFn, getStudyFn, getStudyGoalsFn, getTimetableFn } from '../api/studyApi';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import { getChallengesFn, getDayStudyFn, getStudyFn, getStudyGoalsFn, getTimetableFn } from '../api/studyApi';
 import { useStudyScope, type StudyScope } from '../store/studyScope';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { languageName } from '../utils/immersionLanguages';
@@ -11,6 +11,15 @@ export const CHALLENGES_KEY = ['study', 'challenges'];
 export function useStudy(enabled = true) {
   return useQuery({ queryKey: ['study'], queryFn: getStudyFn, enabled });
 }
+
+/** All that the owner logged on a day. */
+export const dayStudyQuery = (day: string) =>
+  queryOptions({
+    queryKey: ['study', 'day', day],
+    queryFn: () => getDayStudyFn(day),
+    // Logs can arrive from the other computers through the sync, so read again after a minute.
+    staleTime: 60_000,
+  });
 
 export function useStudyGoals(enabled = true) {
   return useQuery({

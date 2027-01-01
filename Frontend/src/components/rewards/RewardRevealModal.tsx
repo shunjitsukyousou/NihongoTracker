@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import gsap from 'gsap';
 import '../../utils/gsapReducedMotion';
-import { confetti } from '@tsparticles/confetti';
+import confetti from 'canvas-confetti';
 import AchievementGlyph from '../achievements/AchievementGlyph';
 import type { RevealCard } from '../../store/rewardReveal';
 import { playAchievement } from '../../utils/sfx';

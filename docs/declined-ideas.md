@@ -39,6 +39,7 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Keep detected games:** keep a new game that the owner did not confirm for longer than 3 days. "Find my games" is saved, and it matches a whole folder of games. (2026-12-24)
 - **Drop a game to link it:** drag the file of a game onto its title to link it. "Find my games" is saved, and it matches a whole folder of games. (2026-12-24)
 - **Spread a binge:** log many episodes once, and split them over the days. (2026-12-24)
+- **Number of Anki reviews in the log:** keep how many cards an Anki log covers, beside its time. (2027-01-01)
 
 ## Goals, streaks, and motivation
 

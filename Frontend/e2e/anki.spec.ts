@@ -1,6 +1,6 @@
 import { addLog, choose, expect, test } from './test';
 
-test('logs the time of a deck with the options of the other logs', async ({ page, request }) => {
+test('logs a typed time of a deck with the options of the other logs', async ({ page, request }) => {
   const answer = await request.post('/api/anki/decks', { data: { name: 'Mining', language: 'ja' } });
   expect(answer.ok()).toBe(true);
   await page.goto('/anki');
@@ -20,6 +20,36 @@ test('logs the time of a deck with the options of the other logs', async ({ page
   const log = page.getByRole('article', { name: 'Log entry: Mining' });
   await expect(log).toContainText('1 h 5 min');
   await expect(log).toContainText('146 XP');
+});
+
+test('logs the review time of a deck with one press', async ({ page, request }) => {
+  // The tests have no Anki, so the page gets its reviews from here. The log is real.
+  const deck = { _id: 'deck', name: 'Mining', language: 'zh', createdAt: '2026-12-01T00:00:00.000Z', found: true };
+  const autoLog = { isOn: true, at: '2026-12-31T02:55:00.000Z', problem: null };
+  let loggedUntil = 100;
+  let pending = { reviews: 40, time: 900_000, until: 300 };
+  await page.route('**/api/anki', (route) =>
+    route.fulfill({
+      json: { connected: true, error: null, ankiDecks: ['Mining'], decks: [{ ...deck, loggedUntil, pending }], autoLog },
+    }));
+  await page.route('**/api/anki/decks/deck', (route) => {
+    ({ loggedUntil } = route.request().postDataJSON());
+    pending = { reviews: 0, time: 0, until: loggedUntil };
+    return route.fulfill({ json: { ...deck, loggedUntil } });
+  });
+  await page.goto('/anki');
+  await expect(page.getByText('40 reviews, 15 min to log')).toBeVisible();
+  // Reviews after the page loaded count too.
+  pending = { reviews: 50, time: 1_200_000, until: 400 };
+  await page.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(page.getByText('Mining: 20 min logged')).toBeVisible();
+  await expect(page.getByText('No new reviews')).toBeVisible();
+  await expect(page).toHaveURL(/\/anki$/);
+  expect(loggedUntil).toBe(400);
+
+  const logs = await (await request.get('/api/users/learner/logs')).json();
+  expect(logs).toHaveLength(1);
+  expect(logs[0]).toMatchObject({ type: 'anki', time: 20, mediaTitle: 'Mining', language: 'zh', clientOperationId: 'anki:deck:100' });
 });
 
 test('edits an old Anki log, which has the type Other', async ({ page, request }) => {
