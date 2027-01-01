@@ -79,11 +79,15 @@ export function reviewQuestions(due: Pick<QuizReview, 'deckId' | 'questions'>[],
   return pickCards(cards, null, random);
 }
 
-/** Puts more problems of a missed quiz at the end of a review, as many as it needs to be learned again. */
+/** The questions for new quizzes, one quiz after another, each with the right answers that end its practice. */
+export const newQuestions = (ids: string[], random = Math.random): RunCard[] =>
+  withTitles(ids.flatMap((id) => problemsOf(id, AFTER_MISS, [], random)));
+
+/** Puts more problems of a missed quiz at the end of a review or of new quizzes, as many as it needs to be learned again. */
 export function withMissed(run: QuizRun, random = Math.random): QuizRun {
   const place = run.answers.length;
   const last = run.answers[place - 1];
-  if (run.mode !== 'review' || !last || isFirstTry(last)) return run;
+  if ((run.mode !== 'review' && run.mode !== 'learn') || !last || isFirstTry(last)) return run;
   const ofQuiz = ({ deckId }: { deckId: string }) => deckId === last.deckId;
   if (run.answers.filter((answer) => ofQuiz(answer) && !isFirstTry(answer)).length >= MAX_MISSES) return run;
   const missing = AFTER_MISS - run.cards.slice(place).filter(ofQuiz).length;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, RotateCw } from 'lucide-react';
+import { CalendarDays, Play, RotateCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { addQuizReportFn, getMockExamsFn, quizKeys, type QuizReport } from '../../api/quizApi';
@@ -17,8 +17,11 @@ import { mockScore, startMock } from '../mock';
 import { examOf, makePaper } from '../mockPaper';
 import { beginMock, mockSaved, useMockStore } from '../mockStore';
 import { refreshResults } from '../refresh';
+import { useExamPlan } from '../useExamPlan';
 import MockQuestions from './MockQuestions';
 import MockResult from './MockResult';
+import PlanCard from './PlanCard';
+import PlanModal from './PlanModal';
 
 interface MockExamProps {
   channel: QuizChannel;
@@ -31,6 +34,8 @@ interface MockExamProps {
 export default function MockExam({ channel, index, onPractice }: MockExamProps) {
   const queryClient = useQueryClient();
   const { run, handedIn } = useMockStore();
+  const { isActive } = useExamPlan();
+  const [isPlanning, setIsPlanning] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const query = useQuery({ queryKey: quizKeys.mocks(channel.id), queryFn: () => getMockExamsFn(channel.id) });
   const save = useMutation({
@@ -87,6 +92,17 @@ export default function MockExam({ channel, index, onPractice }: MockExamProps) 
           Start
         </Button>
       )}
+      <div className="mt-6 max-w-3xl">
+        {isActive ? (
+          <PlanCard />
+        ) : (
+          <Button size="sm" onClick={() => setIsPlanning(true)}>
+            <CalendarDays className="h-4 w-4" />
+            Make an exam plan
+          </Button>
+        )}
+      </div>
+      {isPlanning && <PlanModal plan={null} onClose={() => setIsPlanning(false)} />}
       {query.data.length > 0 && <History reports={query.data} onOpen={setOpenId} />}
     </section>
   );

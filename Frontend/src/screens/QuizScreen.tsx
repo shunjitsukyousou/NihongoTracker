@@ -83,6 +83,7 @@ export default function QuizScreen() {
         allDecks={decksQuery.data}
         tab={tab}
         skill={params.get('skill')}
+        wantsNew={params.has('new')}
         onOpen={(next) => open(channel.id, next)}
       />
     </div>
@@ -142,10 +143,12 @@ interface ChannelViewProps {
   tab: Tab;
   /** The STEM skill whose quizzes must start. */
   skill: string | null;
+  /** The next new quizzes for the exam must start. */
+  wantsNew: boolean;
   onOpen: (tab: Tab) => void;
 }
 
-function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps) {
+function ChannelView({ channel, allDecks, tab, skill, wantsNew, onOpen }: ChannelViewProps) {
   const decks = useMemo(() => allDecks.filter((deck) => deck.channel === channel.id), [allDecks, channel.id]);
   const index = useMemo(() => buildDeckIndex([...decks, ...generatedDecks(channel.id, decks)]), [channel.id, decks]);
   /** A quiz of the owner cannot go inside one of the app. */
@@ -195,12 +198,15 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
     if (names.length) start(`${names.join('+')} ${SKILL_QUESTIONS}`);
     else onOpen('chat');
   };
-  const latest = useRef(startSkill);
+  const latest = useRef({ startSkill, startNew: () => send('!new') });
   useEffect(() => {
-    latest.current = startSkill;
+    latest.current = { startSkill, startNew: () => send('!new') };
   });
   useEffect(() => {
-    if (skill && skills) latest.current(skill, skills);
+    if (wantsNew) latest.current.startNew();
+  }, [wantsNew]);
+  useEffect(() => {
+    if (skill && skills) latest.current.startSkill(skill, skills);
   }, [skill, skills]);
 
   return (

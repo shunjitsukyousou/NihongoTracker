@@ -45,7 +45,8 @@
       "Take a mock exam in the channels of Math, Physics, and Chinese, with the topics, the points, and the time of a real CSCA paper. Skip, mark, and change answers until you hand it in. The result shows the points that each topic cost you.",
       "Short lessons in Chinese explain the quizzes of Math, Physics, and STEM Chinese. A lesson opens by itself before the first quiz that needs it. Open it again with the book button, after a miss, or with !lesson.",
       "Report a wrong question of the app after a miss, or in the reports. Your answer then no longer counts, and the tab Reports keeps the question until it is solved.",
-      "Turn off the time limit of the quizzes below the chat. Tests and mock exams keep it."
+      "Turn off the time limit of the quizzes below the chat. Tests and mock exams keep it.",
+      "Make a plan until the CSCA exam in the tab Mock exam of a quiz channel: new quizzes first, then reviews, then mock exams. Home shows the days left, if you are on track, and the next step. Type !new in a channel for the next new quizzes."
     ]
   },
   {

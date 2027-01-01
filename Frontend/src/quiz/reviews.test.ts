@@ -8,7 +8,7 @@ import { answered, settled, startRun, type QuizRun } from './run';
 
 const MATH = '57e000000000010000000000';
 const [square, circle] = ['minus-square', 'circle-radius'].map((name) => idOf(MATH, name));
-const review = (deckId: string, step: QuizReview['step'], questions: number, dueOn: string | null): QuizReview => ({ deckId, channel: MATH, step, questions, dueOn });
+const review = (deckId: string, step: QuizReview['step'], questions: number, dueOn: string | null): QuizReview => ({ deckId, channel: MATH, step, questions, dueOn, knownOn: null });
 
 describe('the questions of a review', () => {
   const due = [review(square, 'check', 2, '2026-12-01'), review(circle, 'learned', 1, '2026-12-02')];

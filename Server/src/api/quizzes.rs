@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_reviews, quiz_skills, quiz_stats, quizzes, user};
+use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_plan, quiz_reviews, quiz_skills, quiz_stats, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -89,6 +89,17 @@ pub async fn correct_report(State(app): State<App>, Path(id): Path<String>, Body
 pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     quizzes::delete_report(&mut app.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The plan until the exam, with the days of the mock exams.
+pub async fn plan(State(app): State<App>) -> Json<Value> {
+    Json(quiz_plan::view(&app.store(), Utc::now()))
+}
+
+pub async fn set_plan(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    quiz_plan::save(&mut store, &body)?;
+    Ok(Json(quiz_plan::view(&store, Utc::now())))
 }
 
 /// The questions that the owner reported as wrong.

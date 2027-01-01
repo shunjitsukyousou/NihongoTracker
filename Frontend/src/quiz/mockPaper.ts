@@ -93,6 +93,21 @@ export function topicTitle(index: DeckIndex, channel: string, deckId: string): s
   return node?.deck.title ?? 'Other';
 }
 
+/**
+ * The quizzes that the exam of a channel needs. The topic where one quiz stands for the most questions of a
+ * real paper comes first. The quizzes of a topic keep their order, from easy to hard.
+ */
+export function examQuizzes(channel: string, index: DeckIndex): string[] {
+  const topics = Object.entries(examOf(channel)?.topics ?? {}).flatMap(([name, questions]) => {
+    const node = topicNode(index, name);
+    const ids = node ? [...node.generators, ...node.banks] : [];
+    return ids.length ? [{ ids, worth: questions / ids.length }] : [];
+  });
+  return topics.sort((a, b) => b.worth - a.worth).flatMap(({ ids }) => ids);
+}
+
+export const EXAM_CHANNELS = Object.keys(EXAMS);
+
 /** A new paper for a channel with an exam, in the mix of topics of the real ones. */
 export function makePaper(channel: string, index: DeckIndex, random = Math.random): MockPaper {
   const { minutes, questions, points, hard, topics } = EXAMS[channel];

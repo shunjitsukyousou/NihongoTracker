@@ -37,6 +37,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Lessons | The 180 short lessons of `pack-csca` in Chinese, which can be public (2026-12-31). A lesson opens before the first quiz that needs it, and later with a button, after a miss, or with `!lesson <name>`. The topics that the app added, such as algebra and more trigonometry, have none |
 | Wrong question | The owner reports a wrong question of the app, with a text. Its answer does not count, and the question waits in the tab Reports until it is solved. The list can be copied as a text (2026-12-31) |
 | Time limit | A switch below the chat turns it off on this device. Without it, a slow right answer counts as each other one. Tests and mock exams keep the limit (2026-12-31) |
+| Exam plan | Three parts until the CSCA exam, as in the CSCA app: new quizzes, reviews, and mock exams (2026-12-31). The owner sets the days. The topic where one quiz stands for the most questions of a real paper comes first. `!new` asks the next 3 new quizzes, and `!new 5` more. Algebra is not in the plan, because the exam has no questions only for it |
 | Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. During a quiz, `!again` asks one more of the last kind |
 | Built-in decks | The owner will provide the data later (2026-12-29). The code of Kotoba has the MIT license, but its lists come from many sources |
 

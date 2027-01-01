@@ -16,7 +16,7 @@ export interface ProfileWidgetLayout {
   visible: boolean;
 }
 
-export type HomeBlockId = 'today' | 'waiting' | 'continue' | 'activity' | 'challenges' | 'month' | 'onThisDay' | 'levelPicks';
+export type HomeBlockId = 'today' | 'waiting' | 'examPlan' | 'continue' | 'activity' | 'challenges' | 'month' | 'onThisDay' | 'levelPicks';
 
 export interface IUser {
   _id: string;

@@ -195,6 +195,25 @@ export interface QuizReview {
   questions: number;
   /** YYYY-MM-DD, also a day before today. Null in the first practice. */
   dueOn: string | null;
+  /** The day when the first practice ended, or null. */
+  knownOn: string | null;
+}
+
+/** The plan until the exam, in three parts. The days are the last ones of each part (YYYY-MM-DD). */
+export interface ExamPlan {
+  newUntil: string;
+  reviewUntil: string;
+  examOn: string;
+  /** The mock exams of each week in the second and in the last part. */
+  reviewMocks: number;
+  examMocks: number;
+}
+
+export interface ExamPlanAnswer {
+  plan: ExamPlan | null;
+  weekStart: string;
+  /** All mock exams, the newest first. */
+  mocks: { channel: string; day: string }[];
 }
 
 export interface QuizTotals {
@@ -232,6 +251,7 @@ export const quizKeys = {
   conquests: (channel: string) => ['quiz', 'results', 'conquests', channel],
   stats: (channel: string, range: DayRange) => ['quiz', 'results', 'stats', channel, range],
   problems: (channel: string) => ['quiz', 'results', 'problems', channel],
+  plan: ['quiz', 'results', 'plan'],
   mocks: (channel: string) => ['quiz', 'results', 'mocks', channel],
   reviews: ['quiz', 'results', 'reviews'],
   tests: (channel: string) => ['quiz', 'results', 'tests', channel],
@@ -337,6 +357,15 @@ export async function getConquestsFn(channel: string) {
 /** The quizzes of the app of all channels. The ones to review first are at the start. */
 export async function getQuizReviewsFn() {
   return (await api.get<{ quizzes: QuizReview[] }>('quiz/reviews')).data.quizzes;
+}
+
+export async function getExamPlanFn() {
+  return (await api.get<ExamPlanAnswer>('quiz/plan')).data;
+}
+
+/** Null removes the plan. */
+export async function setExamPlanFn(plan: ExamPlan | null) {
+  return (await api.put<ExamPlanAnswer>('quiz/plan', { plan })).data;
 }
 
 export async function getQuizStatsFn(channel: string, range: DayRange) {

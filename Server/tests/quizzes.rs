@@ -792,3 +792,30 @@ async fn a_reported_question_does_not_count() {
     finish(&app, early).await;
     assert_eq!(get(&app, "/quiz/problems?channel=ja").await.as_array().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn keeps_the_plan_until_the_exam() {
+    let app = new_server();
+    let empty = get(&app, "/quiz/plan").await;
+    assert_eq!((&empty["plan"], &empty["mocks"]), (&json!(null), &json!([])));
+    let plan = json!({ "newUntil": "2027-03-31", "reviewUntil": "2027-05-31", "examOn": "2027-06-26", "reviewMocks": 1, "examMocks": 2 });
+    let save = async |plan: Value| call(&app, "PUT", "/quiz/plan", json!({ "plan": plan })).await;
+    assert_eq!(save(plan.clone()).await.1["plan"], plan);
+    for (field, value) in [("newUntil", json!("soon")), ("reviewUntil", json!("2027-03-31")), ("examOn", json!(null)), ("examMocks", json!(15))] {
+        let mut wrong = plan.clone();
+        wrong[field] = value;
+        assert_eq!(save(wrong).await.0, 400, "{field}");
+    }
+    let answer = json!({
+        "deckId": "a".repeat(24), "question": "1+1", "answer": "2", "note": "", "typed": "2", "right": true, "tries": 1, "seconds": 3,
+        "generated": true, "place": 1, "points": 2,
+    });
+    let body = json!({
+        "channel": MATH, "title": "Mock exam", "kind": "mock", "minutes": 60, "startedAt": "2026-12-26T14:00:00Z", "endedAt": "2026-12-26T15:00:00Z",
+        "answers": [answer, answer, answer], "blanks": [],
+    });
+    finish(&app, body).await;
+    assert_eq!(get(&app, "/quiz/plan").await["mocks"], json!([{ "channel": MATH, "day": "2026-12-26" }]));
+    assert_eq!(get(&app, "/quiz/reviews").await["quizzes"][0]["knownOn"], "2026-12-26");
+    assert_eq!(save(json!(null)).await.1["plan"], json!(null));
+}
