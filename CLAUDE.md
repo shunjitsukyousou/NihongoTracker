@@ -281,7 +281,7 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 - `components/RelatedTitles.tsx` shows the relations and recommendations of AniList and VNDB on a media page (`GET /api/media/{type}/{id}/related`). A new relation name in `Server/src/sources/` needs a label in `RELATION_LABELS`.
 - Achievement icons come from `assets/achievement-icons.json` through `AchievementGlyph`, so they need no internet. A new slug in `utils/achievementIcon.ts` needs its path there, or it shows a trophy.
 - Only texts that the server selects by a key are in `src/text/`: `errors.json`, `notifications.json`, and `achievements.json`. `catalogText` reads them.
-- TanStack Query owns server state; API calls belong in `src/api/*.ts`.
+- TanStack Query owns server state; API calls belong in `src/api/*.ts`. A failed query runs again three times, but not after a 404 (`utils/queryRetry.ts`).
 - `axiosConfig.ts` enables credentials and sends 401 handling to the Zustand user store.
 - `store/userData.ts` owns persisted user/auth state under the `userData` localStorage key. Clear the query cache on logout, expiry, and account changes. Merge partial user updates only within the same account.
 - The shortcuts of the whole app are in `utils/keybindings.ts`, and `useKeybindings` runs them in `Header`. `Header` adds them to the list that ? opens. The user changes them in the Keybindings settings, and `store/keybindings.ts` keeps the changes on this device. The single keys of a STEM screen use `stem/useKeys.ts`.
