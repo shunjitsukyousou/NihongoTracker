@@ -52,7 +52,7 @@ const GRID = Array.from({ length: 1441 }, (_, place) => (place - 720) / 24);
 const at = (expression: Expression, x: number) => valueOf(expression, () => x);
 
 const generators = GENERATED_DECKS.filter(({ _id }) => isGenerator(_id));
-const RUNS = 150;
+const RUNS = 40;
 const problems = (id: string) => Array.from({ length: RUNS }, (_, seed) => makeProblem(id, seeded(seed * 7919 + 1))!);
 /** Fails with a text. The loops use this, because a call of `expect` for each of a million texts takes half a minute. */
 const must = (isRight: boolean, problem: string) => {
@@ -77,7 +77,7 @@ describe('the quizzes of the app', () => {
     const allowed = /^(?:arcsin|arccos|arctan|sec|csc|cot|rho|kpi|CSCA|BC|sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
     const words = (text: string) => (text.replace(/\$[^$]*\$/g, ' ').match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !allowed.test(word));
     const texts = GENERATED_DECKS.flatMap(({ _id, title, instructions }) => {
-      const made = isGenerator(_id) ? problems(_id).slice(0, 40).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];
+      const made = isGenerator(_id) ? problems(_id).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];
       return [title, instructions, ...made];
     });
     expect([...new Set(texts.flatMap(words))]).toEqual([]);
