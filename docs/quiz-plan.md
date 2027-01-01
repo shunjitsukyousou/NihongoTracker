@@ -33,6 +33,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
 | Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. The session of each quiz or mix stays until all cards are right or the owner types `!quiz <name> conquest restart` |
 | Review | The quizzes of the app come back, as in the CSCA app (2026-12-31). 3 right in a row end the practice, a review checks the quiz 2 times on a later day without its name, and then it returns when the owner is about to forget it. A miss needs 3 right ones in a row again. `!review` asks about 20 questions, `!review 50` or `!review all` more |
+| Mock exam | The tab Mock exam, as in the CSCA app (2026-12-31). 48 questions in 60 minutes for Math and Physics, and 80 in 90 minutes for STEM Chinese, for 100 points. The topics come as often as in the real papers. The last 8 questions of Math and Physics are the longest ones and give 2.5 points. The owner types the answers of Math and Physics, and the real exam has choices |
 | Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. During a quiz, `!again` asks one more of the last kind |
 | Built-in decks | The owner will provide the data later (2026-12-29). The code of Kotoba has the MIT license, but its lists come from many sources |
 

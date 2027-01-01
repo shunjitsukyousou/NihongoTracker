@@ -720,3 +720,35 @@ async fn the_quizzes_of_the_app_come_back() {
     finish(&app, report(&own, 1, &[("駅", true), ("駅", true), ("駅", true)])).await;
     assert_eq!(states().await.0.len(), 2);
 }
+
+#[tokio::test]
+async fn keeps_mock_exams() {
+    let app = new_server();
+    let question = |deck: &str, place: usize, right: bool, seconds: f64| {
+        json!({
+            "deckId": deck.repeat(24), "question": format!("{place}+1"), "answer": "2", "note": "", "typed": "", "right": right, "tries": 1,
+            "seconds": seconds, "generated": true, "place": place, "points": 2.5, "flagged": place == 2,
+        })
+    };
+    let body = json!({
+        "channel": MATH, "title": "Mock exam", "kind": "mock", "minutes": 60, "startedAt": "2026-12-26T10:00:00Z", "endedAt": "2026-12-26T10:50:00Z",
+        "answers": [question("a", 1, true, 20.0), question("b", 2, false, 20.0)], "blanks": [question("c", 3, false, 15.0)],
+    });
+    let saved = finish(&app, body.clone()).await;
+    assert_eq!((&saved["total"], &saved["minutes"], &saved["answers"][1]["flagged"]), (&json!(3), &json!(60), &json!(true)));
+    assert_eq!((&saved["blanks"][0]["place"], &saved["blanks"][0]["points"]), (&json!(3), &json!(2.5)));
+    finish(&app, json!({ "channel": MATH, "title": "Mix", "startedAt": "2026-12-26T11:00:00Z", "endedAt": "2026-12-26T11:01:00Z", "answers": [question("a", 1, true, 2.0)] })).await;
+    let mocks = get(&app, &format!("/quiz/reports?channel={MATH}&kind=mock")).await;
+    assert_eq!((&mocks["total"], &mocks["reports"][0]["_id"]), (&json!(1), &saved["_id"]));
+
+    // A question without an answer is no mistake, but its time is study.
+    let mistakes = get(&app, &format!("/quiz/mistakes?channel={MATH}")).await;
+    assert_eq!(mistakes.as_array().unwrap().iter().map(|mistake| &mistake["deckId"]).collect::<Vec<_>>(), [&json!("b".repeat(24))]);
+    assert_eq!(get(&app, "/quiz/time").await[0]["seconds"], 57.0);
+
+    for (field, value) in [("minutes", json!(0)), ("blanks", json!(null)), ("blanks", json!([{}]))] {
+        let mut wrong = body.clone();
+        wrong[field] = value;
+        assert_eq!(code(&app, "POST", "/quiz/reports", wrong).await.0, 400, "{field}");
+    }
+}

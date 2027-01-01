@@ -52,6 +52,9 @@ export const isGenerator = (id: string) => byId.has(id);
 export const generatorOf = (id: string) => byId.get(id);
 const titleOf = (id: string) => (byId.get(id) ?? banks.get(id))?.title;
 
+/** The text of a question that a quiz keeps. The reports do not have it. */
+export const passageOf = (id: string, variant?: string) => banks.get(id)?.questions.find((question) => question.id === variant)?.passage;
+
 /** The quizzes of the app for a channel. One with the name of an own quiz gets another name. */
 export function generatedDecks(channel: string, own: QuizDeck[]): QuizDeck[] {
   const names = new Set(own.map(({ name }) => name));

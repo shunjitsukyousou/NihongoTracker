@@ -168,11 +168,11 @@ export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   ...(run.mode === 'conquest' && { kind: run.mode, decks: run.decks, ...run.conquest }),
 });
 
-/** The score of a report. Only a test has a pass mark, and it counts the questions after a stop as missed. */
+/** The score of a report. Only a test has a pass mark. A test and a mock exam count the questions without an answer as missed. */
 export function scoreOf({ answers, kind, total }: QuizReportInput) {
   const right = rightCount(answers);
   const isTest = kind === 'test';
-  const asked = (isTest && total) || answers.length;
+  const asked = ((isTest || kind === 'mock') && total) || answers.length;
   return {
     right,
     total: asked,

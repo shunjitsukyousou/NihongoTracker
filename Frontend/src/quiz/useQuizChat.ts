@@ -18,6 +18,7 @@ import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
+import { usePageVisible } from '../hooks/usePageVisible';
 import { useToday } from '../hooks/useToday';
 import { dueQuizzes } from './reviews';
 import { askAgain, conquestQuestions, openBankCards, pickQuestions, reviewQuestions, withMissed } from './questions';
@@ -49,16 +50,6 @@ function mixTitle(nodes: DeckNode[]) {
 const isSameSet = (a: string[], b: string[]) => a.length === new Set(b).size && a.every((item) => b.includes(item));
 
 const NO_MESSAGES: QuizMessage[] = [];
-
-function usePageVisible() {
-  const [isVisible, setIsVisible] = useState(document.visibilityState === 'visible');
-  useEffect(() => {
-    const update = () => setIsVisible(document.visibilityState === 'visible');
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
-  return isVisible;
-}
 
 interface ChatOptions {
   channel: QuizChannel;

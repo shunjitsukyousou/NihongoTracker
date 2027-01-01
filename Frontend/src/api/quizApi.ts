@@ -71,6 +71,11 @@ export interface QuizAnswer {
   generated?: boolean;
   /** The one of its card. */
   variant?: string;
+  /** The number of the question in a mock exam, from 1. */
+  place?: number;
+  /** The points of the question in a mock exam. */
+  points?: number;
+  flagged?: boolean;
 }
 
 /** Without a kind, a report is of a practice. A test and a conquest name their quizzes. */
@@ -80,9 +85,13 @@ export interface QuizReportInput {
   startedAt: string;
   endedAt: string;
   answers: QuizAnswer[];
-  kind?: 'practice' | 'test' | 'conquest' | 'review';
+  kind?: 'practice' | 'test' | 'conquest' | 'review' | 'mock';
   decks?: string[];
-  /** The questions of a test, also the ones after a stop, or all cards of the quizzes of a conquest. */
+  /** The questions of a mock exam without an answer. */
+  blanks?: QuizAnswer[];
+  /** The time limit of a mock exam. */
+  minutes?: number;
+  /** The questions of a test or a mock exam, also the ones after a stop, or all cards of the quizzes of a conquest. */
   total?: number;
   /** The ID that the reports of one round of a conquest share. */
   round?: string;
@@ -209,6 +218,7 @@ export const quizKeys = {
   time: ['quiz', 'results', 'time'],
   conquests: (channel: string) => ['quiz', 'results', 'conquests', channel],
   stats: (channel: string, range: DayRange) => ['quiz', 'results', 'stats', channel, range],
+  mocks: (channel: string) => ['quiz', 'results', 'mocks', channel],
   reviews: ['quiz', 'results', 'reviews'],
   tests: (channel: string) => ['quiz', 'results', 'tests', channel],
 } as const;
@@ -274,6 +284,11 @@ export async function countAsRightFn(reportId: string, right: number[]) {
   const { data } = await api.patch<QuizReport>(`quiz/reports/${reportId}`, { right });
   checkRewards();
   return data;
+}
+
+/** The mock exams of a channel, the newest first. */
+export async function getMockExamsFn(channel: string) {
+  return (await api.get<{ reports: QuizReport[] }>('quiz/reports', { params: { channel, kind: 'mock', limit: 200 } })).data.reports;
 }
 
 export async function deleteQuizReportFn(id: string) {

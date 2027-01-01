@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::day::DayRule;
 use crate::quiz_conquest::is_first_try;
-use crate::quizzes::read_moment;
+use crate::quizzes::{read_moment, MOCK};
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
 
@@ -34,7 +34,7 @@ enum Step {
 }
 
 impl Step {
-    /// `is_review` tells that the answer comes from a review, where the quiz is between others.
+    /// `is_review` tells that the answer comes from a review or a mock exam, which do not name the quiz.
     fn after(self, day: NaiveDate, is_right: bool, is_review: bool) -> Self {
         match self {
             Self::Learned | Self::Again(_) if !is_right => Self::Again(0),
@@ -76,7 +76,7 @@ fn progress(store: &Store, rule: DayRule) -> HashMap<(&str, &str), Progress> {
     reports.sort_by_key(|(ended, report)| (*ended, report["_id"].as_str()));
     let mut found: HashMap<(&str, &str), Progress> = HashMap::new();
     for (ended, report) in reports {
-        let (day, is_review) = (rule.day_of(ended), report["kind"] == REVIEW);
+        let (day, is_review) = (rule.day_of(ended), report["kind"] == REVIEW || report["kind"] == MOCK);
         let Some(channel) = report["channel"].as_str() else { continue };
         for answer in report["answers"].as_array().into_iter().flatten().filter(|answer| answer["generated"] == true) {
             let Some(quiz) = answer["deckId"].as_str() else { continue };
