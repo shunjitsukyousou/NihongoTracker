@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashSet};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
-use crate::quizzes::{card_key, cards, reports_of, CardKey};
+use crate::quizzes::{card_key, cards, counted, reports_of, CardKey};
 use crate::store::{Kind, Store};
 
 pub fn is_first_try(answer: &Value) -> bool {
@@ -15,7 +15,7 @@ pub fn is_first_try(answer: &Value) -> bool {
 
 /// The number of cards with a right first try after this report, and the number of all cards.
 pub fn progress(report: &Value) -> (u64, u64) {
-    let new = report["answers"].as_array().into_iter().flatten().filter(|answer| is_first_try(answer)).count() as u64;
+    let new = counted(report).filter(|answer| is_first_try(answer)).count() as u64;
     (report["conquered"].as_u64().unwrap_or(0) + new, report["total"].as_u64().unwrap_or(1))
 }
 
@@ -29,7 +29,7 @@ fn app_key(answer: &Value) -> Option<String> {
 /// What is right at the first try in the newest round of `reports`, which are the ones of the same decks.
 fn conquered<'a>(reports: &[&'a Value]) -> (HashSet<CardKey<'a>>, BTreeSet<String>) {
     let own = reports.iter().filter(|report| report["round"] == reports[0]["round"]);
-    let answers = own.flat_map(|report| report["answers"].as_array().into_iter().flatten()).filter(|answer| is_first_try(answer));
+    let answers = own.flat_map(|report| counted(report)).filter(|answer| is_first_try(answer));
     let (generated, saved): (Vec<&Value>, Vec<&Value>) = answers.partition(|answer| answer["generated"] == true);
     (saved.into_iter().map(card_key).collect(), generated.into_iter().filter_map(app_key).collect())
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Flag, Play } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { countAsRightFn, type QuizAnswer, type QuizReport } from '../../api/quizApi';
+import { countAsRightFn, setQuizProblemFn, type QuizAnswer, type QuizReport } from '../../api/quizApi';
 import { StatsFacts } from '../../components/stats/StatsParts';
 import Button from '../../components/ui/Button';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
@@ -13,6 +13,7 @@ import type { DeckIndex } from '../deckTree';
 import { passageOf } from '../generators';
 import { quizLang } from '../language';
 import { mockQuestions, mockScore, mockTopics } from '../mock';
+import { useAskProblem } from '../problemContext';
 import { topicTitle } from '../mockPaper';
 import { refreshResults } from '../refresh';
 import CardContent from './CardContent';
@@ -27,12 +28,14 @@ interface MockResultProps {
   onBack: () => void;
 }
 
-const stateOf = ({ right, tries }: QuizAnswer) => (right ? 'right' : tries ? 'missed' : 'no answer');
+const stateOf = ({ right, tries, problem }: QuizAnswer) =>
+  problem !== undefined ? 'not counted' : right ? 'right' : tries ? 'missed' : 'no answer';
 
-const TONE = { right: 'btn-success btn-soft', missed: 'btn-error btn-soft', 'no answer': '' } as const;
+const TONE = { right: 'btn-success btn-soft', missed: 'btn-error btn-soft', 'not counted': 'btn-warning btn-soft', 'no answer': '' } as const;
 
 export default function MockResult({ report, channel, index, onPractice, onBack }: MockResultProps) {
   const queryClient = useQueryClient();
+  const askProblem = useAskProblem();
   const { formatDateTime } = useDateFormatting();
   const [isAll, setIsAll] = useState(false);
   const { points, maxPoints, right, total, seconds } = mockScore(report);
@@ -41,6 +44,12 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
   const lang = (text: string) => quizLang(text, channel.rule);
   const correct = useMutation({
     mutationFn: (question: QuizAnswer) => countAsRightFn(report._id, [report.answers.indexOf(question)]),
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: () => refreshResults(queryClient),
+  });
+  const reportProblem = useMutation({
+    mutationFn: ({ question, text }: { question: QuizAnswer; text: string }) =>
+      setQuizProblemFn(report._id, { place: report.answers.indexOf(question), text }),
     onError: (error) => toast.error(getApiErrorMessage(error)),
     onSettled: () => refreshResults(queryClient),
   });
@@ -140,7 +149,8 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
                 {question.note && (
                   <CardContent isSmall text={question.note} deckId={question.deckId} lang={lang(question.note)} className="text-sm whitespace-pre-line text-base-content/70" />
                 )}
-                {!question.right && (
+                {question.problem !== undefined && <span className="badge badge-warning badge-sm">Not counted</span>}
+                {!question.right && question.problem === undefined && (
                   <div className="flex flex-wrap gap-2">
                     {deck && (
                       <Button size="sm" onClick={() => onPractice(deck.name)}>
@@ -152,6 +162,16 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
                     {question.tries > 0 && (
                       <Button size="sm" appearance="ghost" disabled={correct.isPending} onClick={() => correct.mutate(question)}>
                         Count as right
+                      </Button>
+                    )}
+                    {question.tries > 0 && (
+                      <Button
+                        size="sm"
+                        appearance="ghost"
+                        disabled={reportProblem.isPending}
+                        onClick={() => askProblem((text) => reportProblem.mutate({ question, text }))}
+                      >
+                        Wrong question
                       </Button>
                     )}
                   </div>

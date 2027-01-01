@@ -9,6 +9,7 @@ import { currentCard, limitMs, QUESTION_MS, questionMs, type QuizRun } from '../
 import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
+import { setTimeLimit, useTimeLimit } from '../timeLimit';
 import { useSuggestions } from '../useSuggestions';
 import { quizLang } from '../language';
 import DeckSuggestions from './DeckSuggestions';
@@ -25,6 +26,8 @@ function TimeBar({ run }: { run: QuizRun | null }) {
     return () => window.clearInterval(timer);
   }, [isTiming]);
   const limit = run ? limitMs(run) : QUESTION_MS;
+  // The place stays, so the chat does not move.
+  if (!Number.isFinite(limit)) return <div className="h-1" />;
   return (
     <progress
       className="progress progress-primary block h-1 rounded-none"
@@ -90,7 +93,8 @@ interface QuizChatProps {
 }
 
 export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports, onOpenStats }: QuizChatProps) {
-  const { messages, run, isLoading, send, retry } = chat;
+  const { messages, run, isLoading, send, reportProblem, retry } = chat;
+  const hasLimit = useTimeLimit((state) => state.hasLimit);
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -146,6 +150,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
                 onOpenReports={onOpenReports}
                 onOpenStats={onOpenStats}
                 onRetry={(id, report) => void retry(id, report)}
+                onProblem={reportProblem}
                 isAsked={message.id === asked}
               />
             ))}
@@ -194,6 +199,19 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
             <Play className="h-4 w-4" />
             Continue
           </Button>
+        )}
+        {run?.mode !== 'test' && (
+          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="toggle toggle-sm checked:toggle-primary"
+              checked={hasLimit}
+              // The focus stays in the field of the answer.
+              onMouseDown={(event) => event.preventDefault()}
+              onChange={(event) => setTimeLimit(event.target.checked)}
+            />
+            Time limit
+          </label>
         )}
       </div>
     </>

@@ -46,6 +46,11 @@ const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
 pub const LEARNED: usize = 3;
 
+/// The answers of a report that count. The owner reported the other ones, because their question is wrong.
+pub fn counted(report: &Value) -> impl Iterator<Item = &Value> {
+    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["problem"].is_null())
+}
+
 /// The kind of the report of a mock exam.
 pub const MOCK: &str = "mock";
 
@@ -386,6 +391,9 @@ fn read_answer(answer: &Value) -> Option<Value> {
     if !answer["variant"].is_null() {
         saved["variant"] = json!(read_text(&answer["variant"], MAX_TITLE)?);
     }
+    if !answer["problem"].is_null() {
+        saved["problem"] = json!(read_text(&answer["problem"], MAX_TEXT)?);
+    }
     // Only the questions of a mock exam have these.
     if !answer["place"].is_null() {
         saved["place"] = json!(answer["place"].as_u64().filter(|place| (1..=MAX_CARDS as u64).contains(place))?);
@@ -475,12 +483,14 @@ pub fn reports(store: &Store, channel: &str, kind: Option<&str>, limit: usize) -
 }
 
 fn right_answers(report: &Value) -> usize {
-    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["right"] == true).count()
+    counted(report).filter(|answer| answer["right"] == true).count()
 }
 
 /// The right answers and the questions of a test.
 pub fn score(report: &Value) -> (usize, usize) {
-    (right_answers(report), report["total"].as_u64().unwrap_or(1).max(1) as usize)
+    let reported = report["answers"].as_array().map_or(0, Vec::len) - counted(report).count();
+    let total = report["total"].as_u64().unwrap_or(1) as usize;
+    (right_answers(report), total.saturating_sub(reported).max(1))
 }
 
 pub fn is_passed((right, total): (usize, usize)) -> bool {
@@ -510,18 +520,43 @@ pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
     tests.into_iter().map(view).collect()
 }
 
-/// Counts missed answers of a report as right, such as the ones with only a typo. `right` has their places.
+/// Changes the answers of a saved report. `right` has the places of missed answers that count as right, such
+/// as the ones with only a typo. `problem` reports the question of one answer as wrong: with a `text`, which
+/// can be empty, or with null to take the report of the question back. `isSolved` takes it off the list.
 pub fn correct_report(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     let not_found = || ApiError::new("quiz.reportNotFound", 404, "Report not found");
     let mut report = store.document(Kind::QuizReport, id).cloned().ok_or_else(not_found)?;
     let invalid = || ApiError::invalid("Validation Error: right");
-    for place in body["right"].as_array().ok_or_else(invalid)? {
-        let place = place.as_u64().and_then(|place| usize::try_from(place).ok()).ok_or_else(invalid)?;
-        let answer = report["answers"].get_mut(place).ok_or_else(invalid)?;
-        answer["right"] = json!(true);
+    let place_of = |place: &Value| place.as_u64().and_then(|place| usize::try_from(place).ok()).ok_or_else(invalid);
+    let problem = &body["problem"];
+    for place in body["right"].as_array().or(problem.is_object().then_some(&Vec::new())).ok_or_else(invalid)? {
+        report["answers"].get_mut(place_of(place)?).ok_or_else(invalid)?["right"] = json!(true);
+    }
+    if problem.is_object() {
+        let wrong = || ApiError::invalid("Validation Error: problem");
+        let answer = report["answers"].get_mut(place_of(&problem["place"])?).and_then(Value::as_object_mut).ok_or_else(wrong)?;
+        answer.remove("isSolved");
+        if problem["text"].is_null() {
+            answer.remove("problem");
+        } else {
+            answer.insert("problem".into(), json!(read_text(&problem["text"], MAX_TEXT).ok_or_else(wrong)?));
+            if problem["isSolved"] == true {
+                answer.insert("isSolved".into(), json!(true));
+            }
+        }
     }
     store.apply(vec![Change::Put(Kind::QuizReport, id.into(), report.clone())])?;
     Ok(report)
+}
+
+/// The questions that the owner reported as wrong and that are not solved, the newest first.
+pub fn problems(store: &Store, channel: &str) -> Value {
+    let places = reports_of(store, channel).into_iter().flat_map(|report| {
+        let answers = report["answers"].as_array().into_iter().flatten().enumerate();
+        let open = answers.filter(|(_, answer)| answer["problem"].is_string() && answer["isSolved"] != true);
+        open.map(move |(place, answer)| json!({ "report": report["_id"], "place": place, "endedAt": report["endedAt"], "answer": answer }))
+    });
+    places.collect()
 }
 
 pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
@@ -587,7 +622,7 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
     }
     let mut scores: HashMap<(&str, &str, Option<&str>), Score> = HashMap::new();
     for report in reports_of(store, channel).into_iter().rev() {
-        for answer in report["answers"].as_array().into_iter().flatten() {
+        for answer in counted(report) {
             let (Some(deck), Some(question)) = (answer["deckId"].as_str(), answer["question"].as_str()) else { continue };
             let is_generated = answer["generated"] == true;
             let score = scores.entry((deck, if is_generated { "" } else { question }, answer["variant"].as_str())).or_default();

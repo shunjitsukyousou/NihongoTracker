@@ -9,6 +9,7 @@ import {
   getQuizMistakesFn,
   getQuizReportsFn,
   quizKeys,
+  setQuizProblemFn,
   type QuizAnswer,
   type QuizReport,
 } from '../../api/quizApi';
@@ -24,7 +25,9 @@ import { cardsOfAnswers, forAnki } from '../ankiCards';
 import type { QuizChannel } from '../channels';
 import type { AnswerRule } from '../answers';
 import { readMistakes } from '../generators';
+import type { DeckIndex } from '../deckTree';
 import { quizLang } from '../language';
+import { useAskProblem } from '../problemContext';
 import { conquestOf, scoreOf, totalSeconds } from '../run';
 import { refreshResults } from '../refresh';
 import { useQuizTime } from '../../hooks/useUnloggedTime';
@@ -33,6 +36,7 @@ import CardContent from './CardContent';
 import CardText from './CardText';
 import LessonButton from './LessonButton';
 import QuizTimes from './QuizTimes';
+import WrongQuestions from './WrongQuestions';
 
 const PAGE = 20;
 const PLACE = 'min-h-0 flex-1 overflow-y-auto p-4';
@@ -55,9 +59,13 @@ interface AnswerRowProps {
   isSaving: boolean;
   onAddToAnki: () => void;
   isAdding: boolean;
+  /** Without a text, the answer counts again. */
+  onProblem: (text: string | null) => void;
 }
 
-function AnswerRow({ answer, rule, onCountAsRight, isSaving, onAddToAnki, isAdding }: AnswerRowProps) {
+function AnswerRow({ answer, rule, onCountAsRight, isSaving, onAddToAnki, isAdding, onProblem }: AnswerRowProps) {
+  const askProblem = useAskProblem();
+  const isReported = answer.problem !== undefined;
   const missed = answer.typed ? <>You typed <CardText text={answer.typed} /></> : 'No answer';
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
@@ -74,7 +82,13 @@ function AnswerRow({ answer, rule, onCountAsRight, isSaving, onAddToAnki, isAddi
       </span>
       <span className={answer.right ? 'text-success' : 'text-error'}>{answer.right ? 'Right' : missed}</span>
       <span className="text-sm tabular-nums text-base-content/70">{answer.seconds.toFixed(1)} s</span>
-      {!answer.right && (
+      {isReported && <span className="badge badge-warning badge-sm">Not counted</span>}
+      {answer.generated && (
+        <Button size="sm" appearance="ghost" disabled={isSaving} onClick={() => (isReported ? onProblem(null) : askProblem(onProblem))}>
+          {isReported ? 'Count it again' : 'Wrong question'}
+        </Button>
+      )}
+      {!answer.right && !isReported && (
         <>
           <Button size="sm" appearance="ghost" disabled={isSaving} onClick={onCountAsRight}>
             Count as right
@@ -90,7 +104,7 @@ function AnswerRow({ answer, rule, onCountAsRight, isSaving, onAddToAnki, isAddi
   );
 }
 
-export function QuizReports({ channel }: { channel: QuizChannel }) {
+export function QuizReports({ channel, index: decks }: { channel: QuizChannel; index: DeckIndex }) {
   const queryClient = useQueryClient();
   const { formatRelativeDate } = useDateFormatting();
   const [limit, setLimit] = useState(PAGE);
@@ -112,6 +126,11 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
     onError: (error) => toast.error(getApiErrorMessage(error)),
     onSettled: () => refreshResults(queryClient),
   });
+  const setProblem = useMutation({
+    mutationFn: ({ id, ...problem }: { id: string; place: number; text: string | null }) => setQuizProblemFn(id, problem),
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: () => refreshResults(queryClient),
+  });
   const confirmRemove = async (report: QuizReport) => {
     const message = `Delete this report of ${report.title}? Its answers no longer count for the mistakes.`;
     if (await confirmDialog(message, { destructive: true, confirmLabel: 'Delete' })) remove.mutate(report._id);
@@ -127,6 +146,7 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
         <h2 className="text-lg font-semibold">Reports</h2>
         <AnkiDeckButton anki={anki} />
       </div>
+      <WrongQuestions channel={channel} index={decks} />
       {times.length > 0 && (
         <div className="my-3 grid gap-2">
           <QuizTimes times={times} />
@@ -167,7 +187,8 @@ export function QuizReports({ channel }: { channel: QuizChannel }) {
                   key={place}
                   answer={answer}
                   rule={channel.rule}
-                  isSaving={correct.isPending}
+                  isSaving={correct.isPending || setProblem.isPending}
+                  onProblem={(text) => setProblem.mutate({ id: report._id, place, text })}
                   onCountAsRight={() => correct.mutate({ id: report._id, place })}
                   isAdding={anki.isAdding}
                   onAddToAnki={() => addToAnki([answer])}

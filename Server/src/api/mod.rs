@@ -908,6 +908,7 @@ fn api() -> Router<App> {
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report).patch(quizzes::correct_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
+        .route("/quiz/problems", get(quizzes::problems))
         .route("/quiz/tests", get(quizzes::tests))
         .route("/quiz/conquest", get(quizzes::conquest))
         .route("/quiz/conquests", get(quizzes::conquests))

@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use chrono::{DateTime, Utc};
 
-use crate::quizzes::{nearest, read_moment};
+use crate::quizzes::{counted, nearest, read_moment};
 use crate::stem;
 use crate::store::{Kind, Store};
 
@@ -44,7 +44,7 @@ pub fn answers(store: &Store) -> Vec<Answer> {
     let mut found = Vec::new();
     for report in store.documents(Kind::QuizReport) {
         let Some(date) = read_moment(&report["endedAt"]) else { continue };
-        for answer in report["answers"].as_array().into_iter().flatten() {
+        for answer in counted(report) {
             if let Some(skill) = answer["deckId"].as_str().and_then(|quiz| skills.get(quiz)) {
                 found.push(Answer { skill: skill.to_string(), date, is_right: answer["right"] == true });
             }

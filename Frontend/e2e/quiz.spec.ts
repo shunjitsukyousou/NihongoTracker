@@ -460,6 +460,7 @@ test('counts a typo as right, also after the end of the quiz', async ({ page, re
   await expect(chat(page).getByText('No missed question to count as right.')).toBeVisible();
 
   await send(page, '!quiz station');
+  await expect(lastNumber(page, 2)).toContainText('1 of 2');
   await send(page, 'stop');
   await send(page, 's');
   await expect(chat(page).getByText('0 of 1 (0%)')).toBeVisible();
