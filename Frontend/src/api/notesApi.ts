@@ -57,8 +57,21 @@ export interface INotePage {
   updatedAt: string;
 }
 
+/** A text that a newer version of its note replaced, for example after a change on two computers. */
+export interface IReplacedText {
+  _id: string;
+  source: 'page' | 'draft' | 'topic';
+  /** The ID of the page or of the topic. */
+  targetId: string;
+  /** Null for the note for the next log, and for a topic that is gone. */
+  name: string | null;
+  isGone: boolean;
+  text: string;
+  writtenAt: string;
+}
+
 /** An empty category takes the page out of its one. */
-export type NotePageInput = Partial<Pick<INotePage, 'name' | 'names' | 'text'> & { category: string; state: TheoryState }>;
+export type NotePageInput = Partial<Pick<INotePage, 'name' | 'names' | 'text'> & { category: string; state: TheoryState; textBefore: string }>;
 
 /** A page or a topic as the suggestions show it. */
 export interface INoteCard {
@@ -129,8 +142,9 @@ export async function changeNotebookFn(notebook: Notebook, change: NotebookChang
   return (await api.patch<INotebook>('notes/notebook', { ...notebook, ...change })).data;
 }
 
-export async function saveNoteDraftFn(notebook: Notebook, text: string) {
-  await api.put('notes/draft', { ...notebook, text });
+/** `textBefore` is the text that the page had. Another one on the server then stays as a replaced text. */
+export async function saveNoteDraftFn(notebook: Notebook, text: string, textBefore: string) {
+  await api.put('notes/draft', { ...notebook, text, textBefore });
 }
 
 /** Removes the note that a log took. A newer text on the server stays. */
@@ -168,6 +182,18 @@ export async function findNotesFn(notebook: Notebook, search: string) {
 
 export async function getNotePreviewFn(note: NoteTarget) {
   return (await api.get<INotePreview>(`notes/card/${target(note)}`)).data;
+}
+
+export async function getReplacedTextsFn(notebook: Notebook) {
+  return (await api.get<IReplacedText[]>('notes/copies', { params: notebook })).data;
+}
+
+export async function restoreReplacedTextFn(id: string) {
+  await api.post(`notes/copies/${encodeURIComponent(id)}/restore`);
+}
+
+export async function deleteReplacedTextFn(id: string) {
+  await api.delete(`notes/copies/${encodeURIComponent(id)}`);
 }
 
 export async function getMentionedInFn(note: NoteTarget) {

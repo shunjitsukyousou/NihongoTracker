@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::input;
 use crate::model::TopicNote;
 use crate::problems::joined;
-use crate::store::{Change, Kind, Store};
+use crate::store::{Change, Store};
 use crate::topics::{self, Tree};
 
 /// A note can be the summary of a whole chapter.
@@ -22,7 +22,7 @@ pub fn all(store: &Store) -> BTreeMap<String, String> {
     let tree = Tree::new(store.topics());
     let (own, merged): (Vec<_>, Vec<_>) = store.topic_notes().values().partition(|note| tree.has(&note.id));
     let mut found: BTreeMap<String, String> = BTreeMap::new();
-    for note in own.into_iter().chain(merged) {
+    for note in own.into_iter().chain(merged).filter(|note| !note.text.is_empty()) {
         let Some(topic) = tree.stands_for(&note.id) else { continue };
         found.entry(topic.into()).and_modify(|text| *text = joined(text, &note.text)).or_insert_with(|| note.text.clone());
     }
@@ -30,19 +30,18 @@ pub fn all(store: &Store) -> BTreeMap<String, String> {
 }
 
 /// Replaces the note of a topic. An empty text removes it. The new text also has what the notes of
-/// merged topics said, so these go.
+/// merged topics said, so these get empty.
 pub fn write(store: &mut Store, id: &str, body: &Value) -> Result<()> {
     let text = input::text(&body["text"], "text", MAX_TEXT)?;
     let tree = Tree::new(store.topics());
     if !tree.has(id) {
         return Err(topics::not_found());
     }
-    let is_old = |note: &&TopicNote| tree.stands_for(&note.id) == Some(id) && (note.id != id || text.is_none());
-    let old = store.topic_notes().values().filter(is_old).map(|note| Change::Delete(Kind::TopicNote, note.id.clone()));
+    let is_old = |note: &&TopicNote| tree.stands_for(&note.id) == Some(id) && note.id != id && !note.text.is_empty();
+    let old = store.topic_notes().values().filter(is_old).map(|note| Change::put(store.new_topic_note(&note.id, String::new())));
     let mut changes: Vec<Change> = old.collect();
-    if let Some(text) = text {
-        let other = store.topic_notes().get(id).map(|note| note.other.clone()).unwrap_or_default();
-        changes.push(Change::put(TopicNote { id: id.into(), text, other }));
+    if text.is_some() || store.topic_notes().contains_key(id) {
+        changes.push(Change::put(store.new_topic_note(id, text.unwrap_or_default())));
     }
     store.apply(changes)
 }

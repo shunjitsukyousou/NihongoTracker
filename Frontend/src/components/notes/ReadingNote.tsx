@@ -27,7 +27,7 @@ export default function ReadingNote({ notebook, first, onLog }: { notebook: Note
       const { text: now, saved } = current.current;
       if (now === saved) return;
       try {
-        await saveNoteDraftFn(notebook, now);
+        await saveNoteDraftFn(notebook, now, saved);
         current.current.saved = now;
         queryClient.setQueryData<INotebook>(notebookKey(notebook), (old) => old && { ...old, draft: now.trim() ? now : '' });
         if (current.current.text === now) setState('saved');

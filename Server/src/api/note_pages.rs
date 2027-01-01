@@ -12,7 +12,7 @@ use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::note_pages::{self, Notebook};
-use crate::{notebooks, series};
+use crate::{note_copies, notebooks, series};
 
 /// The time that the suggestions wait for the sources of a series. The next search finds their answer.
 const SERIES_WAIT: Duration = Duration::from_secs(2);
@@ -57,7 +57,7 @@ async fn change_notebook(State(app): State<App>, Body(body): Body) -> Result<Jso
 
 async fn save_draft(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
     let notebook = Notebook::read(body["type"].as_str(), body["mediaId"].as_str())?;
-    notebooks::save_draft(&mut app.store(), &notebook, &body["text"])?;
+    notebooks::save_draft(&mut app.store(), &notebook, &body["text"], &body["textBefore"])?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -141,6 +141,20 @@ async fn mentioned_in(State(app): State<App>, Path((kind, id)): Path<(String, St
     Ok(Json(note_pages::mentioned_in(&app.store(), &app.stem, &kind, &id)?))
 }
 
+async fn copies(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    Ok(Json(json!(note_copies::list(&app.store(), &app.stem, &notebook(&Params::new(query))?))))
+}
+
+async fn restore_copy(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    note_copies::restore(&mut app.store(), &app.stem, &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete_copy(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    note_copies::delete(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/notes/pages", get(list).post(add))
@@ -151,6 +165,9 @@ pub(super) fn routes() -> Router<App> {
         .route("/notes/draft/taken", post(take_draft))
         .route("/notes/connections", post(connect))
         .route("/notes/characters", post(add_character))
+        .route("/notes/copies", get(copies))
+        .route("/notes/copies/{id}", axum::routing::delete(delete_copy))
+        .route("/notes/copies/{id}/restore", post(restore_copy))
         .route("/notes/find", get(find))
         .route("/notes/card/{kind}/{id}", get(card))
         .route("/notes/mentioned-in/{kind}/{id}", get(mentioned_in))

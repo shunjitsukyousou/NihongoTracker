@@ -14,6 +14,7 @@ use crate::library::Ref;
 use crate::log::{date_text, new_id};
 use crate::media::{self, parse_type, preview};
 use crate::nicknames;
+use crate::note_copies;
 use crate::notebooks::{self, Category};
 use crate::quizzes::read_text;
 use crate::stem::{Stem, TopicCard};
@@ -60,7 +61,7 @@ impl Notebook {
         Some(Self::Title(parse_type(kind).ok()?, id.clone()))
     }
 
-    fn has(&self, page: &Value) -> bool {
+    pub fn has(&self, page: &Value) -> bool {
         match self {
             Self::Title(kind, id) => page["type"] == *kind && page["mediaId"] == *id,
             Self::Stem => page["type"] == STEM,
@@ -184,6 +185,9 @@ fn classify(store: &Store, page: &Value, view: &mut Value) {
 fn view(store: &Store, page: &Value) -> Value {
     let mut view = page.clone();
     classify(store, page, &mut view);
+    if let Some(fields) = view.as_object_mut() {
+        fields.remove("edits");
+    }
     view["media"] = title(store, title_of(page));
     view
 }
@@ -301,8 +305,11 @@ pub fn add(store: &mut Store, notebook: &Notebook, body: &Value) -> Result<Value
 pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     let mut page = store.document(Kind::NotePage, id).ok_or_else(not_found)?.clone();
     let notebook = Notebook::read(page["type"].as_str(), page["mediaId"].as_str())?;
+    let before = page.clone();
     change(store, &mut page, body, &notebook)?;
-    store.apply(vec![Change::Put(Kind::NotePage, id.into(), page.clone())])?;
+    let mut changes = vec![Change::Put(Kind::NotePage, id.into(), page.clone())];
+    changes.extend(note_copies::unseen(Kind::NotePage, id, &before, &body["textBefore"], page["text"].as_str().unwrap_or_default()));
+    store.apply(changes)?;
     Ok(view(store, &page))
 }
 

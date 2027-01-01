@@ -261,3 +261,27 @@ async fn finds_the_mentions_in_the_notes_of_saved_lines() {
     assert_eq!((&found[0]["id"], &found[0]["media"]["contentId"]), (&line["_id"], &json!(vn)));
     assert_eq!(get(&server, &format!("/notes/card/note/{nagi}")).await["mentions"], 1);
 }
+
+#[tokio::test]
+async fn keeps_a_text_that_an_open_form_replaced() {
+    let server = new_server();
+    let vn = own_title(&server, "潮待ちの灯台").await;
+    let id = page(&server, json!({ "type": "vn", "mediaId": vn, "category": "character", "name": "凪", "text": "first" })).await;
+    let own = format!("/notes/pages/{id}");
+    let list = format!("/notes/copies?type=vn&mediaId={vn}");
+    call(&server, "PATCH", &own, json!({ "text": "second", "textBefore": "first" })).await;
+    assert_eq!(get(&server, &list).await, json!([]), "the form showed the text that it replaced");
+    call(&server, "PATCH", &own, json!({ "text": "from the phone", "textBefore": "first" })).await;
+    let found = get(&server, &list).await;
+    assert_eq!((&found[0]["text"], &found[0]["name"], &found[0]["isGone"]), (&json!("second"), &json!("凪"), &json!(false)));
+
+    let copy = format!("/notes/copies/{}", found[0]["_id"].as_str().unwrap());
+    assert_eq!(call(&server, "POST", &format!("{copy}/restore"), json!({})).await.0, 204);
+    assert_eq!(get(&server, &own).await["text"], "second");
+    let found = get(&server, &list).await;
+    assert_eq!(found[0]["text"], "from the phone", "a wrong press loses nothing");
+    let copy = format!("/notes/copies/{}", found[0]["_id"].as_str().unwrap());
+    assert_eq!(call(&server, "DELETE", &copy, json!({})).await.0, 204);
+    assert_eq!(call(&server, "DELETE", &copy, json!({})).await.1["code"], "noteCopy.notFound");
+    assert_eq!(get(&server, &list).await, json!([]));
+}

@@ -14,12 +14,13 @@ use crate::languages;
 use crate::library::Ref;
 use crate::log::{date_text, Log, ANKI};
 use crate::media;
+use crate::note_copies::{self, Replaced};
 use crate::own_titles;
 use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -177,15 +178,17 @@ pub enum Kind {
     NoteDraft,
     /// Two titles whose notes the owner connected. Its ID has both titles.
     NoteConnection,
+    /// The text of a note that a newer version replaced. See `note_copies.rs`.
+    NoteCopy,
 }
 
 impl Kind {
-    const ALL: [Kind; 34] = [
+    const ALL: [Kind; 35] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::QuizPaper, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
-        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection,
+        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection, Kind::NoteCopy,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, programs, play
@@ -247,6 +250,7 @@ impl Kind {
             Kind::Notebook => "notebook",
             Kind::NoteDraft => "noteDraft",
             Kind::NoteConnection => "noteConnection",
+            Kind::NoteCopy => "noteCopy",
         }
     }
 }
@@ -537,7 +541,16 @@ impl Store {
             },
             other => other,
         });
-        let changes: Vec<Change> = changes.collect();
+        let mut changes: Vec<Change> = changes.collect();
+        if let Some(journal) = &self.journal {
+            for change in &mut changes {
+                if let Change::Put(kind, id, body) = change {
+                    if note_copies::keeps_text(*kind) {
+                        note_copies::mark_edit(body, self.document(*kind, id), &journal.device);
+                    }
+                }
+            }
+        }
         let stamps = self.journal_entries(&changes, false);
         self.save(changes, stamps)
     }
@@ -930,7 +943,11 @@ impl Store {
             ),
             Change::Delete(kind, id) if kind.syncs() => (
                 document_key(*kind, id),
-                serde_json::json!({ "t": "doc", "kind": kind.name(), "id": id, "b": null }),
+                // A deletion tells which edits of a note it knew.
+                serde_json::json!({
+                    "t": "doc", "kind": kind.name(), "id": id, "b": null,
+                    "v": self.document(*kind, id).filter(|_| note_copies::keeps_text(*kind)).map(|note| &note["edits"]),
+                }),
             ),
             _ => return None,
         };
@@ -1047,6 +1064,8 @@ impl Store {
                 newest.insert(key, entry);
             }
         }
+        let replaced: Vec<Replaced> = newest.iter().filter_map(|(key, entry)| self.replaced_by(key, entry)).collect();
+        let (copies, copy_stamps) = self.copies(replaced, |key| newest.contains_key(key));
         let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
         let mut fresh: Vec<(String, &Value)> = newest
             .into_iter()
@@ -1153,6 +1172,8 @@ impl Store {
         }
         let applied = stamps.len() + applied_fields;
         stamps.extend(owner_stamps);
+        changes.extend(copies);
+        stamps.extend(copy_stamps);
         // The other computers must also lose the duplicates, so these deletions go to the journal.
         stamps.extend(self.journal_entries(&duplicates, false));
         // A deleted log can have the same operation ID as a new log. Delete first, because the
@@ -1164,6 +1185,44 @@ impl Store {
         self.save(ordered, stamps)?;
         self.remove_unlogged(titles)?;
         Ok(applied)
+    }
+
+    /// The older one of two versions of a note: the one of this computer, or the one of `entry`. Gives
+    /// nothing when the newer one knew it.
+    fn replaced_by(&self, key: &str, entry: &Value) -> Option<Replaced> {
+        let kind = entry["kind"].as_str().and_then(Kind::from_name).filter(|kind| note_copies::keeps_text(*kind))?;
+        let (id, stamp, theirs) = (entry["id"].as_str()?, entry["s"].as_str()?, &entry["b"]);
+        let own = self.document(kind, id)?;
+        let own_stamp = self.stamp_of(key).unwrap_or_default();
+        if stamp > own_stamp.as_str() {
+            let edits = if theirs.is_null() { &entry["v"] } else { &theirs["edits"] };
+            Replaced::new(kind, id, own, &own_stamp, theirs, edits)
+        } else {
+            Replaced::new(kind, id, theirs, stamp, own, &own["edits"])
+        }
+    }
+
+    /// The changes that keep replaced texts. A copy has the ID and the stamp of its text, so all computers
+    /// make the same one. A copy that the owner deleted has a newer stamp, so it never comes back.
+    fn copies(&self, replaced: Vec<Replaced>, is_coming: impl Fn(&str) -> bool) -> (Vec<Change>, Vec<Stamp>) {
+        let (mut changes, mut stamps) = (Vec::new(), Vec::new());
+        for Replaced { id, stamp, copy } in replaced {
+            let change = Change::Put(Kind::NoteCopy, id, copy);
+            let Some((key, mut entry)) = self.entry(&change, &[]) else { continue };
+            if is_coming(&key) || self.stamp_of(&key).is_some() {
+                continue;
+            }
+            entry["s"] = Value::String(stamp.clone());
+            stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
+            changes.push(change);
+        }
+        (changes, stamps)
+    }
+
+    /// Keeps the texts that the sync of STEM replaced.
+    pub fn keep_replaced(&mut self, replaced: Vec<Replaced>) -> Result<()> {
+        let (changes, stamps) = self.copies(replaced, |_| false);
+        if changes.is_empty() { Ok(()) } else { self.save(changes, stamps) }
     }
 
     /// Removes the titles that have no log, as the log routes do.

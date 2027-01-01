@@ -59,6 +59,7 @@ pub mod media;
 pub mod meikipop;
 pub mod milestones;
 pub mod nicknames;
+pub mod note_copies;
 pub mod note_pages;
 pub mod notebooks;
 pub mod notices;

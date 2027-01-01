@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
 use crate::log::{date_text, new_id, parse_date};
+use crate::note_copies::{self, Replaced};
 use crate::notifications::{self, New};
 use crate::stem::Stem;
 use crate::store::{Store, LAST_SENT};
@@ -265,9 +266,20 @@ impl Records for Store {
 
 /// Sends the changes of this computer and applies the changes of the others, for languages and STEM.
 pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Path, remote: &R) -> Result<Report> {
+    let before = note_copies::ids(&lock(store));
+    let result = run_both(store, stem, uploads, remote).await;
+    // A sync that stops can have replaced a text before.
+    note_copies::tell(&mut lock(store), stem, &before, Utc::now())?;
+    result
+}
+
+async fn run_both<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Path, remote: &R) -> Result<Report> {
     let files = list(remote).await?;
     let languages = run_languages(store, uploads, remote, &files).await?;
-    let stem = stem.sync(uploads, remote, &files).await?;
+    let result = stem.sync(uploads, remote, &files).await;
+    let replaced: Vec<Replaced> = stem.take_replaced().into_iter().map(Replaced::of_topic).collect();
+    lock(store).keep_replaced(replaced)?;
+    let stem = result?;
     // A deck can have hundreds of images, and GitHub can refuse so many files at once. They go after all
     // records, so they never hold back a log. The next sync sends the ones that are left.
     let images = crate::quiz_files::images(&lock(store));
@@ -597,6 +609,199 @@ mod tests {
         }
         assert_eq!(owner_id(&lock(&one)), owner_id(&lock(&two)));
         assert_eq!(lock(&two).document(Kind::Tag, "t").unwrap()["user"], json!(owner_id(&lock(&one))));
+    }
+
+    fn write_page(store: &Arc<Mutex<Store>>, id: Option<&str>, text: &str) -> String {
+        let mut store = lock(store);
+        let page = match id {
+            Some(id) => crate::note_pages::update(&mut store, id, &json!({ "text": text })),
+            None => {
+                let body = json!({ "name": "凪", "category": "character", "text": text });
+                crate::note_pages::add(&mut store, &crate::note_pages::Notebook::Title("vn", "v1".into()), &body)
+            }
+        };
+        std::thread::sleep(Duration::from_millis(3));
+        page.unwrap()["_id"].as_str().unwrap().into()
+    }
+
+    fn copies(store: &Arc<Mutex<Store>>) -> Vec<String> {
+        lock(store).documents(Kind::NoteCopy).map(|copy| copy["text"].as_str().unwrap().into()).collect()
+    }
+
+    fn page_text(store: &Arc<Mutex<Store>>, id: &str) -> Option<String> {
+        lock(store).document(Kind::NotePage, id).and_then(|page| page["text"].as_str()).map(String::from)
+    }
+
+    #[tokio::test]
+    async fn keeps_a_page_text_that_a_newer_one_replaced() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let stem = Stem::in_memory();
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        let id = write_page(&one, None, "start");
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for (store, text) in [(&one, "second"), (&two, "third"), (&one, "fourth")] {
+            write_page(store, Some(&id), text);
+            run(store, &folder(), &remote).await.unwrap();
+            run(if Arc::ptr_eq(store, &one) { &two } else { &one }, &folder(), &remote).await.unwrap();
+        }
+        assert!(copies(&one).is_empty() && copies(&two).is_empty(), "each text knew the one before");
+
+        // Both change the page before a sync.
+        write_page(&one, Some(&id), "from one");
+        write_page(&two, Some(&id), "from two");
+        run(&one, &folder(), &remote).await.unwrap();
+        super::run(&two, &stem, &folder(), &remote).await.unwrap();
+        assert_eq!((page_text(&two, &id).unwrap(), copies(&two)), ("from two".into(), vec!["from one".to_string()]));
+        let told: Vec<_> = lock(&two).documents(Kind::Notification).map(|item| item["link"].clone()).collect();
+        assert_eq!(told, [json!(format!("/notes/{id}"))]);
+        run(&one, &folder(), &remote).await.unwrap();
+        run(&two, &folder(), &remote).await.unwrap();
+        assert_eq!((page_text(&one, &id).unwrap(), copies(&one)), ("from two".into(), vec!["from one".to_string()]));
+
+        // A new computer reads all old texts, and makes no other copies.
+        let new = computer();
+        run(&new, &folder(), &remote).await.unwrap();
+        assert_eq!((page_text(&new, &id).unwrap(), copies(&new)), ("from two".into(), vec!["from one".to_string()]));
+
+        // A press on one computer counts for all, also for one that joins later.
+        let copy = lock(&one).documents(Kind::NoteCopy).next().unwrap()["_id"].as_str().unwrap().to_string();
+        note_copies::restore(&mut lock(&one), &stem, &copy).unwrap();
+        for store in [&one, &two, &computer()] {
+            run(store, &folder(), &remote).await.unwrap();
+            assert_eq!((page_text(store, &id).unwrap(), copies(store)), ("from one".into(), vec!["from two".to_string()]));
+        }
+    }
+
+    #[tokio::test]
+    async fn keeps_a_text_when_both_computers_sync_at_once() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let id = write_page(&one, None, "start");
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        write_page(&one, Some(&id), "from one");
+        write_page(&two, Some(&id), "from two");
+        let files = list(&remote).await.unwrap();
+        run_languages(&one, &folder(), &remote, &files).await.unwrap();
+        run_languages(&two, &folder(), &remote, &files).await.unwrap();
+        for store in [&one, &two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two] {
+            assert_eq!((page_text(store, &id).unwrap(), copies(store)), ("from two".into(), vec!["from one".to_string()]));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_deleted_on_another_computer_can_come_back() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let id = write_page(&one, None, "start");
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        write_page(&one, Some(&id), "much more");
+        crate::note_pages::delete(&mut lock(&two), &id).unwrap();
+        for store in [&two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        assert_eq!((page_text(&two, &id), copies(&two)), (None, vec!["much more".to_string()]));
+        let copy = lock(&two).documents(Kind::NoteCopy).next().unwrap()["_id"].as_str().unwrap().to_string();
+        note_copies::restore(&mut lock(&two), &Stem::in_memory(), &copy).unwrap();
+        for store in [&two, &one] {
+            run(store, &folder(), &remote).await.unwrap();
+            assert_eq!((page_text(store, &id), copies(store).len()), (Some("much more".into()), 0));
+            assert_eq!(lock(store).document(Kind::NotePage, &id).unwrap()["name"], "凪");
+        }
+        crate::note_pages::delete(&mut lock(&one), &id).unwrap();
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+            assert_eq!((page_text(store, &id), copies(store).len()), (None, 0), "the deletion knew the text");
+        }
+    }
+
+    #[tokio::test]
+    async fn keeps_a_note_for_the_next_log_but_not_one_that_a_log_has() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let notebook = crate::note_pages::Notebook::Title("vn", "v1".into());
+        let write = |store: &Arc<Mutex<Store>>, text: &str| {
+            crate::notebooks::save_draft(&mut lock(store), &notebook, &json!(text), &Value::Null).unwrap();
+            std::thread::sleep(Duration::from_millis(3));
+        };
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        write(&one, "met a girl");
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        crate::notebooks::take_draft(&mut lock(&two), &notebook, "met a girl").unwrap();
+        for store in [&two, &one] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        write(&one, "chapter 2");
+        for store in [&one, &two, &computer()] {
+            run(store, &folder(), &remote).await.unwrap();
+            assert!(copies(store).is_empty(), "a log has the first text");
+        }
+        write(&one, "chapter 2, and more");
+        write(&two, "chapter 3");
+        for store in [&one, &two, &one] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two] {
+            assert_eq!(copies(store), ["chapter 2, and more"]);
+        }
+    }
+
+    #[cfg(feature = "stem")]
+    #[tokio::test]
+    async fn keeps_the_replaced_note_of_a_topic() {
+        let remote = Memory::default();
+        let sides = [(computer(), Stem::in_memory()), (computer(), Stem::in_memory())];
+        let chain = sides[0].1.find_topics("chain rule", 1).remove(0).id;
+        let write = |index: usize, text: &str| {
+            sides[index].1.write_note(&chain, text).unwrap();
+            std::thread::sleep(Duration::from_millis(3));
+        };
+        let uploads = folder();
+        let sync = |index: usize| super::run(&sides[index].0, &sides[index].1, &uploads, &remote);
+        write(0, "old");
+        for index in [0, 1] {
+            sync(index).await.unwrap();
+        }
+        write(1, "");
+        for index in [1, 0] {
+            sync(index).await.unwrap();
+        }
+        write(0, "again");
+        for index in [0, 1] {
+            sync(index).await.unwrap();
+            assert!(copies(&sides[index].0).is_empty(), "each note knew the one before");
+        }
+        write(0, "outside first");
+        write(1, "inside last");
+        for index in [0, 1, 0, 1] {
+            sync(index).await.unwrap();
+        }
+        for (store, stem) in &sides {
+            assert_eq!(stem.topic_card(&chain).unwrap().1, "inside last");
+            assert_eq!(copies(store), ["outside first"]);
+        }
+        let (store, stem) = &sides[0];
+        let notebook = crate::note_pages::Notebook::Stem;
+        let listed = note_copies::list(&lock(store), stem, &notebook);
+        assert_eq!((&listed[0]["name"], &listed[0]["source"]), (&json!("Chain rule"), &json!("topic")));
+        note_copies::restore(&mut lock(store), stem, listed[0]["_id"].as_str().unwrap()).unwrap();
+        assert_eq!(stem.topic_card(&chain).unwrap().1, "outside first");
+        assert_eq!(copies(store), ["inside last"], "the text of now takes its place");
     }
 
     /// One sync carries both databases, each in files of its own.
