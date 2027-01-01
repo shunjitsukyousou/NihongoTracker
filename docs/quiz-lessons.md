@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 300 of the 388 skills have no lesson. 13 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 287 of the 388 skills have no lesson. 12 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -9,7 +9,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Algebra | 28 | 0 | 0 |
 | Sets and logic | 6 | 0 | 0 |
 | Functions | 21 | 0 | 0 |
-| Geometry | 20 | 13 | 1 |
+| Geometry | 20 | 0 | 0 |
 | Trigonometry | 14 | 7 | 7 |
 | Vectors | 7 | 5 | 0 |
 | Complex numbers | 12 | 7 | 0 |
@@ -25,32 +25,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 38 | 3 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 300 | 13 |
-
-## Geometry
-
-Older quizzes, no lesson:
-
-- Lines and circles together
-
-Quizzes since 2027-01-01, no lesson:
-
-- Angles and parallel lines
-- Triangles and their special lines
-- Congruent triangles
-- Similar triangles
-- Pythagorean theorem
-- Quadrilaterals and polygons
-- Circles, chords, tangents, and angles
-- Perimeter and area
-- Surface and volume of solids
-- Lines and planes in space
-- Lines and conics together
-- Parametric equations
-
-Lesson for some quizzes (the number without one):
-
-- Parallel and perpendicular lines, distance to a line (2 of 14)
+| All | 388 | 287 | 12 |
 
 ## Trigonometry
 
