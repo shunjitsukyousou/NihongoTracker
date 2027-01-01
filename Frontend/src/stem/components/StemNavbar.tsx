@@ -8,6 +8,7 @@ const TABS = [
   { path: '/stem/reviews', label: 'Reviews' },
   { path: '/stem/resources', label: 'Resources' },
   { path: '/stem/topics', label: 'Topics' },
+  { path: '/stem/notes', label: 'Notes' },
   { path: '/stem/logs', label: 'Logs' },
   { path: '/stem/stats', label: 'Statistics' },
 ];

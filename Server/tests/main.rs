@@ -28,6 +28,7 @@ mod makers;
 mod media;
 mod move_logs;
 mod nicknames;
+mod note_pages;
 mod own_titles;
 mod programs;
 mod quiz_anki;

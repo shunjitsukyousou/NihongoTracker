@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { AtSign, Search } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AtSign, ChevronRight, Plus, Search } from 'lucide-react';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -13,41 +14,44 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { toast } from 'react-toastify';
+import { addNotePageFn, findNotesFn } from '../../api/notesApi';
 import { multiSearchMediaFn } from '../../api/trackerApi';
+import { noteColor } from '../../constants/noteColors';
+import { useNotebook } from '../../hooks/useNotebook';
+import { STEM_NOTEBOOK, type Notebook } from '../../utils/notebooks';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
 import { hasAdultCover } from '../../utils/adultCover';
+import { getApiErrorMessage } from '../../utils/apiError';
 import { getTextareaCaretRect } from '../../utils/caretPosition';
 import {
   buildMediaMention,
   isMentionableMediaType,
 } from '../../utils/markdown';
-import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, textLang, titleLang } from '../../utils/mediaTitle';
+import { buildNoteMention, readScope, readTrigger, startTitle, type MentionTrigger } from '../../utils/noteMentions';
+import { NotePlace } from '../notes/NoteMention';
 import Spinner from '../ui/Spinner';
 import MentionPickerModal from './MentionPickerModal';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
-/**
- * Match an @ trigger that ends at the caret.
- * The character before the @ must not continue a word, so email addresses do not open the menu.
- */
-const TRIGGER_REGEX = /(^|[^A-Za-z0-9_.+\-`[])@([^\s@[\]|`]{0,30})$/;
 const MIN_SEARCH_LENGTH = 2;
 const RESULTS_PER_KIND = 5;
 const POPOVER_WIDTH = 320;
 const POPOVER_MAX_HEIGHT = 320;
 const VIEWPORT_GUTTER = 8;
 
-interface Trigger {
-  /** Offset of the @ character. */
-  start: number;
-  query: string;
-}
-
 interface Option {
   id: string;
-  kind: 'media' | 'browse';
+  kind: 'mention' | 'create' | 'browse';
+  /** The heading above the first option of a group. */
+  group?: string;
   token?: string;
+  /** The category of a new page. */
+  category?: string;
+  /** The name of another title. Its pages show next. */
+  title?: string;
   content: ReactNode;
 }
 
@@ -55,31 +59,35 @@ interface MentionAutocompleteProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   onChange: (value: string) => void;
   maxLength?: number;
+  /** Suggests the pages of this notebook too, and makes new ones. */
+  notebook?: Notebook;
+  /** false where the text shows no mentions of works, such as in STEM. */
+  hasWorks?: boolean;
 }
 
-function detectTrigger(textarea: HTMLTextAreaElement): Trigger | null {
+function detectTrigger(textarea: HTMLTextAreaElement): MentionTrigger | null {
   if (document.activeElement !== textarea) return null;
   const { selectionStart, selectionEnd, value } = textarea;
   if (selectionStart !== selectionEnd) return null;
-  const match = TRIGGER_REGEX.exec(value.slice(0, selectionStart));
-  if (!match) return null;
-  return {
-    start: selectionStart - match[2].length - 1,
-    query: match[2],
-  };
+  return readTrigger(value.slice(0, selectionStart));
 }
 
 /**
- * Show work suggestions while the author types `@name` in a textarea.
+ * Show suggestions while the author types `@name` or `[[name` in a textarea.
  * Keyboard: arrows move, Enter or Tab inserts, Escape closes until the next @.
  */
 export default function MentionAutocomplete({
   textareaRef,
   onChange,
   maxLength,
+  notebook: givenNotebook,
+  hasWorks: showsWorks = true,
 }: MentionAutocompleteProps) {
+  // A title without story notes suggests only works.
+  const ownNotebook = useNotebook(givenNotebook).data?.isOn ? givenNotebook : undefined;
+  const queryClient = useQueryClient();
   const listboxId = useId();
-  const [trigger, setTrigger] = useState<Trigger | null>(null);
+  const [trigger, setTrigger] = useState<MentionTrigger | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
@@ -92,8 +100,12 @@ export default function MentionAutocomplete({
 
   const query = trigger?.query ?? '';
   const debouncedQuery = useDebounce(query, 200);
+  const scope = ownNotebook ? readScope(query) : { isStem: false, search: query };
+  const notebook: Notebook | undefined = scope.isStem ? STEM_NOTEBOOK : ownNotebook;
+  const categories = useNotebook(notebook).data?.categories;
+  const hasWorks = showsWorks && !scope.isStem;
   const canSearch =
-    trigger !== null && debouncedQuery.length >= MIN_SEARCH_LENGTH;
+    hasWorks && trigger !== null && debouncedQuery.length >= MIN_SEARCH_LENGTH;
 
   const mediaQuery = useQuery({
     queryKey: ['mentionSearch', 'media', debouncedQuery, RESULTS_PER_KIND],
@@ -104,14 +116,25 @@ export default function MentionAutocomplete({
     meta: { silentError: true },
   });
 
+  const search = (ownNotebook ? readScope(debouncedQuery).search : debouncedQuery).trim();
+  const noteQuery = useQuery({
+    queryKey: ['notes', 'find', notebook, search],
+    queryFn: () => findNotesFn(notebook!, search),
+    enabled: !!notebook && trigger !== null,
+    staleTime: 10 * 1000,
+    meta: { silentError: true },
+  });
+
   const works = canSearch
     ? (mediaQuery.data ?? [])
         .filter((media) => isMentionableMediaType(media.type))
         .slice(0, RESULTS_PER_KIND)
     : [];
+  const isSearchingNotes = !!notebook && (query !== debouncedQuery || noteQuery.isFetching);
   const isSearching =
-    query.length >= MIN_SEARCH_LENGTH &&
-    (query !== debouncedQuery || mediaQuery.isFetching);
+    isSearchingNotes ||
+    (hasWorks && query.length >= MIN_SEARCH_LENGTH &&
+      (query !== debouncedQuery || mediaQuery.isFetching));
 
   const options = useMemo<Option[]>(() => {
     const mediaOptions: Option[] = works.flatMap((media) => {
@@ -121,7 +144,8 @@ export default function MentionAutocomplete({
       return [
         {
           id: `media-${media.type}-${media.contentId}`,
-          kind: 'media' as const,
+          kind: 'mention' as const,
+          group: 'Works',
           token: buildMediaMention(media.type, media.contentId, title),
           content: (
             <>
@@ -162,10 +186,57 @@ export default function MentionAutocomplete({
         </>
       ),
     };
-    return [...mediaOptions, browse];
+    const notes = notebook && noteQuery.data ? noteQuery.data.pages : [];
+    const noteOptions = notes.map<Option>((note) => ({
+      id: `${note.kind}-${note.id}`,
+      kind: 'mention',
+      group: 'Notes',
+      token: buildNoteMention(note, note.name),
+      content: (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium" lang={textLang(note.name, note.media?.originalLanguage)}>{note.name}</span>
+          <NotePlace card={note} />
+        </span>
+      ),
+    }));
+    const name = scope.search.trim();
+    const isSame = (other: string) => other.toLowerCase() === name.toLowerCase();
+    const isKnown = notes.some((note) => isSame(note.name) || note.names.some(isSame));
+    // The search comes first, so Enter never makes a page that exists already.
+    // A slash names another title, and a new page goes only into this one.
+    const canCreate = !!notebook && !!name && !/[/／]/.test(name) && !isSearchingNotes && noteQuery.isSuccess && !isKnown;
+    const titleOptions = (notebook && noteQuery.data && !scope.isStem ? noteQuery.data.titles : []).map<Option>((media) => {
+      const title = getMediaDisplayTitle(media);
+      return {
+        id: `title-${media.type}-${media.contentId}`,
+        kind: 'mention',
+        group: 'Pages of another story',
+        title,
+        content: (
+          <>
+            <span className="min-w-0 flex-1 truncate font-medium" lang={titleLang(media)}>{title}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 opacity-60" />
+          </>
+        ),
+      };
+    });
+    const createOptions = (canCreate ? (categories ?? []) : []).map<Option>((category) => ({
+      id: `create-${category.id}`,
+      kind: 'create',
+      group: `New ${scope.isStem ? 'STEM page' : 'page'} "${name}"`,
+      category: category.id,
+      content: (
+        <>
+          <Plus className="h-4 w-4 shrink-0 opacity-60" />
+          <span className={`size-2 shrink-0 rounded-sm ${noteColor(category.color).dot}`} />
+          <span className="min-w-0 flex-1 truncate">{category.name}</span>
+        </>
+      ),
+    }));
+    return [...noteOptions, ...titleOptions, ...mediaOptions, ...createOptions, ...(hasWorks ? [browse] : [])];
     // `works` is a new array each render. Its source data drives the memo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaQuery.data, canSearch, query, blurAdult]);
+  }, [mediaQuery.data, noteQuery.data, noteQuery.isSuccess, isSearchingNotes, notebook?.type, categories, scope.isStem, scope.search, canSearch, query, blurAdult, hasWorks]);
 
   const close = useCallback(() => setTrigger(null), []);
 
@@ -186,23 +257,25 @@ export default function MentionAutocomplete({
   }, [textareaRef]);
 
   const replaceRange = useCallback(
-    (start: number, end: number, token: string) => {
+    (start: number, end: number, token: string, isOpen = false) => {
       const textarea = textareaRef.current;
       if (!textarea) return;
       const { value } = textarea;
       const after = value.slice(end);
-      const inserted = after.startsWith(' ') ? token : `${token} `;
+      // An open text waits for the name of a page, so nothing comes after it.
+      const inserted = isOpen || after.startsWith(' ') ? token : `${token} `;
       const nextValue = value.slice(0, start) + inserted + after;
       if (maxLength !== undefined && nextValue.length > maxLength) return;
       onChange(nextValue);
       setTrigger(null);
-      const cursor = start + inserted.length + (after.startsWith(' ') ? 1 : 0);
+      const cursor = start + inserted.length + (!isOpen && after.startsWith(' ') ? 1 : 0);
       requestAnimationFrame(() => {
         textarea.focus();
         textarea.setSelectionRange(cursor, cursor);
+        if (isOpen) refresh();
       });
     },
-    [maxLength, onChange, textareaRef]
+    [maxLength, onChange, refresh, textareaRef]
   );
 
   const choose = useCallback(
@@ -217,8 +290,21 @@ export default function MentionAutocomplete({
         return;
       }
       if (option.token) replaceRange(trigger.start, end, option.token);
+      if (option.title) replaceRange(trigger.start, end, startTitle(option.title), true);
+      if (option.category && notebook) {
+        const { start, query: typed } = trigger;
+        setTrigger(null);
+        addNotePageFn(notebook, { category: option.category, name: scope.search || typed }).then(
+          (page) => {
+            void queryClient.invalidateQueries({ queryKey: ['notes'] });
+            replaceRange(start, end, buildNoteMention({ kind: 'note', id: page._id }, page.name));
+            toast.success(`Page "${page.name}" added`);
+          },
+          (error) => toast.error(getApiErrorMessage(error))
+        );
+      }
     },
-    [replaceRange, textareaRef, trigger]
+    [notebook, queryClient, replaceRange, scope.search, textareaRef, trigger]
   );
 
   useEffect(() => {
@@ -243,7 +329,7 @@ export default function MentionAutocomplete({
     const textarea = textareaRef.current;
     if (!textarea || !trigger) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
+      if (event.isComposing || (!options.length && event.key !== 'Escape')) return;
       let handled = true;
       if (event.key === 'ArrowDown') {
         setActiveIndex((index) => (index + 1) % options.length);
@@ -334,12 +420,12 @@ export default function MentionAutocomplete({
       ?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, listboxId]);
 
-  const mediaCount = works.length;
-  const showNoResults = canSearch && !isSearching && mediaCount === 0;
+  const first = options[0]?.kind;
+  const showNoResults =
+    (canSearch || (!!notebook && !!scope.search.trim())) && !isSearching && first !== 'mention';
 
   const renderOption = (option: Option, index: number) => (
     <li
-      key={option.id}
       id={`${listboxId}-${index}`}
       role="option"
       aria-selected={index === activeIndex}
@@ -370,9 +456,13 @@ export default function MentionAutocomplete({
             <div className="flex items-center gap-2 border-b border-base-300 px-3 py-2 text-xs text-base-content/70">
               <AtSign className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="min-w-0 flex-1">
-                {query.length < MIN_SEARCH_LENGTH
-                  ? 'Mention a work: keep typing a title'
-                  : `Mentions for "${query}"`}
+                {scope.search.length >= (notebook ? 1 : MIN_SEARCH_LENGTH)
+                  ? `Mentions ${scope.isStem ? 'in STEM ' : ''}for "${scope.search}"`
+                  : notebook
+                    ? scope.isStem
+                      ? 'Mention a topic or a page of STEM: type its name'
+                      : 'Mention a page: type its name'
+                    : 'Mention a work: keep typing a title'}
               </span>
               {isSearching && <Spinner size="xs" />}
             </div>
@@ -382,32 +472,34 @@ export default function MentionAutocomplete({
               aria-label="Mention"
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
             >
-              {mediaCount > 0 && (
-                <li
-                  role="presentation"
-                  className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-base-content/70"
-                >
-                  Works
-                </li>
-              )}
-              {options
-                .slice(0, mediaCount)
-                .map((option, index) => renderOption(option, index))}
               {showNoResults && (
                 <li
                   role="presentation"
                   className="px-2.5 py-2 text-xs text-base-content/70"
                 >
-                  {`No results for "${debouncedQuery}".`}
+                  {`No results for "${scope.search}".`}
                 </li>
               )}
-              {mediaCount > 0 && (
-                <li role="presentation" className="my-1 border-t border-base-300" />
-              )}
-              {renderOption(options[options.length - 1], options.length - 1)}
+              {options.map((option, index) => (
+                <Fragment key={option.id}>
+                  {option.group && option.group !== options[index - 1]?.group && (
+                    <li
+                      role="presentation"
+                      className="truncate px-2.5 pb-1 pt-1.5 text-xs font-semibold text-base-content/70"
+                    >
+                      {option.group}
+                    </li>
+                  )}
+                  {option.kind === 'browse' && index > 0 && (
+                    <li role="presentation" className="my-1 border-t border-base-300" />
+                  )}
+                  {renderOption(option, index)}
+                </Fragment>
+              ))}
             </ul>
             <p className="hidden border-t border-base-300 px-3 py-1.5 text-[0.7rem] text-base-content/70 sm:block">
               ↑↓ to move, Enter to insert, Esc to close
+              {ownNotebook && ownNotebook.type !== 'stem' && !scope.isStem && '. STEM/ finds STEM notes'}
             </p>
           </div>,
           portalTarget

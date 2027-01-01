@@ -6,8 +6,16 @@ import type { SkillMap } from '../skillMap';
 import { isKnown } from '../skillState';
 import type { TopicTree } from '../topicTree';
 
+interface KnownButtonProps {
+  id: string;
+  tree: TopicTree;
+  map: SkillMap;
+  /** Runs after the save of a new mark. */
+  onKnown?: () => void;
+}
+
 /** Marks a skill as known, or takes the mark away. */
-export default function KnownButton({ id, tree, map }: { id: string; tree: TopicTree; map: SkillMap }) {
+export default function KnownButton({ id, tree, map, onKnown }: KnownButtonProps) {
   const mark = useSkillChange((known: boolean) => updateStemSkillFn(id, { known }));
   const known = isKnown(map.get(id));
   const through = !known ? [] : map.coveredBy(id).map((other) => tree.get(other)?.name).filter(Boolean);
@@ -18,7 +26,7 @@ export default function KnownButton({ id, tree, map }: { id: string; tree: Topic
         variant={known ? 'success' : 'default'}
         aria-pressed={known}
         loading={mark.isPending}
-        onClick={() => mark.mutate(!known)}
+        onClick={() => mark.mutate(!known, { onSuccess: () => !known && onKnown?.() })}
       >
         {known && !mark.isPending && <Check className="h-4 w-4" />}I know this
       </Button>

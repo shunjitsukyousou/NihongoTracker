@@ -20,7 +20,7 @@ import { useUserDataStore } from '../../store/userData';
 import type { ILog } from '../../types';
 import { parseDateValue } from '../../utils/dateInput';
 import { logLanguage } from '../../utils/immersionLanguages';
-import { exerciseAmounts, logAmounts } from '../../utils/logAmounts';
+import { dayAmounts, exerciseAmounts, logAmounts } from '../../utils/logAmounts';
 import { getMediaDisplayTitle, textLang } from '../../utils/mediaTitle';
 import { mixLogs, type Mixed } from '../../utils/mixLogs';
 import { numberText } from '../../utils/numberText';
@@ -39,7 +39,7 @@ type Entry = Mixed<ILog, StemLog>;
 const dateOfLog = (log: ILog) => log.date!;
 const dateOf = ({ side, item }: Entry) => (side === 'first' ? dateOfLog(item) : item.date);
 
-/** The newest logs, one line for each, with the time of each day. */
+/** The newest logs, one line for each, with the time and the amounts of each day. */
 export default function ActivityList() {
   const username = useUserDataStore((state) => state.user?.username);
   const scope = useStudyScope();
@@ -71,6 +71,7 @@ export default function ActivityList() {
     if (day > addDays(today, -7) && day < today) return parseDateValue(day)!.toLocaleDateString(getLocale(), { weekday: 'long' });
     return formatDateOnly(parseDateValue(day)!);
   };
+  const byDay = new Map(study?.days.map((entry) => [entry.day, entry]));
   const minutesOf = (day: string) => {
     const sides = sideMinutes(study?.days ?? [], { from: day, to: day });
     return sides[scope];
@@ -93,13 +94,14 @@ export default function ActivityList() {
       <div className="surface px-4 pb-2 sm:px-5">
         {[...days].map(([day, entries]) => {
           const minutes = minutesOf(day);
+          const totals = [...dayAmounts(byDay.get(day), scope), ...(minutes > 0 ? [minutesText(minutes)] : [])];
           return (
             <section key={day}>
               <h3 className="flex justify-between gap-3 pt-4 pb-2 text-sm font-semibold text-base-content/70 tabular-nums">
                 <Link to={day < today ? `/day?day=${day}` : '/day'} className="link-hover">
                   {dayTitle(day)}
                 </Link>
-                {minutes > 0 && <span>{minutesText(minutes)}</span>}
+                {totals.length > 0 && <span className="text-right">{totals.join(', ')}</span>}
               </h3>
               <ul className="divide-y divide-base-300 border-t border-base-300">
                 {entries.map((entry) => (

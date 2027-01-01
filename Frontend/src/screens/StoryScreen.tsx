@@ -13,6 +13,7 @@ import type { OutletProfileContextType, StoryMoment, TitleCard } from '../types'
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { storyYears } from '../utils/storyYears';
 import { dayText } from '../utils/yearText';
+import { plainMentions } from '../utils/noteMentions';
 
 /** The big moments of the languages in order. */
 export default function StoryScreen() {
@@ -88,7 +89,7 @@ function Moment({ moment, blurAdult }: { moment: StoryMoment; blurAdult: boolean
               <TitleLink media={media} />
             ) : (
               <p className="font-semibold break-words">
-                {(moment.kind === 'firstLog' && moment.description) || mediaTypeConfig(moment.type).label}
+                {(moment.kind === 'firstLog' && plainMentions(moment.description ?? '')) || mediaTypeConfig(moment.type).label}
               </p>
             )}
           </div>

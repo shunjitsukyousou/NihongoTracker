@@ -28,7 +28,7 @@ it('adds the numbers of today and of the week', () => {
     log('2026-12-22T06:30:00Z', 25, ['right']),
     log('2026-12-22T08:00:00Z', null, ['wrong']),
   ];
-  const review = (day: string) => ({ day, stem: { minutes: 9, reviewMinutes: 5, reviews: 2, reviewsRight: 1 } });
+  const review = (day: string) => ({ day, stem: { minutes: 9, reviewMinutes: 5, reviews: 2, reviewsRight: 1, exercises: 0, right: 0, pages: 0, videos: 0, lectures: 0 } });
   const days = ['2026-12-20', '2026-12-21', '2026-12-22'].map(review);
   const numbers = studyNumbers(logs, days, new Date('2026-12-22T15:00:00Z'), rule);
   expect(numbers.today).toEqual({ minutes: 65, exercises: 5, right: 2 });

@@ -1,11 +1,14 @@
 import { AtSign } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import type { Notebook } from '../../utils/notebooks';
 import MentionAutocomplete from './MentionAutocomplete';
 import MentionPickerModal from './MentionPickerModal';
 
 type MentionButtonProps = {
   className?: string;
+  /** The suggestions have the pages of this notebook too. */
+  notebook?: Notebook;
 } & (
   | {
       value: string;
@@ -34,6 +37,7 @@ export function MentionButton({
   textareaRef,
   maxLength,
   onInsert,
+  notebook,
   className = 'btn btn-ghost btn-sm btn-square',
 }: MentionButtonProps) {
   const [open, setOpen] = useState(false);
@@ -89,6 +93,7 @@ export function MentionButton({
           textareaRef={textareaRef}
           onChange={onChange}
           maxLength={maxLength}
+          notebook={notebook}
         />
       )}
       {/* Portal the dialog so its backdrop form never nests inside a composer form. */}

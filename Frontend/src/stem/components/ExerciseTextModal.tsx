@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { updateStemExerciseFn } from '../../api/stemApi';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import { MathPreview } from '../../components/ui/MathText';
@@ -42,15 +43,7 @@ export default function ExerciseTextModal({ exercise, field, onClose, onSaved }:
         hint={'Write a formula in LaTeX: $\\frac{a}{b}$.'}
         error={save.error ? getApiErrorMessage(save.error) : undefined}
       >
-        {(id) => (
-          <textarea
-            id={id}
-            rows={field === 'note' ? 3 : 8}
-            className="textarea w-full focus:textarea-primary"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-        )}
+        {(id) => <NoteTextarea id={id} rows={field === 'note' ? 3 : 8} value={text} onChange={setText} />}
       </Field>
       <MathPreview text={text} />
     </Modal>

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { LayoutDashboard } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useTimezone } from '../hooks/useTimezone';
@@ -11,7 +11,6 @@ import { parseDateValue } from '../utils/dateInput';
 import { HOME_BLOCKS, homeColumns, homeRows } from '../utils/homeLayout';
 import { LOG_SESSION } from '../utils/smallWindow';
 import { getLocale } from '../utils/timezone';
-import GettingStartedModal from './GettingStartedModal';
 import StatsLanguageSwitcher from './StatsLanguageSwitcher';
 import StudyScopeSwitch from './StudyScopeSwitch';
 import ActivityList from './home/ActivityList';
@@ -42,10 +41,8 @@ const BLOCKS: Record<HomeBlockId, ReactNode> = {
 
 /** Home. All kinds of study use the same parts, and the switch chooses what they count. */
 export default function Dashboard() {
-  const username = useUserDataStore((state) => state.user?.username);
   const scope = useStudyScope();
   const { timezone, dayStartHour } = useTimezone();
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [params] = useSearchParams();
   const saved = useUserDataStore((state) => state.user?.settings?.homeLayout);
   const [isEditing, setIsEditing] = useState(false);
@@ -59,18 +56,6 @@ export default function Dashboard() {
     .map(({ id }) => id)
     .filter((id) => (id !== 'levelPicks' || scope !== 'stem') && (id !== 'examPlan' || scope !== 'languages'));
 
-  useEffect(() => {
-    if (!username) return;
-    try {
-      if (sessionStorage.getItem('nihongoTracker:onboardingPending') === username) {
-        sessionStorage.removeItem('nihongoTracker:onboardingPending');
-        setOnboardingOpen(true);
-      }
-    } catch {
-      // Storage can be unavailable in private browsing modes.
-    }
-  }, [username]);
-
   const today = parseDateValue(dayOf(new Date(), { timezone, dayStartHour, weekStartsOn: 1 }))!;
   return (
     <PageContainer className="space-y-6 md:space-y-8">
@@ -81,7 +66,6 @@ export default function Dashboard() {
           setWantsWaiting(false);
         }}
       />
-      <GettingStartedModal open={onboardingOpen} onClose={() => setOnboardingOpen(false)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">
           {today.toLocaleDateString(getLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}

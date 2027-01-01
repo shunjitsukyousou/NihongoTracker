@@ -6,6 +6,7 @@ import { useToday } from '../../hooks/useToday';
 import { minutesText } from '../../stem/labels';
 import { addDays } from '../../stem/studyDays';
 import { parseDateValue } from '../../utils/dateInput';
+import { dayAmounts } from '../../utils/logAmounts';
 import { sideMinutes } from '../../utils/period';
 import { getDayKeyInTimezone, getLocale, shiftByDayStart } from '../../utils/timezone';
 
@@ -20,12 +21,12 @@ interface ActivityDaysProps {
   entries: ActivityEntry[];
   /** False when the list has another order than the days. */
   hasDays: boolean;
-  /** False when a filter hides logs, because the time of a day counts all of them. */
-  hasTimes: boolean;
+  /** False when a filter hides logs, because the totals of a day count all of them. */
+  hasTotals: boolean;
 }
 
-/** The entries of the activity below the name and the time of their day. */
-export default function ActivityDays({ entries, hasDays, hasTimes }: ActivityDaysProps) {
+/** The entries of the activity below the name and the totals of their day. */
+export default function ActivityDays({ entries, hasDays, hasTotals }: ActivityDaysProps) {
   const { today, zone } = useToday();
   const { formatDateOnly } = useDateFormatting();
   const { data: study } = useStudy();
@@ -43,8 +44,10 @@ export default function ActivityDays({ entries, hasDays, hasTimes }: ActivityDay
     if (day.slice(0, 4) !== today.slice(0, 4)) return formatDateOnly(date);
     return date.toLocaleDateString(getLocale(), { weekday: 'long', month: 'long', day: 'numeric' });
   };
+  const byDay = new Map(study?.days.map((entry) => [entry.day, entry]));
   return [...days].map(([day, items]) => {
     const { both: minutes } = sideMinutes(study?.days ?? [], { from: day, to: day });
+    const totals = [...dayAmounts(byDay.get(day), 'both'), ...(minutes > 0 ? [minutesText(minutes)] : [])];
     return (
       <section key={day} aria-label={day ? nameOf(day) : 'Unknown date'}>
         <h3 className="flex justify-between gap-3 bg-base-200 px-4 py-2 text-sm font-semibold tabular-nums sm:px-6">
@@ -55,7 +58,7 @@ export default function ActivityDays({ entries, hasDays, hasTimes }: ActivityDay
           ) : (
             'Unknown date'
           )}
-          {day && hasTimes && minutes > 0 && <span className="font-normal text-base-content/70">{minutesText(minutes)}</span>}
+          {day && hasTotals && totals.length > 0 && <span className="text-right font-normal text-base-content/70">{totals.join(' · ')}</span>}
         </h3>
         <div className="p-2 sm:p-3">
           {items.map(({ key, node }) => (

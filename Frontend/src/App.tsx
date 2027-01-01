@@ -27,7 +27,7 @@ const MEDIA_TYPES = new Set([
   'book',
 ]);
 
-type MediaTabSection = 'overview' | 'characters';
+type MediaTabSection = 'overview' | 'characters' | 'notes';
 
 interface ParsedMediaTabRoute {
   key: string;
@@ -59,7 +59,7 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
   }
 
   if (segments.length === 3) {
-    if (segments[2] === 'characters') {
+    if (segments[2] === 'characters' || segments[2] === 'notes') {
       return {
         key: `${mediaType}/${mediaId}`,
         section: segments[2],
@@ -74,7 +74,7 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
 
   if (
     segments.length === 4 &&
-    segments[3] === 'characters'
+    (segments[3] === 'characters' || segments[3] === 'notes')
   ) {
     return {
       key: `${mediaType}/${mediaId}/${segments[2]}`,
@@ -106,6 +106,7 @@ const STEM_TITLES: Record<string, string> = {
   stats: 'STEM statistics',
   resources: 'STEM resources',
   topics: 'STEM topics',
+  notes: 'STEM notes',
   map: 'STEM map',
 };
 
@@ -122,6 +123,7 @@ function getTitle(pathname: string): string | null {
     return 'Recommendations';
   if (segments[0] === 'browse') return 'Browse';
   if (segments[0] === 'day') return 'Day';
+  if (segments[0] === 'notes') return 'Notes';
   if (segments[0] === 'programs') return segments[1] === 'find' ? 'Find my games' : 'Programs';
   if (segments[0] === 'anki') return 'Anki';
   if (segments[0] === 'quiz') return 'Quiz';

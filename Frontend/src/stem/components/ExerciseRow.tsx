@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import MathText from '../../components/ui/MathText';
 import { Check, ChevronDown, CircleHelp, Trash2, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
@@ -62,11 +63,7 @@ export default function ExerciseRow({
     const added = files.map((file): NewPhoto => ({ key: newOperationId(), kind, file, preview: URL.createObjectURL(file) }));
     changePhotos((photos) => [...photos, ...added]);
   };
-  const removePhoto = (key: string) => {
-    const photo = row.photos.find((other) => other.key === key);
-    if (photo) URL.revokeObjectURL(photo.preview);
-    changePhotos((photos) => photos.filter((other) => other.key !== key));
-  };
+  const removePhoto = (key: string) => changePhotos((photos) => photos.filter((other) => other.key !== key));
   const photosOf = (kind: PhotoKind, title: string) => (
     <>
       <PhotoList small photos={view.photos.filter((photo) => photo.kind === kind)} />
@@ -198,13 +195,7 @@ export default function ExerciseRow({
           </Field>
           <Field label="Note" className="sm:col-span-2">
             {(id) => (
-              <textarea
-                id={id}
-                rows={2}
-                className="textarea w-full focus:textarea-primary"
-                value={view.note}
-                onChange={(event) => change({ note: event.target.value })}
-              />
+              <NoteTextarea id={id} rows={2} value={view.note} onChange={(note) => change({ note })} />
             )}
           </Field>
           <Field label="Topics">

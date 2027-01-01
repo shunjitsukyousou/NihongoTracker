@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { setTopicNoteFn } from '../../api/stemApi';
+import NoteTextarea from '../../components/notes/NoteTextarea';
+import ReplacedTexts from '../../components/notes/ReplacedTexts';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import MathText, { MathPreview } from '../../components/ui/MathText';
@@ -9,6 +11,7 @@ import QueryError from '../../components/ui/QueryError';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { STEM_NOTEBOOK } from '../../utils/notebooks';
 import { useNoteChange, useTopicNotes } from '../queries';
 
 /** The text of a note with its line breaks and formulas. */
@@ -44,6 +47,7 @@ export default function TopicNote({ id, name }: { id: string; name: string }) {
           <NoteText text={note} />
         </div>
       )}
+      <ReplacedTexts notebook={STEM_NOTEBOOK} target={id} />
       {editing && <NoteModal id={id} name={name} note={note} onClose={() => setEditing(false)} />}
     </section>
   );
@@ -79,17 +83,11 @@ function NoteModal({ id, name, note, onClose }: { id: string; name: string; note
       <UnsavedChangesGuard dirty={isDirty && !save.isSuccess} />
       <Field
         label="Note"
-        hint={'Write a formula in LaTeX: $\\frac{a}{b}$.'}
+        hint={'Write a formula in LaTeX: $\\frac{a}{b}$. Type @ or [[ to mention a topic or a page.'}
         error={save.error ? getApiErrorMessage(save.error) : undefined}
       >
         {(field) => (
-          <textarea
-            id={field}
-            rows={12}
-            className="textarea w-full focus:textarea-primary"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+          <NoteTextarea id={field} rows={12} value={text} onChange={setText} />
         )}
       </Field>
       <MathPreview text={text} />
