@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getLevelsFn, type Levels } from '../../api/levelsApi';
+import { takeNoteDraftFn } from '../../api/notesApi';
 import { addStemLogFn, addStemPhotoFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
@@ -15,9 +17,11 @@ import Field from '../../components/ui/Field';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { useTakeMeasuredTime } from '../../hooks/useLogStart';
+import { useNotebook } from '../../hooks/useNotebook';
 import { useTimezone } from '../../hooks/useTimezone';
 import { stopSessionTimer } from '../../store/sessionTimer';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { STEM_NOTEBOOK } from '../../utils/notebooks';
 import { newOperationId } from '../../utils/operationId';
 import { parseDateValue } from '../../utils/dateInput';
 import { readLogStart, type LogStart } from '../../utils/logStart';
@@ -57,6 +61,7 @@ import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { TopicTree } from '../topicTree';
 import type { StemLog } from '../types';
+import { usePhotoPreviews } from '../usePhotoPreviews';
 
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
@@ -88,6 +93,11 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
   // The form starts with the last sections of the resource, and an old copy does not have the newest log.
   const isOld = Boolean(params.get('resource')) && !id && !timer && resources.isFetching && !resources.isFetchedAfterMount;
 
+  // The note that the owner wrote during the study starts a new log. A failed answer must not stop the form.
+  const notebook = useNotebook(id ? undefined : STEM_NOTEBOOK);
+  const isNoteLate = !id && !notebook.isFetchedAfterMount && !notebook.isError;
+  const studyNote = id ? '' : (notebook.data?.draft ?? '');
+
   const formOf = (state: ProblemTimer) =>
     formOfTimer(state, emptyForm(getDayKeyInTimezone(new Date(), timezone)), isGone ? null : (timed.data ?? null));
 
@@ -100,7 +110,7 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
         retrying={failed.isFetching}
       />
     );
-  else if (!resources.data || isOld || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount))
+  else if (!resources.data || isOld || !topics.data || (timer?.resourceId && !timed.data && !isGone) || (id && !log.isFetchedAfterMount) || isNoteLate)
     content = <PageLoader />;
   else {
     let start: LogForm;
@@ -115,8 +125,9 @@ export default function LogFormScreen({ timer = null }: { timer?: ProblemTimer |
       if (topic && topics.tree.get(topic)) start.topics = [topic];
       if (measured) start = withMeasured(start, measured, topics.tree);
     }
+    if (!log.data && !start.note) start.note = studyNote;
     content = (
-      <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} timer={timer} formOf={formOf} measured={measured} />
+      <LogFormFields key={id ?? 'new'} start={start} log={log.data ?? null} timer={timer} formOf={formOf} measured={measured} studyNote={studyNote} />
     );
   }
   return (
@@ -150,6 +161,7 @@ function LogFormFields({
   timer,
   formOf,
   measured,
+  studyNote,
 }: {
   start: LogForm;
   log: StemLog | null;
@@ -158,13 +170,18 @@ function LogFormFields({
   formOf: (timer: ProblemTimer) => LogForm;
   /** The measured time of a new log. A save takes it off its list. */
   measured?: LogStart;
+  /** The note of the notebook that the form started with. */
+  studyNote: string;
 }) {
   const navigate = useNavigate();
   const zone = useTimezone();
   // A later answer of the server must not change the form.
   const [start, setStart] = useState(firstStart);
   const [log] = useState(savedLog);
+  const [usedNote] = useState(firstStart.note === studyNote ? studyNote : '');
+  const queryClient = useQueryClient();
   const [ownForm, setForm] = useState(start);
+  usePhotoPreviews(ownForm.rows);
   const [errors, setErrors] = useState(NO_ERRORS);
   const isTimed = timer !== null;
   const [seenTimer, setSeenTimer] = useState(timer);
@@ -240,6 +257,10 @@ function LogFormFields({
       onSuccess: (saved) => {
         savedRef.current = true;
         if (measured?.measuredBy) void takeMeasuredTime(measured.measuredBy);
+        const taken = usedNote && saved.note ? takeNoteDraftFn(STEM_NOTEBOOK, usedNote) : Promise.resolve();
+        void taken
+          .catch((error) => toast.error(getApiErrorMessage(error)))
+          .then(() => queryClient.invalidateQueries({ queryKey: ['notes'] }));
         toast.success(log ? 'Log saved' : 'STEM log added');
         if (!log) void celebrateStem(saved.xp, levelsRef.current, tree);
         if (isTimed) {
@@ -531,13 +552,7 @@ function LogFormFields({
         <div className="surface p-4 sm:p-6">
           <Field label="Note">
             {(fieldId) => (
-              <textarea
-                id={fieldId}
-                rows={3}
-                className="textarea w-full focus:textarea-primary"
-                value={form.note}
-                onChange={(event) => set({ note: event.target.value })}
-              />
+              <NoteTextarea id={fieldId} rows={3} value={form.note} onChange={(note) => set({ note })} />
             )}
           </Field>
         </div>

@@ -119,10 +119,8 @@ export interface IStats {
   userXpToNextLevel: number;
   userXpToCurrentLevel: number;
   // Add hours fields
-  userHours?: number;
   readingHours?: number;
   listeningHours?: number;
-  userChars?: number;
   currentStreak: number;
   longestStreak: number;
 }
@@ -1003,33 +1001,12 @@ export interface IJitenResponse {
  */
 export type NotificationType =
   | 'achievement_unlocked'
-  | 'level_up'
-  | 'goal_completed'
-  | 'streak_lost'
   | 'insights_digest'
   | 'new_release'
   | 'system';
 
-export type NotificationSectionType = 'activity';
-
-export interface INotificationSummaryItem {
-  id: string;
-  label: string;
-  labelKey?: string;
-  count: number;
-  type?: NotificationType;
-  meta?: Record<string, string>;
-}
-
-export interface INotificationSummarySection {
-  type: NotificationSectionType;
-  title: string;
-  items: INotificationSummaryItem[];
-}
-
 export interface INotificationSummaryResponse {
   totalCount: number;
-  sections: INotificationSummarySection[];
 }
 
 export interface INotificationListItem {

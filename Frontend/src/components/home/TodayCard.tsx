@@ -3,11 +3,10 @@ import { Link } from 'react-router-dom';
 import { useLanguageStudy } from '../../hooks/useStudy';
 import { minutesText } from '../../stem/labels';
 import { addDays } from '../../stem/studyDays';
-import { useStudyNumbers } from '../../stem/useStudyNumbers';
 import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
 import { chartBuckets } from '../../utils/period';
-import { numberText } from '../../utils/numberText';
+import { dayAmounts } from '../../utils/logAmounts';
 import { plural } from '../../utils/plural';
 import GoalLine from '../GoalLine';
 import QueryError from '../ui/QueryError';
@@ -17,7 +16,7 @@ const DAYS = 14;
 const GOAL_LIMIT = 4;
 const TITLE = 'text-sm font-semibold';
 
-/** The time of today, the goals, and the last days of the chosen kind of study. */
+/** The time and the amounts of today, the goals, and the last days of the chosen kind of study. */
 export default function TodayCard() {
   const { data, isError, error, isFetching, refetch, chosenName } = useLanguageStudy();
   const scope = useStudyScope();
@@ -36,7 +35,7 @@ export default function TodayCard() {
     return { languages, stem, sum: languages + stem };
   };
   const today = minutesOf(data.today);
-  const chars = byDay.get(data.today)?.languages?.chars ?? 0;
+  const totals = dayAmounts(byDay.get(data.today), scope);
   const languageLabel = chosenName ?? 'Languages';
   const { languages, stem } = data.streaks;
   const days = (count: number) => `${count} ${plural(count, 'day', 'days')}`;
@@ -73,12 +72,7 @@ export default function TodayCard() {
             </ul>
           </>
         )}
-        {scope === 'languages' && chars > 0 && (
-          <p className="text-sm text-base-content/70 tabular-nums">
-            {numberText(chars)} {plural(chars, 'character', 'characters')}
-          </p>
-        )}
-        {scope === 'stem' && <ExercisesToday />}
+        {totals.length > 0 && <p className="text-sm text-base-content/70 tabular-nums">{totals.join(', ')}</p>}
       </section>
 
       <Goals />
@@ -94,18 +88,6 @@ export default function TodayCard() {
         <DayBars today={data.today} minutesOf={minutesOf} />
       </section>
     </div>
-  );
-}
-
-function ExercisesToday() {
-  const { numbers } = useStudyNumbers();
-  if (!numbers) return null;
-  const { exercises, right } = numbers.today;
-  return (
-    <p className="text-sm text-base-content/70 tabular-nums">
-      {exercises} {plural(exercises, 'exercise', 'exercises')}
-      {exercises > 0 && `, ${right} right`}
-    </p>
   );
 }
 

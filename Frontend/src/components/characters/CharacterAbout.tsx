@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { IVnCharacter } from '../../types';
 import { textLang } from '../../utils/mediaTitle';
 import { getLocale } from '../../utils/timezone';
+import CharacterPageButton from '../notes/CharacterPageButton';
 import PinCharacter from './PinCharacter';
 
 const ROLE_LABELS = {
@@ -85,7 +86,10 @@ export default function CharacterAbout({ character, title, showSpoilers, blurAdu
               ))}
             </dl>
           )}
-          <PinCharacter title={title} characterId={character.characterId} />
+          <div className="flex flex-wrap gap-2">
+            <PinCharacter title={title} characterId={character.characterId} />
+            <CharacterPageButton title={title} characterId={character.characterId} />
+          </div>
         </div>
       </div>
 

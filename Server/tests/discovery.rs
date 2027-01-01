@@ -10,19 +10,25 @@ use nihongotracker::log::{new_id, Log};
 use nihongotracker::sources::{anilist, vndb, Config};
 use nihongotracker::store::{Change, Store};
 use serde_json::{json, Value};
+use std::sync::LazyLock;
 
-fn rows(name: &str) -> Vec<Value> {
-    let data: Value = serde_json::from_str(include_str!("fixtures/discovery.json")).unwrap();
-    data[name].as_array().unwrap().clone()
-}
-
-fn catalogue() -> Catalogue {
+/// Each test server needs the titles, so read the large file only once.
+static DATA: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("fixtures/discovery.json")).unwrap());
+static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
     let entry = |mut row: Value| {
         row["source"] = row["catalogue"].take();
         serde_json::from_value::<Entry>(row).unwrap()
     };
+    rows("entries").into_iter().map(entry).collect()
+});
+
+fn rows(name: &str) -> Vec<Value> {
+    DATA[name].as_array().unwrap().clone()
+}
+
+fn catalogue() -> Catalogue {
     let catalogue = Catalogue::in_memory();
-    catalogue.add(rows("entries").into_iter().map(entry).collect());
+    catalogue.add(ENTRIES.clone());
     catalogue
 }
 

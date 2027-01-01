@@ -28,6 +28,8 @@ export interface Roadmap {
   current?: RoadModule;
   /** The skill to study now in a module. One that the user started comes first. */
   nextIn: (module: RoadModule) => string | undefined;
+  /** The next stop of a module after the user marks a skill as known. The mark also covers what the skill needs. */
+  nextAfter: (module: RoadModule, skill: string) => string | undefined;
   /** The last module further on that a skill still waits for. */
   waitsFor: (skill: string) => string | undefined;
   /** The modules before this one with skills that it still needs. */
@@ -133,6 +135,10 @@ export function buildRoadmap(map: SkillMap, tree: TopicTree, subject: string, go
     doneIn: (module) => module.skills.filter(isDone).length,
     current: modules.find((module) => nextIn(module)),
     nextIn,
+    nextAfter: ({ skills }, skill) => {
+      const open = skills.filter((id) => id !== skill && !isDone(id) && !below(skill).has(id));
+      return open.find((id) => skills.indexOf(id) > skills.indexOf(skill)) ?? open[0];
+    },
     waitsFor,
     takeFirst: (module) => {
       const needs = new Set(module.skills.flatMap((id) => [...below(id)]));

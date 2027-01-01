@@ -13,7 +13,9 @@ use crate::media;
 use crate::store::{Change, Kind, Store};
 
 const MAX_TEXT: usize = 2000;
-const MAX_NOTE: usize = 500;
+/// A mention takes about 40 characters, so a note needs more room than its words.
+const MAX_NOTE: usize = 2000;
+const MAX_PICTURE: usize = 500;
 /// Stops a mistake, such as a script that adds lines again and again.
 const MAX_LINES: usize = 2000;
 const TEXTHOOKER_LINES: usize = 500;
@@ -76,7 +78,7 @@ fn change(line: &mut Value, body: &Value, data: &Path) -> Result<()> {
     if let Some(note) = read(body, "note", MAX_NOTE)? {
         line["note"] = json!(note);
     }
-    if let Some(picture) = read(body, "picture", MAX_NOTE)? {
+    if let Some(picture) = read(body, "picture", MAX_PICTURE)? {
         let (kind, id) = (line["type"].as_str().unwrap_or_default(), line["mediaId"].as_str().unwrap_or_default());
         if !picture.is_empty() && game_pictures::path(data, kind, id, &picture).is_none() {
             return Err(game_pictures::not_found());

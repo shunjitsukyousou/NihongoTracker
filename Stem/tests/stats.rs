@@ -105,6 +105,9 @@ async fn gives_the_days_to_the_host() {
     assert_eq!(days.len(), 3);
     let today = days.values().last().unwrap();
     assert_eq!((today.minutes, today.review_minutes, today.reviews, today.reviews_right), (36.0, 6.0, 1, 0));
+    assert_eq!((today.tries, today.tries_right), (1, 0), "a review is a try too");
+    let before = days.values().nth(1).unwrap();
+    assert_eq!((before.tries, before.tries_right, before.pages), (4, 2, 10));
     assert_eq!(today.subjects, [math, physics].into());
 }
 

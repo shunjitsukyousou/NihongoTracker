@@ -61,6 +61,16 @@ const KEEP_DAYS: i64 = 30;
 const SKIPPED: &str = "skipped";
 /// The key in `sync_info` of the path of the last file that this computer sent.
 const LAST_SENT: &str = "lastSent";
+/// The field of a topic note with the time of the last edit of each computer.
+const EDITS: &str = "edits";
+
+/// A text of a topic note that a newer one of another computer replaced. The newer one never had it.
+pub struct ReplacedNote {
+    pub topic: String,
+    pub text: String,
+    pub stamp: String,
+}
+
 /// The stamp of a topic that the user never changed. Any change of any computer is newer.
 const SEED_STAMP: &str = "0000000000000000-seed";
 
@@ -317,6 +327,8 @@ pub struct Store {
     known_marks: BTreeMap<String, KnownMark>,
     targets: BTreeMap<String, Target>,
     topic_notes: BTreeMap<String, TopicNote>,
+    /// The replaced notes that the host did not take yet.
+    replaced: Vec<ReplacedNote>,
     deleted_logs: BTreeMap<String, DeletedLog>,
     /// Names this database in the sync. It is not the device ID of the language database, because a
     /// new `stem.db` must not write to the files of the one before it.
@@ -381,6 +393,7 @@ impl Store {
             known_marks: BTreeMap::new(),
             targets: BTreeMap::new(),
             topic_notes: BTreeMap::new(),
+            replaced: Vec::new(),
             deleted_logs: BTreeMap::new(),
             device: String::new(),
             last_stamp: 0,
@@ -596,6 +609,35 @@ impl Store {
         &self.topic_notes
     }
 
+    /// A new text for the note of a topic, with the mark of this computer. An empty text stays as a record,
+    /// because a deleted record would lose the edits that it knew.
+    pub fn new_topic_note(&self, id: &str, text: String) -> TopicNote {
+        let mut other = self.topic_notes.get(id).map(|note| note.other.clone()).unwrap_or_default();
+        let mut edits = other.get(EDITS).and_then(Value::as_object).cloned().unwrap_or_default();
+        let now = u64::try_from(Utc::now().timestamp_millis()).unwrap_or_default();
+        let last = edits.get(&self.device).and_then(Value::as_u64).map_or(0, |last| last + 1);
+        edits.insert(self.device.clone(), json!(now.max(last)));
+        other.insert(EDITS.into(), Value::Object(edits));
+        TopicNote { id: id.into(), text, other }
+    }
+
+    /// Gives the texts that the last sync replaced, once.
+    pub fn take_replaced(&mut self) -> Vec<ReplacedNote> {
+        std::mem::take(&mut self.replaced)
+    }
+
+    /// Keeps the older one of two notes when the newer one never had its text.
+    fn note_replaced(&mut self, entry: &Value, stamp: &str) {
+        let Ok(theirs) = serde_json::from_value::<TopicNote>(entry["b"].clone()) else { return };
+        let Some(own) = self.topic_notes.get(&theirs.id).cloned() else { return };
+        let own_stamp = self.stamp(&Kind::TopicNote.key(&own.id)).unwrap_or_default();
+        let (newer, older, stamp) = if stamp > own_stamp.as_str() { (theirs, own, own_stamp) } else { (own, theirs, stamp.into()) };
+        let text = older.text.trim();
+        if !text.is_empty() && !newer.text.contains(text) && !covers(&newer, &older) {
+            self.replaced.push(ReplacedNote { topic: older.id.clone(), text: text.into(), stamp });
+        }
+    }
+
     fn record(&self, kind: Kind, id: &str) -> Option<Record> {
         match kind {
             Kind::Topic => self.topics.get(id).cloned().map(Record::Topic),
@@ -772,6 +814,9 @@ impl Store {
         for entry in entries {
             let Some((kind, id, stamp)) = entry_name(entry) else { continue };
             self.last_stamp = self.last_stamp.max(stamp_time(stamp));
+            if kind == Kind::TopicNote {
+                self.note_replaced(entry, stamp);
+            }
             let key = kind.key(id);
             let older = |other: Option<&String>| other.is_some_and(|other| other.as_str() >= stamp);
             if older(self.stamp(&key).as_ref()) || older(newest.get(&key).map(|(_, stamp)| stamp)) {
@@ -793,6 +838,14 @@ impl Store {
         self.save(newest.into_values().collect(), Vec::new(), false, Some((file, state)))?;
         Ok(applied)
     }
+}
+
+/// Tells if a version of a note has all edits of an older one. `edits` has the time of the last edit of each
+/// computer. `note_copies.rs` in `Server/` has the same rule for the notes there.
+fn covers(newer: &TopicNote, older: &TopicNote) -> bool {
+    let edits = |note: &TopicNote| note.other.get(EDITS).and_then(Value::as_object).cloned().unwrap_or_default();
+    let known = edits(newer);
+    edits(older).iter().all(|(device, time)| known.get(device).and_then(Value::as_u64) >= time.as_u64())
 }
 
 /// Tells whether this version can read an entry of another computer.

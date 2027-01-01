@@ -36,6 +36,8 @@ if (typeof window !== 'undefined') {
 const App = lazy(() => import('./App.tsx'));
 const CompareScreen = lazy(() => import('./screens/CompareScreen.tsx'));
 const SeriesScreen = lazy(() => import('./screens/SeriesScreen.tsx'));
+const MediaNotes = lazy(() => import('./screens/MediaNotes.tsx'));
+const NotePageScreen = lazy(() => import('./screens/NotePageScreen.tsx'));
 const MakerScreen = lazy(() => import('./screens/MakerScreen.tsx'));
 const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
 const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
@@ -98,6 +100,7 @@ const TopicScreen = lazy(() => import('./stem/screens/TopicScreen.tsx'));
 const MatchSkillsScreen = lazy(() => import('./stem/screens/MatchSkillsScreen.tsx'));
 const KnownSkillsScreen = lazy(() => import('./stem/screens/KnownSkillsScreen.tsx'));
 const MapScreen = lazy(() => import('./stem/screens/MapScreen.tsx'));
+const StemNotesScreen = lazy(() => import('./stem/screens/StemNotesScreen.tsx'));
 const TopicTreeScreen = lazy(() => import('./stem/screens/TopicTreeScreen.tsx'));
 
 const router = createBrowserRouter(
@@ -111,13 +114,12 @@ const router = createBrowserRouter(
       <Route path="small-window" element={<SmallWindowScreen />} />
       <Route path="/" element={<App />}>
         <Route index={true} path="/" element={<Dashboard />} />
-        <Route path="login" element={<Navigate to="/" replace />} />
-        <Route path="register" element={<Navigate to="/" replace />} />
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />
         <Route path="compare" element={<CompareScreen />} />
         <Route path="series/:mediaType/:mediaId" element={<SeriesScreen />} />
+        <Route path="notes/:pageId" element={<NotePageScreen />} />
         <Route path="makers/:makerId" element={<MakerScreen />} />
         <Route path="user/:username" element={<ProfileHeader />}>
           <Route index element={<ProfileScreen />} />
@@ -158,6 +160,7 @@ const router = createBrowserRouter(
           <Route path="resources/:id/skills" element={<MatchSkillsScreen />} />
           <Route path="map" element={<MapScreen />} />
           <Route path="map/:id" element={<MapScreen />} />
+          <Route path="notes" element={<StemNotesScreen />} />
           <Route path="topics" element={<TopicTreeScreen />} />
           <Route path="topics/:id" element={<TopicScreen />} />
           <Route path="topics/:id/known" element={<KnownSkillsScreen />} />
@@ -173,6 +176,7 @@ const router = createBrowserRouter(
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />
           <Route path="characters" element={<MediaCharacters />} />
+          <Route path="notes" element={<MediaNotes />} />
         </Route>
         <Route path="404" element={<NotFound />} />
         <Route path="*" element={<NotFound />} />

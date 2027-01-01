@@ -93,3 +93,13 @@ it('goes on after a wrong answer in a test, and a typo still counts as right', (
   expect(question).toMatchObject({ kind: 'question', title: 'Test: N5', number: 2 });
   expect(countLastAsRight('ja')).toMatchObject({ answer: { question: '駅' }, reportId: null });
 });
+
+it('ends a quiz from the map with the way back, also after a repeat', () => {
+  const origin = { to: '/stem/map/geometry?at=ellipse', name: 'Ellipse' };
+  beginRun(startRun({ id: 'map', channel: 'ja', title: 'N5', rule: 'ja', cards: cards.slice(0, 1), origin }, 3000), 3000);
+  keepStart('ja', { kind: 'start', names: ['a'], count: 1, mode: 'practice', origin });
+  endQuestion('skipped', 4000);
+  expect(useQuizStore.getState().chats.ja.slice(-2)).toMatchObject([{ kind: 'report', id: 'map' }, { kind: 'return', ...origin }]);
+  expect(countLastAsRight('ja')?.reportId, 'the report is still the last one').toBe('map');
+  expect(useQuizStore.getState().lastStarts.ja.origin).toEqual(origin);
+});

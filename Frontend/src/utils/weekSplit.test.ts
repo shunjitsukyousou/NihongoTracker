@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import type { StudyDay } from '../api/studyApi';
 import { readSplit, splitSum, weekParts } from './weekSplit';
 
-const sum = (minutes: number) => ({ minutes, chars: 0, xp: 0 });
-const stem = (minutes: number) => ({ minutes, reviewMinutes: 0, reviews: 0, reviewsRight: 0 });
+const sum = (minutes: number) => ({ minutes, episodes: 0, pages: 0, chars: 0, xp: 0 });
+const stem = (minutes: number) => ({ minutes, reviewMinutes: 0, reviews: 0, reviewsRight: 0, exercises: 0, right: 0, pages: 0, videos: 0, lectures: 0 });
 const WEEK = { from: '2026-12-28', to: '2027-01-03' };
 
 it('compares the parts of the studied time with the wanted ones', () => {

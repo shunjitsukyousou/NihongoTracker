@@ -27,7 +27,7 @@ fn read_title(kind: &str, id: String) -> Result<Ref> {
 
 impl App {
     /// Follows a series from one title, and reads the titles on the way.
-    async fn walk(&self, start: &Ref) -> (Found, Nodes, Choices, bool) {
+    pub(super) async fn walk(&self, start: &Ref) -> (Found, Nodes, Choices, bool) {
         let choices = Choices::read(&self.store());
         let place = series::place(&start.0, &start.1);
         let mut nodes = Nodes::new();

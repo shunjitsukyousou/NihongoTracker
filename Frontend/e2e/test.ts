@@ -58,7 +58,15 @@ export const test = base.extend<{ server: TestServer; pageErrors: void; celebrat
   celebrations: [false, { option: true }],
   noRewards: [
     async ({ context, celebrations }, run) => {
-      if (!celebrations) await context.route('**/api/study/rewards', (route) => route.fulfill({ json: [] }));
+      // Do not use `context.route` here. It turns off the cache of the browser, so each page loads all files again.
+      if (!celebrations)
+        await context.addInitScript(() => {
+          const open = XMLHttpRequest.prototype.open;
+          XMLHttpRequest.prototype.open = function (method: string, url: string | URL) {
+            const isReward = new URL(url, location.href).pathname === '/api/study/rewards';
+            open.call(this, isReward ? 'GET' : method, isReward ? 'data:application/json,[]' : url, true);
+          };
+        });
       await run();
     },
     { auto: true },

@@ -8,6 +8,8 @@ use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::library::Ref;
 use crate::nicknames;
+use crate::note_pages;
+use crate::notebooks;
 use crate::series;
 use crate::sources::year;
 use crate::store::{media_type, Kind, Store};
@@ -79,7 +81,7 @@ pub fn parse_type(kind: &str) -> Result<&'static str> {
 }
 
 /// The titles of the list statuses, media lists, favorites, pinned characters, texthooker sessions, forecasts,
-/// nicknames, own covers, and groups of a series.
+/// nicknames, own covers, groups of a series, and story notes.
 pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let reference = |item: &Value, kind: &str, id: &str| Some((item[kind].as_str()?.into(), item[id].as_str()?.into()));
     let statuses = store.documents(Kind::MediaStatus).filter(|status| status["status"].is_string());
@@ -93,7 +95,8 @@ pub fn saved(store: &Store) -> BTreeSet<Ref> {
     let nicknames = store.documents(Kind::Nicknames).filter_map(nicknames::title_of);
     let covers = store.documents(Kind::Cover).filter_map(covers::title_of);
     let series = store.documents(Kind::SeriesTitle).filter_map(series::title_of);
-    statuses.chain(entries).chain(sessions).chain(forecasts).chain(nicknames).chain(covers).chain(series).collect()
+    let pages = store.documents(Kind::NotePage).filter_map(note_pages::title_of).chain(notebooks::titles(store));
+    statuses.chain(entries).chain(sessions).chain(forecasts).chain(nicknames).chain(covers).chain(series).chain(pages).collect()
 }
 
 /// The owner, as a list shows its author.

@@ -392,9 +392,9 @@ async fn the_days_and_streaks_join_languages_and_stem() {
     for days in [0, 1, 2, 5] {
         add(&app, json!({ "type": "audio", "time": 30, "date": ago(days) })).await;
     }
-    add(&app, json!({ "type": "reading", "time": 10, "chars": 900, "language": "zh", "date": ago(1) })).await;
+    add(&app, json!({ "type": "reading", "time": 10, "chars": 900, "pages": 6, "episodes": 2, "language": "zh", "date": ago(1) })).await;
     for days in [0, 1, 3] {
-        let log = json!({ "topics": [topic], "minutes": 45, "date": ago(days) });
+        let log = json!({ "topics": [topic], "minutes": 45, "pageCount": 4, "units": 2, "date": ago(days) });
         assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
     }
 
@@ -403,10 +403,14 @@ async fn the_days_and_streaks_join_languages_and_stem() {
     assert_eq!(days.len(), 5, "days without study are not in the list");
     let yesterday = &days[3];
     assert_eq!((&yesterday["languages"]["minutes"], &yesterday["languages"]["chars"]), (&json!(40), &json!(900)));
+    assert_eq!((&yesterday["languages"]["pages"], &yesterday["byLanguage"]["zh"]["episodes"]), (&json!(6), &json!(2)));
     assert_eq!(yesterday["byLanguage"]["zh"]["minutes"], 10);
     assert_eq!((&yesterday["byLanguage"]["ja"]["minutes"], &days[4]["byLanguage"].get("zh")), (&json!(30), &None));
     assert_eq!((&study["totals"]["byLanguage"]["ja"]["minutes"], &study["totals"]["byLanguage"]["zh"]["minutes"]), (&json!(120), &json!(10)));
-    assert_eq!(yesterday["stem"], json!({ "minutes": 45, "reviewMinutes": 0, "reviews": 0, "reviewsRight": 0 }));
+    assert_eq!(yesterday["stem"], json!({
+        "minutes": 45, "reviewMinutes": 0, "reviews": 0, "reviewsRight": 0,
+        "exercises": 0, "right": 0, "pages": 4, "videos": 0, "lectures": 2,
+    }));
     assert_eq!((&days[1].get("languages"), &days[4]["day"]), (&None, &study["today"]));
     assert_eq!((&study["totals"]["languages"]["minutes"], &study["totals"]["stem"]["minutes"]), (&json!(130), &json!(135)));
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { updateStemExerciseFn } from '../../api/stemApi';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
@@ -96,13 +97,7 @@ export default function ExerciseEditModal({
       </Field>
       <Field label="Note">
         {(id) => (
-          <textarea
-            id={id}
-            rows={3}
-            className="textarea w-full focus:textarea-primary"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
+          <NoteTextarea id={id} rows={3} value={note} onChange={setNote} />
         )}
       </Field>
       <label className="flex cursor-pointer items-center gap-2 py-2 text-sm">

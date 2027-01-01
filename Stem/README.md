@@ -30,7 +30,8 @@ cargo clippy --all-targets
 | `path.rs` | The targets of the user, and the next skills on the way to them |
 | `practice.rs` | The exercises of a practice, from the topics that the user chooses |
 | `topics.rs` | The topic tree |
-| `notes.rs` | The notes of the user on topics |
+| `notes.rs` | The notes of the user on topics. An empty note stays as a record, and the store gives the texts that a sync replaced to the host |
+| `mentions.rs` | The notes of logs, exercises, and topics for a host that searches them for mentions, and the search for a topic by its names |
 | `resources.rs` | Resources and their sections |
 | `logs.rs` | Study logs |
 | `exercises.rs` | Exercises and attempts |
