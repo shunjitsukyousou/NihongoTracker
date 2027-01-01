@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { Flag, GraduationCap } from 'lucide-react';
-import { getConquestsFn, getQuizTestsFn, quizKeys, type QuizScore, type QuizTest } from '../../api/quizApi';
+import { GraduationCap } from 'lucide-react';
+import { getQuizTestsFn, quizKeys, type QuizScore, type QuizTest } from '../../api/quizApi';
 import Button from '../../components/ui/Button';
 import QueryError from '../../components/ui/QueryError';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import type { AnswerRule } from '../answers';
 import type { QuizChannel } from '../channels';
-import { cardCount, type DeckIndex } from '../deckTree';
+import type { DeckIndex } from '../deckTree';
 import { quizLang } from '../language';
-import { conquestNumbers, namesOf } from '../quizStats';
+import { namesOf } from '../quizStats';
 import { PASS_MARK } from '../run';
+import ConquestList from './ConquestList';
 import QuizNumbers from './QuizNumbers';
 import SlowQuizzes from './SlowQuizzes';
 
@@ -38,48 +39,11 @@ export default function QuizStats({ channel, index, onStart }: QuizStatsProps) {
   );
 }
 
-function Conquests({ channel, index, onStart }: QuizStatsProps) {
-  const { formatRelativeDate } = useDateFormatting();
-  const query = useQuery({ queryKey: quizKeys.conquests(channel.id), queryFn: () => getConquestsFn(channel.id) });
-  if (query.isPending) return null;
-  if (query.isError) return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
-  const conquests = query.data.flatMap((state) => {
-    const numbers = conquestNumbers(state, index);
-    return numbers ? [{ ...state, ...numbers }] : [];
-  });
+function Conquests(props: QuizStatsProps) {
   return (
     <section aria-label="Conquests">
       <h2 className="text-lg font-semibold">Conquests</h2>
-      {!conquests.length && (
-        <p className="py-4 text-base-content/70">
-          No conquests yet. Type <code>!quiz name conquest</code> to start one.
-        </p>
-      )}
-      <ul className="divide-y divide-base-content/10">
-        {conquests.map(({ decks, title, total, conquered, lastAt }) => {
-          const isOver = conquered >= total;
-          return (
-            <li key={decks.join(' ')} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
-              <div className="min-w-40 flex-1">
-                <p className="font-medium break-words" lang={quizLang(title, channel.rule)}>{title}</p>
-                <p className="text-sm text-base-content/70">
-                  {conquered} of {cardCount(total)}, {formatRelativeDate(lastAt)}
-                </p>
-                <progress
-                  aria-label={`Conquest of ${title}`}
-                  className={isOver ? 'progress progress-success' : 'progress progress-primary'}
-                  value={conquered}
-                  max={total}
-                />
-              </div>
-              <Button size="sm" onClick={() => onStart(`${namesOf(index, decks).join('+')} conquest${isOver ? ' restart' : ''}`)}>
-                <Flag className="h-4 w-4" />
-                {isOver ? 'Start again' : 'Continue'}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+      <ConquestList {...props} />
     </section>
   );
 }

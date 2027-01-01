@@ -81,7 +81,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
   // A test can start again only after a day.
   if (!run && last?.kind === 'report' && last.report.kind !== 'test') return 'Type !again for the same quiz again, or !quiz for the list.';
-  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
+  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes, or !help for all commands.';
 }
 
 interface QuizChatProps {

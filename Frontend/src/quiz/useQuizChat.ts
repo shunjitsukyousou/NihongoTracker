@@ -4,10 +4,12 @@ import {
   addQuizReportFn,
   countAsRightFn,
   getConquestFn,
+  getConquestsFn,
   getQuizCardsFn,
   getQuizMistakesFn,
   getQuizReviewsFn,
   getQuizTestsFn,
+  quizKeys,
   setQuizProblemFn,
   type QuizReportInput,
 } from '../api/quizApi';
@@ -245,6 +247,16 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     return last ? void start(last) : note('No quiz to repeat. Type !quiz for the list.');
   };
 
+  // The list loads before its message, because the chat scrolls down only for a new message.
+  const showConquests = async () => {
+    try {
+      await queryClient.fetchQuery({ queryKey: quizKeys.conquests(channel.id), queryFn: () => getConquestsFn(channel.id) });
+      say(channel.id, { kind: 'conquests' });
+    } catch (error) {
+      note(getApiErrorMessage(error));
+    }
+  };
+
   /** `origin` is the page that sends the command of a quiz. */
   const send = (input: string, origin?: QuizOrigin) => {
     const text = input.trim();
@@ -269,11 +281,13 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     }
     say(channel.id, { kind: 'user', text });
     if (command.kind === 'list') return say(channel.id, { kind: 'list' });
+    if (command.kind === 'help') return say(channel.id, { kind: 'help' });
+    if (command.kind === 'conquests') return void showConquests();
     if (command.kind === 'right') return countAsRight();
     if (command.kind === 'again') return again();
     if (command.kind === 'lesson') return openLesson(command.names);
     if (command.kind === 'start') return void start({ ...command, origin });
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !new, !review, !lesson, !right, !again, !mistakes, or !reports.`);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Type !help for the commands.`);
     return onOpen(command.kind);
   };
 
