@@ -18,6 +18,7 @@ import NewPageModal from './NewPageModal';
 import { NotePlace } from './NoteMention';
 import NotePicture from './NotePicture';
 import ReadingNote from './ReadingNote';
+import ReplacedTexts from './ReplacedTexts';
 
 /** What the list shows for a page. A topic of STEM is there too, and it has a page of its own. */
 export type ListedNote = Pick<INotePage, '_id' | 'type' | 'name' | 'names' | 'text' | 'category' | 'image' | 'isAdultImage'> & {
@@ -45,6 +46,8 @@ export default function NotesBrowser({ notebook, saved, isFresh, language, onLog
   const [category, setCategory] = useState<string | null>(null);
   const [state, setState] = useState<TheoryState | null>(null);
   const [search, setSearch] = useState('');
+  // The text that came back starts the field for the next log again. `saved` can still have the text before.
+  const [restored, setRestored] = useState<{ id: string; text: string }>();
   const [dialog, setDialog] = useState<'categories' | 'page' | null>(null);
   const pages = useQuery({ queryKey: ['notes', 'pages', notebook], queryFn: () => getNotePagesFn(notebook) });
   const notes = extra?.notes;
@@ -67,7 +70,8 @@ export default function NotesBrowser({ notebook, saved, isFresh, language, onLog
   return (
     <div className="space-y-6">
       {/* An old answer of the cache could bring back a note that a log has already. */}
-      {isFresh && <ReadingNote notebook={notebook} first={saved.draft} onLog={onLog} />}
+      {isFresh && <ReadingNote key={restored?.id} notebook={notebook} first={restored?.text ?? saved.draft} onLog={onLog} />}
+      <ReplacedTexts notebook={notebook} language={language} onRestored={({ source, _id: id, text }) => source === 'draft' && setRestored({ id, text })} />
       <div className="grid items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
           <div className="min-w-0 space-y-2">
             <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:pb-0" aria-label="Categories">

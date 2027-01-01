@@ -291,3 +291,35 @@ test('mentions a page in the note of a saved line', async ({ page, request }) =>
   await expect(places.getByText('空が青い。')).toBeVisible();
   await expect(places.getByText('Saved line')).toBeVisible();
 });
+
+test('brings back a text that a newer one replaced', async ({ page, request }) => {
+  const title = await addTitle(request, '潮待ちの灯台');
+  const nagi = await addPage(request, { type: 'vn', mediaId: title, category: 'character', name: '凪', text: 'The narrator.' });
+  await page.goto(`/notes/${nagi}`);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  // The phone changes the page while the form is open.
+  await request.patch(`/api/notes/pages/${nagi}`, { data: { text: 'From the phone.' } });
+  await page.getByLabel('What you know').fill('From the desk.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const replaced = page.getByRole('region', { name: 'Replaced texts' });
+  await expect(replaced.getByText('From the phone.')).toBeVisible();
+  await replaced.getByRole('button', { name: 'Bring back' }).click();
+  await expect(page.getByRole('article').getByText('From the phone.')).toBeVisible();
+  await expect(replaced.getByText('From the desk.')).toBeVisible();
+  await replaced.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(replaced).toHaveCount(0);
+
+  await request.patch('/api/notes/notebook', { data: { type: 'vn', mediaId: title, isOn: true } });
+  await page.goto(`/vn/${title}/notes`);
+  const note = page.getByRole('textbox', { name: 'Note for the next log' });
+  await expect(note).toBeVisible();
+  await request.put('/api/notes/draft', { data: { type: 'vn', mediaId: title, text: 'Met a girl' } });
+  await note.fill('Chapter 2');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(replaced.getByText('Met a girl')).toBeVisible();
+  await replaced.getByRole('button', { name: 'Bring back' }).click();
+  await expect(note).toHaveValue('Met a girl');
+  await expect(replaced.getByText('Chapter 2')).toBeVisible();
+});

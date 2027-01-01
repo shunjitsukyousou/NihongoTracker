@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use crate::error::{ApiError, Result};
 use crate::library::Ref;
 use crate::log::{date_text, new_id};
+use crate::note_copies;
 use crate::note_pages::{self, title, Notebook};
 use crate::quizzes::read_text;
 use crate::status::key;
@@ -126,27 +127,28 @@ fn draft(store: &Store, notebook: &Notebook) -> String {
     store.document(Kind::NoteDraft, &key_of(notebook)).and_then(|record| record["text"].as_str()).unwrap_or_default().into()
 }
 
-/// Keeps the note for the next log. It is a record of its own, so a change of the categories on another
-/// computer does not replace it. An empty text removes it.
-pub fn save_draft(store: &mut Store, notebook: &Notebook, text: &Value) -> Result<()> {
+/// Keeps the note for the next log. `shown` is the text that the page had before, or null. It is a record of its own, so a change of the categories on another
+/// computer does not replace it. An empty text stays as a record, because it knows the edits that it took away.
+pub fn save_draft(store: &mut Store, notebook: &Notebook, text: &Value, shown: &Value) -> Result<()> {
     let text = text.as_str().ok_or_else(|| ApiError::invalid("Invalid note"))?;
     if text.chars().count() > MAX_DRAFT {
         return Err(note_pages::too_long(MAX_DRAFT));
     }
     let key = key_of(notebook);
-    if text.trim().is_empty() {
-        let is_saved = store.document(Kind::NoteDraft, &key).is_some();
-        return if is_saved { store.apply(vec![Change::Delete(Kind::NoteDraft, key)]) } else { Ok(()) };
+    let text = if text.trim().is_empty() { "" } else { text };
+    if draft(store, notebook) == text {
+        return Ok(());
     }
     let mut record = record_of(notebook);
     (record["text"], record["updatedAt"]) = (json!(text), json!(date_text(&Utc::now())));
-    store.apply(vec![Change::Put(Kind::NoteDraft, key, record)])
+    let unseen = store.document(Kind::NoteDraft, &key).and_then(|saved| note_copies::unseen(Kind::NoteDraft, &key, saved, shown, text));
+    store.apply(unseen.into_iter().chain([Change::Put(Kind::NoteDraft, key, record)]).collect())
 }
 
 /// Removes the note that a log took. A page can save its last letters after the log form read the note, and
 /// then the newer text stays.
 pub fn take_draft(store: &mut Store, notebook: &Notebook, taken: &str) -> Result<()> {
-    if draft(store, notebook) == taken { save_draft(store, notebook, &json!("")) } else { Ok(()) }
+    if draft(store, notebook) == taken { save_draft(store, notebook, &json!(""), &Value::Null) } else { Ok(()) }
 }
 
 fn ends(connection: &Value) -> Option<[Ref; 2]> {
@@ -184,18 +186,18 @@ pub fn connect(store: &mut Store, notebook: &Notebook, other: &Notebook, is_conn
     store.apply(vec![Change::Put(Kind::NoteConnection, id, record)])
 }
 
-/// Takes the connections of a title away, before the title goes.
+/// Takes the connections and the replaced texts of a title away, before the title goes.
 pub fn leave(store: &Store, kind: &str, id: &str) -> Vec<Change> {
     let has = |record: &&Value| ends(record).is_some_and(|ends| ends.iter().any(|(other, other_id)| other == kind && other_id == id));
     let ids = store.documents(Kind::NoteConnection).filter(has).filter_map(|record| record["_id"].as_str());
-    ids.map(|id| Change::Delete(Kind::NoteConnection, id.into())).collect()
+    ids.map(|id| Change::Delete(Kind::NoteConnection, id.into())).chain(note_copies::of_title(store, kind, id)).collect()
 }
 
 /// The titles whose notes must keep their names without a log.
 pub fn titles(store: &Store) -> Vec<Ref> {
-    let records = store.documents(Kind::Notebook).filter(|record| record["isOn"] == true).chain(store.documents(Kind::NoteDraft));
+    let records = store.documents(Kind::Notebook).filter(|record| record["isOn"] == true).chain(store.documents(Kind::NoteDraft).filter(|draft| draft["text"] != ""));
     let own = records.filter_map(|record| Some((record["type"].as_str()?.to_string(), record["mediaId"].as_str()?.to_string())));
-    own.chain(store.documents(Kind::NoteConnection).filter_map(ends).flatten()).collect()
+    own.chain(store.documents(Kind::NoteConnection).filter_map(ends).flatten()).chain(note_copies::titles(store)).collect()
 }
 
 /// A notebook with its connected titles. `in_series` are the other titles of its series with pages.

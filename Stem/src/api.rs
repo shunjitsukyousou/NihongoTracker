@@ -203,6 +203,11 @@ impl Stem {
         Some((card, note))
     }
 
+    /// Replaces the note of a topic, as its route does.
+    pub fn write_note(&self, id: &str, text: &str) -> Result<()> {
+        notes::write(&mut self.store(), id, &serde_json::json!({ "text": text }))
+    }
+
     /// All IDs that a text can have for this topic.
     pub fn ids_of_topic(&self, id: &str) -> BTreeSet<String> {
         mentions::ids_of(&self.store(), id)

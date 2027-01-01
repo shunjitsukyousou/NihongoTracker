@@ -8,6 +8,7 @@ import MentionedIn from '../components/notes/MentionedIn';
 import NotePicture from '../components/notes/NotePicture';
 import NoteText from '../components/notes/NoteText';
 import NoteTextarea from '../components/notes/NoteTextarea';
+import ReplacedTexts from '../components/notes/ReplacedTexts';
 import ActionMenu from '../components/ui/ActionMenu';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
@@ -108,6 +109,7 @@ function Page({ page }: { page: INotePage }) {
           {page.text ? <NoteText text={page.text} isStem={isStem} /> : <p className="text-base-content/70">Nothing written yet.</p>}
         </article>
       )}
+      {!isEditing && <ReplacedTexts notebook={notebookOf(page)} target={page._id} language={language} />}
       <MentionedIn target={{ kind: 'note', id: page._id }} />
       <OtherPages page={page} />
     </>
@@ -161,7 +163,10 @@ function PageForm({ page, onClose }: { page: INotePage; onClose: () => void }) {
     mutationFn: () =>
       updateNotePageFn(
         page._id,
-        Object.fromEntries(changed.map((field) => [field, field === 'names' ? draft.names.split(/[,、，]/) : draft[field]])),
+        Object.fromEntries([
+          ...changed.map((field) => [field, field === 'names' ? draft.names.split(/[,、，]/) : draft[field]]),
+          ...(changed.includes('text') ? [['textBefore', first.text]] : []),
+        ]),
       ),
     onSuccess: (saved) => {
       queryClient.setQueryData(['notes', 'page', page._id], saved);

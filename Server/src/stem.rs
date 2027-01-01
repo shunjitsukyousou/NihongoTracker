@@ -62,6 +62,13 @@ pub struct TopicCard {
     pub names: Vec<String>,
 }
 
+/// The text of a topic note that a newer one of another computer replaced.
+pub struct ReplacedNote {
+    pub topic: String,
+    pub text: String,
+    pub stamp: String,
+}
+
 /// A note of the STEM side.
 pub struct Noted {
     /// `stemLog`, `exercise`, or `topic`.
@@ -123,7 +130,7 @@ mod on {
     use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
-    use super::{Noted, Study, StudyDay, TimedStudy, TopicCard, Xp};
+    use super::{Noted, ReplacedNote, Study, StudyDay, TimedStudy, TopicCard, Xp};
     use crate::level::continuous_level;
     use crate::quiz_skills::Answer;
     use crate::shared_study::{Entry, Shared};
@@ -348,6 +355,19 @@ mod on {
             Ok(self.0.store().forget_repository()?)
         }
 
+        pub fn write_note(&self, id: &str, text: &str) -> Result<()> {
+            Ok(self.0.write_note(id, text)?)
+        }
+
+        /// The texts that the sync replaced, once.
+        pub fn take_replaced(&self) -> Vec<ReplacedNote> {
+            let own = |note| {
+                let nihongotracker_stem::ReplacedNote { topic, text, stamp } = note;
+                ReplacedNote { topic, text, stamp }
+            };
+            self.0.store().take_replaced().into_iter().map(own).collect()
+        }
+
         pub(crate) async fn sync<R: Remote>(&self, uploads: &Path, remote: &R, files: &HashMap<String, String>) -> Result<Report> {
             let device = {
                 let mut store = self.0.store();
@@ -421,7 +441,7 @@ mod off {
 
     use crate::day::DayRule;
     use crate::error::Result;
-    use super::{Noted, Study, TimedStudy, TopicCard, Xp};
+    use super::{Noted, ReplacedNote, Study, TimedStudy, TopicCard, Xp};
     use crate::quiz_skills::Answer;
     use crate::shared_study::Shared;
     use crate::study_day::{Span, StemDay};
@@ -491,6 +511,14 @@ mod off {
 
         pub fn topic_card(&self, _id: &str) -> Option<(TopicCard, String)> {
             None
+        }
+
+        pub fn write_note(&self, _id: &str, _text: &str) -> Result<()> {
+            Ok(())
+        }
+
+        pub fn take_replaced(&self) -> Vec<ReplacedNote> {
+            Vec::new()
         }
 
         pub fn ids_of_topic(&self, _id: &str) -> BTreeSet<String> {
