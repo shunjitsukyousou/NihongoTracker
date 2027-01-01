@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.1.7",
+    "changes": [
+      "The photos that you add in the STEM log form no longer stay in memory after the form closes.",
+      "The texthooker saves a line faster in a long session."
+    ]
+  },
+  {
     "version": "1.1.6",
     "changes": [
       "A mock exam of Math or Physics can have the choices A to D, as in the real exam. Choose it beside Start.",
