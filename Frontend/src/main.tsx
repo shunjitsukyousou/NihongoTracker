@@ -113,8 +113,6 @@ const router = createBrowserRouter(
       <Route path="small-window" element={<SmallWindowScreen />} />
       <Route path="/" element={<App />}>
         <Route index={true} path="/" element={<Dashboard />} />
-        <Route path="login" element={<Navigate to="/" replace />} />
-        <Route path="register" element={<Navigate to="/" replace />} />
         <Route path="browse" element={<BrowseScreen />} />
         <Route path="lists" element={<ListsDiscoverScreen />} />
         <Route path="lists/:listId" element={<MediaListDetailScreen />} />

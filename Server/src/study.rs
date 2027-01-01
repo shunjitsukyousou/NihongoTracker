@@ -16,6 +16,8 @@ use crate::store::Store;
 #[derive(Default)]
 struct Sum {
     minutes: f64,
+    episodes: f64,
+    pages: f64,
     chars: f64,
     xp: i64,
 }
@@ -23,12 +25,17 @@ struct Sum {
 impl Sum {
     fn add(&mut self, log: &Log) {
         self.minutes += minutes(log);
+        self.episodes += log.episodes.unwrap_or(0.0);
+        self.pages += log.pages.unwrap_or(0.0);
         self.chars += log.chars.unwrap_or(0.0);
         self.xp += log.xp;
     }
 
     fn view(&self) -> Value {
-        json!({ "minutes": rounded(self.minutes), "chars": number(self.chars), "xp": self.xp })
+        json!({
+            "minutes": rounded(self.minutes), "episodes": number(self.episodes), "pages": number(self.pages),
+            "chars": number(self.chars), "xp": self.xp,
+        })
     }
 }
 
@@ -125,6 +132,8 @@ pub fn report(store: &Store, rule: DayRule, stem: &Study, FromStem { xp: stem_xp
             entry["stem"] = json!({
                 "minutes": rounded(day.minutes), "reviewMinutes": rounded(day.review_minutes),
                 "reviews": day.reviews, "reviewsRight": day.reviews_right,
+                "exercises": day.tries, "right": day.tries_right,
+                "pages": day.pages, "videos": day.videos, "lectures": day.lectures,
             });
         }
         entry

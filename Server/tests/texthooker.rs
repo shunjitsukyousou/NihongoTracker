@@ -48,8 +48,9 @@ async fn keeps_the_lines_and_the_history_of_a_session() {
 
     let lines = format!("{path}/lines");
     call(&app, "POST", &lines, json!({ "lines": [line("a", 1), line("b", 11), { "id": " " }, {}] })).await;
-    let (_, session) = call(&app, "POST", &lines, json!({ "lines": [line("b", 11), line("c", 21), line("c", 21)] })).await;
-    assert_eq!(line_ids(&session), ["a", "b", "c"], "a line that arrives twice is saved once");
+    let answer = call(&app, "POST", &lines, json!({ "lines": [line("b", 11), line("c", 21), line("c", 21)] })).await;
+    assert_eq!(answer, (204, Value::Null), "the answer does not grow with the session");
+    assert_eq!(line_ids(&get(&app, &path).await), ["a", "b", "c"], "a line that arrives twice is saved once");
     let (_, session) = call(&app, "DELETE", &lines, json!({ "lineIds": ["b"] })).await;
     assert_eq!(line_ids(&session), ["a", "c"]);
     assert_eq!(call(&app, "DELETE", &lines, json!({ "lineIds": [] })).await.0, 400);

@@ -10,8 +10,25 @@ export interface Streak {
 
 export interface LanguageSum {
   minutes: number;
+  episodes: number;
+  pages: number;
   chars: number;
   xp: number;
+}
+
+/** `minutes` has the time of the reviews too. */
+export interface StemSum {
+  minutes: number;
+  reviewMinutes: number;
+  /** The tries on the review screen. */
+  reviews: number;
+  reviewsRight: number;
+  /** All tries, in the logs and on the review screen. */
+  exercises: number;
+  right: number;
+  pages: number;
+  videos: number;
+  lectures: number;
 }
 
 /** One day with study. A side without study on that day is missing. */
@@ -25,8 +42,7 @@ export interface StudyDay {
    * of `stem` and not of `languages`, so the sum of both sides has them once.
    */
   shared?: Record<string, number>;
-  /** `minutes` has the time of the reviews too. `reviews` counts the tries on the review screen. */
-  stem?: { minutes: number; reviewMinutes: number; reviews: number; reviewsRight: number };
+  stem?: StemSum;
 }
 
 /** Both sides of the app together. Keep the fields equal to Server/src/study.rs. */

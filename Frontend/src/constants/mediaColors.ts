@@ -131,7 +131,3 @@ export const MEDIA_TYPE_CLASSES: Record<string, MediaTypeClasses> = {
     'bg-[#6b7280]'
   ),
 };
-
-export function getMediaTypeClasses(mediaType: string): MediaTypeClasses {
-  return MEDIA_TYPE_CLASSES[mediaType] || MEDIA_TYPE_CLASSES.other;
-}
