@@ -21,7 +21,7 @@ pub const FOLDER: &str = "game-saves";
 /// The newest copies of a game that stay.
 const COPIES: usize = 10;
 pub const TIME: &str = "%Y-%m-%d-%H%M%S-%3f";
-/// A folder of saves is small. More than this means that the owner chose a folder of something else.
+/// Saves are small. More than this means that the owner chose something else.
 const MAX_BYTES: u64 = 500 * 1024 * 1024;
 const MAX_FILES: usize = 5000;
 /// A copy that is not complete yet.
@@ -29,54 +29,125 @@ const PART: &str = "copying";
 /// The source of a copy, beside its files.
 const SOURCE: &str = "folder.txt";
 const FILES: &str = "files";
+/// The files that the owner chose one by one, in `chosen/<number>/`. Two folders can have files of one name.
+const CHOSEN: &str = "chosen";
+/// The sources of the chosen files. The place in this list is the number of the folder in `chosen/`.
+const CHOSEN_SOURCES: &str = "chosen.json";
 
-/// The files of a folder by their path in it, with the size and the time of the last change.
-type Files = BTreeMap<PathBuf, (u64, Option<SystemTime>)>;
+/// Where a game keeps its saves: a folder, single files, or both.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Places {
+    pub folder: Option<String>,
+    pub files: Vec<String>,
+}
+
+impl Places {
+    /// Gives `None` for a program without a place of its saves.
+    pub fn of(program: &Value) -> Option<Self> {
+        let files = program["savesFiles"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+        let places = Self { folder: program["savesFolder"].as_str().map(String::from), files };
+        (places != Self::default()).then_some(places)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct File {
+    at: PathBuf,
+    size: u64,
+    changed: Option<SystemTime>,
+}
+
+/// Files by their path in a folder or in a copy.
+type Files = BTreeMap<PathBuf, File>;
 
 fn failed(error: io::Error) -> ApiError {
     ApiError::new("saves.failed", 500, format!("The saves were not copied: {error}")).params(json!({ "error": error.to_string() }))
 }
 
+fn check_size(files: &Files, more: usize) -> Result<()> {
+    if files.values().map(|file| file.size).sum::<u64>() > MAX_BYTES || files.len() + more > MAX_FILES {
+        let message = "The saves have more than 500 MB or 5000 files. Choose only the saves.";
+        return Err(ApiError::new("saves.tooLarge", 400, message));
+    }
+    Ok(())
+}
+
 fn files(folder: &Path) -> Result<Files> {
     let mut found = Files::new();
-    let mut bytes = 0;
     let mut open = vec![folder.to_path_buf()];
     while let Some(current) = open.pop() {
         for entry in fs::read_dir(&current).map_err(failed)? {
             let entry = entry.map_err(failed)?;
             let data = entry.metadata().map_err(failed)?;
+            let at = entry.path();
             if data.is_dir() {
-                open.push(entry.path());
+                open.push(at);
             } else if data.is_file() {
-                bytes += data.len();
-                let path = entry.path().strip_prefix(folder).unwrap_or(&entry.path()).to_path_buf();
-                found.insert(path, (data.len(), data.modified().ok()));
+                let path = at.strip_prefix(folder).unwrap_or(&at).to_path_buf();
+                found.insert(path, File { at, size: data.len(), changed: data.modified().ok() });
             }
-            if bytes > MAX_BYTES || found.len() + open.len() > MAX_FILES {
-                let message = "The folder has more than 500 MB or 5000 files. Choose the folder that has only the saves.";
-                return Err(ApiError::new("saves.tooLarge", 400, message));
-            }
+        }
+        check_size(&found, open.len())?;
+    }
+    Ok(found)
+}
+
+fn below(part: &str, files: Files) -> impl Iterator<Item = (PathBuf, File)> + use<'_> {
+    files.into_iter().map(move |(path, file)| (Path::new(part).join(path), file))
+}
+
+/// The saves of now, by the path that they get in a copy. A place that is not there has none, because the
+/// game is perhaps not installed now.
+fn saves_of(places: &Places) -> Result<Files> {
+    let mut found = Files::new();
+    if let Some(folder) = places.folder.as_deref().map(Path::new).filter(|folder| folder.is_dir()) {
+        found.extend(below(FILES, files(folder)?));
+    }
+    for (number, file) in places.files.iter().enumerate() {
+        let at = PathBuf::from(file);
+        let data = match fs::metadata(&at) {
+            Ok(data) if data.is_file() => data,
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(error)),
+            _ => continue,
+        };
+        let path = Path::new(CHOSEN).join(number.to_string()).join(at.file_name().unwrap_or_default());
+        found.insert(path, File { at, size: data.len(), changed: data.modified().ok() });
+    }
+    check_size(&found, 0)?;
+    Ok(found)
+}
+
+/// The saves in a complete copy.
+fn files_of_copy(copy: &Path) -> Result<Files> {
+    let mut found = Files::new();
+    for part in [FILES, CHOSEN] {
+        if copy.join(part).is_dir() {
+            found.extend(below(part, files(&copy.join(part))?));
         }
     }
     Ok(found)
 }
 
-fn is_same(a: &Path, a_files: &Files, b: &Path) -> bool {
-    let Ok(b_files) = files(b) else { return false };
-    a_files.len() == b_files.len()
-        && a_files.iter().zip(&b_files).all(|((a_path, a_data), (b_path, b_data))| {
+fn chosen_sources(copy: &Path) -> Vec<String> {
+    fs::read(copy.join(CHOSEN_SOURCES)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+}
+
+fn is_same(a: &Files, b: &Files) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|((a_path, a), (b_path, b))| {
             // Some games write their files again at each start, so another time alone is no change.
-            let has_same_bytes = || fs::read(a.join(a_path)).ok().is_some_and(|bytes| fs::read(b.join(b_path)).ok() == Some(bytes));
-            a_path == b_path && a_data.0 == b_data.0 && (a_data.1 == b_data.1 || has_same_bytes())
+            let has_same_bytes = || fs::read(&a.at).ok().is_some_and(|bytes| fs::read(&b.at).ok() == Some(bytes));
+            a_path == b_path && a.size == b.size && (a.changed == b.changed || has_same_bytes())
         })
 }
 
-fn copy_files(from: &Path, files: &Files, to: &Path) -> io::Result<()> {
-    files.keys().try_for_each(|path| {
-        let target = to.join(path);
-        fs::create_dir_all(target.parent().unwrap_or(to))?;
-        fs::copy(from.join(path), target).map(drop)
-    })
+fn copy_file(from: &Path, to: &Path) -> io::Result<()> {
+    to.parent().map_or(Ok(()), fs::create_dir_all)?;
+    fs::copy(from, to).map(drop)
+}
+
+fn copy_files(files: &Files, to: &Path) -> io::Result<()> {
+    files.iter().try_for_each(|(path, file)| copy_file(&file.at, &to.join(path)))
 }
 
 /// The folder of a program or a title. Its ID has a colon, which a folder cannot have.
@@ -99,30 +170,34 @@ fn names(folder: &Path) -> BTreeSet<String> {
 }
 
 /// Copies the saves when they changed since the newest copy. Gives the name of the new copy.
-pub fn copy(data: &Path, program: &str, folder: &str, now: DateTime<Utc>) -> Result<Option<String>> {
-    let source = Path::new(folder);
-    let (own, chosen) = (data.display().to_string(), folder.trim_end_matches(['\\', '/']));
-    if own.eq_ignore_ascii_case(chosen) || is_inside(&own, folder) || is_inside(folder, &own) {
-        return Err(ApiError::new("saves.ownFolder", 400, "Choose a folder without the data of this app"));
+pub fn copy(data: &Path, program: &str, places: &Places, now: DateTime<Utc>) -> Result<Option<String>> {
+    let own = data.display().to_string();
+    let holds_own = |folder: &String| {
+        own.eq_ignore_ascii_case(folder.trim_end_matches(['\\', '/'])) || is_inside(&own, folder) || is_inside(folder, &own)
+    };
+    if places.folder.as_ref().is_some_and(holds_own) || places.files.iter().any(|file| is_inside(file, &own)) {
+        return Err(ApiError::new("saves.ownFolder", 400, "Choose saves without the data of this app"));
     }
-    // A game that is not installed now has no saves to copy.
-    if !source.is_dir() {
-        return Ok(None);
-    }
-    let found = files(source)?;
+    let found = saves_of(places)?;
     let copies = copies_of(data, program);
     let old = names(&copies);
-    if found.is_empty() || old.last().is_some_and(|newest| is_same(source, &found, &copies.join(newest).join(FILES))) {
+    let is_old = |newest: &String| files_of_copy(&copies.join(newest)).is_ok_and(|newest| is_same(&found, &newest));
+    if found.is_empty() || old.last().is_some_and(is_old) {
         return Ok(None);
     }
     let part = copies.join(PART);
     if part.exists() {
         fs::remove_dir_all(&part).map_err(failed)?;
     }
-    fs::create_dir_all(part.join(FILES)).map_err(failed)?;
-    copy_files(source, &found, &part.join(FILES)).map_err(failed)?;
-    fs::write(part.join(SOURCE), folder).map_err(failed)?;
-    if files(source)? != found {
+    fs::create_dir_all(&part).map_err(failed)?;
+    copy_files(&found, &part).map_err(failed)?;
+    if let Some(folder) = &places.folder {
+        fs::write(part.join(SOURCE), folder).map_err(failed)?;
+    }
+    if !places.files.is_empty() {
+        fs::write(part.join(CHOSEN_SOURCES), json!(places.files).to_string()).map_err(failed)?;
+    }
+    if saves_of(places)? != found {
         return Err(ApiError::new("saves.changing", 409, "The game changed its saves during the copy. Try again."));
     }
     // Two copies can come in one millisecond, and each one needs a name of its own.
@@ -142,35 +217,70 @@ pub fn copy(data: &Path, program: &str, folder: &str, now: DateTime<Utc>) -> Res
 pub fn list(data: &Path, program: &str) -> Vec<Value> {
     let copies = copies_of(data, program);
     let view = |name: &String| {
-        let found = files(&copies.join(name).join(FILES)).unwrap_or_default();
+        let copy = copies.join(name);
+        let found = files_of_copy(&copy).unwrap_or_default();
         json!({
             "name": name,
             "at": moment(name).map(|time| date_text(&time)),
             "files": found.len(),
-            "bytes": found.values().map(|(size, _)| size).sum::<u64>(),
-            "folder": fs::read_to_string(copies.join(name).join(SOURCE)).ok(),
+            "bytes": found.values().map(|file| file.size).sum::<u64>(),
+            "folder": fs::read_to_string(copy.join(SOURCE)).ok(),
+            "chosen": chosen_sources(&copy),
         })
     };
     names(&copies).iter().rev().map(view).collect()
 }
 
-/// Writes the files of a copy into the folder of the saves. The saves of now get a copy first. Files that
-/// the copy does not have stay in the folder.
-pub fn restore(data: &Path, program: &str, name: &str, folder: &str, now: DateTime<Utc>) -> Result<()> {
+/// The place of each file of a copy in the saves of now. A game can move, so the folder is the one of now,
+/// and a chosen file also goes to the one of now with its name. Without a clear place, nothing comes back.
+fn targets(found: &Files, sources: &[String], places: &Places) -> Result<BTreeMap<PathBuf, PathBuf>> {
+    let no_place = |path: &str| {
+        let message = format!("The app does not know where {path} belongs now. Choose its place in Edit program first.");
+        ApiError::new("saves.noPlace", 409, message).params(json!({ "path": path }))
+    };
+    let is_path = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    let mut targets = BTreeMap::new();
+    let mut taken = BTreeSet::new();
+    for path in found.keys() {
+        if let Ok(inner) = path.strip_prefix(FILES) {
+            let folder = places.folder.as_ref().ok_or_else(|| no_place(&inner.display().to_string()))?;
+            targets.insert(path.clone(), Path::new(folder).join(inner));
+            continue;
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let number = path.iter().nth(1).and_then(|number| number.to_str()?.parse::<usize>().ok());
+        let source = number.and_then(|number| sources.get(number)).ok_or_else(|| no_place(&name))?;
+        let same = places.files.iter().find(|file| is_path(file, source));
+        let moved = || {
+            let has_name = |file: &&String| Path::new(file).file_name().is_some_and(|own| is_path(&own.to_string_lossy(), &name));
+            let is_free = |file: &&String| !sources.iter().any(|source| is_path(source, file));
+            let mut files = places.files.iter().filter(|file| has_name(file) && is_free(file));
+            files.next().filter(|_| files.next().is_none())
+        };
+        let target = same.or_else(moved).filter(|file| taken.insert(file.to_lowercase())).ok_or_else(|| no_place(source))?;
+        targets.insert(path.clone(), target.into());
+    }
+    Ok(targets)
+}
+
+/// Writes the files of a copy to the places of the saves. The saves of now get a copy first. Files that
+/// the copy does not have stay as they are.
+pub fn restore(data: &Path, program: &str, name: &str, places: &Places, now: DateTime<Utc>) -> Result<()> {
     let copies = copies_of(data, program);
     if !names(&copies).contains(name) {
         return Err(ApiError::new("saves.notFound", 404, "This copy is not there"));
     }
-    let from = copies.join(name).join(FILES);
+    let from = copies.join(name);
+    let found = files_of_copy(&from)?;
+    let targets = targets(&found, &chosen_sources(&from), places)?;
     // The copy of now can push out the oldest one, so this one waits under another name.
     let kept = copies.join("restoring");
     if kept.exists() {
         fs::remove_dir_all(&kept).map_err(failed)?;
     }
-    let found = files(&from)?;
-    copy_files(&from, &found, &kept).map_err(failed)?;
-    let restored = copy(data, program, folder, now)
-        .and_then(|_| copy_files(&kept, &found, Path::new(folder)).map_err(not_restored));
+    copy_files(&found, &kept).map_err(failed)?;
+    let write = || targets.iter().try_for_each(|(path, target)| copy_file(&kept.join(path), target));
+    let restored = copy(data, program, places, now).and_then(|_| write().map_err(not_restored));
     let cleaned = fs::remove_dir_all(&kept).map_err(failed);
     restored.and(cleaned)
 }
@@ -195,8 +305,11 @@ pub fn copy_to_drive(data: &Path, drive: &Path) -> io::Result<()> {
             }
             fs::create_dir_all(&part)?;
             let from = program.path().join(name);
-            let found = files(&from).map_err(|error| io::Error::other(error.message))?;
-            copy_files(&from, &found, &part)?;
+            let found = files_of_copy(&from).map_err(|error| io::Error::other(error.message))?;
+            copy_files(&found, &part)?;
+            for source in [SOURCE, CHOSEN_SOURCES].into_iter().filter(|source| from.join(source).is_file()) {
+                fs::copy(from.join(source), part.join(source))?;
+            }
             fs::rename(&part, there.join(name))?;
         }
         if !here.is_empty() {
@@ -261,7 +374,7 @@ pub struct Watch {
 impl Watch {
     /// Looks at all games once. The app was perhaps closed when a game ended.
     pub fn add_all(&mut self, store: &Store) {
-        for program in store.documents(Kind::Program).filter(|program| program["savesFolder"].is_string()) {
+        for program in store.documents(Kind::Program).filter(|program| Places::of(program).is_some()) {
             let focus = programs::tracked_file(program);
             self.watched.insert(key_of(program), Watched { process: focus.process, path: focus.path });
         }
@@ -269,7 +382,7 @@ impl Watch {
 
     /// Remembers the game that has the focus.
     pub fn see(&mut self, store: &Store, focus: &Focus) {
-        let Some(program) = programs::program_of(store, focus).filter(|program| program["savesFolder"].is_string()) else {
+        let Some(program) = programs::program_of(store, focus).filter(|program| Places::of(program).is_some()) else {
             return;
         };
         self.watched.insert(key_of(program), Watched { process: focus.process.clone(), path: focus.path.clone() });
@@ -332,6 +445,14 @@ mod tests {
         fs::File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
     }
 
+    fn in_folder(folder: &Path) -> Places {
+        Places { folder: Some(folder.display().to_string()), files: Vec::new() }
+    }
+
+    fn files_only(files: &[&Path]) -> Places {
+        Places { folder: None, files: files.iter().map(|file| file.display().to_string()).collect() }
+    }
+
     struct Folders(PathBuf);
 
     impl Folders {
@@ -355,7 +476,8 @@ mod tests {
     fn copies_only_a_change_and_keeps_the_newest() {
         let (_root, data, saves) = Folders::new();
         let folder = saves.display().to_string();
-        let copy = |second| copy(&data, "vn:v1", &folder, at(second)).unwrap();
+        let places = in_folder(&saves);
+        let copy = |second| copy(&data, "vn:v1", &places, at(second)).unwrap();
         assert!(copy(0).is_some());
         assert!(copy(1).is_none());
         save(saves.join("slots").join("1.sav"), "first");
@@ -380,39 +502,41 @@ mod tests {
     #[test]
     fn restores_the_oldest_copy_and_deletes_nothing() {
         let (_root, data, saves) = Folders::new();
-        let folder = saves.display().to_string();
+        let places = in_folder(&saves);
         let slot = saves.join("slots").join("1.sav");
         for second in 0..COPIES as i64 {
             save(&slot, format!("save {second}"));
-            copy(&data, "vn:v1", &folder, at(second)).unwrap();
+            copy(&data, "vn:v1", &places, at(second)).unwrap();
         }
         save(&slot, "now");
         save(saves.join("slots").join("2.sav"), "other");
         let oldest = names(&copies_of(&data, "vn:v1")).first().unwrap().clone();
-        restore(&data, "vn:v1", &oldest, &folder, at(100)).unwrap();
+        restore(&data, "vn:v1", &oldest, &places, at(100)).unwrap();
         assert_eq!(fs::read_to_string(&slot).unwrap(), "save 0");
         assert_eq!(fs::read_to_string(saves.join("slots").join("2.sav")).unwrap(), "other");
         let newest = names(&copies_of(&data, "vn:v1")).last().unwrap().clone();
         assert_eq!(fs::read_to_string(copies_of(&data, "vn:v1").join(newest).join(FILES).join("slots").join("1.sav")).unwrap(), "now");
-        assert_eq!(restore(&data, "vn:v1", "..", &folder, at(101)).unwrap_err().code, "saves.notFound");
+        assert_eq!(restore(&data, "vn:v1", "..", &places, at(101)).unwrap_err().code, "saves.notFound");
     }
 
     #[test]
     fn refuses_the_data_of_the_app() {
         let (root, data, _) = Folders::new();
         for folder in [&root.0, &data, &data.join("uploads")] {
-            assert_eq!(copy(&data, "vn:v1", &folder.display().to_string(), at(0)).unwrap_err().code, "saves.ownFolder");
+            assert_eq!(copy(&data, "vn:v1", &in_folder(folder), at(0)).unwrap_err().code, "saves.ownFolder");
         }
+        let file = files_only(&[&data.join("nihongotracker.db")]);
+        assert_eq!(copy(&data, "vn:v1", &file, at(0)).unwrap_err().code, "saves.ownFolder");
     }
 
     #[test]
     fn copies_to_another_drive_and_follows_the_removals() {
         let (root, data, saves) = Folders::new();
         let drive = root.0.join("drive");
-        let folder = saves.display().to_string();
+        let places = in_folder(&saves);
         for second in 0..12 {
             save(saves.join("a.sav"), format!("save {second}"));
-            copy(&data, "vn:v1", &folder, at(second)).unwrap();
+            copy(&data, "vn:v1", &places, at(second)).unwrap();
             copy_to_drive(&data, &drive).unwrap();
         }
         let there = copies_of(&drive, "vn:v1");
@@ -420,6 +544,68 @@ mod tests {
         fs::remove_dir_all(data.join(FOLDER)).unwrap();
         copy_to_drive(&data, &drive).unwrap();
         assert_eq!(names(&there).len(), COPIES, "lost data here does not delete the copies there");
+    }
+
+    #[test]
+    fn copies_and_restores_chosen_files() {
+        let (root, data, saves) = Folders::new();
+        let game = root.0.join("game");
+        let (one, two, other) = (game.join("save.dat"), saves.join("save.dat"), game.join("game.dat"));
+        save(&one, "one");
+        save(&two, "two");
+        save(&other, "game");
+        let places = files_only(&[&one, &two, &game.join("not-there.dat")]);
+        let name = copy(&data, "vn:v1", &places, at(0)).unwrap().unwrap();
+        assert!(copy(&data, "vn:v1", &places, at(1)).unwrap().is_none());
+        let list = list(&data, "vn:v1");
+        assert_eq!((&list[0]["files"], &list[0]["folder"], &list[0]["chosen"]), (&json!(2), &Value::Null, &json!(places.files)));
+
+        save(&one, "one later");
+        save(&two, "two later");
+        save(&other, "game later");
+        restore(&data, "vn:v1", &name, &places, at(2)).unwrap();
+        let read = |path: &Path| fs::read_to_string(path).unwrap();
+        assert_eq!((read(&one), read(&two), read(&other)), ("one".into(), "two".into(), "game later".into()));
+        assert_eq!(names(&copies_of(&data, "vn:v1")).len(), 2, "the saves of before have a copy");
+
+        let drive = root.0.join("drive");
+        copy_to_drive(&data, &drive).unwrap();
+        assert_eq!(chosen_sources(&copies_of(&drive, "vn:v1").join(&name)), places.files);
+    }
+
+    #[test]
+    fn copies_a_folder_and_files_together() {
+        let (root, data, saves) = Folders::new();
+        let system = root.0.join("game").join("system.dat");
+        save(&system, "system");
+        let places = Places { files: files_only(&[&system]).files, ..in_folder(&saves) };
+        let name = copy(&data, "vn:v1", &places, at(0)).unwrap().unwrap();
+        save(&system, "later");
+        save(saves.join("slots").join("1.sav"), "later");
+        // Without the file, the copy cannot come back in full, so nothing changes.
+        assert_eq!(restore(&data, "vn:v1", &name, &in_folder(&saves), at(1)).unwrap_err().code, "saves.noPlace");
+        assert_eq!(fs::read_to_string(saves.join("slots").join("1.sav")).unwrap(), "later");
+        restore(&data, "vn:v1", &name, &places, at(1)).unwrap();
+        assert_eq!(fs::read_to_string(&system).unwrap(), "system");
+        assert_eq!(fs::read_to_string(saves.join("slots").join("1.sav")).unwrap(), "first");
+    }
+
+    #[test]
+    fn restores_a_chosen_file_of_a_game_that_moved() {
+        let (root, data, saves) = Folders::new();
+        let (old, new) = (root.0.join("game").join("save.dat"), root.0.join("moved").join("save.dat"));
+        save(&old, "old");
+        let name = copy(&data, "vn:v1", &files_only(&[&old]), at(0)).unwrap().unwrap();
+        restore(&data, "vn:v1", &name, &files_only(&[&new]), at(1)).unwrap();
+        assert_eq!(fs::read_to_string(&new).unwrap(), "old");
+
+        save(saves.join("save.dat"), "second");
+        let both = files_only(&[&old, &saves.join("save.dat")]);
+        let name = copy(&data, "vn:v1", &both, at(2)).unwrap().unwrap();
+        for places in [files_only(&[&old]), files_only(&[&new])] {
+            let error = restore(&data, "vn:v1", &name, &places, at(3)).unwrap_err();
+            assert_eq!(error.code, "saves.noPlace", "two files never go to one place");
+        }
     }
 
     #[test]

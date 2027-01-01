@@ -6,6 +6,7 @@ import { programFileName, type ProgramForm } from '../../hooks/useProgramForm';
 import Button from '../ui/Button';
 import { useProgramStatus } from '../../hooks/useProgramStatus';
 import Field from '../ui/Field';
+import FilesField from './FilesField';
 import FolderField from './FolderField';
 import ProgramFileInput from './ProgramFileInput';
 
@@ -34,7 +35,7 @@ export function ProgramPathField({ program, canPick }: { program: ProgramForm; c
   );
 }
 
-/** The folder to count and to open, and the one of the saves. */
+/** The folder to count and to open, and the places of the saves. */
 export function ProgramFolderFields({ program, canPick, title }: { program: ProgramForm; canPick: boolean; title: string }) {
   const { form, setForm } = program;
   const suggested = useQuery({
@@ -54,7 +55,7 @@ export function ProgramFolderFields({ program, canPick, title }: { program: Prog
       />
       <FolderField
         label="Folder of the saves"
-        hint="The app copies it each time the game closes, and keeps the last 10 copies."
+        hint="The app copies the saves each time the game closes, and keeps the last 10 copies."
         value={form.savesFolder ?? ''}
         canPick={canPick}
         onChange={(savesFolder) => setForm({ ...form, savesFolder })}
@@ -69,6 +70,13 @@ export function ProgramFolderFields({ program, canPick, title }: { program: Prog
           ))}
         </div>
       )}
+      <FilesField
+        label="Files of the saves"
+        hint="For a game without a folder of its own for the saves. One full path on each line."
+        value={form.savesFiles ?? []}
+        canPick={canPick}
+        onChange={(savesFiles) => setForm({ ...form, savesFiles })}
+      />
     </>
   );
 }

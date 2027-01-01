@@ -186,7 +186,7 @@ export default function ProgramsScreen() {
                           Open folder
                         </Button>
                       )}
-                      {program.savesFolder && (
+                      {(program.savesFolder || (program.savesFiles ?? []).length > 0) && (
                         <Button size="sm" appearance="ghost" onClick={() => setSavesOf(program)}>
                           <Save className="size-4" />
                           Saves

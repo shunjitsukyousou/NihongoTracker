@@ -167,6 +167,12 @@ async fn pick_folder() -> Json<Value> {
     Json(json!({ "path": path }))
 }
 
+/// Opens the dialog of the system for some files on this computer.
+async fn pick_files() -> Json<Value> {
+    let paths = tokio::task::spawn_blocking(foreground::pick_files).await.unwrap_or_default();
+    Json(json!({ "paths": paths }))
+}
+
 /// The folder of the games and the games in it. A folder that is gone gives no games.
 async fn games(State(app): State<App>) -> Json<Value> {
     let folder = game_folders::folder(&app.store());
@@ -287,6 +293,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/detected", get(detected))
         .route("/programs/ignored", get(ignored).put(set_ignored))
         .route("/programs/pick-folder", post(pick_folder))
+        .route("/programs/pick-files", post(pick_files))
         .route("/programs/games", get(games).put(set_games_folder))
         .route("/programs/{type}/{id}", get(read).put(link).delete(unlink))
         .route("/programs/{type}/{id}/launch", post(launch))
