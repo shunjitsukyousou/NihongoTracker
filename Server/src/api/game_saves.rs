@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::game_saves::{self, Watch};
+use crate::game_saves::{self, Places, Watch};
 use crate::{backup, foreground, programs};
 
 /// The time between two looks at the games that ran. A game also gets this time to finish its files.
@@ -48,11 +48,11 @@ impl App {
         let mut is_new = false;
         for key in closed {
             let program = self.store().document(crate::store::Kind::Program, &key).cloned();
-            let Some((program, folder)) = program.and_then(|program| folder_of(&program).map(|folder| (program, folder))) else {
+            let Some((program, places)) = program.and_then(|program| Places::of(&program).map(|places| (program, places))) else {
                 self.saves().note(&key, None);
                 continue;
             };
-            let copied = game_saves::copy(&self.data_folder(), &key, &folder, Utc::now());
+            let copied = game_saves::copy(&self.data_folder(), &key, &places, Utc::now());
             if copied.as_ref().is_err_and(|error| error.code == "saves.changing") {
                 self.saves().again(&program);
                 continue;
@@ -102,21 +102,17 @@ impl App {
         }
     }
 
-    /// The program and the folder of its saves, when the game does not run.
-    fn closed_game(&self, kind: &str, id: &str) -> Result<(String, String)> {
+    /// The program and the places of its saves, when the game does not run.
+    fn closed_game(&self, kind: &str, id: &str) -> Result<(String, Places)> {
         let program = programs::read(&self.store(), kind, id).ok_or_else(programs::not_linked)?;
-        let folder = folder_of(&program)
-            .ok_or_else(|| ApiError::new("saves.noFolder", 400, "Choose the folder of the saves first"))?;
+        let places = Places::of(&program)
+            .ok_or_else(|| ApiError::new("saves.noFolder", 400, "Choose the folder or the files of the saves first"))?;
         let file = programs::tracked_file(&program);
         if !file.process.is_empty() && foreground::is_running(&file.process, &file.path) {
             return Err(ApiError::new("saves.running", 409, "Close the game first"));
         }
-        Ok((programs::key(kind, id), folder))
+        Ok((programs::key(kind, id), places))
     }
-}
-
-fn folder_of(program: &Value) -> Option<String> {
-    program["savesFolder"].as_str().map(String::from)
 }
 
 /// Runs work with files outside of the async threads.
@@ -126,11 +122,11 @@ async fn with_files<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send +
 
 async fn view(app: App, kind: String, id: String) -> Result<Json<Value>> {
     let key = programs::key(&kind, &id);
-    let folder = programs::read(&app.store(), &kind, &id).as_ref().and_then(folder_of);
+    let places = programs::read(&app.store(), &kind, &id).as_ref().and_then(Places::of).unwrap_or_default();
     let problem = app.saves().problem(&key).map(|error| error.message.clone());
     let data = app.data_folder();
     let copies = with_files(move || Ok(game_saves::list(&data, &key))).await?;
-    Ok(Json(json!({ "folder": folder, "problem": problem, "copies": copies })))
+    Ok(Json(json!({ "folder": places.folder, "chosen": places.files, "problem": problem, "copies": copies })))
 }
 
 async fn list(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
@@ -140,8 +136,8 @@ async fn list(State(app): State<App>, Path((kind, id)): Path<(String, String)>) 
 async fn copy(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
     let (own, game) = (app.clone(), (kind.clone(), id.clone()));
     let made = with_files(move || {
-        let (key, folder) = own.closed_game(&game.0, &game.1)?;
-        let made = game_saves::copy(&own.data_folder(), &key, &folder, Utc::now())?;
+        let (key, places) = own.closed_game(&game.0, &game.1)?;
+        let made = game_saves::copy(&own.data_folder(), &key, &places, Utc::now())?;
         own.note_saves(&key, None);
         own.copy_saves_to_drive();
         Ok(made.is_some())
@@ -154,8 +150,8 @@ async fn copy(State(app): State<App>, Path((kind, id)): Path<(String, String)>) 
 
 async fn restore(State(app): State<App>, Path((kind, id, name)): Path<(String, String, String)>) -> Result<StatusCode> {
     let done = with_files(move || {
-        let (key, folder) = app.closed_game(&kind, &id)?;
-        game_saves::restore(&app.data_folder(), &key, &name, &folder, Utc::now())
+        let (key, places) = app.closed_game(&kind, &id)?;
+        game_saves::restore(&app.data_folder(), &key, &name, &places, Utc::now())
     });
     done.await.map(|()| StatusCode::NO_CONTENT)
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Hash, RotateCw } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { getQuizSkillsFn, quizKeys, type QuizDeck } from '../api/quizApi';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
@@ -15,7 +15,7 @@ import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
 import QuizStats from '../quiz/components/QuizStats';
 import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
-import { MISTAKES, type StartCommand } from '../quiz/commands';
+import { MISTAKES, type QuizOrigin, type StartCommand } from '../quiz/commands';
 import LessonModal from '../quiz/components/LessonModal';
 import ProblemModal from '../quiz/components/ProblemModal';
 import { ProblemContext, type AskProblem } from '../quiz/problemContext';
@@ -185,18 +185,19 @@ function ChannelView({ channel, allDecks, tab, skill, wantsNew, onOpen }: Channe
     setLesson(null);
     chat.start(command);
   };
-  const send = (message: string) => {
+  const send = (message: string, origin?: QuizOrigin) => {
     onOpen('chat');
-    chat.send(message);
+    chat.send(message, origin);
   };
   const start = (name: string) => send(`!quiz ${name}`);
   const waiting = useQuizReviews().due.filter((review) => review.channel === channel.id).length;
 
   const { data: skills } = useQuery({ queryKey: quizKeys.skills, queryFn: getQuizSkillsFn, enabled: skill !== null });
+  const origin = (useLocation().state as { origin?: QuizOrigin } | null)?.origin;
   const startSkill = (wanted: string, skillOf: Record<string, string>) => {
     const names = namesFor(index, new Set(Object.keys(skillOf).filter((id) => skillOf[id] === wanted)));
     // This also takes the skill out of the address, so a reload does not start the quiz again.
-    if (names.length) start(`${names.join('+')} ${SKILL_QUESTIONS}`);
+    if (names.length) send(`!quiz ${names.join('+')} ${SKILL_QUESTIONS}`, origin);
     else onOpen('chat');
   };
   const latest = useRef({ startSkill, startNew: () => send('!new') });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Dumbbell, ListChecks, Pencil, Plus } from 'lucide-react';
+import { Dumbbell, ListChecks, Pencil, Plus } from 'lucide-react';
 import { getStemExercisesFn, getStemTopicFn } from '../../api/stemApi';
 import ActionMenu from '../../components/ui/ActionMenu';
 import Button from '../../components/ui/Button';
@@ -11,6 +11,7 @@ import { PageLoader } from '../../components/ui/Spinner';
 import MentionedIn from '../../components/notes/MentionedIn';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
+import BackLink from '../components/BackLink';
 import CardList from '../components/CardList';
 import CardModal from '../components/CardModal';
 import ExerciseList from '../components/ExerciseList';
@@ -69,13 +70,7 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
   const level = levels?.stem.topics[id];
   return (
     <div className="space-y-6">
-      <Link
-        to="/stem/topics"
-        className="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Topics
-      </Link>
+      <BackLink to="/stem/topics" label="Topics" />
       <header className="surface space-y-4 p-4 sm:p-6">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">

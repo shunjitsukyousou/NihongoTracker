@@ -21,6 +21,8 @@ export interface IProgram {
   folder?: string | null;
   /** The folder that the app copies when the game closes. */
   savesFolder?: string | null;
+  /** Single files that the app copies too. Old programs do not have them. */
+  savesFiles?: string[];
   arguments: string;
   processName: string;
   track: boolean;
@@ -37,6 +39,8 @@ export interface IProgramInput {
   folder?: string;
   /** An empty text stops the copies of the saves. */
   savesFolder?: string;
+  /** The full paths of single files. Without the field, they stay. */
+  savesFiles?: string[];
   arguments: string;
   processName: string;
   track: boolean;
@@ -229,6 +233,12 @@ export async function pickProgramFn() {
 export async function pickFolderFn() {
   const { data } = await api.post<{ path: string | null }>('programs/pick-folder');
   return data.path;
+}
+
+/** Gives no path when the owner closes the dialog. */
+export async function pickFilesFn() {
+  const { data } = await api.post<{ paths: string[] }>('programs/pick-files');
+  return data.paths;
 }
 
 /** A folder with a game, in the folder of the games. */
