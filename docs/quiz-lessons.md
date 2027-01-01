@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 209 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 166 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -16,7 +16,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Combinatorics | 8 | 0 | 0 |
 | Sequences | 11 | 0 | 0 |
 | Number theory | 9 | 0 | 0 |
-| Calculus | 43 | 43 | 0 |
+| Calculus | 43 | 0 | 0 |
 | Infinite series | 11 | 11 | 0 |
 | Linear algebra | 34 | 34 | 0 |
 | Multivariable calculus | 25 | 25 | 0 |
@@ -25,57 +25,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 0 | 0 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 209 | 0 |
-
-## Calculus
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Limits of functions
-- Continuity
-- Special limits with sine and e
-- The derivative as a rate and a slope
-- Precise definition of a limit
-- Derivatives of powers, products, and quotients
-- The definite integral as an area
-- Intermediate and extreme value theorems
-- Tangent lines
-- Chain rule
-- Increase and decrease with derivatives
-- Mean value theorem
-- Limits at infinity
-- Derivatives of sine, exponentials, and logarithms
-- Implicit differentiation
-- Local and global extrema
-- Linear approximation and differentials
-- Related rates
-- Second derivative and curve sketching
-- Optimization problems
-- L'Hôpital's rule
-- Inequalities and zeros with derivatives
-- Taylor polynomials and the remainder
-- Antiderivatives
-- Logarithmic differentiation
-- Derivatives of inverse functions
-- Calculus of hyperbolic functions
-- Fundamental theorem of calculus
-- Integration by substitution
-- Area between curves
-- Average value and the mean value theorem for integrals
-- Integration by parts
-- Integration with partial fractions
-- Volumes with slices, disks, and shells
-- Improper integrals and their convergence
-- Integrals of products of sine and cosine
-- Work, mass, and center of mass
-- Trigonometric substitution
-- Reduction formulas
-- Arc length and surfaces of revolution
-- Gamma function
-- Slope and length of parametric curves
-- Area and length in polar coordinates
+| All | 388 | 166 | 0 |
 
 ## Infinite series
 
