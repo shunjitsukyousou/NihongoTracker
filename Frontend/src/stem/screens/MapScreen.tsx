@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ListChecks, MapPin } from 'lucide-react';
 import { updateStemSkillFn } from '../../api/stemApi';
@@ -172,7 +172,13 @@ function MapPage({ tree, map, next }: MapData) {
 
 /** The one skill to study now. */
 function NextStop({ id, tree, map, next }: MapData & { id: string }) {
+  const { params, set } = useAddressFilters();
   const mark = useSkillChange(() => updateStemSkillFn(id, { known: true }));
+  const markKnown = () => {
+    // Without a chosen stop, the map follows the next skill.
+    if (params.has('at')) set('at', null);
+    mark.mutate(undefined);
+  };
   const topic = tree.get(id);
   const skill = map.get(id);
   // The server names the section of the skills that it suggests itself.
@@ -197,7 +203,7 @@ function NextStop({ id, tree, map, next }: MapData & { id: string }) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button appearance="ghost" loading={mark.isPending} onClick={() => mark.mutate(undefined)}>
+        <Button appearance="ghost" loading={mark.isPending} onClick={markKnown}>
           {!mark.isPending && <Check className="h-4 w-4" />}I know this
         </Button>
         <StartTimerButton
@@ -232,11 +238,21 @@ function RoadFrame({ stops, here, legend, panel, onOpen }: RoadFrameProps) {
   useEscape(close, isOver && Boolean(chosen));
   const isReady = width > 0;
   const navigationType = useNavigationType();
+  const seen = useRef<string>(undefined);
+  const clicked = useRef<string>(undefined);
   useEffect(() => {
-    // A link to a stop shows it. Back restores the position by itself, and a pick does not move the page.
-    if (isReady && chosen && navigationType === 'PUSH') ref.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady]);
+    if (!isReady || picked === seen.current) return;
+    const isFirst = seen.current === undefined;
+    const isClick = picked === clicked.current;
+    seen.current = picked;
+    clicked.current = undefined;
+    // Back restores the position by itself, and a stop must not move under the pointer.
+    if (!picked || isClick || (isFirst && !(chosen && navigationType === 'PUSH'))) return;
+    const isQuiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ref.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView(isFirst ? { block: 'center' } : { block: 'nearest', behavior: isQuiet ? 'auto' : 'smooth' });
+  }, [isReady, picked, chosen, navigationType, ref]);
   return (
     <div className="relative flex flex-wrap items-start gap-5">
       <section className="surface min-w-0 flex-[999_1_35rem]" aria-label="Road">
@@ -248,7 +264,10 @@ function RoadFrame({ stops, here, legend, panel, onOpen }: RoadFrameProps) {
               layout={layout}
               here={here}
               picked={picked}
-              onPick={(id) => set('at', isOver && id === chosen ? null : id)}
+              onPick={(id) => {
+                if (id !== picked) clicked.current = id;
+                set('at', isOver && id === chosen ? null : id);
+              }}
               onOpen={onOpen}
             />
           )}
@@ -345,7 +364,7 @@ interface SkillRoadProps {
 
 function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
   const navigate = useNavigate();
-  const { params } = useAddressFilters();
+  const { params, set } = useAddressFilters();
   const { pathname } = useLocation();
   const here = road.nextIn(module);
   const picked = params.get('at') ?? here;
@@ -390,7 +409,7 @@ function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
             to={`/stem/topics/${id}`}
             actions={
               <>
-                <KnownButton id={id} tree={tree} map={map} />
+                <KnownButton id={id} tree={tree} map={map} onKnown={() => set('at', road.nextAfter(module, id) ?? id)} />
                 <QuizLink id={id} tree={tree} origin={{ to: placeOf(id), name: nameOf(id) }} />
               </>
             }

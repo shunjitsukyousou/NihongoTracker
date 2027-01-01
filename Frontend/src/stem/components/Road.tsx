@@ -61,6 +61,7 @@ export default function Road({ stops, width, layout, here, picked, onPick, onOpe
                   // The second click of a double click must not close the panel.
                   if (!onOpen || event.detail < 2) onPick(stop.id);
                 }}
+                style={{ scrollMargin: isNarrow ? '120px 0 320px' : '120px 0 48px' }}
                 onDoubleClick={onOpen && (() => onOpen(stop.id))}
                 className={
                   isNarrow
