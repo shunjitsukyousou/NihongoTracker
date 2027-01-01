@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import MathText from '../../components/ui/MathText';
 import { Check, ChevronDown, CircleHelp, Trash2, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
@@ -198,13 +199,7 @@ export default function ExerciseRow({
           </Field>
           <Field label="Note" className="sm:col-span-2">
             {(id) => (
-              <textarea
-                id={id}
-                rows={2}
-                className="textarea w-full focus:textarea-primary"
-                value={view.note}
-                onChange={(event) => change({ note: event.target.value })}
-              />
+              <NoteTextarea id={id} rows={2} value={view.note} onChange={(note) => change({ note })} />
             )}
           </Field>
           <Field label="Topics">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { setTopicNoteFn } from '../../api/stemApi';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import Button from '../../components/ui/Button';
 import Field from '../../components/ui/Field';
 import MathText, { MathPreview } from '../../components/ui/MathText';
@@ -79,17 +80,11 @@ function NoteModal({ id, name, note, onClose }: { id: string; name: string; note
       <UnsavedChangesGuard dirty={isDirty && !save.isSuccess} />
       <Field
         label="Note"
-        hint={'Write a formula in LaTeX: $\\frac{a}{b}$.'}
+        hint={'Write a formula in LaTeX: $\\frac{a}{b}$. Type @ or [[ to mention a topic or a page.'}
         error={save.error ? getApiErrorMessage(save.error) : undefined}
       >
         {(field) => (
-          <textarea
-            id={field}
-            rows={12}
-            className="textarea w-full focus:textarea-primary"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+          <NoteTextarea id={field} rows={12} value={text} onChange={setText} />
         )}
       </Field>
       <MathPreview text={text} />

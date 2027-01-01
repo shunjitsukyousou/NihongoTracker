@@ -8,6 +8,7 @@ import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
+import MentionedIn from '../../components/notes/MentionedIn';
 import LevelProgress from '../../components/LevelProgress';
 import { useLevels } from '../../hooks/useLevels';
 import CardList from '../components/CardList';
@@ -129,6 +130,8 @@ function Topic({ topic, tree, map }: { topic: StemTopicDetail; tree: TopicTree; 
       <TopicNote id={id} name={topic.name} />
 
       <TopicCards id={id} />
+
+      <MentionedIn target={{ kind: 'topic', id }} isQuiet />
 
       {skill && <SkillLinks topic={topic} tree={tree} map={map} />}
 

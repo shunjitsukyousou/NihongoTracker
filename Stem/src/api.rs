@@ -11,6 +11,7 @@ use axum::{Json, Router};
 use chrono::NaiveDate;
 use serde_json::{json, Value};
 
+use crate::mentions::{Noted, TopicCard};
 use crate::day::{self, Moments, ReviewSession};
 use crate::error::{Error, Result};
 use crate::logs::Plan;
@@ -23,7 +24,7 @@ use crate::reviews::{self, ClockOf, DayOf, QuizAnswer, Schedule};
 use crate::xp::{self, Xp};
 use crate::scheduler::{due_on, Fsrs, Try};
 use crate::stats::{self, LanguageStudy, StudyDay};
-use crate::{backups, cards, exercises, export, goals, hours, input, insights, logs, matching, notes, path, practice, problems, resources, skills, topics, wrapped};
+use crate::{backups, cards, exercises, export, goals, hours, input, insights, logs, matching, mentions, notes, path, practice, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
 const PAGE: usize = 50;
@@ -192,6 +193,29 @@ impl Stem {
     /// The ID and the name of a topic. A merged topic gives its target, and a deleted one its parent.
     pub fn topic(&self, id: &str) -> Option<(String, String)> {
         goals::topic_now(&self.store(), id)
+    }
+
+    /// The topic behind an ID in a text, with the note of the user. A deleted topic gives nothing.
+    pub fn topic_card(&self, id: &str) -> Option<(TopicCard, String)> {
+        let store = self.store();
+        let card = mentions::card(&store, id)?;
+        let note = notes::all(&store).remove(&card.id).unwrap_or_default();
+        Some((card, note))
+    }
+
+    /// All IDs that a text can have for this topic.
+    pub fn ids_of_topic(&self, id: &str) -> BTreeSet<String> {
+        mentions::ids_of(&self.store(), id)
+    }
+
+    /// The topics with a text in one of their names, the best first.
+    pub fn find_topics(&self, text: &str, limit: usize) -> Vec<TopicCard> {
+        mentions::find(&self.store(), text, limit)
+    }
+
+    /// The notes of logs, exercises, and topics that the host selects by their text.
+    pub fn texts(&self, is_wanted: impl Fn(&str) -> bool) -> Vec<Noted> {
+        mentions::texts(&self.store(), is_wanted)
     }
 
     /// The title of a resource. A deleted one keeps it.

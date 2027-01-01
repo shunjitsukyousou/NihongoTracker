@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { marked, type Tokens } from 'marked';
+import { readNoteMention, type NoteMentionPart } from './noteMentions';
 
 marked.setOptions({
   gfm: true,
@@ -44,15 +45,31 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const startOfMention = (src: string) => {
+  const index = src.indexOf('[[');
+  return index === -1 ? undefined : index;
+};
+
 marked.use({
   extensions: [
     {
+      name: 'noteMention',
+      level: 'inline',
+      start: startOfMention,
+      tokenizer(src): (Tokens.Generic & NoteMentionPart) | undefined {
+        const mention = readNoteMention(src);
+        return mention ? { type: 'noteMention', ...mention } : undefined;
+      },
+      renderer(token) {
+        const { kind, id, label } = token as Tokens.Generic & NoteMentionPart;
+        const text = escapeHtml(label);
+        return `<span data-mention="${kind}" data-note-id="${escapeHtml(id)}" data-label="${text}">${text}</span>`;
+      },
+    },
+    {
       name: 'mediaMention',
       level: 'inline',
-      start(src) {
-        const index = src.indexOf('[[');
-        return index === -1 ? undefined : index;
-      },
+      start: startOfMention,
       tokenizer(src): MediaMentionToken | undefined {
         const match = MEDIA_MENTION_REGEX.exec(src);
         if (!match) return undefined;
@@ -123,6 +140,7 @@ export function renderMarkdownWithSpoilers(
       'data-mention',
       'data-media-type',
       'data-media-id',
+      'data-note-id',
       'data-label',
     ],
   });

@@ -12,6 +12,7 @@ import {
   MediaMention,
   type MentionVariant,
 } from '../mentions/MentionChips';
+import NoteMention from '../notes/NoteMention';
 import { isMentionableMediaType } from '../../utils/markdown';
 
 interface MarkdownContentProps
@@ -93,9 +94,9 @@ export default function MarkdownContent({
     container
       .querySelectorAll<HTMLElement>('[data-mention]')
       .forEach((element, index) => {
+        const { mention, mediaType, mediaId, noteId, label } = element.dataset;
         const variant: MentionVariant =
-          !inlineOnly && isStandalone(element) ? 'card' : 'inline';
-        const { mention, mediaType, mediaId, label } = element.dataset;
+          mention === 'media' && !inlineOnly && isStandalone(element) ? 'card' : 'inline';
 
         let chip = null;
         if (
@@ -111,6 +112,9 @@ export default function MarkdownContent({
               variant={variant}
             />
           );
+        }
+        if ((mention === 'note' || mention === 'topic') && noteId) {
+          chip = <NoteMention kind={mention} id={noteId} label={label || noteId} />;
         }
         if (!chip) return;
 

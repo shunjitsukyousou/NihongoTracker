@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, Dumbbell, Layers, NotebookPen, Settings } from 'lucide-react';
+import { MentionsStay } from '../../components/notes/mentionsStay';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
@@ -26,7 +27,7 @@ export default function ReviewScreen() {
     setSaved(null);
     setRun(restoredRun(saved, groups.flatMap((group) => group.exercises), Date.now()));
   }
-  if (run) return <ReviewRun kind="reviews" start={run} day={today} onEnd={() => setRun(null)} />;
+  if (run) return <MentionsStay value><ReviewRun kind="reviews" start={run} day={today} onEnd={() => setRun(null)} /></MentionsStay>;
   if (!query.data)
     return query.isError ? (
       <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />

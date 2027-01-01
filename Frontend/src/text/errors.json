@@ -246,6 +246,7 @@
     "wrongCode": "This code is not valid. Show a new code on the computer."
   },
   "ownTitle": {
+    "hasPages": "Delete the note pages of this title first",
     "hasLogs": "Move or delete the logs of this title first",
     "invalidLength": "Enter a whole number above 0",
     "invalidType": "Only a visual novel or a book can be added by hand",
@@ -255,6 +256,12 @@
   "pictures": {
     "invalidKey": "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt",
     "notFound": "This picture is not on this computer"
+  },
+  "notePage": {
+    "notFound": "This page is gone",
+    "nameRequired": "Give the page a name",
+    "tooLong": "Use {{max}} characters or fewer",
+    "tooManyNames": "A page can have {{max}} other names"
   },
   "savedLine": {
     "notFound": "This line is gone",

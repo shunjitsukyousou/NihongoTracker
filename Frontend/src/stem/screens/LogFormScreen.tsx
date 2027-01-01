@@ -6,6 +6,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getLevelsFn, type Levels } from '../../api/levelsApi';
 import { addStemLogFn, addStemPhotoFn, getStemExercisesFn, getStemLogFn, updateStemLogFn } from '../../api/stemApi';
+import NoteTextarea from '../../components/notes/NoteTextarea';
 import UnsavedChangesGuard from '../../components/UnsavedChangesGuard';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
@@ -531,13 +532,7 @@ function LogFormFields({
         <div className="surface p-4 sm:p-6">
           <Field label="Note">
             {(fieldId) => (
-              <textarea
-                id={fieldId}
-                rows={3}
-                className="textarea w-full focus:textarea-primary"
-                value={form.note}
-                onChange={(event) => set({ note: event.target.value })}
-              />
+              <NoteTextarea id={fieldId} rows={3} value={form.note} onChange={(note) => set({ note })} />
             )}
           </Field>
         </div>

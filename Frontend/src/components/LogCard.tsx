@@ -51,6 +51,7 @@ import { renderMarkdownWithSpoilers } from '../utils/markdown';
 import MarkdownContent from './ui/MarkdownContent';
 import MoveLogsModal from './MoveLogsModal';
 import { MentionButton } from './mentions/MentionPicker';
+import { notebookOfLog } from '../utils/notebooks';
 import {
   getDayKeyInTimezone,
   getTimeInTimezone,
@@ -1370,6 +1371,7 @@ function LogCard({
                             setEditData((prev) => ({ ...prev, description }))
                           }
                           textareaRef={descriptionRef}
+                          notebook={notebookOfLog(log.type, log.mediaId)}
                         />
                       </span>
                     }
