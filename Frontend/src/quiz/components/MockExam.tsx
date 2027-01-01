@@ -13,7 +13,8 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { newOperationId } from '../../utils/operationId';
 import type { QuizChannel } from '../channels';
 import type { DeckIndex } from '../deckTree';
-import { mockScore, startMock } from '../mock';
+import { quizLang } from '../language';
+import { mockScore, startMock, type MockPaper } from '../mock';
 import { examOf, makePaper } from '../mockPaper';
 import { beginMock, mockSaved, useMockStore } from '../mockStore';
 import { refreshResults } from '../refresh';
@@ -22,6 +23,7 @@ import MockQuestions from './MockQuestions';
 import MockResult from './MockResult';
 import PlanCard from './PlanCard';
 import PlanModal from './PlanModal';
+import RealPapers, { PaperReader, type PaperView } from './RealPapers';
 
 interface MockExamProps {
   channel: QuizChannel;
@@ -37,6 +39,7 @@ export default function MockExam({ channel, index, onPractice }: MockExamProps) 
   const { isActive } = useExamPlan();
   const [isPlanning, setIsPlanning] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<PaperView | null>(null);
   const query = useQuery({ queryKey: quizKeys.mocks(channel.id), queryFn: () => getMockExamsFn(channel.id) });
   const save = useMutation({
     mutationFn: ({ id, report }: NonNullable<typeof handedIn>) => addQuizReportFn(report, id),
@@ -70,9 +73,10 @@ export default function MockExam({ channel, index, onPractice }: MockExamProps) 
   if (query.isError) return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
   const opened = query.data.find(({ _id }) => _id === openId);
   if (opened) return <MockResult report={opened} channel={channel} index={index} onPractice={onPractice} onBack={() => setOpenId(null)} />;
+  if (view) return <PaperReader channel={channel} index={index} view={view} onRead={setView} onPractice={onPractice} />;
 
   const { minutes, questions } = examOf(channel.id)!;
-  const start = () => beginMock(startMock({ id: newOperationId(), channel: channel.id, rule: channel.rule }, makePaper(channel.id, index), Date.now()));
+  const begin = (paper: MockPaper) => beginMock(startMock({ id: newOperationId(), channel: channel.id, rule: channel.rule }, paper, Date.now()));
   return (
     <section className="min-h-0 flex-1 overflow-y-auto p-4">
       <h2 className="text-lg font-semibold">Mock exam</h2>
@@ -87,7 +91,7 @@ export default function MockExam({ channel, index, onPractice }: MockExamProps) 
           </Link>
         </p>
       ) : (
-        <Button variant="primary" className="mt-3" onClick={start}>
+        <Button variant="primary" className="mt-3" onClick={() => begin(makePaper(channel.id, index))}>
           <Play className="h-4 w-4" />
           Start
         </Button>
@@ -103,12 +107,13 @@ export default function MockExam({ channel, index, onPractice }: MockExamProps) 
         )}
       </div>
       {isPlanning && <PlanModal plan={null} onClose={() => setIsPlanning(false)} />}
-      {query.data.length > 0 && <History reports={query.data} onOpen={setOpenId} />}
+      <RealPapers channel={channel} reports={query.data} canStart={!run} onStart={begin} onRead={setView} />
+      {query.data.length > 0 && <History reports={query.data} channel={channel} onOpen={setOpenId} />}
     </section>
   );
 }
 
-function History({ reports, onOpen }: { reports: QuizReport[]; onOpen: (id: string) => void }) {
+function History({ reports, channel, onOpen }: { reports: QuizReport[]; channel: QuizChannel; onOpen: (id: string) => void }) {
   const { formatDateTime } = useDateFormatting();
   return (
     <div className="mt-6 overflow-x-auto">
@@ -127,7 +132,10 @@ function History({ reports, onOpen }: { reports: QuizReport[]; onOpen: (id: stri
             const { points, maxPoints, right, total, seconds } = mockScore(report);
             return (
               <tr key={report._id}>
-                <td>{formatDateTime(report.endedAt)}</td>
+                <td>
+                  {formatDateTime(report.endedAt)}
+                  {report.paper && <div className="text-sm text-base-content/70" lang={quizLang(report.title, channel.rule)}>{report.title}</div>}
+                </td>
                 <td className="text-right font-semibold">{points} / {maxPoints}</td>
                 <td className="text-right">{right} / {total}</td>
                 <td className="text-right">{formatSessionTime(seconds)}</td>

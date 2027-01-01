@@ -19,12 +19,12 @@ const MAX_DECKS: usize = 10_000;
 const MAX_CARDS: usize = 10_000;
 const MAX_ANSWERS: usize = 30;
 const MAX_NAME: usize = 25;
-const MAX_TITLE: usize = 60;
-const MAX_TEXT: usize = 600;
+pub const MAX_TITLE: usize = 60;
+pub const MAX_TEXT: usize = 600;
 /// A note can explain each choice.
-const MAX_NOTE: usize = 2000;
+pub const MAX_NOTE: usize = 2000;
 /// The page gives each choice a letter from A to I.
-const MAX_OPTIONS: usize = 9;
+pub const MAX_OPTIONS: usize = 9;
 /// A report writes the letter of a choice before its text, as "A. ".
 const MAX_CHOICE: usize = MAX_TEXT + 3;
 const MIN_CARD_SECONDS: u64 = 5;
@@ -69,7 +69,7 @@ pub fn read_channel(value: &Value) -> Result<String> {
 }
 
 /// Reads a text without spaces around it. A missing text is empty.
-fn read_text(value: &Value, max: usize) -> Option<String> {
+pub fn read_text(value: &Value, max: usize) -> Option<String> {
     let text = value.as_str().unwrap_or_default().trim();
     (text.chars().count() <= max).then(|| text.to_string())
 }
@@ -173,7 +173,7 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
 }
 
 /// Reads the texts that cards share, by their names. A card has only the name of its text.
-fn read_passages(value: &Value) -> Result<Value> {
+pub fn read_passages(value: &Value) -> Result<Value> {
     let invalid = || ApiError::invalid("Validation Error: passages");
     let passages = value.as_object().filter(|passages| passages.len() <= MAX_PASSAGES).ok_or_else(invalid)?;
     let read = |(name, text): (&String, &Value)| {
@@ -406,7 +406,8 @@ fn read_answer(answer: &Value) -> Option<Value> {
 /// What a test and a conquest keep beside their answers: their decks, which name them, and a number of
 /// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
 /// decks, the ones that its round had before, and the ID of the round. A mock exam has the questions
-/// without an answer in `blanks`, apart from the answers, so they are no mistakes.
+/// without an answer in `blanks`, apart from the answers, so they are no mistakes. The exam of a real paper
+/// names it in `paper`.
 fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if matches!(body["kind"].as_str(), None | Some("practice")) {
         return Some(json!({}));
@@ -418,7 +419,11 @@ fn read_kind(body: &Value, answers: usize) -> Option<Value> {
         let blanks: Option<Vec<Value>> = body["blanks"].as_array()?.iter().map(read_answer).collect();
         let blanks = blanks.filter(|blanks| blanks.len() + answers <= MAX_CARDS)?;
         let minutes = body["minutes"].as_u64().filter(|minutes| (1..=600).contains(minutes))?;
-        return Some(json!({ "kind": MOCK, "total": blanks.len() + answers, "blanks": blanks, "minutes": minutes }));
+        let mut view = json!({ "kind": MOCK, "total": blanks.len() + answers, "blanks": blanks, "minutes": minutes });
+        if !body["paper"].is_null() {
+            view["paper"] = json!(body["paper"].as_str().filter(|id| is_id(id))?);
+        }
+        return Some(view);
     }
     let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
     let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();

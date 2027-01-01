@@ -35,6 +35,31 @@ impl Totals {
     }
 }
 
+/// The newest right answers that say how fast the owner is now.
+const RECENT: usize = 5;
+
+/// The seconds of the newest answers that were right at the first try, for each quiz of the app, the newest
+/// first. Only the page knows the time that a quiz needs, so it decides what is slow.
+pub fn times(store: &Store, channel: &str) -> Value {
+    let mut times: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
+    for report in reports_of(store, channel) {
+        // The answers of a report are from the first to the last one.
+        let answers: Vec<&Value> = counted(report).filter(|answer| answer["generated"] == true && is_first_try(answer)).collect();
+        for answer in answers.into_iter().rev() {
+            let quiz = times.entry(answer["deckId"].as_str().unwrap_or_default()).or_default();
+            if quiz.len() < RECENT {
+                quiz.push(&answer["seconds"]);
+            }
+        }
+    }
+    times.into_iter().map(|(quiz, seconds)| json!({ "deckId": quiz, "seconds": seconds })).collect()
+}
+
+/// An own quiz or a real paper, which both have a title.
+fn named<'a>(store: &'a Store, id: &str) -> Option<&'a Value> {
+    store.document(Kind::QuizDeck, id).or_else(|| store.document(Kind::QuizPaper, id))
+}
+
 /// The numbers of the days from `from` to `to`. The answers of deleted quizzes are together,
 /// without an ID. A quiz of the app has no title, because only the page knows it.
 pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Value {
@@ -49,7 +74,7 @@ pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate
         totals.quizzes += 1;
         for answer in counted(report) {
             totals.add(answer);
-            let deck = answer["deckId"].as_str().filter(|id| answer["generated"] == true || store.document(Kind::QuizDeck, id).is_some());
+            let deck = answer["deckId"].as_str().filter(|id| answer["generated"] == true || named(store, id).is_some());
             decks.entry(deck).or_default().add(answer);
         }
     }
@@ -62,7 +87,7 @@ pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate
     decks.sort_by_key(|(id, totals)| (id.is_none(), std::cmp::Reverse(totals.answers), *id));
     let decks = decks.iter().map(|(id, totals)| {
         json!({
-            "id": id, "title": id.and_then(|id| store.document(Kind::QuizDeck, id)).map(|deck| &deck["title"]),
+            "id": id, "title": id.and_then(|id| named(store, id)).map(|deck| &deck["title"]),
             "answers": totals.answers, "right": totals.right, "seconds": totals.seconds.round(),
         })
     });

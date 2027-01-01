@@ -10,6 +10,10 @@ export interface MockQuestion {
   typed: string;
   isFlagged: boolean;
   spentMs: number;
+  /** The number in a real paper, when it is not the place here. */
+  number?: number;
+  /** The question and its choices are in the copy of the owner. Only its letters are here. */
+  isSheet?: boolean;
 }
 
 /** An exam that runs. Its clock never stops, as in a real exam. */
@@ -25,20 +29,26 @@ export interface MockRun {
   at: number;
   /** The moment since the question is on the screen, or null while the page is hidden. */
   since: number | null;
+  /** The ID and the title of a real paper. */
+  paper?: string;
+  title?: string;
 }
 
-export type MockPaper = Pick<MockRun, 'minutes'> & { questions: Pick<MockQuestion, 'card' | 'points'>[] };
+export type MockPaper = Pick<MockRun, 'minutes' | 'paper' | 'title'> & { questions: Pick<MockQuestion, 'card' | 'points' | 'number' | 'isSheet'>[] };
 
-export const startMock = (run: Pick<MockRun, 'id' | 'channel' | 'rule'>, { minutes, questions }: MockPaper, now: number): MockRun => ({
+export const startMock = (run: Pick<MockRun, 'id' | 'channel' | 'rule'>, { questions, ...paper }: MockPaper, now: number): MockRun => ({
   ...run,
+  ...paper,
   startedAt: now,
-  minutes,
   questions: questions.map((question) => ({ ...question, typed: '', isFlagged: false, spentMs: 0 })),
   at: 0,
   since: now,
 });
 
 export const deadlineOf = ({ startedAt, minutes }: MockRun) => startedAt + minutes * 60_000;
+
+/** The number that the exam shows for the question at a place. */
+export const numberAt = ({ questions }: MockRun, place: number) => questions[place].number ?? place + 1;
 
 const isAnswered = ({ typed }: MockQuestion) => typed.trim() !== '';
 
@@ -75,21 +85,22 @@ export function mockReport(run: MockRun, now: number): QuizReportInput | null {
   const answers: QuizAnswer[] = [];
   const blanks: QuizAnswer[] = [];
   done.questions.forEach((question, index) => {
-    const { card, points, isFlagged, spentMs } = question;
+    const { card, points, isFlagged, spentMs, isSheet } = question;
+    const named = (option: string) => (isSheet ? option : withLetter(option, card.options));
     const typed = question.typed.trim();
     const place = card.options ? chosenOption(typed, card.options, run.rule) : null;
     (typed ? answers : blanks).push({
       deckId: card.deckId,
       question: card.question,
-      answer: withLetter(card.answers[0], card.options),
+      answer: named(card.answers[0]),
       note: card.note,
-      typed: place === null ? typed : withLetter(card.options![place], card.options),
+      typed: place === null ? typed : named(card.options![place]),
       right: typed !== '' && isCardRight(typed, card, run.rule),
       tries: typed ? 1 : 0,
       seconds: Math.min(MAX_SECONDS, Math.round(spentMs / 100) / 10),
       ...(card.generated && { generated: true }),
       ...(card.variant && { variant: card.variant }),
-      place: index + 1,
+      place: question.number ?? index + 1,
       points,
       flagged: isFlagged,
     });
@@ -98,8 +109,9 @@ export function mockReport(run: MockRun, now: number): QuizReportInput | null {
   const endedAt = Math.max(run.startedAt, Math.min(now, deadlineOf(run)));
   return {
     channel: run.channel,
-    title: 'Mock exam',
+    title: run.title ?? 'Mock exam',
     kind: 'mock',
+    ...(run.paper && { paper: run.paper }),
     minutes: run.minutes,
     startedAt: new Date(run.startedAt).toISOString(),
     endedAt: new Date(endedAt).toISOString(),
@@ -134,11 +146,12 @@ export interface TopicScore {
   lost: number;
 }
 
-/** The score by topic, the one with the most lost points first. `topicOf` gives the topic of a quiz. */
-export function mockTopics(report: QuizReportInput, topicOf: (deckId: string) => string): TopicScore[] {
+/** The score by topic, the one with the most lost points first. */
+export function mockTopics(report: QuizReportInput, topicOf: (question: QuizAnswer) => string): TopicScore[] {
   const topics = new Map<string, TopicScore>();
-  for (const { deckId, right, points = 0 } of counted(mockQuestions(report))) {
-    const title = topicOf(deckId);
+  for (const question of counted(mockQuestions(report))) {
+    const { right, points = 0 } = question;
+    const title = topicOf(question);
     const topic = topics.get(title) ?? { title, right: 0, total: 0, lost: 0 };
     topics.set(title, { ...topic, right: topic.right + (right ? 1 : 0), total: topic.total + 1, lost: topic.lost + (right ? 0 : points) });
   }
