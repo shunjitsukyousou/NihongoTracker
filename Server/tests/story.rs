@@ -37,8 +37,8 @@ async fn puts_the_moments_in_order() {
     assert_eq!(finished.len(), 1, "only the first one of a type");
     assert_eq!((&finished[0]["media"]["mediaId"], &finished[0]["day"]), (&json!("v1"), &json!("2024-04-02")));
     let levels = of_kind(&found, "level");
-    assert_eq!(levels.len(), 2, "the first hour stays on level 1, and the other days reach a new one");
-    assert_eq!(levels[1]["level"], get(&app, "/levels").await["languages"]["level"]);
+    assert_eq!(levels.len(), 1, "only round levels count");
+    assert_eq!((&levels[0]["level"], &levels[0]["day"]), (&json!(5), &json!("2024-05-01")));
 
     // A changed log moves the moments.
     let path = format!("/logs/{}", podcast["_id"].as_str().unwrap());
@@ -58,9 +58,72 @@ async fn leaves_out_logs_without_a_date() {
     add(&app, json!({ "type": "anime", "episodes": 12, "mediaId": "7", "mediaData": media, "unknownDate": true })).await;
     assert!(moments(&app, "").await.is_empty());
 
-    // Their XP counts, so the last level is the one of now.
+    // Their XP and their time count, so the first log with a date passes the steps.
+    add(&app, json!({ "type": "audio", "time": 5600, "unknownDate": true })).await;
     add(&app, json!({ "type": "audio", "time": 600, "date": "2024-02-01T12:00:00.000Z" })).await;
     let found = moments(&app, "").await;
     assert!(of_kind(&found, "firstFinished").is_empty());
-    assert_eq!(of_kind(&found, "level").last().unwrap()["level"], get(&app, "/levels").await["languages"]["level"]);
+    assert!(of_kind(&found, "level").is_empty(), "the logs without a date reached level 10 already");
+    assert_eq!(of_kind(&found, "total"), [&json!({ "kind": "total", "total": "hours", "amount": 100, "day": "2024-02-01" })]);
+}
+
+#[tokio::test]
+async fn shows_round_totals_and_streaks() {
+    let app = new_server();
+    let start: chrono::NaiveDate = "2024-01-01".parse().unwrap();
+    for day in 0..31 {
+        let date = format!("{}T12:00:00.000Z", start + chrono::Duration::days(day));
+        let media = json!({ "contentTitleNative": "猫" });
+        let log = json!({ "type": "vn", "time": 240, "chars": 40000, "mediaId": "v1", "mediaData": media, "date": date });
+        add(&app, log).await;
+    }
+    for number in 1..=10 {
+        let id = format!("v{number}");
+        finish(&app, "vn", &id, &format!("2024-02-{number:02}")).await;
+    }
+    let found = moments(&app, "").await;
+    let totals: Vec<(&str, i64, &str)> = of_kind(&found, "total")
+        .into_iter()
+        .map(|moment| (moment["total"].as_str().unwrap(), moment["amount"].as_i64().unwrap(), moment["day"].as_str().unwrap()))
+        .collect();
+    let expected = [
+        ("hours", 100, "2024-01-25"), ("chars", 1_000_000, "2024-01-25"), ("title", 100, "2024-01-25"),
+        ("streak", 30, "2024-01-30"), ("finished", 10, "2024-02-10"),
+    ];
+    assert_eq!(totals, expected);
+    assert_eq!(of_kind(&found, "total")[1]["language"], "ja");
+    assert_eq!(of_kind(&found, "total")[2]["media"]["mediaId"], "v1");
+    let levels: Vec<i64> = of_kind(&found, "level").iter().map(|moment| moment["level"].as_i64().unwrap()).collect();
+    assert!(levels.len() >= 2 && levels.iter().all(|level| *level == 5 || level % 10 == 0), "{levels:?}");
+}
+
+#[tokio::test]
+async fn keeps_the_moments_of_the_owner() {
+    let app = new_server();
+    let post = |body: Value| call(&app, "POST", "/story-moments", body);
+    assert_eq!(post(json!({ "text": " ", "day": "2024-01-01" })).await.1["code"], "storyMoment.textRequired");
+    assert_eq!(post(json!({ "text": "あ".repeat(501), "day": "2024-01-01" })).await.1["code"], "storyMoment.tooLong");
+    for day in [json!(null), json!("2024-02-30"), json!("2999-01-01")] {
+        assert_eq!(post(json!({ "text": "N1", "day": day })).await.1["code"], "storyMoment.dayInvalid");
+    }
+    assert_eq!(post(json!({ "text": "N1", "day": "2024-01-01", "type": "nothing", "mediaId": "1" })).await.0, 400);
+
+    let media = json!({ "contentTitleNative": "猫" });
+    add(&app, json!({ "type": "vn", "time": 60, "mediaId": "v1", "mediaData": media, "date": "2024-02-01T12:00:00.000Z" })).await;
+    let (status, saved) = post(json!({ "text": " Passed N1 ", "day": "2024-01-20", "language": "ja", "type": "vn", "mediaId": "v1" })).await;
+    assert_eq!(status, 201, "{saved}");
+    let found = moments(&app, "?language=ja").await;
+    assert_eq!((&found[0]["kind"], &found[0]["text"], &found[0]["day"]), (&json!("own"), &json!("Passed N1"), &json!("2024-01-20")));
+    assert_eq!(found[0]["media"]["mediaId"], "v1");
+    assert!(moments(&app, "?language=zh").await.is_empty());
+
+    let path = format!("/story-moments/{}", saved["_id"].as_str().unwrap());
+    assert_eq!(call(&app, "PATCH", &path, json!({ "day": "2024-03-01", "language": null, "mediaId": null })).await.0, 200);
+    let found = moments(&app, "?language=zh").await;
+    assert_eq!((found.len(), &found[0]["text"], &found[0]["media"]), (1, &json!("Passed N1"), &json!(null)));
+    assert_eq!(moments(&app, "").await.last().unwrap()["kind"], "own", "the new day moves it");
+
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 204);
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 404);
+    assert!(of_kind(&moments(&app, "").await, "own").is_empty());
 }

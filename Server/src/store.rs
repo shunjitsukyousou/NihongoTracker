@@ -180,15 +180,17 @@ pub enum Kind {
     NoteConnection,
     /// The text of a note that a newer version replaced. See `note_copies.rs`.
     NoteCopy,
+    /// A moment that the owner wrote into the story. See `story_moments.rs`.
+    StoryMoment,
 }
 
 impl Kind {
-    const ALL: [Kind; 35] = [
+    const ALL: [Kind; 36] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::QuizPaper, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
-        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection, Kind::NoteCopy,
+        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection, Kind::NoteCopy, Kind::StoryMoment,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, programs, play
@@ -251,6 +253,7 @@ impl Kind {
             Kind::NoteDraft => "noteDraft",
             Kind::NoteConnection => "noteConnection",
             Kind::NoteCopy => "noteCopy",
+            Kind::StoryMoment => "storyMoment",
         }
     }
 }

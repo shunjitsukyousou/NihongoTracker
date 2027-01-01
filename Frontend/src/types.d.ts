@@ -446,12 +446,28 @@ export interface IGenreReport {
   waiting: number;
 }
 
+/** A moment that the owner wrote. Without a language, it is in the story of each language. */
+export interface OwnMoment {
+  kind: 'own';
+  id: string;
+  day: string;
+  text: string;
+  language: string | null;
+  media: TitleCard | null;
+}
+
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
   | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }
   | { kind: 'firstFinished'; type: ILog['type']; media: TitleCard }
-  /** The highest new level of the day. */
+  /** Only round levels, such as 5, 10, and 20. */
   | { kind: 'level'; level: number }
+  /** A round total. `finished` counts titles and `streak` counts days. */
+  | { kind: 'total'; total: 'hours' | 'streak'; amount: number }
+  | { kind: 'total'; total: 'chars'; amount: number; language: string }
+  /** The last finished title of the day, or the title with the hours. */
+  | { kind: 'total'; total: 'finished' | 'title'; amount: number; media: TitleCard | null }
+  | OwnMoment
 );
 
 /** Summary of a year or a month from `GET /users/:username/wrapped`. Times are in minutes. */

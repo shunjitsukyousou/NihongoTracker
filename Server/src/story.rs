@@ -1,17 +1,30 @@
 //! The big moments of the languages in order: the first log, the first finished title of each type,
-//! and each new level. Nothing is saved, because a changed log can move a moment.
-use std::collections::BTreeMap;
+//! round totals, streaks, some levels, and the moments that the owner wrote. The app saves only the
+//! last ones (`story_moments.rs`), because a changed log can move the others.
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{json, Value};
 
+use crate::languages;
 use crate::level::level_for_xp;
 use crate::log::Log;
+use crate::milestones::Steps;
 use crate::shared_study::Shared;
-use crate::status::finishes;
-use crate::store::{Kind, Store};
+use crate::stats::minutes;
+use crate::status::finished_titles;
+use crate::store::Store;
+use crate::story_moments;
 use crate::user::day_rule;
 use crate::wrapped::title_report;
+
+// These steps are wider than the ones of the rewards, so the story stays short over the years.
+const LEVELS: Steps = Steps { first: &[5.0, 10.0], then: 10.0 };
+const FINISHED: Steps = Steps { first: &[10.0, 25.0, 50.0, 100.0], then: 50.0 };
+const HOURS: Steps = Steps { first: &[100.0, 250.0, 500.0, 1000.0], then: 500.0 };
+const CHARS: Steps = Steps { first: &[1e6, 2e6, 5e6, 10e6], then: 10e6 };
+const TITLE_HOURS: Steps = Steps { first: &[100.0, 500.0], then: 500.0 };
+const STREAK: Steps = Steps { first: &[30.0, 100.0, 365.0], then: 365.0 };
 
 /// The first log with a date.
 fn first_log(store: &Store, log: &Log) -> Value {
@@ -22,63 +35,140 @@ fn first_log(store: &Store, log: &Log) -> Value {
     })
 }
 
-/// The first finished title of each type, with its date.
-fn first_finishes(store: &Store) -> Vec<(DateTime<Utc>, Value)> {
-    let mut first: BTreeMap<&str, (DateTime<Utc>, &Value)> = BTreeMap::new();
-    for status in store.documents(Kind::MediaStatus) {
-        let (Some(kind), Some(id)) = (status["type"].as_str(), status["mediaId"].as_str()) else { continue };
-        let mut logs = store.logs().filter(|log| log.kind == kind && log.media_id.as_deref() == Some(id)).peekable();
-        // Without a language, a title counts also without logs, because the user can mark it as finished.
-        // The finish of a title with only undated logs has the day of the save, which says nothing.
-        let has_logs = logs.peek().is_some();
-        if (has_logs && logs.all(|log| log.unknown_date)) || (!has_logs && store.scope().is_some()) {
-            continue;
-        }
-        let (Some(date), Some(media)) = (finishes(status, store.scope()).0.into_iter().min(), store.known(id, kind)) else { continue };
-        if first.get(kind).is_none_or(|(best, _)| date < *best) {
-            first.insert(kind, (date, media));
+/// The date of the first finish of a title, with the type and the ID of the title.
+type Finish<'a> = (DateTime<Utc>, &'a str, &'a str);
+
+/// The finished titles, oldest first, and the number of the ones without a date.
+fn finished(store: &Store) -> (Vec<Finish<'_>>, usize) {
+    // The finish of a title with only undated logs has the day of the save, which says nothing.
+    let (mut dated, mut undated) = (HashSet::new(), HashSet::new());
+    for log in store.logs() {
+        let Some(id) = log.media_id.as_deref() else { continue };
+        if log.unknown_date { &mut undated } else { &mut dated }.insert((log.kind.as_str(), id));
+    }
+    let (mut titles, mut without_date) = (Vec::new(), 0);
+    for title in finished_titles(store) {
+        let key = (title.kind, title.id);
+        match title.dates.iter().min().filter(|_| dated.contains(&key) || !undated.contains(&key)) {
+            Some(date) => titles.push((*date, title.kind, title.id)),
+            None => without_date += 1,
         }
     }
-    let moment = |(kind, (date, media)): (&str, (DateTime<Utc>, &Value))| {
-        (date, json!({ "kind": "firstFinished", "type": kind, "media": title_report(store, kind, media) }))
-    };
-    first.into_iter().map(moment).collect()
+    titles.sort();
+    (titles, without_date)
 }
 
-/// The days with a new level, with the highest level of the day. The XP of logs without a date
-/// counts before the first day, so the last level is the one of now.
-fn levels(by_day: &BTreeMap<NaiveDate, f64>, undated: i64) -> BTreeMap<NaiveDate, i64> {
-    let mut xp = undated as f64;
-    let mut level = level_for_xp(undated).max(1);
+/// The days on which a growing value passes a step, with the highest step of the day. A step at or below
+/// `start` has no day, because study without a date reached it.
+fn passed(steps: &Steps, start: f64, values: impl IntoIterator<Item = (NaiveDate, f64)>) -> BTreeMap<NaiveDate, f64> {
+    let mut last = steps.reached(start).unwrap_or(0.0);
     let mut days = BTreeMap::new();
-    for (day, more) in by_day {
-        xp += more;
-        let reached = level_for_xp(xp.round() as i64);
-        if reached > level {
-            level = reached;
-            days.insert(*day, level);
+    for (day, value) in values {
+        if let Some(step) = steps.reached(value).filter(|step| *step > last) {
+            last = step;
+            days.insert(day, step);
         }
     }
     days
 }
 
+/// The amount of a total on each day, and the amount without a date.
+#[derive(Default)]
+struct Total {
+    undated: f64,
+    by_day: BTreeMap<NaiveDate, f64>,
+}
+
+impl Total {
+    fn add(&mut self, day: Option<NaiveDate>, amount: f64) {
+        *day.map_or(&mut self.undated, |day| self.by_day.entry(day).or_default()) += amount;
+    }
+
+    /// The days on which the running total passes a step.
+    fn passed(&self, steps: &Steps) -> BTreeMap<NaiveDate, f64> {
+        let mut sum = self.undated;
+        let running = self.by_day.iter().map(|(day, more)| {
+            sum += more;
+            (*day, sum)
+        });
+        passed(steps, self.undated, running)
+    }
+}
+
+/// The length of the streak on each day with study.
+fn streak(days: &BTreeSet<NaiveDate>) -> Vec<(NaiveDate, f64)> {
+    let (mut length, mut previous) = (0.0, None);
+    let mut lengths = Vec::new();
+    for day in days {
+        length = if previous.is_some() && previous == day.pred_opt() { length + 1.0 } else { 1.0 };
+        previous = Some(*day);
+        lengths.push((*day, length));
+    }
+    lengths
+}
+
 pub fn report(store: &Store, shared: &Shared) -> Value {
     let rule = day_rule(store);
-    let mut logs: Vec<&Log> = store.logs().filter(|log| !log.unknown_date).collect();
-    logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
-    let undated = store.logs().filter(|log| log.unknown_date).map(|log| log.xp).sum();
-
     let mut moments: Vec<(NaiveDate, Value)> = Vec::new();
-    moments.extend(logs.first().map(|log| (rule.day_of(log.date), first_log(store, log))));
-    let mut finished = first_finishes(store);
-    finished.sort_by_key(|(date, _)| *date);
-    moments.extend(finished.into_iter().map(|(date, moment)| (rule.day_of(date), moment)));
-    let mut xp = shared.xp_by_day(store.scope(), rule);
-    for log in &logs {
-        *xp.entry(rule.day_of(log.date)).or_default() += log.xp as f64;
+    let title = |kind: &str, id: &str| store.known(id, kind).map(|media| title_report(store, kind, media));
+
+    let first = store.logs().filter(|log| !log.unknown_date).min_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
+    moments.extend(first.map(|log| (rule.day_of(log.date), first_log(store, log))));
+
+    let (finished, without_date) = finished(store);
+    let mut types = HashSet::new();
+    for (date, kind, id) in &finished {
+        let Some(media) = title(kind, id).filter(|_| types.insert(*kind)) else { continue };
+        moments.push((rule.day_of(*date), json!({ "kind": "firstFinished", "type": kind, "media": media })));
     }
-    let levels = levels(&xp, undated);
-    moments.extend(levels.into_iter().map(|(day, level)| (day, json!({ "kind": "level", "level": level }))));
+
+    let (mut xp, mut hours) = (Total::default(), Total::default());
+    let mut chars: BTreeMap<&str, Total> = BTreeMap::new();
+    let mut titles: BTreeMap<(&str, &str), Total> = BTreeMap::new();
+    let mut days: BTreeSet<NaiveDate> = shared.days(store.scope(), rule).collect();
+    xp.by_day = shared.xp_by_day(store.scope(), rule);
+    for log in store.logs() {
+        let day = (!log.unknown_date).then(|| rule.day_of(log.date));
+        days.extend(day);
+        xp.add(day, log.xp as f64);
+        hours.add(day, minutes(log) / 60.0);
+        chars.entry(languages::of_log(log)).or_default().add(day, log.chars.unwrap_or(0.0));
+        if let Some(id) = log.media_id.as_deref() {
+            titles.entry((&log.kind, id)).or_default().add(day, minutes(log) / 60.0);
+        }
+    }
+
+    let mut add = |total: &str, steps: BTreeMap<NaiveDate, f64>, more: &dyn Fn(NaiveDate) -> Value| {
+        for (day, step) in steps {
+            let mut moment = more(day);
+            (moment["kind"], moment["total"], moment["amount"]) = (json!("total"), json!(total), json!(step as i64));
+            moments.push((day, moment));
+        }
+    };
+    let counted = finished.iter().enumerate().map(|(index, (date, ..))| (rule.day_of(*date), (without_date + index + 1) as f64));
+    // The last title of the day stands for the total.
+    add("finished", passed(&FINISHED, without_date as f64, counted), &|day| {
+        let last = finished.iter().rev().find(|(date, ..)| rule.day_of(*date) == day);
+        json!({ "media": last.and_then(|(_, kind, id)| title(kind, id)) })
+    });
+    add("hours", hours.passed(&HOURS), &|_| json!({}));
+    for (language, total) in &chars {
+        add("chars", total.passed(&CHARS), &|_| json!({ "language": language }));
+    }
+    for ((kind, id), total) in &titles {
+        add("title", total.passed(&TITLE_HOURS), &|_| json!({ "media": title(kind, id) }));
+    }
+    add("streak", passed(&STREAK, 0.0, streak(&days)), &|_| json!({}));
+
+    let level = |xp: f64| level_for_xp(xp.round() as i64) as f64;
+    let mut sum = xp.undated;
+    let levels = xp.by_day.iter().map(|(day, more)| {
+        sum += more;
+        (*day, level(sum))
+    });
+    let levels = passed(&LEVELS, level(xp.undated), levels);
+    moments.extend(levels.into_iter().map(|(day, level)| (day, json!({ "kind": "level", "level": level as i64 }))));
+    moments.extend(story_moments::all(store));
     // The sort keeps the order of the kinds on one day.
     moments.sort_by_key(|(day, _)| *day);
 
