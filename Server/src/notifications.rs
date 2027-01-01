@@ -6,8 +6,6 @@ use crate::error::Result;
 use crate::log::{date_text, new_id, parse_date};
 use crate::store::{Change, Kind, Store};
 
-/// The unread notifications that the summary shows.
-const SUMMARY_ITEMS: usize = 10;
 const DEFAULT_PAGE_SIZE: usize = 15;
 const MAX_PAGE_SIZE: usize = 50;
 
@@ -86,14 +84,8 @@ fn item(notification: &Value) -> Value {
 }
 
 pub fn summary(store: &Store, now: DateTime<Utc>) -> Value {
-    let unread: Vec<&Value> = live(store, now).into_iter().filter(|item| item["isRead"] != true).collect();
-    let items: Vec<Value> = unread.iter().take(SUMMARY_ITEMS).map(|notification| item(notification)).collect();
-    let sections = if items.is_empty() {
-        json!([])
-    } else {
-        json!([{ "type": "activity", "title": "Activity", "items": items }])
-    };
-    json!({ "totalCount": unread.len(), "sections": sections })
+    let unread = live(store, now).into_iter().filter(|item| item["isRead"] != true).count();
+    json!({ "totalCount": unread })
 }
 
 pub fn list(store: &Store, page: usize, limit: usize, now: DateTime<Utc>) -> Value {
