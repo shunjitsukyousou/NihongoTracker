@@ -2,6 +2,7 @@
   {
     "version": "1.1.6",
     "changes": [
+      "The Log button of an Anki deck saves the review time at once, without the log form.",
       "The app no longer freezes when the small timer window opens, such as after the launch of a game."
     ]
   },
