@@ -55,3 +55,28 @@ test('only the subjects with an exam have the tab', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Message #japanese' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mock exam' })).toHaveCount(0);
 });
+
+test('takes an exam with the choices A to D, and remembers the switch', async ({ page }) => {
+  await page.goto(`/quiz?channel=${MATH}&tab=mock`);
+  await page.getByRole('button', { name: 'Choose A to D' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Choose A to D' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByText('1 of 48')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Answer' })).toHaveCount(0);
+  const cards = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('mockExam')!).state.run.questions.map(({ card }: { card: { options: string[]; answers: string[] } }) => card));
+  expect(cards.every(({ options }: { options: string[] }) => options.length === 4)).toBe(true);
+  const right = cards[0].options.indexOf(cards[0].answers[0]);
+  await page.keyboard.press('ABCD'[right].toLowerCase());
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.keyboard.press(cards[1].options.indexOf(cards[1].answers[0]) === 0 ? 'b' : 'a');
+  await expect(page.getByText('2 points, 2 answered')).toBeVisible();
+
+  await handIn(page);
+  const result = page.getByRole('region', { name: 'Result' });
+  await expect(result.getByText('2 / 100')).toBeVisible();
+  await expect(result.getByRole('button', { name: 'Question 2, missed' })).toBeVisible();
+  await result.getByRole('button', { name: 'All exams' }).click();
+  await expect(page.getByRole('row').filter({ hasText: '2 / 100' })).toContainText('A to D');
+});

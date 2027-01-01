@@ -106,6 +106,8 @@ export interface QuizReportInput {
   minutes?: number;
   /** The ID of the real paper of a mock exam. */
   paper?: string;
+  /** Whether a mock exam of Math or Physics had the choices A to D. */
+  hasChoices?: boolean;
   /** The questions of a test or a mock exam, also the ones after a stop, or all cards of the quizzes of a conquest. */
   total?: number;
   /** The ID that the reports of one round of a conquest share. */

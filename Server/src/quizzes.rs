@@ -407,7 +407,7 @@ fn read_answer(answer: &Value) -> Option<Value> {
 /// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
 /// decks, the ones that its round had before, and the ID of the round. A mock exam has the questions
 /// without an answer in `blanks`, apart from the answers, so they are no mistakes. The exam of a real paper
-/// names it in `paper`.
+/// names it in `paper`, and an exam of Math or Physics with the choices A to D has `hasChoices`.
 fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if matches!(body["kind"].as_str(), None | Some("practice")) {
         return Some(json!({}));
@@ -422,6 +422,9 @@ fn read_kind(body: &Value, answers: usize) -> Option<Value> {
         let mut view = json!({ "kind": MOCK, "total": blanks.len() + answers, "blanks": blanks, "minutes": minutes });
         if !body["paper"].is_null() {
             view["paper"] = json!(body["paper"].as_str().filter(|id| is_id(id))?);
+        }
+        if body["hasChoices"] == true {
+            view["hasChoices"] = json!(true);
         }
         return Some(view);
     }

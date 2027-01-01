@@ -3,7 +3,7 @@ import { letterOf } from '../answers';
 import { chinese } from './chinese';
 import { math } from './math';
 import { physics } from './physics';
-import type { Bank, Generator, Group, Question } from './quiz';
+import type { Bank, Generator, Group, Problem, Question } from './quiz';
 import { Dice } from './tools';
 
 /** The subjects of a new database have fixed IDs. `Stem/src/seeds.rs` gives them. */
@@ -145,8 +145,12 @@ export function anotherProblem(id: string, asked: string[], random = Math.random
 /** Makes a new problem of a quiz, or gives null for an ID that is no generator. */
 export function makeProblem(id: string, random = Math.random): GeneratedCard | null {
   const generator = byId.get(id);
-  if (!generator) return null;
-  const { q, a, note = '' } = generator.make(new Dice(random));
+  return generator ? cardOfProblem(id, generator.make(new Dice(random))) : null;
+}
+
+/** The card of a problem that the quiz with this ID made. */
+export function cardOfProblem(id: string, { q, a, note = '' }: Problem): GeneratedCard {
+  const generator = byId.get(id)!;
   const { kind } = generator;
   const answers = (Array.isArray(a) ? a : [a]).map((answer) => (kind === 'word' ? `${answer}` : `$${answer}$`));
   return {

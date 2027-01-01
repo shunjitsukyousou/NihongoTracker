@@ -26,6 +26,19 @@ describe('a paper', () => {
     expect(titles.size).toBe([...index.byId.values()].filter(({ deck }) => titles.has(deck.name)).length);
   });
 
+  it.each([MATH, PHYSICS])('of %s can have four choices for each question', (channel) => {
+    const index = indexOf(channel);
+    for (let round = 0; round < 10; round += 1) {
+      const { questions, hasChoices } = makePaper(channel, index, true);
+      expect(hasChoices).toBe(true);
+      expect(questions).toHaveLength(48);
+      expect(questions.reduce((sum, { points }) => sum + points, 0)).toBe(100);
+      expect(new Set(questions.map(({ card }) => card.deckId)).size).toBe(48);
+      expect(questions.filter(({ card }) => card.options?.length !== 4)).toEqual([]);
+      expect(questions.reduce((sum, { card }) => sum + (card.seconds ?? 0), 0)).toBeLessThan(60 * 60);
+    }
+  });
+
   it('has the longest problems at its end', () => {
     const { questions } = makePaper(MATH, indexOf(MATH));
     const seconds = questions.map(({ card }) => card.seconds!);

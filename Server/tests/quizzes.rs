@@ -837,6 +837,12 @@ async fn gives_the_times_of_the_newest_right_answers() {
     finish(&app, quiz(11, json!([answer(1, true, 1), answer(2, true, 1), answer(3, true, 1), answer(4, true, 1)]))).await;
     let own = create(&app, deck("n5")).await;
     finish(&app, report(&own, 1, &[("駅", true)])).await;
+    // A choice from A to D needs another time than a typed answer.
+    let mut exam = quiz(13, json!([answer(40, true, 1)]));
+    for (field, value) in [("kind", json!("mock")), ("minutes", json!(60)), ("blanks", json!([])), ("hasChoices", json!(true))] {
+        exam[field] = value;
+    }
+    assert_eq!(finish(&app, exam).await["hasChoices"], json!(true));
     let times = get(&app, &format!("/quiz/times?channel={MATH}")).await;
     assert_eq!(times, json!([{ "deckId": "a".repeat(24), "seconds": [10.0, 7.0, 4.0, 3.0, 2.0] }]));
     assert_eq!(get(&app, "/quiz/times?channel=ja").await, json!([]));

@@ -39,10 +39,11 @@ impl Totals {
 const RECENT: usize = 5;
 
 /// The seconds of the newest answers that were right at the first try, for each quiz of the app, the newest
-/// first. Only the page knows the time that a quiz needs, so it decides what is slow.
+/// first. Only the page knows the time that a quiz needs, so it decides what is slow. An exam with the
+/// choices A to D is left out, because a choice needs another time than a typed answer.
 pub fn times(store: &Store, channel: &str) -> Value {
     let mut times: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
-    for report in reports_of(store, channel) {
+    for report in reports_of(store, channel).into_iter().filter(|report| report["hasChoices"] != true) {
         // The answers of a report are from the first to the last one.
         let answers: Vec<&Value> = counted(report).filter(|answer| answer["generated"] == true && is_first_try(answer)).collect();
         for answer in answers.into_iter().rev() {
