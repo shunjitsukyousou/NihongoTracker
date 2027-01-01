@@ -591,3 +591,62 @@ async fn the_answers_of_the_quizzes_reach_the_skills() {
     assert_eq!(call(&app, "PATCH", &path, json!({ "skill": null })).await.0, 200);
     assert_eq!(numbers(&get(&app, "/stem/skills").await, &vieta), ("not-started".into(), 0, 0));
 }
+
+#[tokio::test]
+async fn stem_study_in_a_language_counts_for_the_language() {
+    let app = router(new_app(), None);
+    let user = get(&app, "/users/me").await["username"].as_str().unwrap().to_string();
+    let topics = [algebra(&app).await];
+    let book = json!({ "kind": "textbook", "title": "高等数学", "level": 3, "language": "zh-CN", "topics": topics });
+    let (_, book) = call(&app, "POST", "/stem/resources", book).await;
+    assert_eq!(book["language"], "zh");
+    let day = |days: i64| (chrono::Utc::now() - chrono::Duration::days(days)).to_rfc3339();
+    add(&app, json!({ "type": "video", "time": 60, "language": "zh", "date": day(1), "description": "a" })).await;
+    let log = json!({ "resourceId": book["_id"], "minutes": 40, "date": day(0) });
+    assert_eq!(call(&app, "POST", "/stem/logs", log).await.0, 201);
+    // Study without a language stays only in STEM.
+    add_study(&app, 20).await;
+
+    let study = get(&app, "/study").await;
+    let today = study["days"].as_array().unwrap().last().unwrap();
+    assert_eq!((&today["stem"]["minutes"], &today["shared"]), (&json!(60), &json!({ "zh": 40 })));
+    assert_eq!((&today["languages"]["minutes"], &today["byLanguage"]["zh"]["xp"]), (&json!(0), &json!(90)), "the time is only in STEM");
+    assert_eq!((&study["totals"]["languages"], &study["totals"]["shared"]), (&json!({ "minutes": 60, "xp": 225 }), &json!({ "zh": 40 })));
+    assert_eq!((&study["totals"]["byLanguage"]["zh"]["xp"], &study["totals"]["stem"]["minutes"]), (&json!(225), &json!(60)));
+    let streaks = &study["streaks"];
+    assert_eq!([&streaks["languages"]["current"], &streaks["byLanguage"]["zh"]["current"], &streaks["stem"]["current"]], [2, 2, 1]);
+
+    let levels = get(&app, "/levels").await;
+    let xp = |node: &Value| node["xp"].as_f64().unwrap();
+    assert_eq!([xp(&levels["total"]), xp(&levels["languages"]), xp(&levels["languages"]["byLanguage"]["zh"])], [225.0, 225.0, 225.0]);
+    assert_eq!(xp(&levels["languages"]["listening"]), 135.0, "a textbook is neither reading nor listening");
+    let me = get(&app, "/users/me").await;
+    assert_eq!((&me["stats"]["userXp"], &me["stats"]["currentStreak"]), (&json!(225), &json!(2)));
+    assert_eq!(get(&app, &format!("/users/{user}/years")).await["years"].as_array().unwrap()[0]["minutes"], 60, "the statistics have only logs");
+
+    let goal = |kind: Value, language: Value| json!({ "type": "time", "target": 60, "mediaType": kind, "language": language });
+    for goal in [goal(json!(null), json!("zh")), goal(json!(null), json!(null)), goal(json!(null), json!("ja")), goal(json!("video"), json!("zh"))] {
+        assert_eq!(call(&app, "POST", "/goals/daily", goal).await.0, 201);
+    }
+    let goals = get(&app, &format!("/goals/daily/{user}")).await;
+    let done = |kind: Value, language: Value| {
+        let goal = goals["goals"].as_array().unwrap().iter().find(|goal| goal["mediaType"] == kind && goal["language"] == language).unwrap();
+        goals["goalProgress"][goal["_id"].as_str().unwrap()].clone()
+    };
+    assert_eq!([done(json!(null), json!("zh")), done(json!(null), json!(null))], [40, 40]);
+    assert_eq!([done(json!(null), json!("ja")), done(json!("video"), json!("zh"))], [0, 0]);
+
+    let year = chrono::Datelike::year(&chrono::Utc::now());
+    let wrapped = get(&app, &format!("/study/wrapped?year={year}")).await;
+    assert_eq!((&wrapped["minutes"]["stem"], &wrapped["daysWithBoth"]), (&json!(60), &json!(1)));
+    assert_eq!(wrapped["level"]["end"], me["stats"]["userLevel"]);
+    let achievements = get(&app, "/achievements").await;
+    let streak = achievements.as_array().unwrap().iter().find(|achievement| achievement["key"] == "streak_3").unwrap();
+    assert_eq!(streak["progress"], 2.0);
+
+    // Without the language, the study is only STEM again.
+    let path = format!("/stem/resources/{}", book["_id"].as_str().unwrap());
+    assert_eq!(call(&app, "PATCH", &path, json!({ "language": null })).await.0, 200);
+    assert_eq!(get(&app, "/levels").await["total"]["xp"], 135.0);
+    assert_eq!(call(&app, "PATCH", &path, json!({ "language": "Chinese" })).await.0, 400);
+}

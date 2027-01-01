@@ -77,6 +77,7 @@ pub mod reading_titles;
 pub mod saved_lines;
 pub mod screen;
 pub mod server;
+pub mod shared_study;
 pub mod records;
 pub mod release_alerts;
 pub mod releases;

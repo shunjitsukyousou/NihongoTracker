@@ -17,7 +17,7 @@ import QueryError from './ui/QueryError';
 
 /** The time of languages and STEM together. */
 export default function StudyTimeChart() {
-  const { data, isError, error, isFetching, refetch, chosenName } = useLanguageStudy();
+  const { data, isError, error, isFetching, refetch, chosenName } = useLanguageStudy('both');
   const { today, period, range, typed, setPeriod } = usePeriod();
   const { primary, secondary } = useThemeColors(1);
   const learned = useImmersionLanguages();

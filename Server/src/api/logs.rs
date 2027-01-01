@@ -16,6 +16,7 @@ use crate::log_view::{self, present, LIST_MEDIA};
 use crate::media::{pick, TITLES};
 use crate::reading_titles::{self, Typed, READING};
 use crate::status;
+use crate::stem::FromStem;
 use crate::store::{Change, Kind, Store};
 use crate::title_match::Wanted;
 use crate::xp::{self, Amounts};
@@ -355,8 +356,8 @@ impl LogTitle {
     }
 }
 
-fn celebration(store: &Store, log: &Log, level_before: i64, stem_xp: i64) -> Value {
-    let stats = stats::user_stats(store, user::day_rule(store), Utc::now(), stem_xp);
+fn celebration(store: &Store, log: &Log, level_before: i64, from_stem: &FromStem) -> Value {
+    let stats = stats::user_stats(store, user::day_rule(store), Utc::now(), from_stem);
     let level = stats["userLevel"].as_i64().unwrap_or(0);
     let mut result = json!({
         "xpGained": log.xp,
@@ -484,8 +485,8 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     log.xp = xp;
     log.xp_breakdown = Some(breakdown);
 
-    let stem_xp = app.stem_xp();
-    let level_before = stats::user_stats(&store, user::day_rule(&store), now, stem_xp)["userLevel"].as_i64().unwrap_or(1);
+    let from_stem = app.stem_part();
+    let level_before = stats::user_stats(&store, user::day_rule(&store), now, &from_stem)["userLevel"].as_i64().unwrap_or(1);
     let was_finished = status::is_completed(&store, &log);
     let mut changes = vec![Change::PutLog(Box::new(log.clone()))];
     changes.extend(status::after_new_logs(&store, std::slice::from_ref(&log), title.media.as_ref()));
@@ -497,7 +498,7 @@ pub async fn create(State(app): State<App>, headers: HeaderMap, Body(body): Body
     store.apply(changes)?;
 
     let mut result = serde_json::to_value(&log)?;
-    result["celebration"] = celebration(&store, &log, level_before, stem_xp);
+    result["celebration"] = celebration(&store, &log, level_before, &from_stem);
     result["justFinished"] = json!(!was_finished && status::is_completed(&store, &log));
     Ok(Json(result))
 }

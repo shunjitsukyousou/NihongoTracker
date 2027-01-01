@@ -60,7 +60,7 @@ fn read_query(store: &Store, params: &Params) -> Result<Query> {
 pub async fn report(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
-    Ok(Json(statistics::report(&store, &read_query(&store, &params)?, Utc::now())))
+    Ok(Json(statistics::report(&store, &app.stem.shared(), &read_query(&store, &params)?, Utc::now())))
 }
 
 /// The time of each genre in a period.
@@ -100,7 +100,7 @@ pub async fn releases(State(app): State<App>, Path(name): Path<String>, RawQuery
 /// One row for each year.
 pub async fn years(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner_in(&name, &Params::new(query))?;
-    Ok(Json(years::report(&store, Utc::now())))
+    Ok(Json(years::report(&store, &app.stem.shared(), Utc::now())))
 }
 
 /// The year and the month that the request names. `wrapped.rs` checks their ranges.
@@ -115,13 +115,13 @@ pub fn wrapped_period(params: &Params) -> Result<(Option<f64>, Option<f64>)> {
 pub async fn wrapped(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let store = app.owner_in(&name, &params)?;
-    let report = wrapped::report(&store, wrapped_period(&params)?, app.unlocks_of_all(&store).as_ref(), Utc::now());
+    let report = wrapped::report(&store, &app.stem.shared(), wrapped_period(&params)?, app.unlocks_of_all(&store).as_ref(), Utc::now());
     report.map(Json).ok_or_else(|| ApiError::invalid("Invalid period"))
 }
 
 pub async fn story(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let store = app.owner_in(&name, &Params::new(query))?;
-    Ok(Json(story::report(&store)))
+    Ok(Json(story::report(&store, &app.stem.shared())))
 }
 
 pub async fn immersion_list(

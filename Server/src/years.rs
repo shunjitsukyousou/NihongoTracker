@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use crate::day::{streaks, DayRule};
 use crate::log::{category, positive, Category, Log};
+use crate::shared_study::Shared;
 use crate::stats::{minutes, number};
 use crate::status::finished_titles;
 use crate::store::Store;
@@ -49,8 +50,9 @@ impl Year {
 }
 
 /// The years with a log or a finished title, the newest first. The logs and the finished titles
-/// without a known date are in `undated`. A streak ends with its year, as in Wrapped.
-pub fn report(store: &Store, now: DateTime<Utc>) -> Value {
+/// without a known date are in `undated`. A streak ends with its year, as in Wrapped. Shared study counts
+/// only for the streaks.
+pub fn report(store: &Store, shared: &Shared, now: DateTime<Utc>) -> Value {
     let rule = day_rule(store);
     let today = rule.day_of(now);
     let mut years: BTreeMap<i32, Year> = BTreeMap::new();
@@ -71,8 +73,11 @@ pub fn report(store: &Store, now: DateTime<Utc>) -> Value {
             years.entry(rule.day_of(*date).year()).or_default().finished += 1;
         }
     }
+    let shared: BTreeSet<NaiveDate> = shared.days(store.scope(), rule).collect();
     let rows = years.iter().rev().map(|(year, sums)| {
-        let days: Vec<NaiveDate> = sums.days.iter().copied().collect();
+        let more = shared.iter().filter(|day| day.year() == *year);
+        let days: BTreeSet<NaiveDate> = sums.days.iter().chain(more).copied().collect();
+        let days: Vec<NaiveDate> = days.into_iter().collect();
         let mut row = sums.view();
         row["year"] = json!(year);
         row["longestStreak"] = json!(streaks(&days, today).1);

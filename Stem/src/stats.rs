@@ -74,6 +74,32 @@ pub fn days(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTree
     found
 }
 
+/// The study with a resource in a language. The host counts its time for the language too.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LanguageStudy {
+    pub language: String,
+    pub date: DateTime<Utc>,
+    /// Zero for a log or a review without a time.
+    pub minutes: f64,
+}
+
+/// The logs of the resources with a language, and the reviews of their exercises. A deleted resource
+/// keeps its language.
+pub fn in_languages(store: &Store) -> Vec<LanguageStudy> {
+    let study = |resource: &Option<String>, date, minutes| {
+        let language = store.resources().get(resource.as_ref()?)?.language.clone()?;
+        Some(LanguageStudy { language, date, minutes })
+    };
+    let logs = store.logs().values().filter_map(|log| study(&log.resource_id, log.date, log.minutes.unwrap_or(0.0)));
+    // The time of a try in a log is on the log.
+    let reviews = store.attempts().values().filter(|attempt| attempt.log_id.is_none());
+    let reviews = reviews.filter_map(|attempt| {
+        let exercise = store.exercises().get(&attempt.exercise_id)?;
+        study(&exercise.place.resource_id, attempt.date, minutes_of(attempt))
+    });
+    logs.chain(reviews).collect()
+}
+
 /// What the statistics count. An empty field counts all.
 #[derive(Default)]
 pub struct Query<'a> {

@@ -21,7 +21,7 @@ use crate::views::{
 };
 use crate::reviews::{self, ClockOf, DayOf, QuizAnswer, Schedule};
 use crate::xp::{self, Xp};
-use crate::stats::{self, StudyDay};
+use crate::stats::{self, LanguageStudy, StudyDay};
 use crate::{backups, cards, exercises, export, goals, hours, input, insights, logs, matching, notes, path, practice, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
@@ -157,6 +157,11 @@ impl Stem {
     /// The days with study, for the views of the host that join both sides.
     pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
         stats::days(&self.store(), day_of)
+    }
+
+    /// The study with a resource in a language, for the languages of the host.
+    pub fn in_languages(&self) -> Vec<LanguageStudy> {
+        stats::in_languages(&self.store())
     }
 
     /// The study with a time from the first to the last day, for the timetable of the host.

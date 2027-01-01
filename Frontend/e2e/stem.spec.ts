@@ -204,3 +204,31 @@ test('drags a chapter with its sections', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Save order' }).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Two', 'One', '1.1', '1.2']);
 });
+
+test('counts a book in a language for the language too', async ({ page, request }) => {
+  await page.goto('/stem/resources');
+  await page.getByRole('button', { name: 'New resource' }).first().click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('textbox', { name: 'Title' }).fill('線形代数入門');
+  await form.getByRole('radio', { name: '×1', exact: true }).check();
+  await form.getByRole('button', { name: 'Study in a language' }).click();
+  await page.getByRole('option', { name: 'Japanese' }).click();
+  await expect(form.getByText('XP of Japanese')).toBeVisible();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('In Japanese')).toBeVisible();
+
+  const [book] = await (await request.get('/api/stem/resources')).json();
+  const topics = await (await request.get('/api/stem/topics')).json();
+  const topic = topics.find((other: { name: string }) => other.name === 'Linear algebra')._id;
+  const log = { resourceId: book._id, topics: [topic], minutes: 40 };
+  expect((await request.post('/api/stem/logs', { data: log })).ok()).toBe(true);
+  await page.goto('/');
+  const today = page.getByRole('region', { name: 'Today' });
+  // Both sides together have the time once.
+  await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Both' }).click();
+  await expect(today).toContainText('STEM 40 min');
+  await expect(today).toContainText('Languages 0 min');
+  await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Languages' }).click();
+  await expect(today).toContainText('40 min');
+  await expect(page.getByRole('region', { name: 'Last 14 days' })).toContainText('1 day in a row');
+});

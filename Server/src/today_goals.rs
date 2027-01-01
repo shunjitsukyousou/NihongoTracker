@@ -13,12 +13,13 @@ fn parts(store: &Store, stem: &Stem, now: DateTime<Utc>) -> Vec<f64> {
     let amount = |value: &Value| value.as_f64().unwrap_or(0.0);
     let mut parts = Vec::new();
 
-    let daily = goals::list(store, now);
+    let shared = stem.shared();
+    let daily = goals::list(store, &shared, now);
     let is_daily = |goal: &&Value| goal["isActive"] != false && goal["cadence"] != "weekly";
     let own = daily["goals"].as_array().into_iter().flatten().filter(is_daily);
     parts.extend(own.map(|goal| amount(&daily["goalProgress"][goal["_id"].as_str().unwrap_or_default()]) / amount(&goal["target"])));
 
-    let long = long_term_goals::list(store, now);
+    let long = long_term_goals::list(store, &shared, now);
     let is_daily = |goal: &&Value| goal["isActive"] != false && goal["displayTimeframe"] == "daily";
     // A goal in titles can need less than one title a day, so it asks for nothing today.
     parts.extend(long["goals"].as_array().into_iter().flatten().filter(is_daily).filter_map(|goal| {

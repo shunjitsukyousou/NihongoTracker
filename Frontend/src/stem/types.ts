@@ -204,6 +204,8 @@ export type StemResource = {
   link: string | null;
   image: string | null;
   length: ResourceLength | null;
+  /** The code of the language that its time also counts for. */
+  language: string | null;
   topics: Array<string>;
   /** The topics of the resource and its sections, and all topics above. */
   allTopics: Array<string>;
@@ -256,6 +258,8 @@ export type StemResourceDetail = {
   link: string | null;
   image: string | null;
   length: ResourceLength | null;
+  /** The code of the language that its time also counts for. */
+  language: string | null;
   topics: Array<string>;
   /** The topics of the resource and its sections, and all topics above. */
   allTopics: Array<string>;
@@ -286,6 +290,8 @@ export type AddedSection = {
   link: string | null;
   image: string | null;
   length: ResourceLength | null;
+  /** The code of the language that its time also counts for. */
+  language: string | null;
   topics: Array<string>;
   /** The topics of the resource and its sections, and all topics above. */
   allTopics: Array<string>;
@@ -804,6 +810,8 @@ export type ResourceChange = {
   link?: string | null;
   image?: string | null;
   length?: ResourceLength | null;
+  /** The code of the language that its time also counts for. */
+  language?: string | null;
   topics?: Array<string>;
   level?: Rating;
   status?: ResourceStatus;

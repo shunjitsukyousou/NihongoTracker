@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getChallengesFn, getStudyFn, getStudyGoalsFn, getTimetableFn } from '../api/studyApi';
+import { useStudyScope, type StudyScope } from '../store/studyScope';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { languageName } from '../utils/immersionLanguages';
-import { studyOfLanguage } from '../utils/studyLanguage';
+import { studyOfLanguage, withShared } from '../utils/studyLanguage';
 
 export const CHALLENGES_KEY = ['study', 'challenges'];
 
@@ -36,11 +37,19 @@ export function useTimetable(from: string) {
   });
 }
 
-/** The study with the language of the statistics switcher. STEM keeps its numbers. */
-export function useLanguageStudy() {
+/**
+ * The study with the language of the statistics switcher. STEM keeps its numbers. With only the languages,
+ * the time of STEM in a language counts for them.
+ */
+export function useLanguageStudy(shownScope?: StudyScope) {
+  const chosenScope = useStudyScope();
+  const scope = shownScope ?? chosenScope;
   const query = useStudy();
   const language = useStatsLanguage();
-  const data = useMemo(() => query.data && studyOfLanguage(query.data, language), [query.data, language]);
+  const data = useMemo(
+    () => query.data && studyOfLanguage(scope === 'languages' ? withShared(query.data) : query.data, language),
+    [query.data, language, scope],
+  );
   /** The name of the chosen language. Undefined means all languages. */
   const chosenName = language && languageName(language);
   return { ...query, data, chosenName };

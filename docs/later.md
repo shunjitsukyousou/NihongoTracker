@@ -121,7 +121,6 @@ The skill map comes first (2026-12-26). It says what the owner knows, what a ski
 - [ ] **Mock exams:** a timed set of exercises with a score, compared over the months. Today STEM has the resource kind "Past exam" and the problem timer, but no time limit and no score. The CSCA app has mock exams of its own, which can be the model.
 - [ ] **Good parts of the CSCA app:** bring the features of the CSCA app that are worth it into this app. The owner then deletes the CSCA app (decided 2026-12-31). Its questions are in the quizzes already. List what else it has first, such as its mock exams, and let the owner choose. Its old results do not come here.
 - [ ] **Open the textbook:** link a PDF to a resource, and open it from the app at the last page. Today a resource has only a web link. A log can keep its first and last page, so the app can find where the owner stopped. The app already starts programs with arguments for titles, but Windows cannot open a PDF at a page by itself, so this depends on the reader. The pages of a book and of its PDF often differ, so each file needs an offset. The path of a file is different on each computer, so it must not sync.
-- [ ] **STEM in another language:** mark a textbook as Chinese or Japanese, so its study time can also count for that language, if the owner wants it. Today a STEM resource has no language. This changes a rule of `docs/stem-plan.md`: the data of STEM and of the languages stay separate. Only the server can join them, so a STEM log must not become a language log. Decide if the time also counts for the streak, the goals, and the XP of the language. The list "Not planned" leaves out XP for study time in STEM, and the XP of a language is for time. The totals for both sides add the two, so they must count this time once.
   - Decided on 2026-12-31: the time counts for the streak, the goals, and the XP of the language.
 
 ### Step 12: The page of a title
@@ -146,5 +145,5 @@ The plan leaves these out. Do not add them unless the owner asks.
 
 - STEM in the app search (Ctrl+K)
 - Achievements and lists for STEM, except the achievements of the quizzes
-- XP for study time in STEM
+- XP for study time in STEM. Only a resource in a language gives XP for its time, to that language
 - Programming as a subject (dropped by the owner on 2026-12-23)

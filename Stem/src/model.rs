@@ -172,6 +172,10 @@ pub struct Resource {
     pub image: Option<String>,
     #[serde(default)]
     pub length: Option<Length>,
+    /// The code of a language that the user learns with the resource, such as `zh`. The time of the
+    /// resource then counts for the language too, and only the host knows how.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     #[serde(default)]
     pub topics: Vec<String>,
     pub level: i64,

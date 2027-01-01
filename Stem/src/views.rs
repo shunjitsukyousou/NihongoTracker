@@ -217,6 +217,8 @@ pub struct ResourceView {
     pub link: Option<String>,
     pub image: Option<String>,
     pub length: Option<LengthView>,
+    /// The code of the language that its time also counts for.
+    pub language: Option<String>,
     pub topics: Vec<String>,
     /// The topics of the resource and its sections, and all topics above.
     pub all_topics: Vec<String>,

@@ -40,7 +40,7 @@ pub use goals::TimedStudy;
 pub use error::{report_errors_to, Error, Result};
 pub use reviews::{ClockOf, DayOf, QuizAnswer};
 pub use skills::id_of_app as skill_id;
-pub use stats::StudyDay;
+pub use stats::{LanguageStudy, StudyDay};
 pub use store::{Store, SCHEMA_VERSION};
 pub use wrapped::LevelOf;
 pub use xp::{TopicXp, Xp};

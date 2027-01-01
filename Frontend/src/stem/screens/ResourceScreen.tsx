@@ -8,6 +8,7 @@ import DropdownSelect from '../../components/ui/DropdownSelect';
 import QueryError from '../../components/ui/QueryError';
 import { PageLoader } from '../../components/ui/Spinner';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { languageName } from '../../utils/immersionLanguages';
 import { plural } from '../../utils/plural';
 import ExerciseGrid from '../components/ExerciseGrid';
 import NumberList from '../components/NumberList';
@@ -86,6 +87,7 @@ function Resource({ resource }: { resource: StemResourceDetail }) {
   const facts = [
     KIND_LABELS[resource.kind],
     LEVEL_LABELS[resource.level],
+    resource.language && `In ${languageName(resource.language)}`,
     resource.length &&
       `${resource.length.total} ${plural(resource.length.total, UNIT_LABELS[resource.length.unit].slice(0, -1), UNIT_LABELS[resource.length.unit])}`,
   ].filter(Boolean);

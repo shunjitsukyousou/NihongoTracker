@@ -299,7 +299,7 @@ pub async fn pair(State(app): State<App>, from_phone: Option<Extension<FromPhone
     app.pairing.accept(code)?;
     let mut store = app.store();
     let token = devices::add_phone(&mut store, body["name"].as_str().unwrap_or_default())?;
-    let owner = user::authenticated(&store, app.stem_xp());
+    let owner = user::authenticated(&store, &app.stem_part());
     Ok(with_cookie(Json(owner).into_response(), &token, COOKIE_DAYS))
 }
 

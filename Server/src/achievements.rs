@@ -11,6 +11,7 @@ use crate::level::level_for_xp;
 use crate::log::{category, date_text, Category, Log};
 use crate::media::release_year;
 use crate::quiz_achievements::{QuizMeasure, QuizPast};
+use crate::shared_study::{Entry, Shared};
 use crate::stats::minutes;
 use crate::status::finished_titles;
 use crate::store::Store;
@@ -301,19 +302,23 @@ struct Past<'a> {
     /// The logs with a known date and their days, oldest first.
     logs: Vec<(&'a Log, NaiveDate)>,
     undated: Vec<&'a Log>,
+    /// The XP of the exercises of STEM and of the shared study.
     stem_xp: &'a BTreeMap<NaiveDate, f64>,
+    /// The shared study with its days, oldest first. It counts for the days in a row.
+    shared: Vec<(&'a Entry, NaiveDate)>,
     quizzes: QuizPast<'a>,
 }
 
 impl<'a> Past<'a> {
-    fn read(store: &'a Store, stem_xp: &'a BTreeMap<NaiveDate, f64>, now: DateTime<Utc>) -> Self {
+    fn read(store: &'a Store, stem_xp: &'a BTreeMap<NaiveDate, f64>, shared: &'a Shared, now: DateTime<Utc>) -> Self {
         let rule = day_rule(store);
         let today = rule.day_of(now);
         let (undated, dated): (Vec<&Log>, Vec<&Log>) = store.logs().partition(|log| log.unknown_date);
         let mut logs: Vec<(&Log, NaiveDate)> = dated.into_iter().map(|log| (log, rule.day_of(log.date))).collect();
         logs.retain(|(_, day)| *day <= today);
         logs.sort_by(|(a, _), (b, _)| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
-        Self { store, rule, logs, undated, stem_xp, quizzes: QuizPast::read(store, rule, now) }
+        let shared = shared.of(None).map(|entry| (entry, rule.day_of(entry.date))).filter(|(_, day)| *day <= today).collect();
+        Self { store, rule, logs, undated, stem_xp, shared, quizzes: QuizPast::read(store, rule, now) }
     }
 
     /// The highest value of one log.
@@ -394,10 +399,14 @@ impl<'a> Past<'a> {
     /// Days in a row with at least these hours. Each day has one point, at the log that reached them.
     fn runs(&self, min_hours: f64) -> Vec<(DateTime<Utc>, NaiveDate, i64)> {
         let (mut run, mut of_day, mut points) = (Run::default(), (NaiveDate::MIN, 0.0), Vec::new());
-        for (log, day) in &self.logs {
-            of_day = (*day, hours(log) + if of_day.0 == *day { of_day.1 } else { 0.0 });
-            if of_day.1 >= min_hours && run.last != Some(*day) {
-                points.push((log.date, *day, run.add(*day, 1)));
+        let logs = self.logs.iter().map(|(log, day)| (log.date, *day, hours(log)));
+        let shared = self.shared.iter().map(|(entry, day)| (entry.date, *day, entry.minutes / 60.0));
+        let mut study: Vec<_> = logs.chain(shared).collect();
+        study.sort_by_key(|(date, ..)| *date);
+        for (date, day, hours) in study {
+            of_day = (day, hours + if of_day.0 == day { of_day.1 } else { 0.0 });
+            if of_day.1 >= min_hours && run.last != Some(day) {
+                points.push((date, day, run.add(day, 1)));
             }
         }
         points
@@ -604,8 +613,8 @@ pub struct Unlocks {
 }
 
 impl Unlocks {
-    pub fn read(store: &Store, stem_xp: &BTreeMap<NaiveDate, f64>, now: DateTime<Utc>) -> Self {
-        let past = Past::read(store, stem_xp, now);
+    pub fn read(store: &Store, stem_xp: &BTreeMap<NaiveDate, f64>, shared: &Shared, now: DateTime<Utc>) -> Self {
+        let past = Past::read(store, stem_xp, shared, now);
         let mut all = Vec::new();
         for (category, measure, items) in GROUPS {
             let mut series = past.measure(*measure, &all);

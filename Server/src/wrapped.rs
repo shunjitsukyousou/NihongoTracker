@@ -10,6 +10,7 @@ use crate::genres;
 use crate::languages;
 use crate::level::level_for_xp;
 use crate::log::{category, Category, Log};
+use crate::shared_study::Shared;
 use crate::stats::{minutes, number};
 use crate::status::{finished_titles, Finished};
 use crate::stem::Study;
@@ -193,11 +194,13 @@ fn undated_xp(store: &Store) -> i64 {
 }
 
 /// What the languages and STEM have together in a year or a month. The rest is in the summary of
-/// each side. A day counts for the streak only when both sides have study, as in `study.rs`.
+/// each side. A day counts for the streak only when both sides have study, as in `study.rs`. The time of
+/// shared study is only in STEM, and its XP is only in the languages.
 pub fn both(
     store: &Store,
     stem: &Study,
     stem_xp: &BTreeMap<NaiveDate, f64>,
+    shared: &Shared,
     (year, month): (Option<f64>, Option<f64>),
     now: DateTime<Utc>,
 ) -> Option<Value> {
@@ -213,12 +216,15 @@ pub fn both(
         let Some(date) = log.known_date() else { continue };
         days.entry(rule.day_of(date)).or_default().languages.get_or_insert_default().add(log);
     }
+    for day in shared.days(None, rule) {
+        days.entry(day).or_default().languages.get_or_insert_default();
+    }
     for (day, study) in stem {
         days.entry(*day).or_default().stem = Some(study.minutes);
     }
     let in_period: Vec<(NaiveDate, BothDay)> = days.range(first..next).map(|(day, study)| (*day, *study)).collect();
     let before: Vec<f64> = days.range(period.previous..first).map(|(_, study)| study.total()).collect();
-    let shared: Vec<NaiveDate> =
+    let with_both: Vec<NaiveDate> =
         in_period.iter().filter(|(_, study)| study.languages.is_some() && study.stem.is_some()).map(|(day, _)| *day).collect();
 
     let mut monthly = [(0.0, 0.0); 12];
@@ -240,7 +246,8 @@ pub fn both(
     let minutes = monthly.iter().fold((0.0, 0.0), |sum, month| (sum.0 + month.0, sum.1 + month.1));
 
     let language_xp = |from: NaiveDate, to: NaiveDate| -> i64 {
-        days.range(from..to).filter_map(|(_, study)| study.languages).map(|sum| sum.xp).sum()
+        let own: i64 = days.range(from..to).filter_map(|(_, study)| study.languages).map(|sum| sum.xp).sum();
+        own + shared.xp_where(None, |date| (from..to).contains(&rule.day_of(date)))
     };
     let stem_xp = |from: NaiveDate, to: NaiveDate| -> f64 { stem_xp.range(from..to).map(|(_, xp)| xp).sum() };
     let level_before = |day: NaiveDate| {
@@ -257,9 +264,9 @@ pub fn both(
         "xp": { "languages": language_xp(first, next), "stem": whole(stem_xp(first, next)) },
         "previousMinutes": (!before.is_empty()).then(|| whole(before.iter().sum())),
         "daysActive": in_period.len(),
-        "daysWithBoth": shared.len(),
+        "daysWithBoth": with_both.len(),
         "monthsActive": months.len(),
-        "longestStreak": streaks(&shared, next).1,
+        "longestStreak": streaks(&with_both, next).1,
         "mostActiveDay": busiest.map(|(day, minutes)| json!({ "date": day.to_string(), "minutes": whole(minutes) })),
         "level": { "start": level_before(first), "end": level_before(next) },
         "monthly": monthly.map(sides),
@@ -270,6 +277,7 @@ pub fn both(
 /// The summary of a year or a month of the languages. `None` means that the period is not valid.
 pub fn report(
     store: &Store,
+    shared: &Shared,
     (year, month): (Option<f64>, Option<f64>),
     unlocks: Option<&Unlocks>,
     now: DateTime<Utc>,
@@ -364,7 +372,7 @@ pub fn report(
         .for_each(|log| previous.get_or_insert_default().add(log));
     let level_at = |date| {
         let xp: i64 = dated().filter(|log| log.date < date).map(|log| log.xp).sum();
-        level_for_xp(undated_xp(store) + xp).max(1)
+        level_for_xp(undated_xp(store) + xp + shared.xp_where(store.scope(), |other| other < date)).max(1)
     };
     let first_year = dated().map(|log| rule.day_of(log.date).year()).min().unwrap_or(year).min(this_year);
 
@@ -384,6 +392,8 @@ pub fn report(
     }
     finished.sort_by_key(|(date, _)| *date);
 
+    let more = shared.days(store.scope(), rule).filter(|day| (period.first..period.next).contains(day));
+    let streak_days: BTreeSet<NaiveDate> = days.keys().copied().chain(more).collect();
     Some(json!({
         "year": year,
         "timezone": rule.tz.name(),
@@ -393,7 +403,7 @@ pub fn report(
         "totals": totals,
         "previous": previous.map(|sum| json!({ "xp": sum.xp, "time": whole(sum.time) })),
         "daysActive": days.len(),
-        "longestStreak": streaks(&days.keys().copied().collect::<Vec<_>>(), period.next).1,
+        "longestStreak": streaks(&streak_days.into_iter().collect::<Vec<_>>(), period.next).1,
         "mostActiveDay": busiest
             .map(|(day, sum)| json!({ "date": day.to_string(), "time": whole(sum.time), "xp": sum.xp })),
         "peakHour": peak(&hours),
