@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.7",
+    "changes": [
+      "Home, the activity of your profile, and the card of a day show the totals of the day: episodes, pages, characters, and exercises."
+    ]
+  },
+  {
     "version": "1.1.6",
     "changes": [
       "A mock exam of Math or Physics can have the choices A to D, as in the real exam. Choose it beside Start.",

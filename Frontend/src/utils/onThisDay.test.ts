@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import type { StudyDay } from '../api/studyApi';
 import { pastYears, yearsAgo } from './onThisDay';
 
-const languages = { minutes: 30, chars: 0, xp: 60 };
-const stem = { minutes: 20, reviewMinutes: 0, reviews: 0, reviewsRight: 0 };
+const languages = { minutes: 30, episodes: 0, pages: 0, chars: 0, xp: 60 };
+const stem = { minutes: 20, reviewMinutes: 0, reviews: 0, reviewsRight: 0, exercises: 0, right: 0, pages: 0, videos: 0, lectures: 0 };
 const days: StudyDay[] = [
   { day: '2023-12-24', stem },
   { day: '2024-12-24', languages },
