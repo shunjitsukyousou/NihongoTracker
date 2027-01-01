@@ -40,11 +40,15 @@ partial-fraction-decomposition | Splitting into partial fractions | algebraic-fr
 
 # Sets and logic
 sets | Sets and intervals | arithmetic
+set-operations | Unions, intersections, and complements | sets
 statements | Statements, and, or, not |
 necessary-sufficient | Necessary and sufficient conditions | statements
 quantifiers | "For all" and "there exists" | statements, sets
 proofs | Direct proof and proof by contradiction | necessary-sufficient, quantifiers, expressions
+relations | Cartesian products and relations | set-operations, quantifiers
+equivalence-relations | Equivalence relations and partitions | relations, proofs
 induction | Mathematical induction | proofs, summation
+cardinality | Finite, countable, and uncountable sets | set-operations, proofs, injective-surjective
 
 # Functions
 coordinate-plane | Points in the coordinate plane | fractions
@@ -57,7 +61,8 @@ transformations | Shifts, stretches, and reflections of graphs | quadratic-funct
 monotonicity | Increasing and decreasing functions | function-concept, linear-inequalities
 parity | Even and odd functions | function-concept
 composition | Composition of functions | function-concept
-inverse-functions | Inverse functions | composition, formulas
+injective-surjective | Injective, surjective, and bijective functions | function-concept
+inverse-functions | Inverse functions | composition, formulas, injective-surjective
 power-functions | Power functions | roots, parity, monotonicity
 exponential-functions | Exponential functions | roots, monotonicity
 logarithms | Logarithms and their laws | roots, expressions
@@ -135,7 +140,7 @@ counting-principles | Addition and multiplication principles | arithmetic
 permutations | Factorials and permutations | counting-principles
 combinations | Combinations | permutations, fractions
 restricted-counting | Counting with restrictions | combinations
-inclusion-exclusion | Inclusion and exclusion | counting-principles, sets
+inclusion-exclusion | Inclusion and exclusion | counting-principles, set-operations
 binomial-theorem | Newton's binomial | combinations, expanding
 pigeonhole | Pigeonhole principle | counting-principles
 multinomials | Multinomial coefficients and distributions into groups | binomial-theorem, restricted-counting
@@ -176,7 +181,7 @@ intermediate-value | Intermediate and extreme value theorems | continuity
 tangent-lines | Tangent lines | derivative-rules
 chain-rule | Chain rule | derivative-rules, composition
 derivative-monotonicity | Increase and decrease with derivatives | derivative-rules, monotonicity, quadratic-inequalities
-mean-value-theorem | Mean value theorem | derivative-rules, continuity
+mean-value-theorem | Mean value theorem | derivative-rules, intermediate-value
 limits-infinity | Limits at infinity | limits, rational-functions
 derivative-special | Derivatives of sine, exponentials, and logarithms | chain-rule, special-limits, logarithmic-functions
 implicit-differentiation | Implicit differentiation | chain-rule
