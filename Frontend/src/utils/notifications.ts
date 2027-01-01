@@ -1,9 +1,6 @@
 import {
-  Award,
   Bell,
   CalendarCheck,
-  Flame,
-  Target,
   TrendingUp,
   Trophy,
 } from 'lucide-react';
@@ -14,9 +11,6 @@ type NotificationKind = NotificationType;
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
   achievement_unlocked: Trophy,
-  level_up: Award,
-  goal_completed: Target,
-  streak_lost: Flame,
   insights_digest: TrendingUp,
   new_release: CalendarCheck,
   system: Bell,
@@ -25,9 +19,6 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
 /** Soft accent for the standalone icon tile (shown when there is no avatar). */
 const ACCENTS: Partial<Record<NotificationKind, string>> = {
   achievement_unlocked: 'text-warning bg-warning/10',
-  level_up: 'text-warning bg-warning/10',
-  goal_completed: 'text-success bg-success/10',
-  streak_lost: 'text-error bg-error/10',
   insights_digest: 'text-accent bg-accent/10',
   new_release: 'text-info bg-info/10',
 };
@@ -38,9 +29,6 @@ const ACCENTS: Partial<Record<NotificationKind, string>> = {
  */
 const BADGE_ACCENTS: Partial<Record<NotificationKind, string>> = {
   achievement_unlocked: 'bg-warning text-warning-content',
-  level_up: 'bg-warning text-warning-content',
-  goal_completed: 'bg-success text-success-content',
-  streak_lost: 'bg-error text-error-content',
   insights_digest: 'bg-accent text-accent-content',
   new_release: 'bg-info text-info-content',
   system: 'bg-neutral text-neutral-content',

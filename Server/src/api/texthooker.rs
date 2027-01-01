@@ -146,11 +146,11 @@ pub async fn set_timer(State(app): State<App>, Path(id): Path<String>, Body(body
     Ok(Json(texthooker::set_timer(&mut app.store(), &id, &body["timerSeconds"])?))
 }
 
-pub async fn add_lines(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {
+/// The answer has no session, because the page sends each line as it arrives and a session can have thousands.
+pub async fn add_lines(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<StatusCode> {
     app.open_session(&id).await?;
-    let mut store = app.store();
-    texthooker::add_lines(&mut store, &id, &body["lines"])?;
-    Ok(Json(texthooker::present(&store, &id)?))
+    texthooker::add_lines(&mut app.store(), &id, &body["lines"])?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn delete_lines(State(app): State<App>, Path(id): Path<String>, Body(body): Body) -> Result<Json<Value>> {

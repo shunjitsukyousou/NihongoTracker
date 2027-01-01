@@ -18,7 +18,6 @@ import {
   ChevronRight,
   Trash2,
 } from 'lucide-react';
-import { useUserDataStore } from '../store/userData';
 import {
   getNotificationListFn,
   markNotificationsAsReadFn,
@@ -43,9 +42,7 @@ import { useDeleteNotification } from '../hooks/useDeleteNotification';
 const DROPDOWN_PAGE_SIZE = 5;
 
 function NotificationBell() {
-  const { user } = useUserDataStore();
   const queryClient = useQueryClient();
-  const isLoggedIn = Boolean(user);
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const listSentinelRef = useRef<HTMLDivElement | null>(null);
   const { requestDelete, modal: deleteModal } = useDeleteNotification();
@@ -56,7 +53,6 @@ function NotificationBell() {
       getNotificationListFn({ page: pageParam, limit: DROPDOWN_PAGE_SIZE }),
     getNextPageParam: (lastPage) =>
       lastPage.hasMore ? lastPage.page + 1 : undefined,
-    enabled: isLoggedIn,
     staleTime: 1000 * 30,
     initialPageParam: 1,
   });
@@ -95,7 +91,6 @@ function NotificationBell() {
             ? {
                 ...current,
                 totalCount: 0,
-                sections: [],
               }
             : current
       );
@@ -321,16 +316,7 @@ function NotificationBell() {
           ref={listScrollRef}
           className="h-[14rem] overflow-y-auto overscroll-contain"
         >
-          {!isLoggedIn ? (
-            <div className="px-4 py-6 text-center">
-              <p className="mb-3 text-sm text-base-content/70">
-                Sign in to see your notifications.
-              </p>
-              <Link to="/login" className="btn btn-primary btn-sm">
-                Log in
-              </Link>
-            </div>
-          ) : dropdownQuery.isLoading ? (
+          {dropdownQuery.isLoading ? (
             <div className="flex items-center justify-center gap-2 px-4 py-6 text-sm text-base-content/70">
               <Spinner size="xs" />
               Loading...
@@ -362,16 +348,14 @@ function NotificationBell() {
           )}
         </div>
 
-        {isLoggedIn && (
-          <div className="border-t border-base-300/70 px-3 py-2">
-            <Link
-              to="/notifications"
-              className="btn btn-ghost btn-sm w-full text-primary"
-            >
-              Go to page
-            </Link>
-          </div>
-        )}
+        <div className="border-t border-base-300/70 px-3 py-2">
+          <Link
+            to="/notifications"
+            className="btn btn-ghost btn-sm w-full text-primary"
+          >
+            Go to page
+          </Link>
+        </div>
       </div>
 
       {deleteModal}

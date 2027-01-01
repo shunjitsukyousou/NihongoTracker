@@ -1207,7 +1207,7 @@ function ProfileScreen() {
                 <div className="p-2 sm:p-3">{pinnedCard}</div>
               </section>
             )}
-            <ActivityDays entries={entries} hasDays={sortBy === 'date'} hasTimes={feedKind !== 'achievements' && !hasFilters} />
+            <ActivityDays entries={entries} hasDays={sortBy === 'date'} hasTotals={feedKind !== 'achievements' && !hasFilters} />
             {!entries.length && !pinnedCard && (
               <div className="flex justify-center px-4 py-8 text-base-content/70">{isLoadingLogs ? <Spinner /> : emptyText}</div>
             )}

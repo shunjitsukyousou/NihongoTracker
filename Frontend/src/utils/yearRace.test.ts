@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import type { StudyDay } from '../api/studyApi';
 import { yearRace } from './yearRace';
 
-const languages = (minutes: number) => ({ minutes, chars: 0, xp: 0 });
-const stem = (minutes: number) => ({ minutes, reviewMinutes: 0, reviews: 0, reviewsRight: 0 });
+const languages = (minutes: number) => ({ minutes, episodes: 0, pages: 0, chars: 0, xp: 0 });
+const stem = (minutes: number) => ({ minutes, reviewMinutes: 0, reviews: 0, reviewsRight: 0, exercises: 0, right: 0, pages: 0, videos: 0, lectures: 0 });
 const at = (race: ReturnType<typeof yearRace>, label: string) => {
   const index = race.days.findIndex((day) => day.label === label);
   return [race.now[index], race.before?.[index]];

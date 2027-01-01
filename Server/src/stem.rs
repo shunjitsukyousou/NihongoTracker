@@ -33,6 +33,10 @@ pub struct StudyDay {
     pub reviews_right: usize,
     /// All tries of exercises, on the review screen and in the logs.
     pub tries: usize,
+    pub tries_right: usize,
+    pub pages: i64,
+    pub videos: i64,
+    pub lectures: i64,
     pub subjects: std::collections::BTreeSet<String>,
 }
 
@@ -226,8 +230,10 @@ mod on {
         pub fn study(&self, rule: DayRule) -> Study {
             let days = self.0.days(Box::new(move |date| rule.day_of(date)));
             let days = days.into_iter().map(|(date, day)| {
-                let nihongotracker_stem::StudyDay { minutes, review_minutes, reviews, reviews_right, tries, subjects } = day;
-                (date, StudyDay { minutes, review_minutes, reviews, reviews_right, tries, subjects })
+                let nihongotracker_stem::StudyDay {
+                    minutes, review_minutes, reviews, reviews_right, tries, tries_right, pages, videos, lectures, subjects,
+                } = day;
+                (date, StudyDay { minutes, review_minutes, reviews, reviews_right, tries, tries_right, pages, videos, lectures, subjects })
             });
             days.collect()
         }
