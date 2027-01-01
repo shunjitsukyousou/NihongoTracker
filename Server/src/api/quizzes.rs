@@ -144,6 +144,12 @@ pub async fn stats(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
     Ok(Json(quiz_stats::stats(&store, channel(&params)?, user::day_rule(&store), from, to)))
 }
 
+/// The times of the newest right answers of each quiz of the app.
+pub async fn times(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quiz_stats::times(&app.store(), channel(&params)?)))
+}
+
 /// The time of the quizzes that no log has yet.
 pub async fn time(State(app): State<App>) -> Json<Value> {
     let store = app.store();

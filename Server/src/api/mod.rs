@@ -915,6 +915,7 @@ fn api() -> Router<App> {
         .route("/quiz/conquests", get(quizzes::conquests))
         .route("/quiz/reviews", get(quizzes::reviews))
         .route("/quiz/stats", get(quizzes::stats))
+        .route("/quiz/times", get(quizzes::times))
         .route("/quiz/time", get(quizzes::time).post(quizzes::mark_logged))
         .route("/quiz/anki", get(quizzes::anki_places))
         .route("/quiz/anki/notes", get(quizzes::anki_notes))

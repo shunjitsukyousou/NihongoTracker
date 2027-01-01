@@ -35,6 +35,26 @@ impl Totals {
     }
 }
 
+/// The newest right answers that say how fast the owner is now.
+const RECENT: usize = 5;
+
+/// The seconds of the newest answers that were right at the first try, for each quiz of the app, the newest
+/// first. Only the page knows the time that a quiz needs, so it decides what is slow.
+pub fn times(store: &Store, channel: &str) -> Value {
+    let mut times: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
+    for report in reports_of(store, channel) {
+        // The answers of a report are from the first to the last one.
+        let answers: Vec<&Value> = counted(report).filter(|answer| answer["generated"] == true && is_first_try(answer)).collect();
+        for answer in answers.into_iter().rev() {
+            let quiz = times.entry(answer["deckId"].as_str().unwrap_or_default()).or_default();
+            if quiz.len() < RECENT {
+                quiz.push(&answer["seconds"]);
+            }
+        }
+    }
+    times.into_iter().map(|(quiz, seconds)| json!({ "deckId": quiz, "seconds": seconds })).collect()
+}
+
 /// The numbers of the days from `from` to `to`. The answers of deleted quizzes are together,
 /// without an ID. A quiz of the app has no title, because only the page knows it.
 pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Value {
