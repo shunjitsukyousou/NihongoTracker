@@ -13,9 +13,9 @@
   font-display: swap;
 }
 
-@plugin "daisyui" {
+@plugin "../scripts/daisyui.js" {
   themes: dark --default;
-  exclude: properties;
+  exclude: properties, filter;
 }
 
 /* Keep daisyUI property registrations outside layers for the CSS optimizer. */

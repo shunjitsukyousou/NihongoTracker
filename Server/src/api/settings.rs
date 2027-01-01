@@ -49,7 +49,7 @@ pub async fn update_profile(State(app): State<App>, parts: Multipart) -> Result<
     let form = read_form(parts).await?;
     let mut store = app.store();
     settings::update_profile(&mut store, &app.uploads, &form)?;
-    Ok(Json(user::authenticated(&store, app.stem_xp())))
+    Ok(Json(user::authenticated(&store, &app.stem_part())))
 }
 
 pub async fn home_layout(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
@@ -90,7 +90,7 @@ pub async fn immersion_languages(State(app): State<App>, Body(body): Body) -> Re
     let mut store = app.store();
     let change = user::change(&store, |user| user["settings"]["immersionLanguages"] = languages::list_value(&codes));
     store.apply(vec![change])?;
-    Ok(Json(user::authenticated(&store, app.stem_xp())))
+    Ok(Json(user::authenticated(&store, &app.stem_part())))
 }
 
 pub async fn digest(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
@@ -98,7 +98,7 @@ pub async fn digest(State(app): State<App>, Body(body): Body) -> Result<Json<Val
 }
 
 fn stats(app: &App, store: &Store) -> Value {
-    user_stats(store, user::day_rule(store), Utc::now(), app.stem_xp())
+    user_stats(store, user::day_rule(store), Utc::now(), &app.stem_part())
 }
 
 pub async fn customization(State(app): State<App>) -> Json<Value> {

@@ -86,11 +86,11 @@ export const trigonometry = group('trigonometry', '三角函数', [
       const top = d.int(1, 2 * below - 1);
       return { q: `$${piTimes(top + 2 * below * d.pick([-2, -1, 1, 2, 3]), below)}$`, a: piTimes(top, below), note: '加上或减去 $2\\pi$ 的整数倍' };
     }, 25),
-    quiz('angle-quadrant', '角所在的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('angle-quadrant', '角所在的象限', '在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const angle = 90 * d.int(-9, 9) + d.pick([10, 30, 45, 60, 80]);
       return { q: `$${angle % 15 === 0 ? written(d, angle) : `${angle}^\\circ`}$`, a: quadrantOf(angle), note: '先化到 $0^\\circ$ 与 $360^\\circ$ 之间' };
     }, 20),
-    quiz('radian-quadrant', '1、2、3 等弧度所在的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('radian-quadrant', '1、2、3 等弧度所在的象限', '在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const angle = d.other(-6, 7);
       return { q: `${angle} 弧度的角`, a: quadrantOf((angle * 180) / Math.PI), note: '$1$ 弧度约为 $57.3^\\circ$' };
     }, 20),
@@ -168,19 +168,19 @@ export const trigonometry = group('trigonometry', '三角函数', [
   group('trig-one-angle', '同角三角函数的关系', [
     quiz('cos-from-sin', '由正弦求余弦', NUMBER, 'number', (d) => {
       const a = anyAngle(d);
-      return { q: `$\\sin\\alpha=${fr(a.s, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\cos\\alpha$`, a: fr(a.c, a.r), note: '$\\cos\\alpha=\\pm\\sqrt{1-\\sin^2\\alpha}$，符号由象限决定' };
+      return { q: `$\\sin\\alpha=${fr(a.s, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\cos\\alpha$`, a: fr(a.c, a.r), wrong: [fr(-a.c, a.r), fr(a.s, a.r), fr(a.s, a.c), fr(-a.s, a.r)], note: '$\\cos\\alpha=\\pm\\sqrt{1-\\sin^2\\alpha}$，符号由象限决定' };
     }, 45),
     quiz('sin-from-cos', '由余弦求正弦', NUMBER, 'number', (d) => {
       const a = anyAngle(d);
-      return { q: `$\\cos\\alpha=${fr(a.c, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\sin\\alpha$`, a: fr(a.s, a.r), note: '$\\sin\\alpha=\\pm\\sqrt{1-\\cos^2\\alpha}$，符号由象限决定' };
+      return { q: `$\\cos\\alpha=${fr(a.c, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\sin\\alpha$`, a: fr(a.s, a.r), wrong: [fr(-a.s, a.r), fr(a.c, a.r), fr(a.s, a.c), fr(-a.c, a.r)], note: '$\\sin\\alpha=\\pm\\sqrt{1-\\cos^2\\alpha}$，符号由象限决定' };
     }, 45),
     quiz('tan-from-sin', '由正弦求正切', NUMBER, 'number', (d) => {
       const a = anyAngle(d);
-      return { q: `$\\sin\\alpha=${fr(a.s, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\tan\\alpha$`, a: fr(a.s, a.c), note: '先求 $\\cos\\alpha$，再用 $\\tan\\alpha=\\frac{\\sin\\alpha}{\\cos\\alpha}$' };
+      return { q: `$\\sin\\alpha=${fr(a.s, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\tan\\alpha$`, a: fr(a.s, a.c), wrong: [fr(-a.s, a.c), fr(a.c, a.s), fr(-a.c, a.s), fr(a.c, a.r)], note: '先求 $\\cos\\alpha$，再用 $\\tan\\alpha=\\frac{\\sin\\alpha}{\\cos\\alpha}$' };
     }, 45),
     quiz('sin-from-tan', '由正切求正弦', NUMBER, 'number', (d) => {
       const a = anyAngle(d);
-      return { q: `$\\tan\\alpha=${fr(a.s, a.c)}$，${inQuadrant(a.quadrant)}，求 $\\sin\\alpha$`, a: fr(a.s, a.r), note: '$|\\cos\\alpha|=\\frac{1}{\\sqrt{1+\\tan^2\\alpha}}$，再由象限定符号' };
+      return { q: `$\\tan\\alpha=${fr(a.s, a.c)}$，${inQuadrant(a.quadrant)}，求 $\\sin\\alpha$`, a: fr(a.s, a.r), wrong: [fr(-a.s, a.r), fr(a.c, a.r), fr(-a.c, a.r)], note: '$|\\cos\\alpha|=\\frac{1}{\\sqrt{1+\\tan^2\\alpha}}$，再由象限定符号' };
     }, 60),
     quiz('cos-both-signs', '象限未知', '输入所有值。', 'list', (d) => {
       const a = anyAngle(d, [1]);
@@ -194,7 +194,7 @@ export const trigonometry = group('trigonometry', '三角函数', [
     }, 12),
     quiz('sin-plus-cos', '由 sin a + cos a 求值', '输入 sin a cos a 的值。', 'number', (d) => {
       const a = anyAngle(d);
-      return { q: `$\\sin\\alpha+\\cos\\alpha=${fr(a.s + a.c, a.r)}$`, a: fr(a.s * a.c, a.r * a.r), note: '$(\\sin\\alpha+\\cos\\alpha)^2=1+2\\sin\\alpha\\cos\\alpha$' };
+      return { q: `$\\sin\\alpha+\\cos\\alpha=${fr(a.s + a.c, a.r)}$`, a: fr(a.s * a.c, a.r * a.r), wrong: [fr(2 * a.s * a.c, a.r * a.r), fr(-a.s * a.c, a.r * a.r), fr((a.s + a.c) ** 2, a.r * a.r), fr(-2 * a.s * a.c, a.r * a.r)], note: '$(\\sin\\alpha+\\cos\\alpha)^2=1+2\\sin\\alpha\\cos\\alpha$' };
     }, 60),
   ]),
   group('trig-quotients', '已知正切求值', [
@@ -202,17 +202,17 @@ export const trigonometry = group('trigonometry', '三角函数', [
       for (;;) {
         const [k, a, b, m, n] = [fr(d.other(-4, 4), d.int(1, 3)), d.other(-3, 3), d.other(-3, 3), d.other(-3, 3), d.other(-3, 3)];
         const below = k.times(m).plus(n);
-        if (below.n && a * n !== b * m) return { q: `$\\tan\\alpha=${k}$，求 $\\frac{${sum([a, '\\sin\\alpha'], [b, '\\cos\\alpha'])}}{${sum([m, '\\sin\\alpha'], [n, '\\cos\\alpha'])}}$`, a: k.times(a).plus(b).over(below), note: '分子、分母同除以 $\\cos\\alpha$' };
+        if (below.n && a * n !== b * m) return { q: `$\\tan\\alpha=${k}$，求 $\\frac{${sum([a, '\\sin\\alpha'], [b, '\\cos\\alpha'])}}{${sum([m, '\\sin\\alpha'], [n, '\\cos\\alpha'])}}$`, a: k.times(a).plus(b).over(below), wrong: [k.times(a).minus(b).over(k.times(m).minus(n).n ? k.times(m).minus(n) : 1), k.times(b).plus(a).over(k.times(n).plus(m).n ? k.times(n).plus(m) : 1), k.times(a).plus(b).over(below).times(-1)], note: '分子、分母同除以 $\\cos\\alpha$' };
       }
     }, 60),
     quiz('homogeneous-product', 'sin a cos a', NUMBER, 'number', (d) => {
       const k = fr(d.other(-4, 4), d.int(1, 3));
-      return { q: `$\\tan\\alpha=${k}$，求 $\\sin\\alpha\\cos\\alpha$`, a: k.over(k.times(k).plus(1)), note: '$\\sin\\alpha\\cos\\alpha=\\frac{\\tan\\alpha}{1+\\tan^2\\alpha}$' };
+      return { q: `$\\tan\\alpha=${k}$，求 $\\sin\\alpha\\cos\\alpha$`, a: k.over(k.times(k).plus(1)), wrong: [k.over(k.times(k).plus(1)).times(-1), k, k.times(2).over(k.times(k).plus(1)), k.times(k).over(k.times(k).plus(1))], note: '$\\sin\\alpha\\cos\\alpha=\\frac{\\tan\\alpha}{1+\\tan^2\\alpha}$' };
     }, 45),
     quiz('homogeneous-squares', '正弦、余弦的平方', NUMBER, 'number', (d) => {
       const [k, isSin] = [fr(d.other(-4, 4), d.int(1, 3)), d.is()];
       const below = k.times(k).plus(1);
-      return { q: `$\\tan\\alpha=${k}$，求 $\\${isSin ? 'sin' : 'cos'}^2\\alpha$`, a: (isSin ? k.times(k) : fr(1)).over(below), note: '$\\sin^2\\alpha=\\frac{\\tan^2\\alpha}{1+\\tan^2\\alpha}$，$\\cos^2\\alpha=\\frac{1}{1+\\tan^2\\alpha}$' };
+      return { q: `$\\tan\\alpha=${k}$，求 $\\${isSin ? 'sin' : 'cos'}^2\\alpha$`, a: (isSin ? k.times(k) : fr(1)).over(below), wrong: [(isSin ? fr(1) : k.times(k)).over(below), k.over(below), k.times(k)], note: '$\\sin^2\\alpha=\\frac{\\tan^2\\alpha}{1+\\tan^2\\alpha}$，$\\cos^2\\alpha=\\frac{1}{1+\\tan^2\\alpha}$' };
     }, 45),
     quiz('homogeneous-back', '反求正切', '输入 tan a。', 'number', (d) => {
       for (;;) {
@@ -243,7 +243,7 @@ export const trigonometry = group('trigonometry', '三角函数', [
       const sinText = angle === 15 || angle === 165 ? '\\frac{\\sqrt{6}-\\sqrt{2}}{4}' : '\\frac{\\sqrt{6}+\\sqrt{2}}{4}';
       const cosText = { 15: '\\frac{\\sqrt{6}+\\sqrt{2}}{4}', 75: '\\frac{\\sqrt{6}-\\sqrt{2}}{4}', 105: '\\frac{\\sqrt{2}-\\sqrt{6}}{4}', 165: '-\\frac{\\sqrt{6}+\\sqrt{2}}{4}' }[angle]!;
       const tanText = { 15: '2-\\sqrt{3}', 75: '2+\\sqrt{3}', 105: '-2-\\sqrt{3}', 165: '-2+\\sqrt{3}' }[angle]!;
-      return { q: `$\\${fn} ${angle}^\\circ$`, a: { sin: sinText, cos: cosText, tan: tanText }[fn], note: '拆角：$75^\\circ=45^\\circ+30^\\circ$，$15^\\circ=45^\\circ-30^\\circ$' };
+      return { q: `$\\${fn} ${angle}^\\circ$`, a: { sin: sinText, cos: cosText, tan: tanText }[fn], wrong: [{ sin: cosText, cos: sinText, tan: tanText }[fn], ...['\\frac{\\sqrt{6}-\\sqrt{2}}{4}', '\\frac{\\sqrt{6}+\\sqrt{2}}{4}', '\\frac{\\sqrt{2}-\\sqrt{6}}{4}', '-\\frac{\\sqrt{6}+\\sqrt{2}}{4}'].filter(() => fn !== 'tan'), '2-\\sqrt{3}', '2+\\sqrt{3}', '-2-\\sqrt{3}', '-2+\\sqrt{3}'], note: '拆角：$75^\\circ=45^\\circ+30^\\circ$，$15^\\circ=45^\\circ-30^\\circ$' };
     }, 60),
     quiz('sin-sum-back', '逆用正弦的和差公式', VALUE, 'value', (d) => {
       const [total, x, isMinus] = [d.pick([30, 45, 60, 90, 120, 135, 150]), d.int(1, 8) * 5 + 1, d.is()];
@@ -265,37 +265,37 @@ export const trigonometry = group('trigonometry', '三角函数', [
     }, 45),
     quiz('sin-sum-given', '正弦的和差公式（45°）', VALUE, 'value', (d) => {
       const [a, isMinus] = [anyAngle(d), d.is()];
-      return { q: `$\\sin\\alpha=${fr(a.s, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\sin\\left(\\alpha${isMinus ? '-' : '+'}\\frac{\\pi}{4}\\right)$`, a: surd(fr(a.s + (isMinus ? -a.c : a.c), 2 * a.r), 2), note: '$\\sin(\\alpha\\pm\\beta)=\\sin\\alpha\\cos\\beta\\pm\\cos\\alpha\\sin\\beta$' };
+      return { q: `$\\sin\\alpha=${fr(a.s, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\sin\\left(\\alpha${isMinus ? '-' : '+'}\\frac{\\pi}{4}\\right)$`, a: surd(fr(a.s + (isMinus ? -a.c : a.c), 2 * a.r), 2), wrong: [surd(fr(a.s + (isMinus ? a.c : -a.c), 2 * a.r), 2), surd(fr(-a.s - (isMinus ? -a.c : a.c), 2 * a.r), 2), surd(fr(-a.s - (isMinus ? a.c : -a.c), 2 * a.r), 2), fr(a.s + (isMinus ? -a.c : a.c), a.r)], note: '$\\sin(\\alpha\\pm\\beta)=\\sin\\alpha\\cos\\beta\\pm\\cos\\alpha\\sin\\beta$' };
     }, 90),
     quiz('cos-sum-given', '余弦的和差公式（60°）', VALUE, 'value', (d) => {
       const [a, isMinus] = [anyAngle(d), d.is()];
-      return { q: `$\\cos\\alpha=${fr(a.c, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\cos\\left(\\alpha${isMinus ? '-' : '+'}\\frac{\\pi}{3}\\right)$`, a: `\\frac{${sum([a.c, ''], [isMinus ? a.s : -a.s, '\\sqrt{3}'])}}{${2 * a.r}}`, note: '$\\cos(\\alpha\\pm\\beta)=\\cos\\alpha\\cos\\beta\\mp\\sin\\alpha\\sin\\beta$' };
+      return { q: `$\\cos\\alpha=${fr(a.c, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\cos\\left(\\alpha${isMinus ? '-' : '+'}\\frac{\\pi}{3}\\right)$`, a: `\\frac{${sum([a.c, ''], [isMinus ? a.s : -a.s, '\\sqrt{3}'])}}{${2 * a.r}}`, wrong: [`\\frac{${sum([a.c, ''], [isMinus ? -a.s : a.s, '\\sqrt{3}'])}}{${2 * a.r}}`, `\\frac{${sum([a.s, ''], [isMinus ? a.c : -a.c, '\\sqrt{3}'])}}{${2 * a.r}}`, `\\frac{${sum([-a.c, ''], [isMinus ? a.s : -a.s, '\\sqrt{3}'])}}{${2 * a.r}}`, `\\frac{${sum([-a.c, ''], [isMinus ? -a.s : a.s, '\\sqrt{3}'])}}{${2 * a.r}}`], note: '$\\cos(\\alpha\\pm\\beta)=\\cos\\alpha\\cos\\beta\\mp\\sin\\alpha\\sin\\beta$' };
     }, 90),
     quiz('one-wave', '辅助角公式', '输入最大值。', 'value', (d) => {
       const [a, b] = [d.other(-6, 6), d.other(-6, 6)];
-      return { q: `$${sum([a, '\\sin x'], [b, '\\cos x'])}$`, a: root(a * a + b * b), note: '$a\\sin x+b\\cos x=\\sqrt{a^2+b^2}\\,\\sin(x+\\varphi)$' };
+      return { q: `$${sum([a, '\\sin x'], [b, '\\cos x'])}$`, a: root(a * a + b * b), wrong: [Math.abs(a) + Math.abs(b), Math.max(Math.abs(a), Math.abs(b)), a * a + b * b, root(Math.abs(a * a - b * b))], note: '$a\\sin x+b\\cos x=\\sqrt{a^2+b^2}\\,\\sin(x+\\varphi)$' };
     }, 20),
   ]),
   group('double-angles', '二倍角与半角', [
     quiz('cos-double-from-sin', '由 sin a 求 cos 2a', NUMBER, 'number', (d) => {
       const [n, m] = d.pick([[1, 3], [2, 3], [3, 5], [4, 5], [1, 4], [3, 4], [5, 13], [12, 13], [1, 2], [2, 5]]);
       const value = fr(n * d.sign(), m);
-      return { q: `$\\sin\\alpha=${value}$，求 $\\cos2\\alpha$`, a: fr(1).minus(value.times(value).times(2)), note: '$\\cos2\\alpha=1-2\\sin^2\\alpha$' };
+      return { q: `$\\sin\\alpha=${value}$，求 $\\cos2\\alpha$`, a: fr(1).minus(value.times(value).times(2)), wrong: [value.times(value).times(2).minus(1), value.times(2), fr(1).minus(value.times(value)), fr(1).plus(value.times(value).times(2))].filter((wrong) => Math.abs(wrong.value) <= 1), note: '$\\cos2\\alpha=1-2\\sin^2\\alpha$' };
     }),
     quiz('cos-double-from-cos', '由 cos a 求 cos 2a', NUMBER, 'number', (d) => {
       const [n, m] = d.pick([[1, 3], [2, 3], [3, 5], [4, 5], [1, 4], [3, 4], [5, 13], [12, 13], [1, 2], [2, 5]]);
       const value = fr(n * d.sign(), m);
-      return { q: `$\\cos\\alpha=${value}$，求 $\\cos2\\alpha$`, a: value.times(value).times(2).minus(1), note: '$\\cos2\\alpha=2\\cos^2\\alpha-1$' };
+      return { q: `$\\cos\\alpha=${value}$，求 $\\cos2\\alpha$`, a: value.times(value).times(2).minus(1), wrong: [fr(1).minus(value.times(value).times(2)), value.times(2), fr(1).minus(value.times(value)), value.times(value)].filter((wrong) => Math.abs(wrong.value) <= 1), note: '$\\cos2\\alpha=2\\cos^2\\alpha-1$' };
     }),
     quiz('sin-double', '求 sin 2a', NUMBER, 'number', (d) => {
       const a = anyAngle(d);
       const isSin = d.is();
-      return { q: `$\\${isSin ? 'sin' : 'cos'}\\alpha=${fr(isSin ? a.s : a.c, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\sin2\\alpha$`, a: fr(2 * a.s * a.c, a.r * a.r), note: '$\\sin2\\alpha=2\\sin\\alpha\\cos\\alpha$' };
+      return { q: `$\\${isSin ? 'sin' : 'cos'}\\alpha=${fr(isSin ? a.s : a.c, a.r)}$，${inQuadrant(a.quadrant)}，求 $\\sin2\\alpha$`, a: fr(2 * a.s * a.c, a.r * a.r), wrong: [fr(-2 * a.s * a.c, a.r * a.r), fr(a.s * a.c, a.r * a.r), fr(a.c ** 2 - a.s ** 2, a.r * a.r), fr(-a.s * a.c, a.r * a.r)], note: '$\\sin2\\alpha=2\\sin\\alpha\\cos\\alpha$' };
     }, 60),
     quiz('tan-double', '求 tan 2a', NUMBER, 'number', (d) => {
       for (;;) {
         const k = fr(d.other(-5, 5), d.int(1, 4));
-        if (Math.abs(k.n) !== k.d) return { q: `$\\tan\\alpha=${k}$，求 $\\tan2\\alpha$`, a: k.times(2).over(fr(1).minus(k.times(k))), note: '$\\tan2\\alpha=\\frac{2\\tan\\alpha}{1-\\tan^2\\alpha}$' };
+        if (Math.abs(k.n) !== k.d) return { q: `$\\tan\\alpha=${k}$，求 $\\tan2\\alpha$`, a: k.times(2).over(fr(1).minus(k.times(k))), wrong: [k.times(2).over(fr(1).plus(k.times(k))), k.times(2), k.times(-2).over(fr(1).minus(k.times(k))), k.over(fr(1).minus(k.times(k)))], note: '$\\tan2\\alpha=\\frac{2\\tan\\alpha}{1-\\tan^2\\alpha}$' };
       }
     }, 45),
     quiz('double-value', '逆用二倍角公式', VALUE, 'value', (d) => {
@@ -323,7 +323,7 @@ export const trigonometry = group('trigonometry', '三角函数', [
   group('trig-graphs', '三角函数的图象', [
     quiz('period-sin', '正弦、余弦的周期', '输入最小正周期（用 pi 表示）。', 'value', (d) => {
       const w = fr(d.other(-6, 6), d.pick([1, 1, 2, 3]));
-      return { q: `$y=${term(d.other(-4, 4), `\\${d.pick(['sin', 'cos'])}`)}\\left(${term(w, 'x')}${d.pick(['', '+\\frac{\\pi}{3}', '-\\frac{\\pi}{4}'])}\\right)$`, a: piTimes(2 * w.d, Math.abs(w.n)), note: '$T=\\frac{2\\pi}{|\\omega|}$' };
+      return { q: `$y=${term(d.other(-4, 4), `\\${d.pick(['sin', 'cos'])}`)}\\left(${term(w, 'x')}${d.pick(['', '+\\frac{\\pi}{3}', '-\\frac{\\pi}{4}'])}\\right)$`, a: piTimes(2 * w.d, Math.abs(w.n)), wrong: [piTimes(w.d, Math.abs(w.n)), piTimes(2 * Math.abs(w.n), w.d), piTimes(4 * w.d, Math.abs(w.n)), '2\\pi'], note: '$T=\\frac{2\\pi}{|\\omega|}$' };
     }, 16),
     quiz('period-tan', '正切的周期', '输入最小正周期（用 pi 表示）。', 'value', (d) => {
       const w = fr(d.other(-6, 6), d.pick([1, 1, 2, 3]));
@@ -343,7 +343,7 @@ export const trigonometry = group('trigonometry', '三角函数', [
     }, 16),
     quiz('trig-range', '值域', INTERVAL, 'set', (d) => {
       const [a, b] = [d.other(-6, 6), d.int(-6, 6)];
-      return { q: `函数 $y=${term(a, `\\${d.pick(['sin', 'cos'])} x`)}${b ? signed(b) : ''}$ 的值域`, a: interval(b - Math.abs(a), b + Math.abs(a), true, true), note: '$-1\\le\\sin x\\le1$' };
+      return { q: `函数 $y=${term(a, `\\${d.pick(['sin', 'cos'])} x`)}${b ? signed(b) : ''}$ 的值域`, a: interval(b - Math.abs(a), b + Math.abs(a), true, true), wrong: [interval(b - Math.abs(a), b + Math.abs(a), false, false), interval(-Math.abs(a), Math.abs(a), true, true), interval(Math.abs(a) - b - 2 * Math.abs(a), Math.abs(a) - b, true, true), interval(b - 1, b + 1, true, true), interval(b - 2 * Math.abs(a), b + 2 * Math.abs(a), true, true)], note: '$-1\\le\\sin x\\le1$' };
     }, 20),
     quiz('trig-monotone', '区间上的单调性', '输入“增”或“减”（也可输入 u / d）。', 'word', (d) => {
       const [fn, isMinus, quarter] = [d.pick<Name>(['sin', 'cos']), d.is(0.3), d.int(-2, 3)];
@@ -358,9 +358,9 @@ export const trigonometry = group('trigonometry', '三角函数', [
     }, 20),
     quiz('trig-shift', '相位平移', '输入向左平移的距离。', 'value', (d) => {
       const [w, n, m] = [d.int(1, 4), d.int(1, 3), d.pick([3, 4, 6])];
-      return { q: `由 $y=\\sin ${w === 1 ? '' : w}x$ 得到 $y=\\sin\\left(${w === 1 ? '' : w}x+${piTimes(n, m)}\\right)$`, a: piTimes(n, m * w), note: '$\\omega x+\\varphi=\\omega\\left(x+\\frac{\\varphi}{\\omega}\\right)$' };
+      return { q: `由 $y=\\sin ${w === 1 ? '' : w}x$ 得到 $y=\\sin\\left(${w === 1 ? '' : w}x+${piTimes(n, m)}\\right)$`, a: piTimes(n, m * w), wrong: [piTimes(n, m), piTimes(n * w, m), piTimes(n, 2 * m * w), piTimes(2 * n, m * w)], note: '$\\omega x+\\varphi=\\omega\\left(x+\\frac{\\varphi}{\\omega}\\right)$' };
     }, 25),
-    quiz('tan-domain', '正切函数无意义的点', '输入最小的正数 x。', 'value', (d) => {
+    quiz('tan-domain', '正切函数无意义的点', '输入使函数无意义的最小正数 x。', 'value', (d) => {
       const w = d.int(1, 6);
       return { q: `$y=\\tan ${w === 1 ? '' : w}x$`, a: piTimes(1, 2 * w), note: '$\\tan$ 后的角不能为 $\\frac{\\pi}{2}+k\\pi$' };
     }, 16),
@@ -371,21 +371,21 @@ export const trigonometry = group('trigonometry', '三角函数', [
       const a = d.int(1, 10);
       const [top, below] = [exact('sin', B)!, exact('sin', A)!];
       const squares: Record<string, number> = { '\\frac{1}{2}': 1, '\\frac{\\sqrt{2}}{2}': 2, '\\frac{\\sqrt{3}}{2}': 3 };
-      return { q: `在 $\\triangle ABC$ 中，$A=${A}^\\circ$，$B=${B}^\\circ$，$a=${a}$，求 $b$`, a: surd(fr(a, squares[below]), squares[top] * squares[below]), note: '$\\frac{a}{\\sin A}=\\frac{b}{\\sin B}$' };
+      return { q: `在 $\\triangle ABC$ 中，$A=${A}^\\circ$，$B=${B}^\\circ$，$a=${a}$，求 $b$`, a: surd(fr(a, squares[below]), squares[top] * squares[below]), wrong: [surd(fr(a, squares[top]), squares[top] * squares[below]), a, surd(a, squares[top]), surd(fr(a, 2), squares[top] * squares[below])], note: '$\\frac{a}{\\sin A}=\\frac{b}{\\sin B}$' };
     }, 60),
     quiz('law-of-cosines-side', '余弦定理求边', '输入 c。', 'value', (d) => {
       const [a, b, C] = [d.int(1, 8), d.int(1, 8), d.pick([60, 120])];
-      return { q: `在 $\\triangle ABC$ 中，$a=${a}$，$b=${b}$，$C=${C}^\\circ$，求 $c$`, a: root(a * a + b * b - (C === 60 ? 1 : -1) * a * b), note: '$c^2=a^2+b^2-2ab\\cos C$' };
+      return { q: `在 $\\triangle ABC$ 中，$a=${a}$，$b=${b}$，$C=${C}^\\circ$，求 $c$`, a: root(a * a + b * b - (C === 60 ? 1 : -1) * a * b), wrong: [root(a * a + b * b + (C === 60 ? 1 : -1) * a * b), root(a * a + b * b), root(Math.abs(a * a + b * b - (C === 60 ? 2 : -2) * a * b)), a * a + b * b - (C === 60 ? 1 : -1) * a * b], note: '$c^2=a^2+b^2-2ab\\cos C$' };
     }, 60),
     quiz('law-of-cosines-angle', '余弦定理求角', '输入 cos C。', 'number', (d) => {
       const [a, b] = [d.int(2, 8), d.int(2, 8)];
       const c = d.int(Math.abs(a - b) + 1, a + b - 1);
-      return { q: `在 $\\triangle ABC$ 中，$a=${a}$，$b=${b}$，$c=${c}$，求 $\\cos C$`, a: fr(a * a + b * b - c * c, 2 * a * b), note: '$\\cos C=\\frac{a^2+b^2-c^2}{2ab}$' };
+      return { q: `在 $\\triangle ABC$ 中，$a=${a}$，$b=${b}$，$c=${c}$，求 $\\cos C$`, a: fr(a * a + b * b - c * c, 2 * a * b), wrong: [fr(c * c - a * a - b * b, 2 * a * b), fr(a * a + c * c - b * b, 2 * a * c), fr(b * b + c * c - a * a, 2 * b * c), fr(a * a + b * b - c * c, 4 * a * b)], note: '$\\cos C=\\frac{a^2+b^2-c^2}{2ab}$' };
     }, 60),
-    quiz('triangle-area', '由两边及夹角求面积', VALUE, 'value', (d) => {
+    quiz('triangle-area', '由两边及夹角求面积', '输入三角形的面积。', 'value', (d) => {
       const [a, b, C] = [d.int(1, 10), d.int(1, 10), d.pick([30, 45, 60, 90, 120, 135, 150])];
       const square = { 30: 1, 150: 1, 45: 2, 135: 2, 60: 3, 120: 3, 90: 4 }[C]!;
-      return { q: `$a=${a}$，$b=${b}$，$C=${C}^\\circ$`, a: surd(fr(a * b, 4), square), note: '$S=\\frac{1}{2}ab\\sin C$' };
+      return { q: `$a=${a}$，$b=${b}$，$C=${C}^\\circ$`, a: surd(fr(a * b, 4), square), wrong: [surd(fr(a * b, 2), square), surd(fr(a * b, 4), 4 - square), surd(fr(a * b, 8), square), a * b], note: '$S=\\frac{1}{2}ab\\sin C$' };
     }),
   ]),
 ]);

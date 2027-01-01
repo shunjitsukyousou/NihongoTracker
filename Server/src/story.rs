@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::level::level_for_xp;
 use crate::log::Log;
+use crate::shared_study::Shared;
 use crate::status::finishes;
 use crate::store::{Kind, Store};
 use crate::user::day_rule;
@@ -46,22 +47,22 @@ fn first_finishes(store: &Store) -> Vec<(DateTime<Utc>, Value)> {
 
 /// The days with a new level, with the highest level of the day. The XP of logs without a date
 /// counts before the first day, so the last level is the one of now.
-fn levels(logs: &[&Log], undated: i64, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTreeMap<NaiveDate, i64> {
-    let mut xp = undated;
-    let mut level = level_for_xp(xp).max(1);
+fn levels(by_day: &BTreeMap<NaiveDate, f64>, undated: i64) -> BTreeMap<NaiveDate, i64> {
+    let mut xp = undated as f64;
+    let mut level = level_for_xp(undated).max(1);
     let mut days = BTreeMap::new();
-    for log in logs {
-        xp += log.xp;
-        let reached = level_for_xp(xp);
+    for (day, more) in by_day {
+        xp += more;
+        let reached = level_for_xp(xp.round() as i64);
         if reached > level {
             level = reached;
-            days.insert(day_of(log.date), level);
+            days.insert(*day, level);
         }
     }
     days
 }
 
-pub fn report(store: &Store) -> Value {
+pub fn report(store: &Store, shared: &Shared) -> Value {
     let rule = day_rule(store);
     let mut logs: Vec<&Log> = store.logs().filter(|log| !log.unknown_date).collect();
     logs.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
@@ -72,7 +73,11 @@ pub fn report(store: &Store) -> Value {
     let mut finished = first_finishes(store);
     finished.sort_by_key(|(date, _)| *date);
     moments.extend(finished.into_iter().map(|(date, moment)| (rule.day_of(date), moment)));
-    let levels = levels(&logs, undated, |date| rule.day_of(date));
+    let mut xp = shared.xp_by_day(store.scope(), rule);
+    for log in &logs {
+        *xp.entry(rule.day_of(log.date)).or_default() += log.xp as f64;
+    }
+    let levels = levels(&xp, undated);
     moments.extend(levels.into_iter().map(|(day, level)| (day, json!({ "kind": "level", "level": level }))));
     // The sort keeps the order of the kinds on one day.
     moments.sort_by_key(|(day, _)| *day);

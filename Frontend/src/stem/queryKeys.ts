@@ -30,11 +30,18 @@ export const stemKeys = {
   exercise: (id: string) => ['stem', 'exercise', id],
 } as const;
 
+/** The second part of the keys of the language goals. The first part is the name of the user. */
+const LANGUAGE_GOALS: unknown[] = ['dailyGoals', 'longTermGoals'];
+
 /**
  * Call this after each STEM change. The numbers of topics, sections, and resources come from the
  * logs, so a narrower rule misses some of them. The levels, the main level of the user, and the days
- * of both sides count STEM too.
+ * of both sides count STEM too. STEM in a language counts for the goals and the streaks of the languages.
  */
 export function invalidateStem(queryClient: QueryClient) {
-  return Promise.all([stemKeys.all, ['levels'], ['study'], ['user'], ['achievements']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  const goals = ({ queryKey }: { queryKey: readonly unknown[] }) => LANGUAGE_GOALS.includes(queryKey[1]);
+  return Promise.all([
+    ...[stemKeys.all, ['levels'], ['study'], ['user'], ['achievements'], ['user-stats']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    queryClient.invalidateQueries({ predicate: goals }),
+  ]);
 }

@@ -34,7 +34,7 @@ const mirror = (name: string, title: string, about: string, make: (x: number, y:
 
 export const geometry = group('analytic-geometry', '直线与圆', [
   group('quadrants', '象限与坐标轴', [
-    quiz('point-quadrant', '点所在的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('point-quadrant', '点所在的象限', '在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const [x, y] = [d.other(-9, 9), d.other(-9, 9)];
       return { q: `$(${x},${y})$`, a: x > 0 ? (y > 0 ? 1 : 4) : y > 0 ? 2 : 3, note: '1: $(+,+)$, 2: $(-,+)$, 3: $(-,-)$, 4: $(+,-)$' };
     }, 12),
@@ -53,11 +53,11 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     quiz('point-on-axis', '坐标轴上的点', POINT, 'tuple', (d) => {
       const [p, k, s, isOnY] = [d.other(-5, 5), d.pick([2, 3, -2, 4]), d.other(-5, 5), d.is()];
       const start = `点 $A(a${signed(-p)},\\,${sum([k, 'a'], [s, ''])})$ 在 ${isOnY ? 'y' : 'x'} 轴上，求 $A$`;
-      return { q: start, a: isOnY ? `(0,${k * p + s})` : `(${fr(-s, k).minus(p)},0)`, note: 'x 轴上 $y=0$，y 轴上 $x=0$' };
+      return { q: start, a: isOnY ? `(0,${k * p + s})` : `(${fr(-s, k).minus(p)},0)`, wrong: isOnY ? [`(${p},0)`, `(0,${s})`, `(0,${s - k * p})`] : [`(0,${k * p + s})`, `(${fr(-s, k)},0)`, `(${fr(-s, k).plus(p)},0)`], note: 'x 轴上 $y=0$，y 轴上 $x=0$' };
     }, 45),
     quiz('distance-to-axis', '点到坐标轴的距离', NUMBER, 'number', (d) => {
       const [x, y, isX] = [d.other(-9, 9), d.other(-9, 9), d.is()];
-      return { q: `求点 $(${x},${y})$ 到 ${isX ? 'x' : 'y'} 轴的距离`, a: Math.abs(isX ? y : x), note: '到 x 轴的距离为 $|y|$，到 y 轴的距离为 $|x|$' };
+      return { q: `求点 $(${x},${y})$ 到 ${isX ? 'x' : 'y'} 轴的距离`, a: Math.abs(isX ? y : x), wrong: [Math.abs(isX ? x : y), isX ? y : x, Math.abs(x) + Math.abs(y)], note: '到 x 轴的距离为 $|y|$，到 y 轴的距离为 $|x|$' };
     }, 12),
   ]),
   group('point-mirrors', '点的对称', [
@@ -68,48 +68,48 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     mirror('mirror-other-diagonal', '关于直线 y = -x 对称', '直线 $y=-x$ ', (x, y) => [-y, -x], '$(x,y)\\to(-y,-x)$'),
     quiz('mirror-point', '关于另一点对称', POINT, 'tuple', (d) => {
       const [[x, y], [a, b]] = [place(d), place(d)];
-      return { q: `求点 $(${x},${y})$ 关于点 $(${a},${b})$ 的对称点`, a: `(${2 * a - x},${2 * b - y})`, note: '$(x,y)\\to(2a-x,2b-y)$' };
+      return { q: `求点 $(${x},${y})$ 关于点 $(${a},${b})$ 的对称点`, a: `(${2 * a - x},${2 * b - y})`, wrong: [`(${2 * x - a},${2 * y - b})`, `(${fr(x + a, 2)},${fr(y + b, 2)})`, `(${a - x},${b - y})`], note: '$(x,y)\\to(2a-x,2b-y)$' };
     }),
     quiz('mirror-vertical', '关于直线 x = a 对称', POINT, 'tuple', (d) => {
       const [[x, y], a, isVertical] = [place(d), d.other(-6, 6), d.is()];
-      return { q: `求点 $(${x},${y})$ 关于直线 $${isVertical ? 'x' : 'y'}=${a}$ 的对称点`, a: isVertical ? `(${2 * a - x},${y})` : `(${x},${2 * a - y})`, note: '关于 $x=a$ 对称：$(x,y)\\to(2a-x,y)$' };
+      return { q: `求点 $(${x},${y})$ 关于直线 $${isVertical ? 'x' : 'y'}=${a}$ 的对称点`, a: isVertical ? `(${2 * a - x},${y})` : `(${x},${2 * a - y})`, wrong: [isVertical ? `(${a - x},${y})` : `(${x},${a - y})`, isVertical ? `(${x},${2 * a - y})` : `(${2 * a - x},${y})`, `(${-x},${-y})`], note: '关于 $x=a$ 对称：$(x,y)\\to(2a-x,y)$' };
     }),
   ]),
   group('distance-midpoint', '距离与中点', [
     quiz('distance', '两点间的距离', VALUE, 'value', (d) => {
       const { x1, y1, x2, y2 } = twoPoints(d);
-      return { q: `求点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的距离`, a: root((x1 - x2) ** 2 + (y1 - y2) ** 2), note: '$\\sqrt{(x_2-x_1)^2+(y_2-y_1)^2}$' };
+      return { q: `求点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的距离`, a: root((x1 - x2) ** 2 + (y1 - y2) ** 2), wrong: [root((x1 + x2) ** 2 + (y1 + y2) ** 2), Math.abs(x1 - x2) + Math.abs(y1 - y2), (x1 - x2) ** 2 + (y1 - y2) ** 2, root(Math.abs((x1 - x2) ** 2 - (y1 - y2) ** 2))], note: '$\\sqrt{(x_2-x_1)^2+(y_2-y_1)^2}$' };
     }, 45),
-    quiz('distance-origin', '点到原点的距离', VALUE, 'value', (d) => {
+    quiz('distance-origin', '点到原点的距离', '输入到原点的距离。', 'value', (d) => {
       const [x, y] = [d.other(-9, 9), d.other(-9, 9)];
-      return { q: `$(${x},${y})$`, a: root(x * x + y * y), note: '$\\sqrt{x^2+y^2}$' };
+      return { q: `$(${x},${y})$`, a: root(x * x + y * y), wrong: [Math.abs(x) + Math.abs(y), x * x + y * y, root(Math.abs(x * x - y * y)), root(Math.abs(x) + Math.abs(y))], note: '$\\sqrt{x^2+y^2}$' };
     }),
     quiz('distance-letters', '含字母的两点', VALUE, 'value', (d) => {
       const [m, n] = [d.other(-6, 6), d.other(-6, 6)];
-      return { q: `求点 $(a,b)$ 与 $(a${signed(m)},\\,b${signed(n)})$ 的距离`, a: root(m * m + n * n), note: '字母相消' };
+      return { q: `求点 $(a,b)$ 与 $(a${signed(m)},\\,b${signed(n)})$ 的距离`, a: root(m * m + n * n), wrong: [Math.abs(m) + Math.abs(n), m * m + n * n, root(Math.abs(m * m - n * n)), Math.abs(m + n)], note: '字母相消' };
     }),
     quiz('distance-parameter', '由距离求坐标', '输入 a 的所有值。', 'list', (d) => {
       const [m, n, r] = d.pick(TRIPLES.slice(0, 2));
       const [x, y, s] = [d.int(-6, 6), d.int(-6, 6), d.sign()];
-      return { q: `已知 $A(${x},${y})$，$B(a,${y + s * n})$，且 $|AB|=${r}$，求 $a$`, a: `${x - m},\\,${x + m}`, note: '两边平方，有两个值' };
+      return { q: `已知 $A(${x},${y})$，$B(a,${y + s * n})$，且 $|AB|=${r}$，求 $a$`, a: `${x - m},\\,${x + m}`, wrong: [`${-x - m},\\,${-x + m}`, `${x - r},\\,${x + r}`, `${x + m}`, `${x - n},\\,${x + n}`], note: '两边平方，有两个值' };
     }, 60),
     quiz('midpoint', '中点坐标', POINT, 'tuple', (d) => {
       const [[x1, y1], [x2, y2]] = [place(d, 9), place(d, 9)];
-      return { q: `求点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的中点`, a: `\\left(${fr(x1 + x2, 2)},${fr(y1 + y2, 2)}\\right)`, note: '$\\left(\\frac{x_1+x_2}{2},\\frac{y_1+y_2}{2}\\right)$' };
+      return { q: `求点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的中点`, a: `\\left(${fr(x1 + x2, 2)},${fr(y1 + y2, 2)}\\right)`, wrong: [`(${x1 + x2},${y1 + y2})`, `\\left(${fr(x2 - x1, 2)},${fr(y2 - y1, 2)}\\right)`, `(${x2 - x1},${y2 - y1})`], note: '$\\left(\\frac{x_1+x_2}{2},\\frac{y_1+y_2}{2}\\right)$' };
     }),
     quiz('midpoint-other-end', '由中点求另一端点', POINT, 'tuple', (d) => {
       const [[x, y], [a, b]] = [place(d), place(d)];
-      return { q: `$M(${a},${b})$ 是线段 $AB$ 的中点，且 $A(${x},${y})$，求 $B$`, a: `(${2 * a - x},${2 * b - y})`, note: '$B=2M-A$' };
+      return { q: `$M(${a},${b})$ 是线段 $AB$ 的中点，且 $A(${x},${y})$，求 $B$`, a: `(${2 * a - x},${2 * b - y})`, wrong: [`\\left(${fr(x + a, 2)},${fr(y + b, 2)}\\right)`, `(${2 * x - a},${2 * y - b})`, `(${a - x},${b - y})`], note: '$B=2M-A$' };
     }),
   ]),
   group('slopes', '斜率与倾斜角', [
     quiz('slope-points', '由两点求斜率', NUMBER, 'number', (d) => {
       const { x1, y1, x2, y2 } = twoPoints(d);
-      return { q: `求过点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的直线的斜率`, a: fr(y2 - y1, x2 - x1), note: '$k=\\frac{y_2-y_1}{x_2-x_1}$' };
+      return { q: `求过点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的直线的斜率`, a: fr(y2 - y1, x2 - x1), wrong: [fr(x2 - x1, y2 - y1), fr(y1 - y2, x2 - x1), fr(y1 + y2, x1 + x2 || 1)], note: '$k=\\frac{y_2-y_1}{x_2-x_1}$' };
     }),
     quiz('slope-general', '由 ax+by+c=0 求斜率', NUMBER, 'number', (d) => {
       const [a, b, c] = [d.other(-7, 7), d.other(-7, 7), d.other(-9, 9)];
-      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 的斜率`, a: fr(-a, b), note: '$k=-\\frac{a}{b}$' };
+      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 的斜率`, a: fr(-a, b), wrong: [fr(a, b), fr(-b, a), fr(b, a)], note: '$k=-\\frac{a}{b}$' };
     }, 16),
     quiz('slope-from-angle', '由倾斜角求斜率', VALUE, 'value', (d) => {
       const [slope, angle] = d.pick([...SLOPES, ['0', 0]] as const);
@@ -132,43 +132,43 @@ export const geometry = group('analytic-geometry', '直线与圆', [
   group('line-equations', '直线的方程', [
     quiz('line-point-slope', '点斜式', LINE, 'value', (d) => {
       const [[x, y], k] = [place(d), fr(d.other(-5, 5), d.int(1, 3))];
-      return { q: `求过点 $(${x},${y})$ 且斜率为 $${k}$ 的直线方程`, a: line(k.n, -k.d, k.d * y - k.n * x), note: '$y-y_0=k(x-x_0)$' };
+      return { q: `求过点 $(${x},${y})$ 且斜率为 $${k}$ 的直线方程`, a: line(k.n, -k.d, k.d * y - k.n * x), wrong: [line(k.n, -k.d, k.d * y + k.n * x), line(k.n, k.d, -k.d * y - k.n * x), line(k.n, -k.d, k.d * x - k.n * y), line(k.d, k.n, -k.d * x - k.n * y)], note: '$y-y_0=k(x-x_0)$' };
     }, 45),
     quiz('line-two-points', '两点式', LINE, 'value', (d) => {
       const { x1, y1, x2, y2 } = twoPoints(d);
-      return { q: `求过点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的直线方程`, a: line(y2 - y1, x1 - x2, (x2 - x1) * y1 - (y2 - y1) * x1), note: '$k=\\frac{y_2-y_1}{x_2-x_1}$，再用 $y-y_1=k(x-x_1)$' };
+      return { q: `求过点 $(${x1},${y1})$ 与 $(${x2},${y2})$ 的直线方程`, a: line(y2 - y1, x1 - x2, (x2 - x1) * y1 - (y2 - y1) * x1), wrong: [line(y2 - y1, x2 - x1, -(x2 - x1) * y1 - (y2 - y1) * x1), line(x2 - x1, y1 - y2, (y2 - y1) * y1 - (x2 - x1) * x1), line(y2 - y1, x1 - x2, (x2 - x1) * y1 + (y2 - y1) * x1)], note: '$k=\\frac{y_2-y_1}{x_2-x_1}$，再用 $y-y_1=k(x-x_1)$' };
     }, 75),
     quiz('line-slope-intercept', '斜截式', LINE, 'value', (d) => {
       const [k, b] = [fr(d.other(-5, 5), d.int(1, 3)), d.other(-9, 9)];
-      return { q: `求斜率为 $${k}$、在 y 轴上的截距为 $${b}$ 的直线方程`, a: `y=${sum([k, 'x'], [b, ''])}`, note: '$y=kx+b$' };
+      return { q: `求斜率为 $${k}$、在 y 轴上的截距为 $${b}$ 的直线方程`, a: `y=${sum([k, 'x'], [b, ''])}`, wrong: [`y=${sum([k, 'x'], [-b, ''])}`, `y=${sum([k.times(-1), 'x'], [b, ''])}`, `y=${sum([b, 'x'], [k, ''])}`], note: '$y=kx+b$' };
     }, 20),
     quiz('line-intercepts', '截距式', LINE, 'value', (d) => {
       const [a, b] = [d.other(-7, 7), d.other(-7, 7)];
-      return { q: `求在 x 轴、y 轴上的截距分别为 $${a}$、$${b}$ 的直线方程`, a: line(b, a, -a * b), note: '$\\frac{x}{a}+\\frac{y}{b}=1$' };
+      return { q: `求在 x 轴、y 轴上的截距分别为 $${a}$、$${b}$ 的直线方程`, a: line(b, a, -a * b), wrong: [line(a, b, -a * b), line(b, a, a * b), line(b, -a, -a * b), line(a, -b, -a * b)], note: '$\\frac{x}{a}+\\frac{y}{b}=1$' };
     }, 45),
     quiz('line-angle-point', '由倾斜角与一点', LINE, 'value', (d) => {
       const [[x, y], k] = [place(d), d.sign()];
-      return { q: `求过点 $(${x},${y})$ 且倾斜角为 $${k > 0 ? 45 : 135}^\\circ$ 的直线方程`, a: line(k, -1, y - k * x), note: '$k=\\tan\\alpha$' };
+      return { q: `求过点 $(${x},${y})$ 且倾斜角为 $${k > 0 ? 45 : 135}^\\circ$ 的直线方程`, a: line(k, -1, y - k * x), wrong: [line(-k, -1, y + k * x), line(k, -1, y + k * x), line(k, -1, x - k * y)], note: '$k=\\tan\\alpha$' };
     }, 45),
     quiz('line-parallel', '过一点的平行线', LINE, 'value', (d) => {
       const [[x, y], a, b, c] = [place(d), d.int(1, 4), d.other(-4, 4), d.other(-9, 9)];
-      return { q: `求过点 $(${x},${y})$ 且与 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 平行的直线方程`, a: line(a, b, -a * x - b * y), note: '$ax+by$ 不变，只改常数项' };
+      return { q: `求过点 $(${x},${y})$ 且与 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 平行的直线方程`, a: line(a, b, -a * x - b * y), wrong: [line(b, -a, a * y - b * x), line(a, b, a * x + b * y), line(a, b, -a * y - b * x), line(a, -b, b * y - a * x)], note: '$ax+by$ 不变，只改常数项' };
     }, 45),
     quiz('line-perpendicular', '过一点的垂线', LINE, 'value', (d) => {
       const [[x, y], a, b, c] = [place(d), d.int(1, 4), d.other(-4, 4), d.other(-9, 9)];
-      return { q: `求过点 $(${x},${y})$ 且与 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 垂直的直线方程`, a: line(b, -a, a * y - b * x), note: '$ax+by+c=0$ 与 $bx-ay+m=0$ 垂直' };
+      return { q: `求过点 $(${x},${y})$ 且与 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 垂直的直线方程`, a: line(b, -a, a * y - b * x), wrong: [line(a, b, -a * x - b * y), line(b, a, -a * y - b * x), line(b, -a, b * x - a * y), line(a, -b, b * y - a * x)], note: '$ax+by+c=0$ 与 $bx-ay+m=0$ 垂直' };
     }, 60),
     quiz('line-bisector', '垂直平分线', LINE, 'value', (d) => {
       const { x1, y1, x2, y2 } = twoPoints(d, 5);
-      return { q: `求以 $(${x1},${y1})$，$(${x2},${y2})$ 为端点的线段的垂直平分线方程`, a: line(2 * (x2 - x1), 2 * (y2 - y1), x1 ** 2 + y1 ** 2 - x2 ** 2 - y2 ** 2), note: '过中点，斜率为 $-\\frac{1}{k}$' };
+      return { q: `求以 $(${x1},${y1})$，$(${x2},${y2})$ 为端点的线段的垂直平分线方程`, a: line(2 * (x2 - x1), 2 * (y2 - y1), x1 ** 2 + y1 ** 2 - x2 ** 2 - y2 ** 2), wrong: [line(y2 - y1, x1 - x2, (x2 - x1) * y1 - (y2 - y1) * x1), line(2 * (y2 - y1), 2 * (x2 - x1), -(y2 - y1) * (x1 + x2) - (x2 - x1) * (y1 + y2)), line(x2 - x1, y2 - y1, (y1 - y2) * y1 + (x1 - x2) * x1), line(x2 - x1, y2 - y1, (y1 - y2) * y2 + (x1 - x2) * x2)], note: '过中点，斜率为 $-\\frac{1}{k}$' };
     }, 100),
     quiz('intercept-x', 'x 轴上的截距', '输入 x。', 'number', (d) => {
       const [a, b, c] = [d.other(-6, 6), d.other(-6, 6), d.other(-12, 12)];
-      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 在 x 轴上的截距`, a: fr(-c, a), note: '令 $y=0$' };
+      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 在 x 轴上的截距`, a: fr(-c, a), wrong: [fr(c, a), fr(-c, b), fr(-a, c)], note: '令 $y=0$' };
     }, 20),
     quiz('intercept-y', 'y 轴上的截距', '输入 y。', 'number', (d) => {
       const [a, b, c] = [d.other(-6, 6), d.other(-6, 6), d.other(-12, 12)];
-      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 在 y 轴上的截距`, a: fr(-c, b), note: '令 $x=0$' };
+      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 在 y 轴上的截距`, a: fr(-c, b), wrong: [fr(c, b), fr(-c, a), fr(-b, c)], note: '令 $x=0$' };
     }, 20),
   ]),
   group('line-relations', '两条直线', [
@@ -185,15 +185,15 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     }, 75),
     quiz('perpendicular-slope', '垂线的斜率', NUMBER, 'number', (d) => {
       const k = fr(d.other(-7, 7), d.int(1, 5));
-      return { q: `直线的斜率为 $${k}$，求与它垂直的直线的斜率`, a: fr(-1).over(k), note: '$k_1k_2=-1$' };
+      return { q: `直线的斜率为 $${k}$，求与它垂直的直线的斜率`, a: fr(-1).over(k), wrong: [fr(1).over(k), k.times(-1), k], note: '$k_1k_2=-1$' };
     }, 12),
     quiz('parallel-parameter', '由平行求参数', '输入 a。', 'number', (d) => {
       const [b, m, n] = [d.other(-4, 4), d.other(-5, 5), d.other(-4, 4)];
-      return { q: `直线 $ax${signed(b)}y+${d.int(11, 19)}=0$ 与 $${sum([m, 'x'], [n, 'y'], [1, ''])}=0$ 平行，求 $a$`.replace(/([+-])1y/, '$1y'), a: fr(m * b, n), note: '$\\frac{a_1}{a_2}=\\frac{b_1}{b_2}\\ne\\frac{c_1}{c_2}$' };
+      return { q: `直线 $ax${signed(b)}y+${d.int(11, 19)}=0$ 与 $${sum([m, 'x'], [n, 'y'], [1, ''])}=0$ 平行，求 $a$`.replace(/([+-])1y/, '$1y'), a: fr(m * b, n), wrong: [fr(-m * b, n), fr(-b * n, m), fr(m * n, b)], note: '$\\frac{a_1}{a_2}=\\frac{b_1}{b_2}\\ne\\frac{c_1}{c_2}$' };
     }),
     quiz('perpendicular-parameter', '由垂直求参数', '输入 a。', 'number', (d) => {
       const [b, m, n] = [d.other(-4, 4), d.other(-5, 5), d.other(-4, 4)];
-      return { q: `直线 $ax${signed(b)}y+${d.int(1, 9)}=0$ 与 $${sum([m, 'x'], [n, 'y'], [1, ''])}=0$ 垂直，求 $a$`.replace(/([+-])1y/, '$1y'), a: fr(-b * n, m), note: '$a_1a_2+b_1b_2=0$' };
+      return { q: `直线 $ax${signed(b)}y+${d.int(1, 9)}=0$ 与 $${sum([m, 'x'], [n, 'y'], [1, ''])}=0$ 垂直，求 $a$`.replace(/([+-])1y/, '$1y'), a: fr(-b * n, m), wrong: [fr(b * n, m), fr(m * b, n), fr(-m * n, b)], note: '$a_1a_2+b_1b_2=0$' };
     }),
     quiz('lines-relation', '判断平行或垂直', '输入“平行”“垂直”或“都不是”（也可输入 par / perp / n）。', 'word', (d) => {
       const [a, b, c, kind] = [d.int(1, 5), d.other(-5, 5), d.other(-9, 9), d.int(0, 2)];
@@ -209,21 +209,21 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     quiz('point-line-distance', '点到直线的距离', VALUE, 'value', (d) => {
       const [[x, y], [a, b], c] = [place(d), d.pick([[3, 4], [4, -3], [1, 1], [1, -1], [5, 12], [1, 2], [2, -1], [1, -3]]), d.other(-9, 9)];
       const [top, square] = [Math.abs(a * x + b * y + c), a * a + b * b];
-      return { q: `求点 $(${x},${y})$ 到直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 的距离`, a: isSquare(square) ? fr(top, Math.sqrt(square)) : surd(fr(top, square), square), note: '$\\frac{|ax_0+by_0+c|}{\\sqrt{a^2+b^2}}$' };
+      return { q: `求点 $(${x},${y})$ 到直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 的距离`, a: isSquare(square) ? fr(top, Math.sqrt(square)) : surd(fr(top, square), square), wrong: [fr(top, square), top, isSquare(square) ? fr(Math.abs(a * x + b * y), Math.sqrt(square)) : surd(fr(Math.abs(a * x + b * y), square), square), fr(top, Math.abs(a) + Math.abs(b))], note: '$\\frac{|ax_0+by_0+c|}{\\sqrt{a^2+b^2}}$' };
     }, 60),
     quiz('parallel-distance', '平行线间的距离', VALUE, 'value', (d) => {
       const [[a, b], c] = [d.pick([[3, 4], [4, -3], [1, 1], [1, -1], [5, 12], [1, 2]]), d.other(-9, 9)];
       const other = d.other(-9, 9, c);
       const [top, square] = [Math.abs(c - other), a * a + b * b];
-      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 与 $${sum([a, 'x'], [b, 'y'], [other, ''])}=0$ 的距离`, a: isSquare(square) ? fr(top, Math.sqrt(square)) : surd(fr(top, square), square), note: '$\\frac{|c_1-c_2|}{\\sqrt{a^2+b^2}}$' };
+      return { q: `求直线 $${sum([a, 'x'], [b, 'y'], [c, ''])}=0$ 与 $${sum([a, 'x'], [b, 'y'], [other, ''])}=0$ 的距离`, a: isSquare(square) ? fr(top, Math.sqrt(square)) : surd(fr(top, square), square), wrong: [top, fr(top, square), isSquare(square) ? fr(Math.abs(c + other), Math.sqrt(square)) : surd(fr(Math.abs(c + other), square), square), fr(top, Math.abs(a) + Math.abs(b))], note: '$\\frac{|c_1-c_2|}{\\sqrt{a^2+b^2}}$' };
     }, 45),
   ]),
   group('circles', '圆', [
-    quiz('circle-center', '由标准方程求圆心', POINT, 'tuple', (d) => {
+    quiz('circle-center', '由标准方程求圆心', '输入圆心的坐标。', 'tuple', (d) => {
       const [x, y] = [d.other(-9, 9), d.int(-9, 9)];
       return { q: `$${circle(x, y, d.int(1, 30))}$`, a: `(${x},${y})`, note: '$(x-a)^2+(y-b)^2=r^2$ 的圆心为 $(a,b)$' };
     }, 16),
-    quiz('circle-radius', '由标准方程求半径', VALUE, 'value', (d) => {
+    quiz('circle-radius', '由标准方程求半径', '输入半径。', 'value', (d) => {
       const square = d.is() ? d.int(1, 10) ** 2 : d.int(2, 40);
       return { q: `$${circle(d.int(-9, 9), d.int(-9, 9), square)}$`, a: root(square), note: '等号右边是 $r^2$' };
     }, 16),
@@ -233,19 +233,19 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     }, 45),
     quiz('circle-through', '由圆心与圆上一点写方程', LINE, 'value', (d) => {
       const [[x, y], m, n] = [place(d, 5), d.int(-4, 4), d.other(-4, 4)];
-      return { q: `求圆心为 $(${x},${y})$ 且过点 $(${x + m},${y + n})$ 的圆的方程`, a: circle(x, y, m * m + n * n), note: '$r^2$ 等于距离的平方' };
+      return { q: `求圆心为 $(${x},${y})$ 且过点 $(${x + m},${y + n})$ 的圆的方程`, a: circle(x, y, m * m + n * n), wrong: [circle(-x, -y, m * m + n * n), circle(x, y, Math.abs(m) + Math.abs(n)), circle(x + m, y + n, m * m + n * n)], note: '$r^2$ 等于距离的平方' };
     }, 60),
     quiz('circle-diameter', '由直径写方程', LINE, 'value', (d) => {
       const [[x, y], m, n] = [place(d, 4), d.int(-4, 4), d.other(-4, 4)];
-      return { q: `求以 $(${x - m},${y - n})$，$(${x + m},${y + n})$ 为直径端点的圆的方程`, a: circle(x, y, m * m + n * n), note: '圆心是直径的中点' };
+      return { q: `求以 $(${x - m},${y - n})$，$(${x + m},${y + n})$ 为直径端点的圆的方程`, a: circle(x, y, m * m + n * n), wrong: [circle(x, y, 4 * (m * m + n * n)), circle(-x, -y, m * m + n * n), circle(2 * x, 2 * y, m * m + n * n)], note: '圆心是直径的中点' };
     }, 75),
-    quiz('circle-general-center', '由一般方程求圆心', POINT, 'tuple', (d) => {
+    quiz('circle-general-center', '由一般方程求圆心', '输入圆心的坐标。', 'tuple', (d) => {
       const [x, y] = [d.other(-6, 6), d.other(-6, 6)];
-      return { q: `$${generalCircle(x, y, d.int(1, 20))}$`, a: `(${x},${y})`, note: '$x^2+y^2+Dx+Ey+F=0$ 的圆心为 $\\left(-\\frac{D}{2},-\\frac{E}{2}\\right)$' };
+      return { q: `$${generalCircle(x, y, d.int(1, 20))}$`, a: `(${x},${y})`, wrong: [`(${-x},${-y})`, `(${-2 * x},${-2 * y})`, `(${2 * x},${2 * y})`, `(${x},${-y})`], note: '$x^2+y^2+Dx+Ey+F=0$ 的圆心为 $\\left(-\\frac{D}{2},-\\frac{E}{2}\\right)$' };
     }),
-    quiz('circle-general-radius', '由一般方程求半径', VALUE, 'value', (d) => {
+    quiz('circle-general-radius', '由一般方程求半径', '输入半径。', 'value', (d) => {
       const [x, y, square] = [d.int(-5, 5), d.other(-5, 5), d.is() ? d.int(1, 6) ** 2 : d.int(2, 20)];
-      return { q: `$${generalCircle(x, y, square)}$`, a: root(square), note: '$r=\\frac{1}{2}\\sqrt{D^2+E^2-4F}$' };
+      return { q: `$${generalCircle(x, y, square)}$`, a: root(square), wrong: [square, surd(2, square), root(2 * square), root(Math.abs(x * x + y * y - square))], note: '$r=\\frac{1}{2}\\sqrt{D^2+E^2-4F}$' };
     }, 60),
     quiz('circle-exists', '是否表示圆', YES_NO, 'word', (d) => {
       const [x, y, square] = [d.int(-4, 4), d.other(-4, 4), d.pick([-6, -3, -1, 0, 1, 2, 4, 7])];
@@ -265,16 +265,16 @@ export const geometry = group('analytic-geometry', '直线与圆', [
     quiz('line-circle', '直线与圆的位置关系', '输入公共点的个数。', 'number', (d) => {
       const [[a, b, r], c] = [d.pick([[3, 4, 5], [4, -3, 5]]), d.int(1, 4)];
       const far = d.pick([-1, 0, 0, 1]);
-      return { q: `直线 $${sum([a, 'x'], [b, 'y'], [r * (c + far) * d.sign(), ''])}=0$ 与圆 $x^2+y^2=${c * c}$`, a: 1 - far, note: '比较圆心到直线的距离与 $r$' };
+      return { q: `直线 $${sum([a, 'x'], [b, 'y'], [r * (c + far) * d.sign(), ''])}=0$ 与圆 $x^2+y^2=${c * c}$`, a: 1 - far, wrong: [0, 1, 2, 3], note: '比较圆心到直线的距离与 $r$' };
     }, 45),
     quiz('chord-length', '弦长', VALUE, 'value', (d) => {
       const [distance, half] = [d.int(1, 4), d.int(1, 5)];
-      return { q: `求直线 $${d.is() ? 'x' : 'y'}=${distance * d.sign()}$ 被圆 $x^2+y^2=${distance ** 2 + half ** 2}$ 截得的弦长`, a: 2 * half, note: '$2\\sqrt{r^2-d^2}$' };
+      return { q: `求直线 $${d.is() ? 'x' : 'y'}=${distance * d.sign()}$ 被圆 $x^2+y^2=${distance ** 2 + half ** 2}$ 截得的弦长`, a: 2 * half, wrong: [half, surd(2, distance ** 2 + half ** 2), 2 * distance, root(distance ** 2 + half ** 2)], note: '$2\\sqrt{r^2-d^2}$' };
     }),
     quiz('tangent-at-point', '圆上一点处的切线', LINE, 'value', (d) => {
       const [m, n, r] = d.pick(TRIPLES.slice(0, 2));
       const [x, y] = [m * d.sign(), n * d.sign()];
-      return { q: `求圆 $x^2+y^2=${r * r}$ 在点 $(${x},${y})$ 处的切线方程`, a: line(x, y, -r * r), note: '$x_0x+y_0y=r^2$' };
+      return { q: `求圆 $x^2+y^2=${r * r}$ 在点 $(${x},${y})$ 处的切线方程`, a: line(x, y, -r * r), wrong: [line(x, -y, -r * r), line(x, y, r * r), line(y, -x, 0), line(x, y, -r)], note: '$x_0x+y_0y=r^2$' };
     }, 45),
   ]),
 ]);
@@ -298,14 +298,13 @@ function anyHyperbola(d: Dice) {
 }
 /** Both points on the axis at this distance. */
 const onAxis = (distance: string, isX: boolean) => (isX ? `(\\pm${distance},0)` : `(0,\\pm${distance})`);
-const POINTS = '输入两个点，可以用 ±，例如 (±3,0)。';
 const TWO_FOCI = '已知 $F_1$，$F_2$ 是曲线';
 
 const ellipseWith = (d: Dice) => d.pick([[4, 1, 2], [9, 1, 3], [9, 4, 3], [16, 1, 4], [16, 4, 4], [16, 9, 4], [25, 9, 5], [25, 16, 5], [25, 4, 5], [36, 4, 6], [36, 16, 6]]);
 
 export const conics = group('conics', '圆锥曲线', [
   group('ellipse', '椭圆', [
-    quiz('ellipse-axis', '长轴在哪条轴上', '输入 x 或 y。', 'word', (d) => {
+    quiz('ellipse-axis', '长轴在哪条轴上', '长轴在哪条轴上？输入 x 或 y。', 'word', (d) => {
       const { isX, text } = anyEllipse(d);
       return { q: `$${text}$`, a: isX ? ['x'] : ['y'], note: '分母大的对应长轴' };
     }, 10),
@@ -313,23 +312,23 @@ export const conics = group('conics', '圆锥曲线', [
       const { c2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: root(c2), note: '$c^2=a^2-b^2$' };
     }, 20),
-    quiz('ellipse-foci', '焦点', POINTS, 'list', (d) => {
-      const { c2, isX, text } = anyEllipse(d);
-      return { q: `$${text}$`, a: onAxis(root(c2), isX), note: '$c^2=a^2-b^2$，焦点在长轴上' };
+    quiz('ellipse-foci', '焦点', '输入两个焦点，可以用 ±，例如 (±3,0)。', 'list', (d) => {
+      const { a2, b2, c2, isX, text } = anyEllipse(d);
+      return { q: `$${text}$`, a: onAxis(root(c2), isX), wrong: [onAxis(root(c2), !isX), onAxis(root(a2), isX), onAxis(root(b2), !isX), onAxis(root(a2 + b2), isX)], note: '$c^2=a^2-b^2$，焦点在长轴上' };
     }),
-    quiz('ellipse-vertices', '长轴端点', POINTS, 'list', (d) => {
-      const { a2, isX, text } = anyEllipse(d);
-      return { q: `$${text}$`, a: onAxis(root(a2), isX), note: '$(\\pm a,0)$ 或 $(0,\\pm a)$' };
+    quiz('ellipse-vertices', '长轴端点', '输入长轴的两个端点，可以用 ±，例如 (±3,0)。', 'list', (d) => {
+      const { a2, b2, isX, text } = anyEllipse(d);
+      return { q: `$${text}$`, a: onAxis(root(a2), isX), wrong: [onAxis(root(a2), !isX), onAxis(root(b2), !isX), onAxis(root(a2 - b2), isX), onAxis(root(b2), isX)], note: '$(\\pm a,0)$ 或 $(0,\\pm a)$' };
     }, 20),
-    quiz('ellipse-long', '长轴长', VALUE, 'value', (d) => {
+    quiz('ellipse-long', '长轴长', '输入长轴长。', 'value', (d) => {
       const { a2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: surd(2, a2), note: '长轴长为 $2a$，不是 $a$' };
     }, 16),
-    quiz('ellipse-short', '短轴长', VALUE, 'value', (d) => {
+    quiz('ellipse-short', '短轴长', '输入短轴长。', 'value', (d) => {
       const { b2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: surd(2, b2), note: '短轴长为 $2b$，不是 $b$' };
     }, 16),
-    quiz('ellipse-eccentricity', '离心率', VALUE, 'value', (d) => {
+    quiz('ellipse-eccentricity', '离心率', '输入离心率。', 'value', (d) => {
       const { a2, c2, text } = anyEllipse(d);
       return { q: `$${text}$`, a: rootOf(fr(c2, a2)), note: '$e=\\frac{c}{a}=\\sqrt{1-\\frac{b^2}{a^2}}$' };
     }),
@@ -371,7 +370,7 @@ export const conics = group('conics', '圆锥曲线', [
     }, 75),
   ]),
   group('hyperbola', '双曲线', [
-    quiz('hyperbola-axis', '焦点在哪条轴上', '输入 x 或 y。', 'word', (d) => {
+    quiz('hyperbola-axis', '焦点在哪条轴上', '焦点在哪条轴上？输入 x 或 y。', 'word', (d) => {
       const { isX, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: isX ? ['x'] : ['y'], note: '看哪一项为正，而不是看分母大小' };
     }, 10),
@@ -379,23 +378,23 @@ export const conics = group('conics', '圆锥曲线', [
       const { c2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: root(c2), note: '$c^2=a^2+b^2$' };
     }, 20),
-    quiz('hyperbola-foci', '焦点', POINTS, 'list', (d) => {
-      const { c2, isX, text } = anyHyperbola(d);
-      return { q: `$${text}$`, a: onAxis(root(c2), isX), note: '$c^2=a^2+b^2$，焦点在正项对应的轴上' };
+    quiz('hyperbola-foci', '焦点', '输入两个焦点，可以用 ±，例如 (±3,0)。', 'list', (d) => {
+      const { a2, b2, c2, isX, text } = anyHyperbola(d);
+      return { q: `$${text}$`, a: onAxis(root(c2), isX), wrong: [onAxis(root(c2), !isX), onAxis(root(a2), isX), onAxis(root(b2), !isX), onAxis(root(4 * c2), isX)], note: '$c^2=a^2+b^2$，焦点在正项对应的轴上' };
     }),
-    quiz('hyperbola-focal', '焦距', VALUE, 'value', (d) => {
+    quiz('hyperbola-focal', '焦距', '输入焦距。', 'value', (d) => {
       const { c2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: surd(2, c2), note: '焦距为 $2c$，其中 $c^2=a^2+b^2$' };
     }, 20),
-    quiz('hyperbola-real', '实轴长', VALUE, 'value', (d) => {
+    quiz('hyperbola-real', '实轴长', '输入实轴长。', 'value', (d) => {
       const { a2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: surd(2, a2), note: '实轴长为 $2a$，$a^2$ 是正项的分母' };
     }, 16),
-    quiz('hyperbola-imaginary', '虚轴长', VALUE, 'value', (d) => {
+    quiz('hyperbola-imaginary', '虚轴长', '输入虚轴长。', 'value', (d) => {
       const { b2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: surd(2, b2), note: '虚轴长为 $2b$，$b^2$ 是负项的分母' };
     }, 16),
-    quiz('hyperbola-eccentricity', '离心率', VALUE, 'value', (d) => {
+    quiz('hyperbola-eccentricity', '离心率', '输入离心率。', 'value', (d) => {
       const { a2, c2, text } = anyHyperbola(d);
       return { q: `$${text}$`, a: rootOf(fr(c2, a2)), note: '$e=\\frac{c}{a}=\\sqrt{1+\\frac{b^2}{a^2}}$' };
     }),
@@ -461,7 +460,7 @@ export const conics = group('conics', '圆锥曲线', [
       const isTurned = d.is() && kind === 2;
       return { q: `$${isTurned ? sum([n, 'x^2'], [m, 'y^2']) : sum([m, 'x^2'], [n, 'y^2'])}=1$`, a: [['圆', 'circle', 'c'], ['椭圆', 'ellipse', 'e'], ['双曲线', 'hyperbola', 'h']][kind], note: '系数相等：圆；同为正：椭圆；异号：双曲线' };
     }, 12),
-    quiz('conic-foci-axis', 'mx^2+ny^2=1 的焦点在哪条轴上', '输入 x 或 y。', 'word', (d) => {
+    quiz('conic-foci-axis', 'mx^2+ny^2=1 的焦点在哪条轴上', '焦点在哪条轴上？输入 x 或 y。', 'word', (d) => {
       const [m, isHyperbola] = [d.int(1, 9), d.is()];
       const n = isHyperbola ? -d.int(1, 9) : d.other(1, 9, m);
       const isTurned = d.is();

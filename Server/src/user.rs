@@ -10,6 +10,7 @@ use crate::log::{date_text, new_id};
 use crate::notifications::{self, New};
 use crate::settings;
 use crate::stats;
+use crate::stem::FromStem;
 use crate::store::{Change, Kind, Store};
 
 const DEFAULT_USERNAME: &str = "learner";
@@ -120,16 +121,16 @@ pub fn change(store: &Store, edit: impl FnOnce(&mut Value)) -> Change {
 }
 
 /// The account as the frontend reads it.
-pub fn authenticated(store: &Store, stem_xp: i64) -> Value {
+pub fn authenticated(store: &Store, stem: &FromStem) -> Value {
     let mut user = owner(store).clone();
-    user["stats"] = stats::user_stats(store, day_rule(store), Utc::now(), stem_xp);
+    user["stats"] = stats::user_stats(store, day_rule(store), Utc::now(), stem);
     user["favorites"] = json!(settings::favorites(store));
     user["customization"] = customization::saved(store);
     user
 }
 
-pub fn profile(store: &Store, stem_xp: i64) -> Value {
-    let mut user = authenticated(store, stem_xp);
+pub fn profile(store: &Store, stem: &FromStem) -> Value {
+    let mut user = authenticated(store, stem);
     let signature = customization::signature(store, &user["stats"]);
     let id = user["_id"].clone();
     let profile_layout = user["settings"]["profileLayout"].clone();

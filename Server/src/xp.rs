@@ -8,7 +8,7 @@ use crate::log::{category, positive, Category, Log, XpBreakdown, ANKI, QUIZ};
 use crate::store::Store;
 
 pub const FORMULA_VERSION: i64 = 3;
-const XP_PER_MINUTE: f64 = 135.0 / 60.0;
+pub const XP_PER_MINUTE: f64 = 135.0 / 60.0;
 const FALLBACK_SPEED: f64 = 9450.0;
 const MIN_SPEED: f64 = 3000.0;
 const MAX_SPEED: f64 = 30000.0;

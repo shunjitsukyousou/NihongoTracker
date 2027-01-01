@@ -10,9 +10,11 @@ interface ChoicesProps {
   /** Whether this is the question on the screen. The choices of an old question cannot be pressed. */
   isAsked: boolean;
   onChoose: (letter: string) => void;
+  /** The place of the choice of the owner, where it can still change. */
+  chosen?: number | null;
 }
 
-export default function Choices({ options, langOf, isAsked, onChoose }: ChoicesProps) {
+export default function Choices({ options, langOf, isAsked, onChoose, chosen }: ChoicesProps) {
   return (
     <ul aria-label="Choices" className="-mx-3 pb-1">
       {options.map((option, place) => {
@@ -27,7 +29,8 @@ export default function Choices({ options, langOf, isAsked, onChoose }: ChoicesP
           <li key={letter}>
             {isAsked ? (
               <RowButton
-                className="items-baseline! px-3! py-2! hover:bg-base-300! focus-visible:bg-base-300!"
+                className={`items-baseline! px-3! py-2! hover:bg-base-300! focus-visible:bg-base-300! ${chosen === place ? 'bg-primary/25' : ''}`}
+                aria-pressed={chosen === undefined ? undefined : chosen === place}
                 // The focus stays in the field of the answer.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onChoose(letter)}

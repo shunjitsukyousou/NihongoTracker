@@ -89,7 +89,8 @@ test('frees the photos when the log form closes', async ({ page, request }) => {
     Object.assign(window, { keptPhotos: () => kept.size });
     URL.createObjectURL = (file) => {
       const address = create.call(URL, file);
-      kept.add(address);
+      // The confetti of a new level keeps the address of a script.
+      if (file instanceof Blob && file.type.startsWith('image/')) kept.add(address);
       return address;
     };
     URL.revokeObjectURL = (address) => {

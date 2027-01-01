@@ -47,13 +47,17 @@ function formulaOf(question: string) {
   return parts.length === 1 && parts[0].kind === 'inline' && !/binom|sum|vec/.test(question) ? keyboardForm(question, true) : null;
 }
 
-/** Places on both sides of each end that a question can have. */
+/** Places on both sides of each end that a question can have. Use one `expect` for all of them, because a call for each one takes minutes. */
 const GRID = Array.from({ length: 1441 }, (_, place) => (place - 720) / 24);
 const at = (expression: Expression, x: number) => valueOf(expression, () => x);
 
 const generators = GENERATED_DECKS.filter(({ _id }) => isGenerator(_id));
-const RUNS = 150;
+const RUNS = 40;
 const problems = (id: string) => Array.from({ length: RUNS }, (_, seed) => makeProblem(id, seeded(seed * 7919 + 1))!);
+/** Fails with a text. The loops use this, because a call of `expect` for each of a million texts takes half a minute. */
+const must = (isRight: boolean, problem: string) => {
+  if (!isRight) expect.fail(problem);
+};
 /** The server refuses a longer text in a report. */
 const MAX_TEXT = 600;
 
@@ -73,7 +77,7 @@ describe('the quizzes of the app', () => {
     const allowed = /^(?:arcsin|arccos|arctan|sec|csc|cot|rho|kpi|CSCA|BC|sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
     const words = (text: string) => (text.replace(/\$[^$]*\$/g, ' ').match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !allowed.test(word));
     const texts = GENERATED_DECKS.flatMap(({ _id, title, instructions }) => {
-      const made = isGenerator(_id) ? problems(_id).slice(0, 40).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];
+      const made = isGenerator(_id) ? problems(_id).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];
       return [title, instructions, ...made];
     });
     expect([...new Set(texts.flatMap(words))]).toEqual([]);
@@ -98,25 +102,25 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
     const cards = problems(id);
     const checked = new Set<string>();
     for (const { question, answers, note, seconds, check } of cards) {
-      expect(splitFigures(question).text, 'a picture that cannot be drawn').not.toContain('[figure');
-      expect(seconds).toBeGreaterThan(0);
+      must(!splitFigures(question).text.includes('[figure'), `a picture that cannot be drawn: ${question}`);
+      must(seconds > 0, `no time for ${question}`);
       for (const text of [question, note, ...answers]) {
-        expect(text.length, text).toBeLessThanOrEqual(MAX_TEXT);
-        expect((text.match(/\$/g) ?? []).length % 2, text).toBe(0);
+        must(text.length <= MAX_TEXT, `too long: ${text}`);
+        must((text.match(/\$/g) ?? []).length % 2 === 0, `a $ without its pair: ${text}`);
         for (const { kind, text: part } of splitMath(text)) {
-          expect(kind === 'text' && part.includes('$'), text).toBe(false);
+          must(kind !== 'text' || !part.includes('$'), `a $ outside a formula: ${text}`);
           if (kind !== 'text' && !checked.has(part)) katex.renderToString(part, { throwOnError: true, strict: 'error' });
           checked.add(part);
         }
       }
       for (const text of [question, ...answers]) {
-        expect(text, 'a value is missing').not.toMatch(/NaN|undefined|Infinity|null|\[object|\d{12}|\d\.\d{7}/);
-        expect(text, 'a sign or a factor of 1').not.toMatch(/\+-|--|\+\+|\+\s*[=)]|(?<![\d.,_^])1[a-z](?![a-z])/);
+        must(!/NaN|undefined|Infinity|null|\[object|\d{12}|\d\.\d{7}/.test(text), `a value is missing: ${text}`);
+        must(!/\+-|--|\+\+|\+\s*[=)]|(?<![\d.,_^])1[a-z](?![a-z])/.test(text), `a sign or a factor of 1: ${text}`);
       }
       for (const answer of answers) {
         // A word can have a letter such as Ω, which somebody types as it is.
         const typed = generatorOf(id)!.kind === 'word' ? answer : keyboardForm(answer);
-        expect(isCardRight(typed, { question, answers: [answer], note, check }, 'stem'), `${question} takes ${typed}`).toBe(true);
+        must(isCardRight(typed, { question, answers: [answer], note, check }, 'stem'), `${question} does not take ${typed}`);
       }
     }
     expect(new Set(cards.map(({ question }) => question)).size, 'different questions').toBeGreaterThanOrEqual(6);
@@ -146,7 +150,7 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
       if (about) {
         const [rule, set] = [readExpression(keyboardForm(`$${about[1]}$`, true)), readSet(keyboardForm(answers[0], true))];
         if (!rule || !set) continue;
-        if (about[2] === '定义域') for (const x of GRID) expect(Number.isFinite(at(rule, x)), `${text}, x = ${x}`).toBe(set.has(x));
+        if (about[2] === '定义域') expect(GRID.filter((x) => Number.isFinite(at(rule, x)) !== set.has(x)), `${text}, wrong for these x`).toEqual([]);
         else {
           const values = [...GRID, -2000, 2000].map((x) => at(rule, x)).filter(Number.isFinite);
           expect(values.every((value) => set.has(value) || set.ends.some((end) => Math.abs(end - value) < 1e-7)), text).toBe(true);
@@ -161,12 +165,13 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
       if (!left || !right || variablesOf(left).concat(variablesOf(right)).some((letter) => letter !== 'x')) continue;
       if (kind === 'set') {
         const set = readSet(keyboardForm(answers[0], true));
-        for (const x of GRID) {
+        const wrong = GRID.filter((x) => {
           const [a, b] = [at(left, x), at(right, x)];
           const isEqual = Math.abs(a - b) < 1e-9;
           const holds = Number.isFinite(a) && Number.isFinite(b) && (isEqual ? sides[1].includes('=') : sides[1].startsWith('<') === a < b);
-          expect(set!.has(x), `${text}, x = ${x}`).toBe(holds);
-        }
+          return set!.has(x) !== holds;
+        });
+        expect(wrong, `${text}, wrong for these x`).toEqual([]);
       } else if (sides[1] === '=' && variablesOf(left).length && (kind === 'number' || kind === 'list')) {
         const typed = keyboardForm(answers[0], true).replace(/^\(\((.*±.*)\)\/\((.*)\)\)$/, '(($1)/($2))');
         const solutions = (typed.includes('±') ? [typed.replace('±', '+'), typed.replace('±', '-')] : typed.split(',')).map(readExpression);

@@ -1,5 +1,6 @@
 import { useDetectedGames } from '../../hooks/useDetectedGames';
 import { useUnloggedTime } from '../../hooks/useUnloggedTime';
+import { useWaitingQuizzes } from '../../hooks/useWaitingQuizzes';
 import { useDueReviews } from '../../stem/useDueReviews';
 import { useStudyScope } from '../../store/studyScope';
 import { plural } from '../../utils/plural';
@@ -10,10 +11,12 @@ export default function HiddenWaiting({ onShow }: { onShow: () => void }) {
   const scope = useStudyScope();
   const reviews = useDueReviews().count;
   const { sessions, decks, quizzes } = useUnloggedTime();
+  const due = useWaitingQuizzes().count;
   const games = useDetectedGames().length;
   const times = sessions.length + decks.length + quizzes.length;
   const parts = [
     scope !== 'languages' && reviews > 0 && `${reviews} ${plural(reviews, 'review', 'reviews')} due`,
+    due > 0 && `${due} ${plural(due, 'quiz', 'quizzes')} to review`,
     times > 0 && `${times} not logged`,
     scope !== 'stem' && games > 0 && `${games} new ${plural(games, 'game', 'games')}`,
   ].filter(Boolean);

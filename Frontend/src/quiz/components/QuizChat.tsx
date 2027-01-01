@@ -9,6 +9,7 @@ import { currentCard, limitMs, QUESTION_MS, questionMs, type QuizRun } from '../
 import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
+import { setTimeLimit, useTimeLimit } from '../timeLimit';
 import { useSuggestions } from '../useSuggestions';
 import { quizLang } from '../language';
 import DeckSuggestions from './DeckSuggestions';
@@ -25,6 +26,8 @@ function TimeBar({ run }: { run: QuizRun | null }) {
     return () => window.clearInterval(timer);
   }, [isTiming]);
   const limit = run ? limitMs(run) : QUESTION_MS;
+  // The place stays, so the chat does not move.
+  if (!Number.isFinite(limit)) return <div className="h-1" />;
   return (
     <progress
       className="progress progress-primary block h-1 rounded-none"
@@ -72,6 +75,8 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const canAskMore = !run?.mode || run.mode === 'practice';
   if (run && answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  if (run?.mode === 'learn') return 'Each new quiz needs 3 right answers in a row. Type s to skip, or stop to end it.';
+  if (run?.mode === 'review') return 'A missed quiz comes again until it is right 3 times in a row. Type s to skip, or stop to end the review.';
   if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
   // A test can start again only after a day.
@@ -89,7 +94,8 @@ interface QuizChatProps {
 }
 
 export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports, onOpenStats }: QuizChatProps) {
-  const { messages, run, isLoading, send, retry } = chat;
+  const { messages, run, isLoading, send, reportProblem, retry } = chat;
+  const hasLimit = useTimeLimit((state) => state.hasLimit);
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -145,6 +151,7 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
                 onOpenReports={onOpenReports}
                 onOpenStats={onOpenStats}
                 onRetry={(id, report) => void retry(id, report)}
+                onProblem={reportProblem}
                 isAsked={message.id === asked}
               />
             ))}
@@ -193,6 +200,19 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
             <Play className="h-4 w-4" />
             Continue
           </Button>
+        )}
+        {run?.mode !== 'test' && (
+          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="toggle toggle-sm checked:toggle-primary"
+              checked={hasLimit}
+              // The focus stays in the field of the answer.
+              onMouseDown={(event) => event.preventDefault()}
+              onChange={(event) => setTimeLimit(event.target.checked)}
+            />
+            Time limit
+          </label>
         )}
       </div>
     </>

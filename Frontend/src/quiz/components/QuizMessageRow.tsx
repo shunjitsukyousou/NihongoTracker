@@ -9,9 +9,10 @@ import { useUserDataStore } from '../../store/userData';
 import { hasMath, plainMath } from '../../utils/mathText';
 import { cardsOfAnswers, forAnki } from '../ankiCards';
 import type { QuizChannel } from '../channels';
-import { conquestOf, PASS_MARK, scoreOf, totalSeconds } from '../run';
+import { conquestOf, counted, PASS_MARK, scoreOf, totalSeconds } from '../run';
 import { splitFiles } from '../cardFiles';
 import { quizLang } from '../language';
+import { useAskProblem } from '../problemContext';
 import type { QuizMessage } from '../store';
 import { withoutBold } from '../cardText';
 import { useAddToAnki } from '../useAddToAnki';
@@ -20,6 +21,7 @@ import CardText from './CardText';
 import Choices from './Choices';
 import { cardCount, type DeckIndex } from '../deckTree';
 import DeckBrowser from './DeckBrowser';
+import LessonButton from './LessonButton';
 
 /** A short page, so the list fits on the screen. */
 const LIST_PAGE = 8;
@@ -65,6 +67,8 @@ interface QuizMessageRowProps {
   onOpenReports: () => void;
   onOpenStats: () => void;
   onRetry: (id: string, report: QuizReportInput) => void;
+  /** Reports the question of a result as wrong. */
+  onProblem: (messageId: string, text: string) => void;
   /** Whether this is the question on the screen. */
   isAsked: boolean;
 }
@@ -93,7 +97,8 @@ export default function QuizMessageRow(props: QuizMessageRowProps) {
   );
 }
 
-function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onOpenStats, onRetry, isAsked }: QuizMessageRowProps) {
+function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, onOpenStats, onRetry, onProblem, isAsked }: QuizMessageRowProps) {
+  const askProblem = useAskProblem();
   const lang = (text: string) => quizLang(text, channel.rule);
   if (message.kind === 'user') {
     return <p className="break-words" lang={lang(message.text)}>{message.text}</p>;
@@ -149,10 +154,11 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
     );
   }
   if (message.kind === 'result') {
+    const quiz = message.showsQuiz ? index.byId.get(message.deckId)?.deck : undefined;
     return (
       <Embed
-        tone={message.outcome === 'right' || message.isCorrected ? 'success' : 'error'}
-        title={message.isCorrected ? 'Counted as right' : RESULT_TITLE[message.outcome]}
+        tone={message.isReported ? 'warning' : message.outcome === 'right' || message.isCorrected ? 'success' : 'error'}
+        title={message.isReported ? 'Not counted' : message.isCorrected ? 'Counted as right' : RESULT_TITLE[message.outcome]}
       >
         <Fields
           fields={[
@@ -160,9 +166,20 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             ...(message.note
               ? [['Note', <CardContent key="note" text={message.note} deckId={message.deckId} lang={lang(message.note)} className="whitespace-pre-line" />] as [string, ReactNode]]
               : []),
+            ...(quiz ? ([['Quiz', <span key="quiz" lang={lang(quiz.title)}>{quiz.title}</span>]] as [string, ReactNode][]) : []),
             ['Score', `${message.right} of ${message.done}`],
           ]}
         />
+        {message.outcome !== 'right' && !message.isCorrected && !message.isReported && (
+          <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+            <LessonButton deckId={message.deckId} />
+            {index.byId.get(message.deckId)?.deck.source === 'app' && (
+              <Button size="sm" appearance="ghost" onClick={() => askProblem((text) => onProblem(message.id, text))}>
+                Wrong question
+              </Button>
+            )}
+          </div>
+        )}
       </Embed>
     );
   }
@@ -189,11 +206,11 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             ['Per question', `${(seconds / answers.length).toFixed(1)} s`],
           ]}
         />
-        {right < answers.length && (
+        {right < counted(answers).length && (
           <>
             <p className="mt-3 text-xs text-base-content/70">Missed</p>
             <ul>
-              {answers.filter((answer) => !answer.right).map((answer, index) => (
+              {counted(answers).filter((answer) => !answer.right).map((answer, index) => (
                 <li key={index}>
                   <CardContent isSmall text={answer.question} deckId={answer.deckId} lang={lang(answer.question)} />: <CardText text={answer.answer} />
                   {answer.typed && <span className="text-error"> (you typed <CardText text={answer.typed} />)</span>}

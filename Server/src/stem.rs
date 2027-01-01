@@ -6,6 +6,13 @@ pub use off::{Copy, Stem};
 #[cfg(feature = "stem")]
 pub use on::{Copy, Stem};
 
+use std::collections::BTreeMap;
+
+use chrono::NaiveDate;
+
+use crate::day::DayRule;
+use crate::shared_study::Shared;
+
 /// The ID of a skill that the app brings. Without STEM, there are no skills.
 pub fn skill_id(subject: &str, key: &str) -> Option<&'static str> {
     #[cfg(feature = "stem")]
@@ -41,6 +48,29 @@ pub struct TimedStudy {
     pub resource: Option<String>,
 }
 
+/// What the languages and the main level take from STEM.
+#[derive(Default)]
+pub struct FromStem {
+    /// The XP of the exercises.
+    pub xp: i64,
+    pub shared: Shared,
+}
+
+impl Stem {
+    pub fn for_levels(&self) -> FromStem {
+        FromStem { xp: self.xp().map_or(0, |xp| xp.whole()), shared: self.shared() }
+    }
+
+    /// The XP that each day adds to the main level: the exercises, and the shared study.
+    pub fn level_xp_by_day(&self, rule: DayRule) -> BTreeMap<NaiveDate, f64> {
+        let mut days = self.xp_by_day(rule);
+        for (day, xp) in self.shared().xp_by_day(None, rule) {
+            *days.entry(day).or_default() += xp;
+        }
+        days
+    }
+}
+
 /// The XP of all STEM study.
 pub struct Xp {
     pub total: f64,
@@ -72,6 +102,7 @@ mod on {
     use super::{Study, StudyDay, TimedStudy, Xp};
     use crate::level::continuous_level;
     use crate::quiz_skills::Answer;
+    use crate::shared_study::{Entry, Shared};
     use crate::study_day::{Moments, Reviews, Span, StemDay};
     use crate::sync::{is_new_remote, receive, send, sync_pictures, Records, Remote, Report};
 
@@ -174,6 +205,18 @@ mod on {
                 (date, StudyDay { minutes, review_minutes, reviews, reviews_right, tries, subjects })
             });
             days.collect()
+        }
+
+        /// The day when each quiz comes back, from the first answer of each day, oldest first. The
+        /// scheduler and the desired retention are the ones of the STEM reviews.
+        pub fn due_days(&self, quizzes: &[&[(NaiveDate, bool)]]) -> Vec<Option<NaiveDate>> {
+            self.0.due_days(quizzes)
+        }
+
+        /// The study in a language that the owner learns.
+        pub fn shared(&self) -> Shared {
+            let entries = self.0.in_languages().into_iter();
+            Shared::new(entries.map(|study| Entry { language: study.language, date: study.date, minutes: study.minutes }).collect())
         }
 
         /// The study with a time from the first to the last day.
@@ -324,6 +367,7 @@ mod off {
     use crate::error::Result;
     use super::{Study, TimedStudy, Xp};
     use crate::quiz_skills::Answer;
+    use crate::shared_study::Shared;
     use crate::study_day::{Span, StemDay};
     use crate::sync::{Remote, Report};
 
@@ -362,6 +406,19 @@ mod off {
 
         pub fn study(&self, _rule: DayRule) -> Study {
             Study::new()
+        }
+
+        /// Without the scheduler, each right day in a row doubles the wait.
+        pub fn due_days(&self, quizzes: &[&[(NaiveDate, bool)]]) -> Vec<Option<NaiveDate>> {
+            let due = |tries: &&[(NaiveDate, bool)]| {
+                let right = tries.iter().rev().take_while(|(_, is_right)| *is_right).count();
+                tries.last()?.0.checked_add_days(chrono::Days::new(1 << right.min(8)))
+            };
+            quizzes.iter().map(due).collect()
+        }
+
+        pub fn shared(&self) -> Shared {
+            Shared::default()
         }
 
         pub fn timed_study(&self, _rule: DayRule, _first: NaiveDate, _last: NaiveDate) -> Vec<TimedStudy> {

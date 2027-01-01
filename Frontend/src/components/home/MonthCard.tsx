@@ -7,7 +7,7 @@ import { useStatsLanguage } from '../../store/statsLanguage';
 import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
 import { parseDateValue } from '../../utils/dateInput';
-import { periodRange, previousRange, sideMinutes } from '../../utils/period';
+import { periodRange, previousRange, sharedMinutes, sideMinutes } from '../../utils/period';
 import { hoursText } from '../../utils/statsText';
 import { getLocale } from '../../utils/timezone';
 import QueryError from '../ui/QueryError';
@@ -65,7 +65,11 @@ export default function MonthCard() {
       ];
       rows.push(...more.filter(({ now, before }) => now || before));
     }
-    if (scope !== 'languages') {
+    if (scope === 'languages') {
+      const [now, before] = [month, previousRange('month', month)!].map((range) => sharedMinutes(study.data.days, range, language));
+      total += now;
+      if (now || before) rows.push({ name: 'STEM', now, before, color: 'bg-accent' });
+    } else {
       const now = sideMinutes(study.data.days, month).stem;
       total += now;
       rows.push({ name: 'STEM', now, before: sideMinutes(study.data.days, previousRange('month', month)!).stem, color: 'bg-accent' });

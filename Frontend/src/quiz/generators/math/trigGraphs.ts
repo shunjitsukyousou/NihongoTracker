@@ -1,7 +1,7 @@
 import { figureMark } from '../../figures';
 import { group, INTERVAL, NUMBER, quiz } from '../quiz';
 import { closed, fr, open, signed, term, type Dice, type Real } from '../tools';
-import { ALL_K, HALF_ONLY, inner, INTERVALS_K, radians, repeated, timesSine } from './trigEquations';
+import { ALL_K, HALF_ONLY, inner, radians, repeated, timesSine } from './trigEquations';
 import type { Name } from './trigonometry';
 
 const rise = '$\\sin$ 在 $\\left[-\\frac{\\pi}{2}+2k\\pi,\\frac{\\pi}{2}+2k\\pi\\right]$ 上递增，在 $\\left[\\frac{\\pi}{2}+2k\\pi,\\frac{3\\pi}{2}+2k\\pi\\right]$ 上递减';
@@ -9,7 +9,7 @@ const fall = '$\\cos$ 在 $[2k\\pi,\\pi+2k\\pi]$ 上递减，在 $[-\\pi+2k\\pi,
 
 /** The interval where sin or cos goes up or down. */
 const slope = (name: string, title: string, fn: 'sin' | 'cos', isUp: boolean) =>
-  quiz(name, title, INTERVALS_K, 'periodic', (d) => {
+  quiz(name, title, `输入${isUp ? '增' : '减'}区间，用 k 表示整数，例如 [kpi, pi/2+kpi]。`, 'periodic', (d) => {
     const [w, shift, isMinus] = [d.int(1, 3), d.pick([0, ...HALF_ONLY]), d.is(0.25)];
     const isRising = isUp !== isMinus;
     const start = (fn === 'sin' ? -90 : -180) + (isRising ? 0 : 180);
@@ -25,7 +25,7 @@ export const graphProperties = group('trig-graph-properties', '一般正弦型�
   slope('sin-fall-intervals', '正弦型的减区间', 'sin', false),
   slope('cos-rise-intervals', '余弦型的增区间', 'cos', true),
   slope('cos-fall-intervals', '余弦型的减区间', 'cos', false),
-  quiz('tan-rise-intervals', '正切型的增区间', INTERVALS_K, 'periodic', (d) => {
+  quiz('tan-rise-intervals', '正切型的增区间', '输入增区间，用 k 表示整数，例如 [kpi, pi/2+kpi]。', 'periodic', (d) => {
     const [w, shift] = [d.int(1, 3), d.pick([0, ...HALF_ONLY])];
     return { q: `$y=\\tan${inner(w, shift)}$`, a: open(repeated(fr(-90 - shift, w), fr(180, w)), repeated(fr(90 - shift, w), fr(180, w))), note: '$\\tan$ 在 $\\left(-\\frac{\\pi}{2}+k\\pi,\\frac{\\pi}{2}+k\\pi\\right)$ 上递增，开区间' };
   }, 60),

@@ -259,12 +259,14 @@ export const combinedProbability = group('probability-combined', '概率的综�
     const lose = fr(1).minus(win);
     let a = fr(choose(2 + lost, lost)).times(win).times(win).times(win);
     for (let game = 0; game < lost; game += 1) a = a.times(lose);
-    return { q: `甲、乙进行五局三胜制比赛，每局甲胜的概率为 $${p}$，各局相互独立，求${isFirst ? '甲' : '乙'}以 $3:${lost}$ 获胜的概率`, a, note: `${lost ? `最后一局必须是${isFirst ? '甲' : '乙'}胜，输的 ${lost} 局在前 ${2 + lost} 局中` : '连胜三局'}：$${lost ? `\\binom{${2 + lost}}{${lost}}` : ''}\\left(${win}\\right)^3${lost ? `\\left(${lose}\\right)^{${lost}}` : ''}$` };
+    return { q: `甲、乙进行五局三胜制比赛，每局甲胜的概率为 $${p}$，各局相互独立，求${isFirst ? '甲' : '乙'}以 $3:${lost}$ 获胜的概率`, a, wrong: [a.times(fr(choose(3 + lost, lost), choose(2 + lost, lost))), a.times(fr(1, choose(2 + lost, lost))), fr(1).minus(a), win.times(win).times(win), a.times(win)], note: `${lost ? `最后一局必须是${isFirst ? '甲' : '乙'}胜，输的 ${lost} 局在前 ${2 + lost} 局中` : '连胜三局'}：$${lost ? `\\binom{${2 + lost}}{${lost}}` : ''}\\left(${win}\\right)^3${lost ? `\\left(${lose}\\right)^{${lost}}` : ''}$` };
   }, 90),
   quiz('three-factories', '三个工厂的产品', PROBABILITY, 'number', (d) => {
     const [{ shares, good, text }, isGood] = [factories(d), d.is()];
     const each = good.map((value) => (isGood ? value : 100 - value));
-    return { q: `${text}任取一件，求取到${isGood ? '合格品' : '不合格品'}的概率`, a: `${add(shares.map((share, at) => fr(share * each[at], 10000))).value}`, note: `全概率公式：$${shares.map((share, at) => `${share / 100}\\times${each[at] / 100}`).join('+')}$` };
+    const total = (parts: number[]) => `${add(parts.map((share, at) => fr(share * each[at], 10000))).value}`;
+    const wrong = [[...shares].reverse(), [shares[1], shares[0], shares[2]], [shares[0], shares[2], shares[1]], [shares[0], shares[1], 0]].map(total);
+    return { q: `${text}任取一件，求取到${isGood ? '合格品' : '不合格品'}的概率`, a: total(shares), wrong: [`${Number((1 - Number(total(shares))).toFixed(6))}`, ...wrong], note: `全概率公式：$${shares.map((share, at) => `${share / 100}\\times${each[at] / 100}`).join('+')}$` };
   }, 100),
   quiz('two-schools', '两校调查', PROBABILITY, 'number', (d) => {
     const size = d.int(3, 4);
@@ -273,6 +275,6 @@ export const combinedProbability = group('probability-combined', '概率的综�
     const same = add(first.map((count, at) => fr(count * second[at], m * n)));
     const isSame = d.is();
     const rows = first.map((count, at) => `$${'ABCD'[at]}$：甲校 ${count} 人，乙校 ${second[at]} 人`);
-    return { q: `调查两校学生最喜欢的软件，每人选一种。${rows.join('；')}。从两校各随机选 1 人，求两人最喜欢的软件${isSame ? '相同' : '不同'}的概率`, a: isSame ? same : fr(1).minus(same), note: `甲校共 ${m} 人，乙校共 ${n} 人。先求相同的概率：同一种软件的概率相乘，再相加${isSame ? '' : '，最后用 1 减'}` };
+    return { q: `调查两校学生最喜欢的软件，每人选一种。${rows.join('；')}。从两校各随机选 1 人，求两人最喜欢的软件${isSame ? '相同' : '不同'}的概率`, a: isSame ? same : fr(1).minus(same), wrong: [isSame ? fr(1).minus(same) : same, fr(1, size), fr(size - 1, size), fr(first.reduce((sum, count, at) => sum + (count + second[at]) ** 2, 0), (m + n) ** 2)], note: `甲校共 ${m} 人，乙校共 ${n} 人。先求相同的概率：同一种软件的概率相乘，再相加${isSame ? '' : '，最后用 1 减'}` };
   }, 150),
 ]);

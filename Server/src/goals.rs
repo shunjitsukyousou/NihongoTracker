@@ -4,6 +4,7 @@ use serde_json::{json, Map, Value};
 use crate::error::{ApiError, Result};
 use crate::languages;
 use crate::log::{date_text, new_id, positive, Log, LOG_TYPES};
+use crate::shared_study::Shared;
 use crate::stats::{has_episode_time, number};
 use crate::status::{finished_titles_in, LISTED};
 use crate::store::{Change, Kind, Store};
@@ -49,12 +50,18 @@ fn finishes<'a>(store: &'a Store, goal: &'a Value) -> impl Iterator<Item = DateT
         .flat_map(|title| title.dates)
 }
 
+/// The shared study that a goal counts. It has no type, so a goal for one type leaves it out.
+fn shared_minutes<'a>(shared: &'a Shared, goal: &'a Value) -> impl Iterator<Item = (DateTime<Utc>, f64)> + 'a {
+    let counts = goal["type"] == "time" && goal["mediaType"].is_null();
+    shared.of(goal["language"].as_str()).filter(move |_| counts).map(|entry| (entry.date, entry.minutes))
+}
+
 /// Each amount that a goal counts, with its date. An amount without a known date counts for no goal.
-pub fn entries<'a>(store: &'a Store, goal: &'a Value) -> Box<dyn Iterator<Item = (DateTime<Utc>, f64)> + 'a> {
+pub fn entries<'a>(store: &'a Store, shared: &'a Shared, goal: &'a Value) -> Box<dyn Iterator<Item = (DateTime<Utc>, f64)> + 'a> {
     match metric(goal) {
         Some(metric) => {
             let logs = store.logs().filter(|log| !log.unknown_date && counts(goal, log));
-            Box::new(logs.map(move |log| (log.date, amounts(store, log)[metric])))
+            Box::new(logs.map(move |log| (log.date, amounts(store, log)[metric])).chain(shared_minutes(shared, goal)))
         }
         None => Box::new(finishes(store, goal).map(|date| (date, 1.0))),
     }
@@ -100,7 +107,7 @@ pub fn check_types(goal: &Value) -> Result<()> {
     Ok(())
 }
 
-pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
+pub fn list(store: &Store, shared: &Shared, now: DateTime<Utc>) -> Value {
     let rule = day_rule(store);
     let today = rule.day_of(now);
     let monday = week_start(store, today);
@@ -112,7 +119,7 @@ pub fn list(store: &Store, now: DateTime<Utc>) -> Value {
     let mut goal_progress = Map::new();
     for goal in goals.iter().filter(|goal| goal["isActive"] != false) {
         let (from, to) = if goal["cadence"] == "weekly" { this_week } else { this_day };
-        let inside = entries(store, goal).filter(|(date, _)| *date >= from && *date < to);
+        let inside = entries(store, shared, goal).filter(|(date, _)| *date >= from && *date < to);
         let sum: f64 = inside.map(|(_, amount)| amount).sum();
         goal_progress.insert(goal["_id"].as_str().unwrap_or_default().into(), number(sum));
     }

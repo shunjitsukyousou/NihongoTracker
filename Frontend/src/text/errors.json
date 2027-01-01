@@ -137,6 +137,10 @@
     "nameExists": "This channel already has a quiz with this name",
     "noAnkiTarget": "Choose a deck of Anki first",
     "noPassage": "Card {{number}} names a text that the quiz does not have",
+    "notPapers": "This file has no exam papers",
+    "invalidPaper": "Paper {{number}} of the file is not complete, so nothing was imported",
+    "paperNotFound": "Paper not found",
+    "paperSealed": "This paper opens in the last part of your exam plan",
     "parentInside": "A quiz cannot go inside itself or a quiz that it holds",
     "reportNotFound": "Report not found",
     "tooMany": "You can have up to {{max}} quizzes"

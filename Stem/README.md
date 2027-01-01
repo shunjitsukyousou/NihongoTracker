@@ -92,6 +92,7 @@ cargo clippy --all-targets
 - When a section in a chapter changes its status, comes, or goes, the chapter follows. It is `done` when all its sections are done, and `in-progress` when one of them is started, or when it was done and a new section is not. When a section goes back to `not-started`, its chapter goes back too if it has no started section and no log. Otherwise it keeps its status, so the user can also set it by hand.
 - Two computers can change different sections of a chapter before a sync. So `status_of` compares the times of the statuses (`statusAt`): a chapter follows its sections when one of them changed after the user or a log of the chapter set it. This writes nothing, so all computers show the same.
 - The exercise count of a section is the highest number in it, unless the user sets a count.
+- A resource can have the `language` that the user learns with it, by its code. This crate counts nothing with it. `Stem::in_languages` gives the logs of these resources and the reviews of their exercises to the host. A change of the language also changes the past, because the logs do not keep it.
 
 ### Logs, exercises, and attempts
 

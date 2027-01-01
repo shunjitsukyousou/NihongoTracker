@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use crate::day::{streaks, DayRule};
 use crate::level::{level_for_xp, xp_for_level};
 use crate::log::{category, date_text, positive, Category, Log, ANKI, QUIZ};
+use crate::stem::FromStem;
 use crate::store::Store;
 use crate::xp::EPISODE_MINUTES;
 
@@ -40,18 +41,21 @@ fn level_fields(stats: &mut Value, name: &str, xp: i64, has_logs: bool) {
     stats[format!("{name}XpToCurrentLevel")] = json!(xp_for_level(level));
 }
 
-/// The numbers of the account. The main level counts the languages and STEM.
-pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>, stem_xp: i64) -> Value {
+/// The numbers of the account. The main level counts the languages and STEM. A day with shared study is
+/// a day of its language.
+pub fn user_stats(store: &Store, rule: DayRule, now: DateTime<Utc>, FromStem { xp: stem_xp, shared }: &FromStem) -> Value {
     let has_logs = store.logs().next().is_some();
     let mut stats = json!({});
-    let languages: i64 = store.logs().map(|log| log.xp).sum();
-    level_fields(&mut stats, "user", languages + stem_xp, has_logs || stem_xp > 0);
+    let own: i64 = store.logs().map(|log| log.xp).sum();
+    let more = shared.xp(store.scope()) + stem_xp;
+    level_fields(&mut stats, "user", own + more, has_logs || more > 0);
 
     let today = rule.day_of(now);
     let days: BTreeSet<NaiveDate> = store
         .logs()
         .filter(|log| !log.unknown_date)
         .map(|log| rule.day_of(log.date))
+        .chain(shared.days(store.scope(), rule))
         .filter(|day| *day <= today)
         .collect();
     let days: Vec<NaiveDate> = days.into_iter().collect();

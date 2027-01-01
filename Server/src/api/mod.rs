@@ -69,7 +69,7 @@ use crate::server::Restart;
 use crate::settings_file::SettingsFile;
 use crate::small_window::{Games, SmallWindow};
 use crate::sources::Config;
-use crate::stem::Stem;
+use crate::stem::{FromStem, Stem};
 use crate::timer_mark::TimerMark;
 use crate::store::Store;
 use crate::achievements::Unlocks;
@@ -236,13 +236,13 @@ impl App {
         self.known_words.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The whole XP of STEM study. Lock the store of the languages first, as a backup does.
-    fn stem_xp(&self) -> i64 {
-        self.stem.xp().map_or(0, |xp| xp.whole())
+    /// What the levels and the streaks take from STEM. Lock the store of the languages first, as a backup does.
+    fn stem_part(&self) -> FromStem {
+        self.stem.for_levels()
     }
 
     fn unlocks(&self, store: &Store) -> Unlocks {
-        Unlocks::read(store, &self.stem.xp_by_day(user::day_rule(store)), Utc::now())
+        Unlocks::read(store, &self.stem.level_xp_by_day(user::day_rule(store)), &self.stem.shared(), Utc::now())
     }
 
     /// Nothing when the store shows only one language, because achievements count all of them.
@@ -538,23 +538,23 @@ fn is_from_app(headers: &HeaderMap) -> bool {
 }
 
 async fn me(State(app): State<App>) -> Json<Value> {
-    Json(user::authenticated(&app.store(), app.stem_xp()))
+    Json(user::authenticated(&app.store(), &app.stem_part()))
 }
 
 async fn profile(State(app): State<App>, Path(name): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     app.restore().await;
-    Ok(Json(user::profile(&*app.owner_in(&name, &params::Params::new(query))?, app.stem_xp())))
+    Ok(Json(user::profile(&*app.owner_in(&name, &params::Params::new(query))?, &app.stem_part())))
 }
 
 async fn level_tree(State(app): State<App>) -> Json<Value> {
     let store = app.store();
-    Json(level::tree(&store, app.stem.xp()))
+    Json(level::tree(&store, app.stem.xp(), &app.stem.shared()))
 }
 
 async fn study_report(State(app): State<App>) -> Json<Value> {
     let store = app.store();
     let rule = user::day_rule(&store);
-    Json(study::report(&store, rule, &app.stem.study(rule), app.stem_xp(), Utc::now()))
+    Json(study::report(&store, rule, &app.stem.study(rule), &app.stem_part(), Utc::now()))
 }
 
 /// One day with its moments. Without `day`, it is today.
@@ -621,7 +621,7 @@ async fn study_wrapped(State(app): State<App>, RawQuery(query): RawQuery) -> Res
     let store = app.store();
     let rule = user::day_rule(&store);
     let (stem, stem_xp) = (app.stem.study(rule), app.stem.xp_by_day(rule));
-    let report = wrapped::both(&store, &stem, &stem_xp, statistics::wrapped_period(&params)?, Utc::now());
+    let report = wrapped::both(&store, &stem, &stem_xp, &app.stem.shared(), statistics::wrapped_period(&params)?, Utc::now());
     report.map(Json).ok_or_else(|| ApiError::invalid("Invalid period"))
 }
 
@@ -656,7 +656,8 @@ async fn dashboard(State(app): State<App>, Path(name): Path<String>, RawQuery(qu
 }
 
 async fn daily_goals(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    Ok(Json(goals::list(&*app.owner(&name)?, Utc::now())))
+    let store = app.owner(&name)?;
+    Ok(Json(goals::list(&store, &app.stem.shared(), Utc::now())))
 }
 
 async fn create_goal(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
@@ -673,11 +674,14 @@ async fn delete_goal(State(app): State<App>, Path(id): Path<String>) -> Result<S
 }
 
 async fn long_term_goals(State(app): State<App>, Path(name): Path<String>) -> Result<Json<Value>> {
-    Ok(Json(long_term_goals::list(&*app.owner(&name)?, Utc::now())))
+    let store = app.owner(&name)?;
+    Ok(Json(long_term_goals::list(&store, &app.stem.shared(), Utc::now())))
 }
 
 async fn create_long_term_goal(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
-    Ok((StatusCode::CREATED, Json(long_term_goals::create(&mut app.store(), &body)?)))
+    let mut store = app.store();
+    let goal = long_term_goals::create(&mut store, &app.stem.shared(), &body)?;
+    Ok((StatusCode::CREATED, Json(goal)))
 }
 
 async fn update_long_term_goal(
@@ -685,7 +689,8 @@ async fn update_long_term_goal(
     Path(id): Path<String>,
     Body(body): Body,
 ) -> Result<Json<Value>> {
-    Ok(Json(long_term_goals::update(&mut app.store(), &id, &body)?))
+    let mut store = app.store();
+    Ok(Json(long_term_goals::update(&mut store, &app.stem.shared(), &id, &body)?))
 }
 
 async fn delete_long_term_goal(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
@@ -903,10 +908,16 @@ fn api() -> Router<App> {
         .route("/quiz/reports", get(quizzes::reports).post(quizzes::add_report).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
         .route("/quiz/reports/{id}", delete(quizzes::delete_report).patch(quizzes::correct_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
+        .route("/quiz/plan", get(quizzes::plan).put(quizzes::set_plan))
+        .route("/quiz/papers", get(quizzes::papers).post(quizzes::import_papers).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
+        .route("/quiz/papers/{id}", get(quizzes::paper).delete(quizzes::delete_paper))
+        .route("/quiz/problems", get(quizzes::problems))
         .route("/quiz/tests", get(quizzes::tests))
         .route("/quiz/conquest", get(quizzes::conquest))
         .route("/quiz/conquests", get(quizzes::conquests))
+        .route("/quiz/reviews", get(quizzes::reviews))
         .route("/quiz/stats", get(quizzes::stats))
+        .route("/quiz/times", get(quizzes::times))
         .route("/quiz/time", get(quizzes::time).post(quizzes::mark_logged))
         .route("/quiz/anki", get(quizzes::anki_places))
         .route("/quiz/anki/notes", get(quizzes::anki_notes))

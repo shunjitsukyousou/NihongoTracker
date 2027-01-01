@@ -105,6 +105,7 @@ impl Sums {
 /// Reads STEM only once for all periods.
 struct Reader {
     study: Study,
+    /// With the XP of the shared study.
     stem_xp: BTreeMap<NaiveDate, f64>,
     unlocks: Unlocks,
 }
@@ -200,8 +201,8 @@ pub fn run(store: &mut Store, stem: &Stem, now: DateTime<Utc>) -> Result<usize> 
             continue;
         }
         let reader = reader.get_or_insert_with(|| {
-            let stem_xp = stem.xp_by_day(rule);
-            Reader { study: stem.study(rule), unlocks: Unlocks::read(store, &stem_xp, now), stem_xp }
+            let stem_xp = stem.level_xp_by_day(rule);
+            Reader { study: stem.study(rule), unlocks: Unlocks::read(store, &stem_xp, &stem.shared(), now), stem_xp }
         });
         let current = reader.sums(store, period.first, period.last);
         let previous = reader.sums(store, period.previous_first, period.first - Days::new(1));

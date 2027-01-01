@@ -30,14 +30,14 @@ export const qty = (value: number | Fraction | string, unit: string) => `$${with
 export const G = '$g$ 取 $10\\,\\mathrm{m/s^2}$';
 export const g = 10;
 
-/** The question, the number of the answer, and the rule. */
-type Calculation = [q: string, a: number | Fraction | string, note: string];
+/** The question, the number of the answer, the rule, and the numbers of usual mistakes. */
+type Calculation = [q: string, a: number | Fraction | string, note: string, wrong?: (number | Fraction | string)[]];
 
 /** A quiz whose answer is a number with a unit. The question can leave the unit out of the answer. */
 export const calc = (name: string, title: string, unit: string, make: (d: Dice) => Calculation, seconds = 45): Generator =>
   quiz(name, title, unit ? `输入数值，单位为 ${unit}。` : '输入数值。', 'quantity', (d) => {
-    const [q, a, note] = make(d);
-    return { q, a: withUnit(a, unit), note };
+    const [q, a, note, wrong = []] = make(d);
+    return { q, a: withUnit(a, unit), note, wrong: wrong.map((value) => withUnit(value, unit)) };
   }, seconds);
 
 /** A quiz with two quantities in one answer. */

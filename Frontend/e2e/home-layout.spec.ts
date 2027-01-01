@@ -11,14 +11,14 @@ test('moves and hides the blocks of Home', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Edit Home' }).click();
   const editor = page.locator('dialog[open]');
   const rows = editor.getByRole('listitem');
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(9);
   await expect(rows.first()).toContainText('Today');
 
   // The keyboard moves a block too: Space takes it, and Space again puts it down.
   const move = editor.getByRole('button', { name: 'Move Activity' });
   await move.focus();
   await page.keyboard.press('Space');
-  for (let step = 0; step < 3; step += 1) {
+  for (let step = 0; step < 4; step += 1) {
     await page.waitForTimeout(100);
     await page.keyboard.press('ArrowUp');
   }

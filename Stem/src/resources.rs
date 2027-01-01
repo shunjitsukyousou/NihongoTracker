@@ -257,6 +257,7 @@ fn resource_view(store: &Store, tree: &Tree, tried: &[Tried], resource: &Resourc
         link: resource.link.clone(),
         image: resource.image.clone(),
         length: resource.length.as_ref().map(|length| LengthView { unit: length.unit.clone(), total: length.total }),
+        language: resource.language.clone(),
         topics: tree.ids_of_record(&resource.topics),
         level: resource.level,
         status: resource.status.clone(),
@@ -318,6 +319,16 @@ fn read_length(value: &Value) -> Result<Option<Length>> {
     Ok(Some(Length { unit, total }))
 }
 
+/// Reads the main part of a language code, as the host does.
+fn read_language(value: &Value) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let code = value.as_str().and_then(|text| text.trim().split(['-', '_']).next()).map(str::to_ascii_lowercase);
+    let code = code.filter(|code| (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase()));
+    code.map(Some).ok_or_else(|| Error::invalid("language"))
+}
+
 fn read_title(value: &Value) -> Result<String> {
     let title = input::text(value, "title", MAX_TITLE)?;
     title.ok_or_else(|| Error::new("stem.titleRequired", 400, "Enter a title for the resource"))
@@ -350,6 +361,9 @@ fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
     if let Some(value) = body.get("length") {
         resource.length = read_length(value)?;
     }
+    if let Some(value) = body.get("language") {
+        resource.language = read_language(value)?;
+    }
     if let Some(value) = body.get("topics") {
         resource.topics = topics::read(store, value)?;
     }
@@ -377,6 +391,7 @@ pub fn create(store: &mut Store, body: &Value) -> Result<String> {
         link: None,
         image: None,
         length: None,
+        language: None,
         topics: Vec::new(),
         level: read_level(&body["level"])?,
         status: "active".into(),

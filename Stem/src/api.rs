@@ -21,7 +21,8 @@ use crate::views::{
 };
 use crate::reviews::{self, ClockOf, DayOf, QuizAnswer, Schedule};
 use crate::xp::{self, Xp};
-use crate::stats::{self, StudyDay};
+use crate::scheduler::{due_on, Fsrs, Try};
+use crate::stats::{self, LanguageStudy, StudyDay};
 use crate::{backups, cards, exercises, export, goals, hours, input, insights, logs, matching, notes, path, practice, problems, resources, skills, topics, wrapped};
 use crate::wrapped::LevelOf;
 
@@ -157,6 +158,23 @@ impl Stem {
     /// The days with study, for the views of the host that join both sides.
     pub fn days(&self, day_of: DayOf) -> BTreeMap<NaiveDate, StudyDay> {
         stats::days(&self.store(), day_of)
+    }
+
+    /// The day when each quiz of the host comes back, from the first answer of each day, oldest first.
+    /// Quizzes and exercises use the same scheduler and the same desired retention.
+    pub fn due_days(&self, quizzes: &[&[(NaiveDate, bool)]]) -> Vec<Option<NaiveDate>> {
+        let retention = reviews::read_settings(&self.store()).desired_retention;
+        let scheduler = Fsrs::default();
+        let due = |tries: &&[(NaiveDate, bool)]| {
+            let tries: Vec<Try> = tries.iter().map(|&(day, is_right)| Try { day, is_right }).collect();
+            due_on(&scheduler, &tries, retention)
+        };
+        quizzes.iter().map(due).collect()
+    }
+
+    /// The study with a resource in a language, for the languages of the host.
+    pub fn in_languages(&self) -> Vec<LanguageStudy> {
+        stats::in_languages(&self.store())
     }
 
     /// The study with a time from the first to the last day, for the timetable of the host.

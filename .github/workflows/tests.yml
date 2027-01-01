@@ -47,6 +47,11 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Each machine runs a part of the tests. Each one also builds the app, because a shared build job takes longer in total.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: Frontend
@@ -62,8 +67,9 @@ jobs:
         with:
           workspaces: Server -> target
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      # The machine has all libraries of the browser. `--with-deps` adds only fonts, and its download once took 3 minutes.
+      - run: npx playwright install --only-shell chromium
+      - run: npm run test:browser -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   server:
     runs-on: ubuntu-latest

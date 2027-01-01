@@ -20,6 +20,11 @@ export interface StudyDay {
   languages?: LanguageSum;
   /** The parts of `languages`. */
   byLanguage?: Record<string, LanguageSum>;
+  /**
+   * The minutes of STEM study in a language, such as a Chinese textbook, by the language. They are a part
+   * of `stem` and not of `languages`, so the sum of both sides has them once.
+   */
+  shared?: Record<string, number>;
   /** `minutes` has the time of the reviews too. `reviews` counts the tries on the review screen. */
   stem?: { minutes: number; reviewMinutes: number; reviews: number; reviewsRight: number };
 }
@@ -29,7 +34,7 @@ export interface Study {
   today: string;
   /** Oldest first. */
   days: StudyDay[];
-  totals: Record<'languages' | 'stem', { minutes: number; xp: number }> & { byLanguage: Record<string, LanguageSum> };
+  totals: Record<'languages' | 'stem', { minutes: number; xp: number }> & { byLanguage: Record<string, LanguageSum>; shared: Record<string, number> };
   streaks: {
     languages: Streak;
     byLanguage: Record<string, Streak>;

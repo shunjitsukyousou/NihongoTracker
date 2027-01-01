@@ -227,7 +227,7 @@ export const algebra = group('algebra', '代数', [
       const [a, b, c] = [d.other(-4, 5), d.int(-9, 9), d.other(-6, 6)];
       return { q: `求 $${poly([a, b, c])}$ 的判别式`, a: b * b - 4 * a * c, note: '$\\Delta=b^2-4ac$' };
     }),
-    quiz('solution-count', '实数解的个数', '输入 0、1 或 2。', 'number', (d) => {
+    quiz('solution-count', '实数解的个数', '有几个实数解？输入 0、1 或 2。', 'number', (d) => {
       const a = d.pick([1, 1, 2]);
       const same = d.is(0.3);
       const r = d.other(-5, 5);

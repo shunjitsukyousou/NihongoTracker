@@ -5,8 +5,10 @@ import Button from '../../components/ui/Button';
 import DropdownSelect from '../../components/ui/DropdownSelect';
 import Field from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
+import { useImmersionLanguages } from '../../hooks/useLogLanguage';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { languageName } from '../../utils/immersionLanguages';
 import { numberText } from '../../utils/numberText';
 import { KIND_LABELS, LEVEL_LABELS, LEVELS, STATUS_LABELS, UNIT_LABELS } from '../labels';
 import { useStemChange, useStemResources } from '../queries';
@@ -28,6 +30,8 @@ interface Values {
   title: string;
   kind: ResourceKind;
   level: Rating | null;
+  /** The code of a language, or an empty text. */
+  language: string;
   topics: string[];
   authors: string;
   total: string;
@@ -43,6 +47,7 @@ function startValues(resource?: StemResource): Values {
     title: resource?.title ?? '',
     kind: resource?.kind ?? 'textbook',
     level: resource?.level ?? null,
+    language: resource?.language ?? '',
     topics: resource?.topics ?? [],
     authors: resource?.authors.join(', ') ?? '',
     total: resource?.length ? String(resource.length.total) : '',
@@ -83,6 +88,8 @@ export default function ResourceFormModal({ resource: saved, onClose, onSaved }:
   const [values, setValues] = useState(start);
   const [errors, setErrors] = useState<Errors>({});
   const { data: resources = [] } = useStemResources();
+  const learned = useImmersionLanguages();
+  const languages = !start.language || learned.includes(start.language) ? learned : [...learned, start.language];
   const set = (change: Partial<Values>) => {
     setValues((current) => ({ ...current, ...change }));
     setErrors((current) => {
@@ -101,6 +108,7 @@ export default function ResourceFormModal({ resource: saved, onClose, onSaved }:
         topics,
         status,
         level: values.level!,
+        language: values.language || null,
         authors: values.authors.split(/[,、，;]/).map((name) => name.trim()).filter(Boolean),
         length: values.total.trim() ? { unit, total: Number(values.total) } : null,
         link: values.link.trim() || null,
@@ -244,6 +252,26 @@ export default function ResourceFormModal({ resource: saved, onClose, onSaved }:
             resource={resource}
             others={resources.filter((other) => other._id !== resource?._id)}
           />
+        </Field>
+        <Field
+          label="Study in a language"
+          hint={values.language ? `Its time also counts for the streak, the goals, and the XP of ${languageName(values.language)}.` : undefined}
+        >
+          {(id) => (
+            <DropdownSelect
+              id={id}
+              className="w-full min-w-0"
+              value={values.language}
+              onChange={(event) => set({ language: event.target.value })}
+            >
+              <option value="">None</option>
+              {languages.map((code) => (
+                <option key={code} value={code}>
+                  {languageName(code)}
+                </option>
+              ))}
+            </DropdownSelect>
+          )}
         </Field>
         <Field label="Topics" hint="All logs of the resource count for them.">
           <TopicPicker topics={values.topics} onChange={(topics) => set({ topics })} />

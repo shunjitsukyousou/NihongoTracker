@@ -3,6 +3,7 @@ import { useDueReviews } from '../../stem/useDueReviews';
 import { useStudyScope } from '../../store/studyScope';
 import { plural } from '../../utils/plural';
 import DetectedGames from '../programs/DetectedGames';
+import QuizReviews from './QuizReviews';
 import StartNext from './StartNext';
 import UnloggedTime from './UnloggedTime';
 
@@ -12,6 +13,7 @@ export default function WaitingRow() {
   return (
     <div className="grid gap-3 empty:hidden md:grid-cols-2">
       {scope !== 'languages' && <DueReviews />}
+      <QuizReviews />
       <UnloggedTime />
       {scope !== 'stem' && <DetectedGames />}
       {scope !== 'stem' && <StartNext />}

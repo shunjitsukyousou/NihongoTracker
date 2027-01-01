@@ -31,19 +31,19 @@ export const complex = group('complex-numbers', '复数', [
     }, 16),
     quiz('complex-multiply', '乘法', COMPLEX, 'value', (d) => {
       const [a, b] = [any(d), any(d)];
-      return { q: `$(${z(a)})(${z(b)})$`, a: z(times(a, b)), note: '$(a+bi)(c+di)=(ac-bd)+(ad+bc)i$' };
+      return { q: `$(${z(a)})(${z(b)})$`, a: z(times(a, b)), wrong: [z([a[0] * b[0] + a[1] * b[1], a[0] * b[1] + a[1] * b[0]]), z([a[0] * b[0], a[1] * b[1]]), z([a[0] * b[0] - a[1] * b[1], a[0] * b[1] - a[1] * b[0]])], note: '$(a+bi)(c+di)=(ac-bd)+(ad+bc)i$' };
     }, 45),
     quiz('complex-square', '平方', COMPLEX, 'value', (d) => {
       const a = any(d, 7);
-      return { q: `$(${z(a)})^2$`, a: z(times(a, a)), note: '$(a+bi)^2=a^2-b^2+2abi$' };
+      return { q: `$(${z(a)})^2$`, a: z(times(a, a)), wrong: [z([a[0] ** 2 + a[1] ** 2, 2 * a[0] * a[1]]), z([a[0] ** 2 - a[1] ** 2, a[0] * a[1]]), z([a[0] ** 2, a[1] ** 2]), z([a[0] ** 2 - a[1] ** 2, -2 * a[0] * a[1]])], note: '$(a+bi)^2=a^2-b^2+2abi$' };
     }),
     quiz('complex-real-part', '积的实部', NUMBER, 'number', (d) => {
       const [a, b] = [any(d), any(d)];
-      return { q: `求 $(${z(a)})(${z(b)})$ 的实部`, a: times(a, b)[0], note: '$ac-bd$' };
+      return { q: `求 $(${z(a)})(${z(b)})$ 的实部`, a: times(a, b)[0], wrong: [a[0] * b[0] + a[1] * b[1], a[0] * b[0], times(a, b)[1]], note: '$ac-bd$' };
     }, 20),
     quiz('complex-imaginary-part', '积的虚部', NUMBER, 'number', (d) => {
       const [a, b] = [any(d), any(d)];
-      return { q: `求 $(${z(a)})(${z(b)})$ 的虚部`, a: times(a, b)[1], note: '$ad+bc$，不含 $i$' };
+      return { q: `求 $(${z(a)})(${z(b)})$ 的虚部`, a: times(a, b)[1], wrong: [a[0] * b[1] - a[1] * b[0], a[1] * b[1], times(a, b)[0]], note: '$ad+bc$，不含 $i$' };
     }, 20),
   ]),
   group('complex-conjugates', '共轭与模', [
@@ -57,12 +57,12 @@ export const complex = group('complex-numbers', '复数', [
     }, 16),
     quiz('complex-modulus', '模', VALUE, 'value', (d) => {
       const a = any(d, 9);
-      return { q: `$|${z(a)}|$`, a: root(a[0] ** 2 + a[1] ** 2), note: '$|a+bi|=\\sqrt{a^2+b^2}$' };
+      return { q: `$|${z(a)}|$`, a: root(a[0] ** 2 + a[1] ** 2), wrong: [Math.abs(a[0]) + Math.abs(a[1]), a[0] ** 2 + a[1] ** 2, root(Math.abs(a[0] ** 2 - a[1] ** 2))], note: '$|a+bi|=\\sqrt{a^2+b^2}$' };
     }, 20),
     quiz('complex-modulus-product', '积与商的模', VALUE, 'value', (d) => {
       const [a, b, isQuotient] = [any(d, 5), any(d, 5), d.is()];
       const [m, n] = [a[0] ** 2 + a[1] ** 2, b[0] ** 2 + b[1] ** 2];
-      return { q: isQuotient ? `$\\left|\\frac{${z(a)}}{${z(b)}}\\right|$` : `$|(${z(a)})(${z(b)})|$`, a: isQuotient ? surd(fr(1, n), m * n) : root(m * n), note: '$|zw|=|z||w|$，$\\left|\\frac{z}{w}\\right|=\\frac{|z|}{|w|}$' };
+      return { q: isQuotient ? `$\\left|\\frac{${z(a)}}{${z(b)}}\\right|$` : `$|(${z(a)})(${z(b)})|$`, a: isQuotient ? surd(fr(1, n), m * n) : root(m * n), wrong: isQuotient ? [root(m * n), fr(m, n), surd(fr(1, m), m * n)] : [m * n, root(m + n), surd(fr(1, n), m * n)], note: '$|zw|=|z||w|$，$\\left|\\frac{z}{w}\\right|=\\frac{|z|}{|w|}$' };
     }, 45),
   ]),
   group('complex-division', '除法', [
@@ -127,17 +127,17 @@ export const complex = group('complex-numbers', '复数', [
     }, 60),
   ]),
   group('complex-equations', '方程', [
-    quiz('complex-linear', '解关于 z 的方程', COMPLEX, 'value', (d) => {
+    quiz('complex-linear', '解关于 z 的方程', '解出 z，写成 a+bi 的形式。', 'value', (d) => {
       const [w, a, b] = [any(d, 4), any(d, 3), any(d, 5)];
       const right = times(w, a);
-      return { q: `$(${z(a)})z${b[0] > 0 ? '+' : '-'}${Math.abs(b[0])}=${complexText(right[0] + b[0], right[1])}$`, a: z(w), note: '先移项，再作除法' };
+      return { q: `$(${z(a)})z${b[0] > 0 ? '+' : '-'}${Math.abs(b[0])}=${complexText(right[0] + b[0], right[1])}$`, a: z(w), wrong: [z([w[0], -w[1]]), z([-w[0], w[1]]), z(w[0] === w[1] ? [2 * w[0], w[1]] : [w[1], w[0]])], note: '先移项，再作除法' };
     }, 90),
-    quiz('complex-shifted', '含平移的方程', COMPLEX, 'value', (d) => {
+    quiz('complex-shifted', '含平移的方程', '解出 z，写成 a+bi 的形式。', 'value', (d) => {
       const [w, a, m] = [any(d, 4), any(d, 3), d.other(-4, 4)];
       const right = times([w[0], w[1] + m], a);
       return { q: `$(z${m > 0 ? '+' : '-'}${Math.abs(m) === 1 ? '' : Math.abs(m)}i)(${z(a)})=${z(right)}$`, a: z(w), note: '先作除法，再移项' };
     }, 90),
-    quiz('conjugate-equation', '含 z 与其共轭的方程', COMPLEX, 'value', (d) => {
+    quiz('conjugate-equation', '含 z 与其共轭的方程', '解出 z，写成 a+bi 的形式。', 'value', (d) => {
       const [w, k] = [any(d, 6), d.int(2, 4)];
       return { q: `$${k}z+\\bar{z}=${complexText((k + 1) * w[0], (k - 1) * w[1])}$`, a: z(w), note: '设 $z=a+bi$，比较实部与虚部' };
     }, 60),
@@ -158,19 +158,19 @@ export const complex = group('complex-numbers', '复数', [
     }),
   ]),
   group('complex-plane', '复平面', [
-    quiz('complex-quadrant', '复数对应点的象限', '输入 1、2、3 或 4。', 'number', (d) => {
+    quiz('complex-quadrant', '复数对应点的象限', '对应的点在第几象限？输入 1、2、3 或 4。', 'number', (d) => {
       const [a, isTurned] = [any(d, 9), d.is()];
       const [re, im] = isTurned ? times(a, [0, 1]) : a;
       return { q: `$${isTurned ? `i(${z(a)})` : z(a)}$`, a: re > 0 ? (im > 0 ? 1 : 4) : im > 0 ? 2 : 3, note: '$a+bi$ 对应点 $(a,b)$' };
     }, 16),
-    quiz('complex-argument', '辐角', '输入 0 到 360 度之间的角度。', 'number', (d) => {
+    quiz('complex-argument', '辐角', '输入辐角，用 0 到 360 度之间的角度。', 'number', (d) => {
       const [text, angle] = d.pick<[string, number]>([['1+i', 45], ['-1+i', 135], ['-1-i', 225], ['1-i', 315], ['1+\\sqrt{3}i', 60], ['-1+\\sqrt{3}i', 120], ['\\sqrt{3}+i', 30], ['-\\sqrt{3}+i', 150], ['\\sqrt{3}-i', 330], ['-1-\\sqrt{3}i', 240], ['i', 90], ['-i', 270], ['-1', 180]]);
       const k = d.int(1, 3);
       return { q: `$${k === 1 ? text : `${k}(${text})`}$`, a: [`${angle}^\\circ`, angle, piTimes(angle, 180)], note: '$\\tan\\theta=\\frac{b}{a}$，并注意点所在的象限' };
     }, 20),
     quiz('complex-distance', '两复数对应点的距离', VALUE, 'value', (d) => {
       const [a, b] = [any(d), any(d)];
-      return { q: `求 $${z(a)}$ 与 $${z(b)}$ 对应点之间的距离`, a: root((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2), note: '$|z-w|$' };
+      return { q: `求 $${z(a)}$ 与 $${z(b)}$ 对应点之间的距离`, a: root((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2), wrong: [root((a[0] + b[0]) ** 2 + (a[1] + b[1]) ** 2), (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])], note: '$|z-w|$' };
     }, 45),
     ...(['largest', 'smallest'] as const).map((which) =>
       quiz(`circle-${which}`, `到圆的${which === 'largest' ? '最大' : '最小'}距离`, VALUE, 'value', (d) => {

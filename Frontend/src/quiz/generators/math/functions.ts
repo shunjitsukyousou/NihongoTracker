@@ -1,5 +1,5 @@
 import { group, INTERVAL, NUMBER, POINT, quiz, VALUE, yes, YES_NO } from '../quiz';
-import { above, below, cube, fr, interval, isSquare, open, poly, root, signed, sum, term, without } from '../tools';
+import { above, below, cube, fr, interval, isSquare, open, poly, root, rootOf, signed, sum, term, without } from '../tools';
 
 const base = (a: number | string) => (typeof a === 'number' ? `${a}` : `\\left(${a}\\right)`);
 const PARITY = '输入“奇”“偶”或“非奇非偶”（也可输入 o / e / n）。';
@@ -25,7 +25,7 @@ export const functions = group('functions', '函数', [
   group('function-values', '函数值', [
     quiz('function-value', '代入求值', NUMBER, 'number', (d) => {
       const [a, b, c, x] = [d.other(-3, 3), d.int(-6, 6), d.int(-9, 9), d.int(-4, 4)];
-      return { q: `$f(x)=${poly([a, b, c])}$，求 $f(${x})$`, a: a * x * x + b * x + c, note: '代入负数时要加括号' };
+      return { q: `$f(x)=${poly([a, b, c])}$，求 $f(${x})$`, a: a * x * x + b * x + c, wrong: [-a * x * x + b * x + c, a * x * x - b * x + c, a * x * x + b * x - c, 2 * a * x + b * x + c, (a * x) ** 2 + b * x + c], note: '代入负数时要加括号' };
     }),
     quiz('function-inner', '已知 f(kx+b) 求值', NUMBER, 'number', (d) => {
       const [k, b, m, n, t] = [d.int(2, 4), d.other(-5, 5), d.other(-3, 3), d.other(-5, 5), d.int(-4, 5)];
@@ -110,17 +110,17 @@ export const functions = group('functions', '函数', [
     quiz('domain-shifted', 'f(x+a)', INTERVAL, 'set', (d) => {
       const [p, q] = d.several(2, -7, 8);
       const [a, isIn] = [d.other(-6, 6), d.is()];
-      return { q: `已知 $f(x)$ 的定义域为 $${interval(p, q, isIn, isIn)}$，求 $f(${shift(a)})$ 的定义域`, a: interval(p - a, q - a, isIn, isIn), note: '括号内的取值要在 $f$ 的定义域内' };
+      return { q: `已知 $f(x)$ 的定义域为 $${interval(p, q, isIn, isIn)}$，求 $f(${shift(a)})$ 的定义域`, a: interval(p - a, q - a, isIn, isIn), wrong: [interval(p + a, q + a, isIn, isIn), interval(p, q, isIn, isIn), interval(p - a, q - a, !isIn, !isIn), interval(p - a, q + a, isIn, isIn)].filter((set) => q + a > p - a || set !== interval(p - a, q + a, isIn, isIn)), note: '括号内的取值要在 $f$ 的定义域内' };
     }),
     quiz('domain-stretched', 'f(kx)', INTERVAL, 'set', (d) => {
       const [p, q] = d.several(2, -9, 9);
       const [k, isIn] = [d.int(2, 5), d.is()];
-      return { q: `已知 $f(x)$ 的定义域为 $${interval(p, q, isIn, isIn)}$，求 $f(${k}x)$ 的定义域`, a: interval(fr(p, k), fr(q, k), isIn, isIn), note: '括号内的取值要在 $f$ 的定义域内' };
+      return { q: `已知 $f(x)$ 的定义域为 $${interval(p, q, isIn, isIn)}$，求 $f(${k}x)$ 的定义域`, a: interval(fr(p, k), fr(q, k), isIn, isIn), wrong: [interval(k * p, k * q, isIn, isIn), interval(p, q, isIn, isIn), interval(fr(p, k), fr(q, k), !isIn, !isIn), interval(p - k, q - k, isIn, isIn)], note: '括号内的取值要在 $f$ 的定义域内' };
     }),
     quiz('domain-linear-inside', 'f(kx+b)', INTERVAL, 'set', (d) => {
       const [p, q] = d.several(2, -7, 8);
       const [k, b, isIn] = [d.int(2, 4), d.other(-5, 5), d.is()];
-      return { q: `已知 $f(x)$ 的定义域为 $${interval(p, q, isIn, isIn)}$，求 $f(${sum([k, 'x'], [b, ''])})$ 的定义域`, a: interval(fr(p - b, k), fr(q - b, k), isIn, isIn), note: '括号内的取值要在 $f$ 的定义域内' };
+      return { q: `已知 $f(x)$ 的定义域为 $${interval(p, q, isIn, isIn)}$，求 $f(${sum([k, 'x'], [b, ''])})$ 的定义域`, a: interval(fr(p - b, k), fr(q - b, k), isIn, isIn), wrong: [interval(k * p + b, k * q + b, isIn, isIn), interval(fr(p + b, k), fr(q + b, k), isIn, isIn), interval(p - b, q - b, isIn, isIn), interval(fr(p - b, k), fr(q - b, k), !isIn, !isIn)], note: '括号内的取值要在 $f$ 的定义域内' };
     }, 45),
     quiz('domain-square-inside', 'f(x^2-c)', INTERVAL, 'set', (d) => {
       const [m, n] = d.several(2, 0, 4);
@@ -130,7 +130,7 @@ export const functions = group('functions', '函数', [
     quiz('domain-back', '由 f(x+a) 求 f(x) 的定义域', INTERVAL, 'set', (d) => {
       const [p, q] = d.several(2, -7, 8);
       const [k, b] = [d.int(1, 3), d.other(-6, 6)];
-      return { q: `已知 $f(${sum([k, 'x'], [b, ''])})$ 的定义域为 $${interval(p, q, true, true)}$，求 $f(x)$ 的定义域`, a: interval(k * p + b, k * q + b, true, true), note: '括号内的取值范围就是 $f$ 的定义域' };
+      return { q: `已知 $f(${sum([k, 'x'], [b, ''])})$ 的定义域为 $${interval(p, q, true, true)}$，求 $f(x)$ 的定义域`, a: interval(k * p + b, k * q + b, true, true), wrong: [interval(fr(p - b, k), fr(q - b, k), true, true), interval(p, q, true, true), interval(k * p - b, k * q - b, true, true), interval(k * (p + b), k * (q + b), true, true)], note: '括号内的取值范围就是 $f$ 的定义域' };
     }, 45),
   ]),
   group('ranges', '值域', [
@@ -144,12 +144,12 @@ export const functions = group('functions', '函数', [
     }, 20),
     quiz('range-vertex', '二次函数', INTERVAL, 'set', (d) => {
       const [k, h, c] = [d.pick([1, 1, 2, -1, -2]), d.other(-5, 5), d.int(-9, 9)];
-      return { q: `函数 $y=${poly([k, -2 * k * h, k * h * h + c])}$ 的值域`, a: k > 0 ? above(c, true) : below(c, true), note: '顶点在 $x=-\\frac{b}{2a}$' };
+      return { q: `函数 $y=${poly([k, -2 * k * h, k * h * h + c])}$ 的值域`, a: k > 0 ? above(c, true) : below(c, true), wrong: [k > 0 ? below(c, true) : above(c, true), k > 0 ? above(k * h * h + c, true) : below(k * h * h + c, true), k > 0 ? above(h, true) : below(h, true), k > 0 ? above(c) : below(c)], note: '顶点在 $x=-\\frac{b}{2a}$' };
     }, 60),
     quiz('range-quadratic-interval', '二次函数在闭区间上', INTERVAL, 'set', (d) => {
       const [h, c] = [d.int(-3, 3), d.int(-6, 6)];
       const [left, right] = [d.int(0, 4), d.int(1, 4)];
-      return { q: `求函数 $y=${poly([1, -2 * h, h * h + c])}$ 在 $${interval(h - left, h + right, true, true)}$ 上的值域`, a: interval(c, c + Math.max(left, right) ** 2, true, true), note: '比较顶点与两个端点' };
+      return { q: `求函数 $y=${poly([1, -2 * h, h * h + c])}$ 在 $${interval(h - left, h + right, true, true)}$ 上的值域`, a: interval(c, c + Math.max(left, right) ** 2, true, true), wrong: [left === right ? interval(c, c + left ** 2 + 1, true, true) : interval(c + Math.min(left, right) ** 2, c + Math.max(left, right) ** 2, true, true), interval(c, c + Math.min(left, right) ** 2 || c + 1, true, true), above(c, true), interval(c, c + Math.max(left, right) ** 2, true, false)].filter((set) => !set.includes(`[${c},${c}\\right`)), note: '比较顶点与两个端点' };
     }, 75),
     quiz('range-one-over', '1/(x^2+c)', INTERVAL, 'set', (d) => {
       const [k, c, isSquared] = [d.int(1, 6), d.int(1, 9), d.is()];
@@ -306,7 +306,7 @@ export const functions = group('functions', '函数', [
     }),
   ]),
   group('same-functions', '同一函数', [
-    quiz('same-function-domain', '定义域是否相同', YES_NO, 'word', (d) => {
+    quiz('same-function-domain', '定义域是否相同', '定义域相同吗？输入“是”或“否”（也可输入 y / n）。', 'word', (d) => {
       const [f, g, isSame] = d.pick<[string, string, boolean]>([
         ['x', '\\frac{x^2}{x}', false], ['x', '(\\sqrt{x})^2', false], ['x', '\\sqrt[3]{x^3}', true], ['|x|', '\\sqrt{x^2}', true], ['\\ln x^2', '2\\ln x', false],
         ['x+1', '\\frac{x^2-1}{x-1}', false], ['1', 'x^0', false], ['1', '\\sin^2x+\\cos^2x', true], ['x', '\\ln e^x', true], ['x', 'e^{\\ln x}', false],
@@ -334,11 +334,11 @@ export const functions = group('functions', '函数', [
     }, 16),
     quiz('vertex', '由一般式求顶点', POINT, 'tuple', (d) => {
       const [a, h, k] = [d.pick([1, 1, 2, -1, -2]), d.other(-5, 5), d.int(-9, 9)];
-      return { q: `求 $y=${poly([a, -2 * a * h, a * h * h + k])}$ 的顶点`, a: `(${h},${k})`, note: '$x=-\\frac{b}{2a}$，再代入求 $y$' };
+      return { q: `求 $y=${poly([a, -2 * a * h, a * h * h + k])}$ 的顶点`, a: `(${h},${k})`, wrong: [`(${-h},${k})`, `(${h},${a * h * h + k})`, `(${h},${-k})`, `(${2 * h},${k})`, `(${-h},${a * h * h * 4 + k})`], note: '$x=-\\frac{b}{2a}$，再代入求 $y$' };
     }, 60),
     quiz('quadratic-extreme', '最大值与最小值', VALUE, 'number', (d) => {
       const [a, h, k] = [d.pick([1, 1, 2, -1, -2]), d.other(-5, 5), d.int(-9, 9)];
-      return { q: `求 $${poly([a, -2 * a * h, a * h * h + k])}$ 的${a > 0 ? '最小值' : '最大值'}`, a: k, note: '$\\frac{4ac-b^2}{4a}$' };
+      return { q: `求 $${poly([a, -2 * a * h, a * h * h + k])}$ 的${a > 0 ? '最小值' : '最大值'}`, a: k, wrong: [a * h * h + k, h, -k, k - a * h * h, 2 * k], note: '$\\frac{4ac-b^2}{4a}$' };
     }, 60),
     quiz('graph-shift', '图象平移', '输入 y = ...', 'value', (d) => {
       const [across, up] = [d.other(-6, 6), d.other(-6, 6)];
@@ -348,7 +348,7 @@ export const functions = group('functions', '函数', [
       for (;;) {
         const [b, c] = [d.int(-7, 7), d.int(-9, 4)];
         const D = b * b - 4 * c;
-        if (c && D > 0 && (isSquare(D) || d.is(0.4))) return { q: `求 $y=${poly([1, b, c])}$ 的两个零点间的距离`, a: root(D), note: '$|x_1-x_2|=\\frac{\\sqrt{\\Delta}}{|a|}$' };
+        if (c && D > 0 && (isSquare(D) || d.is(0.4))) return { q: `求 $y=${poly([1, b, c])}$ 的两个零点间的距离`, a: root(D), wrong: [Math.abs(b), root(Math.abs(b * b + 4 * c)), D, rootOf(fr(D, 4)), root(Math.abs(b * b - c))], note: '$|x_1-x_2|=\\frac{\\sqrt{\\Delta}}{|a|}$' };
       }
     }, 60),
   ]),

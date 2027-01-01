@@ -173,7 +173,7 @@ export const combinedTrigonometry = group('trig-combined', '三角函数的综�
   quiz('product-from-point', '由终边上的点求 sin a cos a', VALUE, 'value', (d) => {
     const [m, n, r] = d.pick(TRIPLES);
     const [x, y] = (d.is() ? [m, n] : [n, m]).map((side) => side * d.sign());
-    return { q: `角 $\\alpha$ 的终边过点 $(${x},${y})$，求 $\\sin\\alpha\\cos\\alpha$`, a: fr(x * y, r * r), note: `① $r=\\sqrt{x^2+y^2}=${r}$；② $\\sin\\alpha\\cos\\alpha=\\frac{xy}{r^2}$` };
+    return { q: `角 $\\alpha$ 的终边过点 $(${x},${y})$，求 $\\sin\\alpha\\cos\\alpha$`, a: fr(x * y, r * r), wrong: [fr(-x * y, r * r), fr(x * y, r), fr(x, y), fr(2 * x * y, r * r)], note: `① $r=\\sqrt{x^2+y^2}=${r}$；② $\\sin\\alpha\\cos\\alpha=\\frac{xy}{r^2}$` };
   }, 45),
   quiz('tan-from-square', '由平方求正切', '输入所有值，可以用 ±。', 'list', (d) => {
     const [below, isSin] = [d.int(2, 20), d.is()];
