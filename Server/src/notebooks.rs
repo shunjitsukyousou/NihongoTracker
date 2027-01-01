@@ -24,6 +24,8 @@ pub struct Category {
 
 /// The category for the characters of a source.
 pub const CHARACTER: &str = "character";
+/// The category whose pages have a state. A new name keeps its ID, so it keeps the states too.
+pub const THEORY: &str = "theory";
 /// The color of a page without a category.
 pub const NO_COLOR: &str = "neutral";
 const COLORS: [&str; 8] = ["primary", "info", "warning", "error", "accent", "secondary", "success", NO_COLOR];
@@ -34,7 +36,7 @@ const OF_TITLE: [(&str, &str, &str); 6] = [
     ("place", "Places", "info"),
     ("term", "Glossary", "warning"),
     ("event", "Events", "error"),
-    ("theory", "Theories", "accent"),
+    (THEORY, "Theories", "accent"),
     ("note", "Notes", NO_COLOR),
 ];
 const OF_STEM: [(&str, &str, &str); 4] = [

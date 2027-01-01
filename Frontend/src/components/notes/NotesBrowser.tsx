@@ -2,13 +2,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getNotePagesFn, type INotebook, type INoteCategory, type INotePage } from '../../api/notesApi';
+import { getNotePagesFn, type INotebook, type INoteCategory, type INotePage, type TheoryState } from '../../api/notesApi';
 import { noteColor } from '../../constants/noteColors';
+import { THEORY_STATES } from '../../constants/theoryStates';
 import { plainMath } from '../../utils/mathText';
 import { textLang } from '../../utils/mediaTitle';
 import type { Notebook } from '../../utils/notebooks';
 import { plainMentions } from '../../utils/noteMentions';
-import { filterPages, NO_CATEGORY } from '../../utils/noteSearch';
+import { countStates, filterPages, NO_CATEGORY } from '../../utils/noteSearch';
 import Button from '../ui/Button';
 import QueryError from '../ui/QueryError';
 import { PageLoader } from '../ui/Spinner';
@@ -20,6 +21,7 @@ import ReadingNote from './ReadingNote';
 
 /** What the list shows for a page. A topic of STEM is there too, and it has a page of its own. */
 export type ListedNote = Pick<INotePage, '_id' | 'type' | 'name' | 'names' | 'text' | 'category' | 'image' | 'isAdultImage'> & {
+  state?: TheoryState | null;
   to?: string;
   /** The topics above a topic. */
   path?: string[];
@@ -41,6 +43,7 @@ interface NotesBrowserProps {
 /** The note for the next log, and all pages of a notebook by category. */
 export default function NotesBrowser({ notebook, saved, isFresh, language, onLog, extra, children }: NotesBrowserProps) {
   const [category, setCategory] = useState<string | null>(null);
+  const [state, setState] = useState<TheoryState | null>(null);
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<'categories' | 'page' | null>(null);
   const pages = useQuery({ queryKey: ['notes', 'pages', notebook], queryFn: () => getNotePagesFn(notebook) });
@@ -59,7 +62,8 @@ export default function NotesBrowser({ notebook, saved, isFresh, language, onLog
   ];
   // The chosen category can be deleted, also on another computer.
   const chosen = filters.some(({ id }) => id === category) ? category : null;
-  const shown = filterPages(all, chosen, search);
+  const states = countStates(filterPages(all, chosen, ''));
+  const shown = filterPages(all, chosen, search).filter((page) => !states || state === null || page.state === state);
   return (
     <div className="space-y-6">
       {/* An old answer of the cache could bring back a note that a log has already. */}
@@ -98,11 +102,26 @@ export default function NotesBrowser({ notebook, saved, isFresh, language, onLog
               New page
             </Button>
           </div>
+          {states && (
+            <div className="join" role="group" aria-label="State of the theories">
+              {[{ value: null, label: 'All' }, ...THEORY_STATES].map(({ value, label }) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={state === value}
+                  className={state === value ? 'join-item btn btn-primary btn-sm' : 'join-item btn btn-outline btn-sm'}
+                  onClick={() => setState(value)}
+                >
+                  {value ? `${label} ${states[value]}` : label}
+                </button>
+              ))}
+            </div>
+          )}
           {pages.isError && !pages.data && <QueryError error={pages.error} onRetry={() => void pages.refetch()} retrying={pages.isFetching} />}
           {pages.isPending && <PageLoader />}
           {pages.data && shown.length === 0 && (
             <p className="surface-muted p-6 text-center text-sm text-base-content/70">
-              {search.trim() ? 'No page matches.' : extra && chosen === extra.category.id ? extra.emptyText : 'No pages here yet. Make one here, or mention a new name while you write.'}
+              {search.trim() || (states && state) ? 'No page matches.' : extra && chosen === extra.category.id ? extra.emptyText : 'No pages here yet. Make one here, or mention a new name while you write.'}
             </p>
           )}
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -125,7 +144,7 @@ function PageCard({ page, language }: { page: ListedNote; language?: string | nu
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="line-clamp-2 font-semibold wrap-anywhere" lang={textLang(page.name, language)}>{page.name}</span>
           {/* The whole list is of one notebook, so a card does not name it. */}
-          <NotePlace card={{ category: page.category, path: page.path, type: '' }} />
+          <NotePlace card={{ category: page.category, state: page.state, path: page.path, type: '' }} />
           <span className="line-clamp-2 text-sm wrap-anywhere text-base-content/70">{(page.type === 'stem' ? plainMath(plainMentions(page.text)) : plainMentions(page.text)) || 'Nothing written yet.'}</span>
         </span>
       </Link>

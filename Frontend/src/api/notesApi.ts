@@ -28,6 +28,9 @@ export interface INotebook {
   draft: string;
 }
 
+/** What the owner thinks of a theory now. */
+export type TheoryState = 'open' | 'confirmed' | 'wrong';
+
 /** A category without an ID is a new one. */
 export type NotebookChange = { isOn?: boolean; categories?: (Omit<INoteCategory, 'id'> & { id?: string })[] };
 
@@ -37,6 +40,10 @@ export interface INotePage {
   type: string;
   mediaId: string | null;
   category: INoteCategory | null;
+  /** Null for a page that is no theory. */
+  state: TheoryState | null;
+  /** The moment when the owner set the theory to confirmed or wrong. */
+  settledAt?: string | null;
   name: string;
   names: string[];
   text: string;
@@ -51,7 +58,7 @@ export interface INotePage {
 }
 
 /** An empty category takes the page out of its one. */
-export type NotePageInput = Partial<Pick<INotePage, 'name' | 'names' | 'text'> & { category: string }>;
+export type NotePageInput = Partial<Pick<INotePage, 'name' | 'names' | 'text'> & { category: string; state: TheoryState }>;
 
 /** A page or a topic as the suggestions show it. */
 export interface INoteCard {
@@ -59,6 +66,8 @@ export interface INoteCard {
   id: string;
   type: string;
   category: INoteCategory | null;
+  /** Null for a topic and for a page that is no theory. */
+  state?: TheoryState | null;
   name: string;
   names: string[];
   image?: string | null;
@@ -81,12 +90,16 @@ export interface INotePreview extends INoteCard {
 }
 
 export interface IMentioned {
-  source: 'log' | 'stemLog' | 'exercise';
+  source: 'log' | 'savedLine' | 'stemLog' | 'exercise';
   id: string;
   date: string;
   unknownDate?: boolean;
   name: string | null;
+  /** For a saved line, its note. */
   text: string;
+  /** The saved line itself. */
+  line?: string;
+  language?: string | null;
   type?: string;
   media?: TitleOfNote | null;
 }

@@ -1,6 +1,6 @@
 # Plan: story notes and STEM notes
 
-Status: steps 1 to 3 of the [build order](#build-order) are built (2027-01-01). The other steps are open.
+Status: steps 1 to 4 of the [build order](#build-order) are built (2027-01-01). The other steps are open.
 
 The notebook helps the owner understand a story or a subject. The owner writes pages about characters, places, and terms, and mentions them in the logs. A mention shows a preview under the pointer. Each page lists the logs that mention it, from the oldest to the newest, so the owner sees how the view of a character changed. The owner approved a prototype on 2027-01-01.
 
@@ -37,11 +37,14 @@ The notebook helps the owner understand a story or a subject. The owner writes p
 - A mention in a review or a practice shows only its preview, because another page ends the review.
 - The pages of STEM are in the database of the server, as the quizzes of STEM are. `stem.db` keeps the topics, their notes, the logs, and the exercises, and `Server/src/stem.rs` joins both. So one kind of record has all pages, and a mention needs no second format.
 
+- A theory is open, confirmed, or wrong. Only the pages of the category Theories have a state, also after it gets another name. A page that moves to another category keeps its state for a return. An own category has no states.
+- A mention in a saved line goes into its note. The line stays as the title says it.
+
 ## Build order
 
 1. **Pages and mentions (built).** The records, the previews, "Mentioned in", and the suggestions, for both sides. New pages come from the suggestions in a log or in a note.
 2. **The Notes tab of a title (built):** the switch in the menu of the title, the list with categories and a search, own categories, the note for the next log while you read, pages from the characters of a source, connected titles, and `@title/`.
 3. **The notebook of STEM (built):** the page `/stem/notes` with its categories, a search, the topics that have a note, and the note for the next study log. The page of a topic already had its needs, what it opens, and its formula cards.
-4. **More for stories:** theories that are open, confirmed, or wrong, and mentions in the saved lines.
+4. **More for stories (built):** theories that are open, confirmed, or wrong, with a filter in the list, and mentions in the notes of the saved lines.
 5. **Safety:** two computers can change one page before a sync, and the newer change then replaces the older one. Keep the replaced text, so the owner can bring it back.
 6. **Perhaps later:** a graph of the pages, and an export as Markdown files for Obsidian.

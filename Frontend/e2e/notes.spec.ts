@@ -19,7 +19,7 @@ test('suggests, previews, and edits pages', async ({ page, request }) => {
 
   await page.goto(`/notes/${tower}`);
   await expect(page.getByRole('heading', { level: 1, name: '灯台' })).toBeVisible();
-  await expect(page.getByText('No log and no page mentions this one yet.')).toBeVisible();
+  await expect(page.getByText('No log, saved line, or page mentions this one yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
   const text = page.getByLabel('What you know');
 
@@ -244,4 +244,50 @@ test('has one notebook for STEM, with the topics and the note of the study', asy
   await expect(page.getByRole('textbox', { name: 'Note for the next log' })).toHaveValue('');
   const { logs } = await (await request.get('/api/stem/logs')).json();
   expect(logs.map((log: { note: string }) => log.note)).toEqual(['It clicked']);
+});
+
+test('keeps the state of a theory', async ({ page, request }) => {
+  const title = await addTitle(request, '潮待ちの灯台');
+  const theory = (name: string) => addPage(request, { type: 'vn', mediaId: title, category: 'theory', name });
+  const same = await theory('Same person');
+  await theory('The lamp was off');
+  await addPage(request, { type: 'vn', mediaId: title, category: 'place', name: '灯台' });
+  await page.goto(`/notes/${same}`);
+  const choice = page.getByRole('group', { name: 'State of the theory' });
+  await expect(choice.getByRole('button', { name: 'Open' })).toHaveAttribute('aria-pressed', 'true');
+  await choice.getByRole('button', { name: 'Wrong' }).click();
+  await expect(choice.getByRole('button', { name: 'Wrong' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/^Since /)).toBeVisible();
+
+  await page.goto(`/vn/${title}/notes`);
+  const states = page.getByRole('group', { name: 'State of the theories' });
+  const pages = page.getByRole('region', { name: 'Pages' });
+  await expect(pages.getByRole('link')).toHaveCount(3);
+  await expect(states).toHaveCount(0);
+  await page.getByRole('list', { name: 'Categories' }).getByRole('button', { name: /^Theories/ }).click();
+  await states.getByRole('button', { name: 'Wrong 1' }).click();
+  await expect(pages.getByRole('link')).toHaveText([/Same person.*Theories · Wrong/]);
+  await states.getByRole('button', { name: 'Confirmed 0' }).click();
+  await expect(pages.getByText('No page matches.')).toBeVisible();
+});
+
+test('mentions a page in the note of a saved line', async ({ page, request }) => {
+  const title = await addTitle(request, '潮待ちの灯台');
+  const nagi = await addPage(request, { type: 'vn', mediaId: title, category: 'character', name: '凪', text: 'The narrator.' });
+  await page.goto(`/vn/${title}`);
+  const lines = page.getByRole('region', { name: 'Saved lines' });
+  await lines.getByRole('button', { name: 'Save a line' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Save a line' });
+  await form.getByLabel('Line').fill('空が青い。');
+  await form.getByLabel('Note').pressSequentially('Said by @凪');
+  await page.getByRole('option', { name: /^凪 Characters/ }).click();
+  await form.getByLabel('Note').pressSequentially('again');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await lines.getByRole('link', { name: '凪' }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('The narrator.');
+  await lines.getByRole('link', { name: '凪' }).click();
+  await expect(page).toHaveURL(new RegExp(`/notes/${nagi}$`));
+  const places = page.getByRole('region', { name: 'Mentioned in' });
+  await expect(places.getByText('空が青い。')).toBeVisible();
+  await expect(places.getByText('Saved line')).toBeVisible();
 });

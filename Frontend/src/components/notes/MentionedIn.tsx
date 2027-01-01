@@ -44,15 +44,21 @@ export default function MentionedIn({ target, isQuiet = false }: { target: NoteT
     <section className="space-y-3" aria-labelledby="mentioned-in">
       <h2 id="mentioned-in" className="text-xl font-semibold">Mentioned in</h2>
       {isError && !data && <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />}
-      {isEmpty && <p className="surface-muted p-4 text-sm text-base-content/70">No log and no page mentions this one yet.</p>}
+      {isEmpty && <p className="surface-muted p-4 text-sm text-base-content/70">No log, saved line, or page mentions this one yet.</p>}
       {data && data.dated.length > 0 && (
         <ul className="surface divide-y divide-base-300/50">
           {data.dated.slice(hidden).map((item) => (
             <li key={`${item.source}-${item.id}`} className="grid gap-1 p-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
               <p className="text-sm font-medium">{item.unknownDate ? 'Unknown date' : formatDate(item.date)}</p>
               <div className="min-w-0 space-y-1">
-                <p className="text-xs text-base-content/70"><Source item={item} /></p>
-                <NoteText text={item.text} isStem={item.source !== 'log'} />
+                <p className="text-xs text-base-content/70">
+                  <Source item={item} />
+                  {item.source === 'savedLine' && ' · Saved line'}
+                </p>
+                {item.line && (
+                  <p className="wrap-anywhere whitespace-pre-line" lang={textLang(item.line, item.language ?? item.media?.originalLanguage)}>{item.line}</p>
+                )}
+                <NoteText text={item.text} isStem={item.source === 'stemLog' || item.source === 'exercise'} />
               </div>
             </li>
           ))}

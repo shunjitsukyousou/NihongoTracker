@@ -221,3 +221,43 @@ async fn stem_has_one_notebook_with_own_categories_and_a_note() {
     call(&server, "POST", "/notes/draft/taken", note("The chain rule clicked")).await;
     assert_eq!(get(&server, place).await["draft"], "");
 }
+
+#[tokio::test]
+async fn keeps_the_state_of_a_theory() {
+    let server = new_server();
+    let vn = own_title(&server, "潮待ちの灯台").await;
+    let id = page(&server, json!({ "type": "vn", "mediaId": vn, "category": "theory", "name": "Same person" })).await;
+    let place = page(&server, json!({ "type": "vn", "mediaId": vn, "category": "place", "name": "灯台" })).await;
+    let own = format!("/notes/pages/{id}");
+    assert_eq!(get(&server, &own).await["state"], "open", "a new theory is open");
+    assert_eq!(get(&server, &format!("/notes/pages/{place}")).await["state"], json!(null));
+
+    let (_, confirmed) = call(&server, "PATCH", &own, json!({ "state": "confirmed" })).await;
+    assert!(confirmed["state"] == "confirmed" && confirmed["settledAt"].is_string(), "{confirmed}");
+    let (_, edited) = call(&server, "PATCH", &own, json!({ "state": "confirmed", "text": "Chapter 4" })).await;
+    assert_eq!(edited["settledAt"], confirmed["settledAt"], "the same state keeps its date");
+    assert_eq!(get(&server, &format!("/notes/card/note/{id}")).await["state"], "confirmed");
+    assert_eq!(call(&server, "PATCH", &own, json!({ "state": "maybe" })).await.0, 400);
+
+    assert_eq!(call(&server, "PATCH", &own, json!({ "category": "event" })).await.1["state"], json!(null));
+    assert_eq!(call(&server, "PATCH", &own, json!({ "category": "theory" })).await.1["state"], "confirmed", "the state comes back");
+    let (_, open) = call(&server, "PATCH", &own, json!({ "state": "open" })).await;
+    assert_eq!((&open["state"], &open["settledAt"]), (&json!("open"), &json!(null)));
+}
+
+#[tokio::test]
+async fn finds_the_mentions_in_the_notes_of_saved_lines() {
+    let server = new_server();
+    let vn = own_title(&server, "潮待ちの灯台").await;
+    let nagi = page(&server, json!({ "type": "vn", "mediaId": vn, "category": "character", "name": "凪" })).await;
+    let note = format!("[[note:{nagi}|凪]] knows this already");
+    let place = format!("/saved-lines/title/vn/{vn}");
+    let (status, line) = call(&server, "POST", &place, json!({ "text": "空が青い。", "note": note })).await;
+    assert_eq!(status, 201, "{line}");
+    call(&server, "POST", &place, json!({ "text": "凪だ。", "note": "凪" })).await;
+    let found = get(&server, &format!("/notes/mentioned-in/note/{nagi}")).await["dated"].clone();
+    assert_eq!(found.as_array().unwrap().len(), 1, "{found}");
+    assert_eq!((&found[0]["source"], &found[0]["line"], &found[0]["text"]), (&json!("savedLine"), &json!("空が青い。"), &json!(note)));
+    assert_eq!((&found[0]["id"], &found[0]["media"]["contentId"]), (&line["_id"], &json!(vn)));
+    assert_eq!(get(&server, &format!("/notes/card/note/{nagi}")).await["mentions"], 1);
+}
