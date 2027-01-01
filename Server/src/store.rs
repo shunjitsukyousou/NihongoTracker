@@ -19,7 +19,7 @@ use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -170,15 +170,22 @@ pub enum Kind {
     ReleaseWatch,
     /// A page of the notebook of a title or of STEM. See `note_pages.rs`.
     NotePage,
+    /// The switch and the categories of the story notes of a title. Its ID is `<type>:<contentId>`. See
+    /// `notebooks.rs`.
+    Notebook,
+    /// The note for the next log of a title. Its ID is `<type>:<contentId>`.
+    NoteDraft,
+    /// Two titles whose notes the owner connected. Its ID has both titles.
+    NoteConnection,
 }
 
 impl Kind {
-    const ALL: [Kind; 31] = [
+    const ALL: [Kind; 34] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::QuizPaper, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
-        Kind::NotePage,
+        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, programs, play
@@ -237,6 +244,9 @@ impl Kind {
             Kind::SeriesTitle => "seriesTitle",
             Kind::ReleaseWatch => "releaseWatch",
             Kind::NotePage => "notePage",
+            Kind::Notebook => "notebook",
+            Kind::NoteDraft => "noteDraft",
+            Kind::NoteConnection => "noteConnection",
         }
     }
 }

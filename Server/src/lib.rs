@@ -60,6 +60,7 @@ pub mod meikipop;
 pub mod milestones;
 pub mod nicknames;
 pub mod note_pages;
+pub mod notebooks;
 pub mod notices;
 pub mod notifications;
 pub mod own_titles;

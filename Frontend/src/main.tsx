@@ -36,6 +36,7 @@ if (typeof window !== 'undefined') {
 const App = lazy(() => import('./App.tsx'));
 const CompareScreen = lazy(() => import('./screens/CompareScreen.tsx'));
 const SeriesScreen = lazy(() => import('./screens/SeriesScreen.tsx'));
+const MediaNotes = lazy(() => import('./screens/MediaNotes.tsx'));
 const NotePageScreen = lazy(() => import('./screens/NotePageScreen.tsx'));
 const MakerScreen = lazy(() => import('./screens/MakerScreen.tsx'));
 const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
@@ -175,6 +176,7 @@ const router = createBrowserRouter(
         <Route path=":mediaType/:mediaId/:username?" element={<MediaHeader />}>
           <Route index element={<MediaDetails />} />
           <Route path="characters" element={<MediaCharacters />} />
+          <Route path="notes" element={<MediaNotes />} />
         </Route>
         <Route path="404" element={<NotFound />} />
         <Route path="*" element={<NotFound />} />

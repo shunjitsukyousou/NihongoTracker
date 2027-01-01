@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import Field from '../components/ui/Field';
 import { MentionButton } from '../components/mentions/MentionPicker';
+import { saveNoteDraftFn } from '../api/notesApi';
+import { useNotebook } from '../hooks/useNotebook';
 import { notebookOfLog } from '../utils/notebooks';
 import DatePickerInput from '../components/ui/DatePickerInput';
 import { hasAdultCover } from '../utils/adultCover';
@@ -282,10 +284,30 @@ function LogForm({ start }: { start?: LogStart }) {
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const videoQueueKeyRef = useRef(0);
   const mediaInputRef = useRef<HTMLInputElement>(null);
+  // The note that the owner wrote during the session starts the description.
+  const notebook = notebookOfLog(logData.type, logData.mediaId);
+  const notebookQuery = useNotebook(notebook);
+  const isNoted = notebookQuery.data?.isOn ?? false;
+  const titleKey = notebook ? `${logData.type}:${logData.mediaId}` : '';
+  // An old answer of the cache could bring back a note that a log has already.
+  const readingNote = isNoted && notebookQuery.isFetchedAfterMount ? notebookQuery.data?.draft ?? '' : '';
+  const [usedNote, setUsedNote] = useState({ title: '', text: '' });
+  useEffect(() => {
+    if (usedNote.title === titleKey) return;
+    if (usedNote.title) {
+      // Another title must not get the note of this one.
+      setLogData((prev) => (prev.description === usedNote.text ? { ...prev, description: '' } : prev));
+      setUsedNote({ title: '', text: '' });
+    } else if (readingNote) {
+      setLogData((prev) => (prev.description ? prev : { ...prev, description: readingNote }));
+      setUsedNote({ title: titleKey, text: readingNote });
+    }
+  }, [titleKey, readingNote, usedNote]);
   const hasDraft = Boolean(
     selectedTags.length || videoQueue.length ||
     (start
-      ? JSON.stringify(logData) !== JSON.stringify(startData)
+      ? JSON.stringify(usedNote.text && logData.description === usedNote.text ? { ...logData, description: startData.description } : logData) !==
+        JSON.stringify(startData)
       : logData.mediaId || logData.mediaName || logData.hours || logData.minutes ||
         logData.watchedEpisodes || logData.readChars || logData.readPages)
   );
@@ -742,6 +764,10 @@ function LogForm({ start }: { start?: LogStart }) {
         );
       }
       pendingVolumeRef.current = null;
+      if (notebook && usedNote.title === titleKey && logData.description) {
+        await saveNoteDraftFn(notebook, '').catch((error) => toast.error(getApiErrorMessage(error)));
+      }
+      void queryClient.invalidateQueries({ queryKey: ['notes'] });
 
       const currentType = logData.type;
       if (start) {
@@ -1539,7 +1565,7 @@ function LogForm({ start }: { start?: LogStart }) {
                       )}
 
                       <Field
-                        label="Custom Description (Optional)"
+                        label={isNoted ? 'Story note' : 'Custom Description (Optional)'}
                         aside={
                           <span className="inline-flex items-center gap-1">
                             Markdown supported
@@ -1550,21 +1576,24 @@ function LogForm({ start }: { start?: LogStart }) {
                                 handleInputChange('description', description)
                               }
                               textareaRef={descriptionRef}
-                              notebook={notebookOfLog(logData.type, logData.mediaId)}
+                              notebook={notebook}
                             />
                           </span>
                         }
                       >
-                        <textarea
-                          ref={descriptionRef}
-                          className="textarea w-full"
-                          placeholder="Add your own notes about this log"
-                          rows={3}
-                          onChange={(e) =>
-                            handleInputChange('description', e.target.value)
-                          }
-                          value={logData.description}
-                        ></textarea>
+                        {(id) => (
+                          <textarea
+                            id={id}
+                            ref={descriptionRef}
+                            className="textarea w-full"
+                            placeholder="Add your own notes about this log"
+                            rows={isNoted ? 8 : 3}
+                            onChange={(e) =>
+                              handleInputChange('description', e.target.value)
+                            }
+                            value={logData.description}
+                          ></textarea>
+                        )}
                       </Field>
 
                       <div className="space-y-4">

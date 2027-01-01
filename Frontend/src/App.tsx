@@ -27,7 +27,7 @@ const MEDIA_TYPES = new Set([
   'book',
 ]);
 
-type MediaTabSection = 'overview' | 'characters';
+type MediaTabSection = 'overview' | 'characters' | 'notes';
 
 interface ParsedMediaTabRoute {
   key: string;
@@ -59,7 +59,7 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
   }
 
   if (segments.length === 3) {
-    if (segments[2] === 'characters') {
+    if (segments[2] === 'characters' || segments[2] === 'notes') {
       return {
         key: `${mediaType}/${mediaId}`,
         section: segments[2],
@@ -74,7 +74,7 @@ function parseMediaTabRoute(pathname: string): ParsedMediaTabRoute | null {
 
   if (
     segments.length === 4 &&
-    segments[3] === 'characters'
+    (segments[3] === 'characters' || segments[3] === 'notes')
   ) {
     return {
       key: `${mediaType}/${mediaId}/${segments[2]}`,

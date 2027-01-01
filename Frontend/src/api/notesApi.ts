@@ -1,38 +1,77 @@
-import type { Notebook } from '../constants/noteCategories';
 import type { IMediaDocument } from '../types';
+import type { Notebook } from '../utils/notebooks';
 import type { NoteTarget, NoteTargetKind } from '../utils/noteMentions';
 import api from './axiosConfig';
 
 type TitleOfNote = Pick<IMediaDocument, 'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'originalLanguage'>;
+
+export interface INoteCategory {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface IConnectedTitle {
+  type: string;
+  mediaId: string;
+  media: TitleOfNote | null;
+  /** The titles of one series are connected without a choice of the owner. */
+  isSeries: boolean;
+  pages: number;
+}
+
+export interface INotebook {
+  isOn: boolean;
+  categories: INoteCategory[];
+  connected: IConnectedTitle[];
+  /** The note for the next log. */
+  draft: string;
+}
+
+/** A category without an ID is a new one. */
+export type NotebookChange = { isOn?: boolean; categories?: (Omit<INoteCategory, 'id'> & { id?: string })[] };
 
 export interface INotePage {
   _id: string;
   /** `stem`, or the type of the title. */
   type: string;
   mediaId: string | null;
-  category: string;
+  category: INoteCategory | null;
   name: string;
   names: string[];
   text: string;
+  /** The character of the source that the page comes from. */
+  characterId?: string;
+  image?: string | null;
+  isAdultImage?: boolean;
   /** The title of the page. Null for STEM, or when no source has it. */
   media?: TitleOfNote | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export type NotePageInput = Partial<Pick<INotePage, 'category' | 'name' | 'names' | 'text'>>;
+/** An empty category takes the page out of its one. */
+export type NotePageInput = Partial<Pick<INotePage, 'name' | 'names' | 'text'> & { category: string }>;
 
 /** A page or a topic as the suggestions show it. */
 export interface INoteCard {
   kind: NoteTargetKind;
   id: string;
   type: string;
-  category: string;
+  category: INoteCategory | null;
   name: string;
   names: string[];
+  image?: string | null;
+  isAdultImage?: boolean;
   media?: TitleOfNote | null;
   /** The topics above a topic, from the subject down. */
   path?: string[];
+}
+
+export interface IFoundNotes {
+  pages: INoteCard[];
+  /** Other titles with pages. The pages of one show after its name and a slash. */
+  titles: TitleOfNote[];
 }
 
 export interface INotePreview extends INoteCard {
@@ -64,9 +103,29 @@ export async function getNotePagesFn(notebook: Notebook) {
   return (await api.get<INotePage[]>('notes/pages', { params: notebook })).data;
 }
 
-/** The category of each page by its ID. */
-export async function getNoteCategoriesFn() {
-  return (await api.get<Record<string, string>>('notes/categories')).data;
+/** The color of each page by its ID. */
+export async function getNoteColorsFn() {
+  return (await api.get<Record<string, string>>('notes/colors')).data;
+}
+
+export async function getNotebookFn(notebook: Notebook) {
+  return (await api.get<INotebook>('notes/notebook', { params: notebook })).data;
+}
+
+export async function changeNotebookFn(notebook: Notebook, change: NotebookChange) {
+  return (await api.patch<INotebook>('notes/notebook', { ...notebook, ...change })).data;
+}
+
+export async function saveNoteDraftFn(notebook: Notebook, text: string) {
+  await api.put('notes/draft', { ...notebook, text });
+}
+
+export async function connectNotebookFn(notebook: Notebook, other: { type: string; mediaId: string }, isConnected: boolean) {
+  return (await api.post<INotebook>('notes/connections', { ...notebook, other, isConnected })).data;
+}
+
+export async function addCharacterPageFn(notebook: Notebook, characterId: string) {
+  return (await api.post<INotePage>('notes/characters', { ...notebook, characterId })).data;
 }
 
 export async function getNotePageFn(id: string) {
@@ -86,7 +145,7 @@ export async function deleteNotePageFn(id: string) {
 }
 
 export async function findNotesFn(notebook: Notebook, search: string) {
-  return (await api.get<INoteCard[]>('notes/find', { params: { ...notebook, search } })).data;
+  return (await api.get<IFoundNotes>('notes/find', { params: { ...notebook, search } })).data;
 }
 
 export async function getNotePreviewFn(note: NoteTarget) {

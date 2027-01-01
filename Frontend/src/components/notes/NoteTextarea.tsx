@@ -1,8 +1,6 @@
 import { useRef } from 'react';
-import type { Notebook } from '../../constants/noteCategories';
+import { STEM_NOTEBOOK, type Notebook } from '../../utils/notebooks';
 import MentionAutocomplete from '../mentions/MentionAutocomplete';
-
-const STEM: Notebook = { type: 'stem' };
 
 interface NoteTextareaProps {
   id: string;
@@ -14,7 +12,7 @@ interface NoteTextareaProps {
 }
 
 /** A field for a note, which suggests pages and topics after @ and [[. */
-export default function NoteTextarea({ id, rows, value, onChange, notebook = STEM }: NoteTextareaProps) {
+export default function NoteTextarea({ id, rows, value, onChange, notebook = STEM_NOTEBOOK }: NoteTextareaProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   return (
     <>

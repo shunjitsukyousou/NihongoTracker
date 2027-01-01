@@ -53,6 +53,9 @@ export function readScope(query: string): { isStem: boolean; search: string } {
   return match ? { isStem: true, search: query.slice(match[0].length) } : { isStem: false, search: query };
 }
 
+/** The text that searches the pages of another title. The owner types the name of a page after it. */
+export const startTitle = (name: string) => `[[${name.replace(/[[\]|`\n]+/g, ' ').trim()}/`;
+
 export interface MentionTrigger {
   /** The place of the `@` or of the `[[`. */
   start: number;
@@ -64,12 +67,15 @@ export interface MentionTrigger {
  * Japanese and Chinese have no spaces between words, so their letters can stand before it.
  */
 const AT_SIGN = /(^|[^A-Za-z0-9_.+\-`[])@([^\s@[\]|`]{0,30})$/;
-/** A name after `[[` can have spaces. A colon means that the code of a mention is there already. */
-const BRACKETS = /\[\[([^\][|:`\n]{0,40})$/;
+/** A name after `[[` can have spaces, and the name of a title before a slash. */
+const BRACKETS = /\[\[([^\][|`\n]{0,160})$/;
+/** The start of the code of a mention, which is no name. */
+const CODE = /^(?:note|topic|anime|manga|light-novel|vn|game|video|movie|tv show|book|reading):/;
 
 /** The name that the owner types now, from the text before the caret. */
 export function readTrigger(before: string): MentionTrigger | null {
   const match = BRACKETS.exec(before);
+  if (match && CODE.test(match[1])) return null;
   if (match) return { start: match.index, query: match[1] };
   const sign = AT_SIGN.exec(before);
   return sign && { start: sign.index + sign[1].length, query: sign[2] };

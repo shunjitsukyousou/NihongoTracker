@@ -1,7 +1,7 @@
 import { AtSign } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { Notebook } from '../../constants/noteCategories';
+import type { Notebook } from '../../utils/notebooks';
 import MentionAutocomplete from './MentionAutocomplete';
 import MentionPickerModal from './MentionPickerModal';
 
