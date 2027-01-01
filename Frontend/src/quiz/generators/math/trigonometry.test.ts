@@ -76,20 +76,21 @@ describe('the trigonometric inequalities', () => {
   it.each(['sin-inequality', 'cos-inequality'])('%s', (name) => {
     for (const { question, answers } of some(name)) {
       const [holds, set] = [compare(formulas(question)[0]), readSet(keyboardForm(answers[0], true))!];
-      for (const x of PLACES.filter((place) => place > -1e-9 && place < 2 * Math.PI - 1e-9)) expect(set.has(x), `${question}: ${answers[0]} at ${x}`).toBe(holds(x));
+      const places = PLACES.filter((place) => place > -1e-9 && place < 2 * Math.PI - 1e-9);
+      expect(places.filter((x) => set.has(x) !== holds(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
       expect(set.has(2 * Math.PI)).toBe(false);
     }
   });
   it.each(['sin-inequality-all', 'cos-inequality-all', 'tan-inequality-all', 'trig-inequality-inner'])('%s', (name) => {
     for (const { question, answers } of some(name)) {
       const holds = compare(formulas(question)[0]);
-      for (const x of PLACES) expect(isInside(answers[0], x), `${question}: ${answers[0]} at ${x}`).toBe(holds(x));
+      expect(PLACES.filter((x) => isInside(answers[0], x) !== holds(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
     }
   });
   it('trig-root-domain', () => {
     for (const { question, answers } of some('trig-root-domain')) {
       const inside = ruleOf(/^y=\\sqrt\{(.*)\}$/.exec(formulas(question)[0])![1]);
-      for (const x of PLACES) expect(isInside(answers[0], x), `${question}: ${answers[0]} at ${x}`).toBe(inside(x) > -1e-9);
+      expect(PLACES.filter((x) => isInside(answers[0], x) !== (inside(x) > -1e-9)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
     }
   });
 });
@@ -101,20 +102,21 @@ describe('the graphs', () => {
     for (const { question, answers } of some(name)) {
       const rule = ruleOf(formulas(question)[0].replace('y=', ''));
       const places = PLACES.map((x) => x + 0.003).filter((x) => Math.abs(rule(x)) < 40);
-      for (const x of places) expect(isInside(answers[answers.length - 1], x), `${question}: ${answers[0]} at ${x}`).toBe((rule(x + 1e-6) - rule(x - 1e-6)) * sign > 0);
+      const changes = (x: number) => (rule(x + 1e-6) - rule(x - 1e-6)) * sign > 0;
+      expect(places.filter((x) => isInside(answers[answers.length - 1], x) !== changes(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
     }
   });
 
   it.each(['trig-axes-all', 'trig-centers-all', 'wave-top-place', 'tan-undefined-all'])('%s', (name) => {
     for (const { question, answers } of some(name)) {
       const rule = ruleOf(formulas(question)[0].replace('y=', ''));
+      const side = question.includes('最大') ? 1 : -1;
+      const most = name === 'wave-top-place' ? Math.max(...PLACES.map((place) => side * rule(place))) : NaN;
       const isRight = (x: number) => {
         const pairs = [0.1, 0.23, 0.41].map((step) => [rule(x - step), rule(x + step)]);
         if (name === 'trig-axes-all') return pairs.every(([a, b]) => Math.abs(a - b) < 1e-7);
         if (name === 'trig-centers-all') return pairs.every(([a, b]) => Math.abs(a + b) < 1e-6 * Math.max(1, Math.abs(a)));
         if (name === 'tan-undefined-all') return Math.abs(rule(x)) > 1e9;
-        const side = question.includes('最大') ? 1 : -1;
-        const most = Math.max(...PLACES.map((place) => side * rule(place)));
         return side * rule(x) > most - 1e-9;
       };
       const found = Array.from({ length: 1440 }, (_, place) => place * STEP).filter(isRight);
