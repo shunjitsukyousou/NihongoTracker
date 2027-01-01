@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { NotebookPen, Plus, SkipForward, SpellCheck, SquareStack, Trash2 } from 'lucide-react';
+import { Plus, SkipForward, SpellCheck, SquareStack, Trash2 } from 'lucide-react';
 import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Field from '../components/ui/Field';
@@ -9,6 +9,7 @@ import DropdownSelect from '../components/ui/DropdownSelect';
 import { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
 import AnkiAutoLog from '../components/anki/AnkiAutoLog';
+import AnkiLogButton from '../components/anki/AnkiLogButton';
 import AnkiWordsModal from '../components/anki/AnkiWordsModal';
 import {
   attachAnkiDeckFn,
@@ -19,12 +20,10 @@ import {
   type IAnkiPending,
 } from '../api/ankiApi';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
-import { useOpenLog } from '../hooks/useLogStart';
 import { useTimezone } from '../hooks/useTimezone';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
 import { languageName } from '../utils/immersionLanguages';
-import { ankiStart } from '../utils/logStart';
 import { formatPlayTime } from '../utils/playTime';
 import { plural } from '../utils/plural';
 
@@ -49,7 +48,6 @@ export default function AnkiScreen() {
   const [language, setLanguage] = useState('');
   const [countToday, setCountToday] = useState(true);
   const [choosingWords, setChoosingWords] = useState<IAnkiDeck | null>(null);
-  const openLog = useOpenLog();
 
   const overview = useQuery({
     queryKey: QUERY_KEY,
@@ -238,10 +236,7 @@ export default function AnkiScreen() {
                           </option>
                         ))}
                       </DropdownSelect>
-                      <Button size="sm" variant="primary" onClick={() => openLog(ankiStart(deck))}>
-                        <NotebookPen className="size-4" />
-                        Log
-                      </Button>
+                      <AnkiLogButton deck={deck} />
                       {deck.language === 'ja' && (
                         <Button size="sm" appearance="outline" onClick={() => setChoosingWords(deck)}>
                           <SpellCheck className="size-4" />
