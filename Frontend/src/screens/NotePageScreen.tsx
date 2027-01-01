@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { deleteNotePageFn, getNotePageFn, getNotePagesFn, updateNotePageFn, type INotePage } from '../api/notesApi';
 import MentionedIn from '../components/notes/MentionedIn';
+import NotePicture from '../components/notes/NotePicture';
 import NoteText from '../components/notes/NoteText';
 import NoteTextarea from '../components/notes/NoteTextarea';
 import ActionMenu from '../components/ui/ActionMenu';
@@ -16,13 +17,15 @@ import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
-import { categoriesOf, noteCategory, type Notebook } from '../constants/noteCategories';
+import { noteColor } from '../constants/noteColors';
+import { useNotebook } from '../hooks/useNotebook';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
 import { getMediaDisplayTitle, textLang, titleLang } from '../utils/mediaTitle';
+import { notesPath, STEM_NOTEBOOK, type Notebook } from '../utils/notebooks';
 
 const notebookOf = (page: INotePage): Notebook =>
-  page.type === 'stem' || !page.mediaId ? { type: 'stem' } : { type: page.type, mediaId: page.mediaId };
+  page.type === 'stem' || !page.mediaId ? STEM_NOTEBOOK : { type: page.type, mediaId: page.mediaId };
 
 /** A page of the notebook: what the owner knows about a character, a place, or a theorem. */
 export default function NotePageScreen() {
@@ -53,9 +56,10 @@ export default function NotePageScreen() {
 function Page({ page }: { page: INotePage }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [isEditing, setIsEditing] = useState(false);
+  // A page from the form for a new one opens for writing.
+  const [isEditing, setIsEditing] = useState(useLocation().state?.isNew === true);
   const isStem = page.type === 'stem';
-  const home = isStem ? '/stem/topics' : `/${encodeURIComponent(page.type)}/${encodeURIComponent(page.mediaId ?? '')}`;
+  const home = isStem ? '/stem/topics' : notesPath({ type: page.type, mediaId: page.mediaId ?? '' });
   const language = page.media?.originalLanguage;
   const remove = useMutation({
     mutationFn: () => deleteNotePageFn(page._id),
@@ -70,7 +74,6 @@ function Page({ page }: { page: INotePage }) {
     const question = 'Delete this page? The texts that mention it keep its name.';
     if (await confirmDialog(question, { destructive: true, confirmLabel: 'Delete' })) remove.mutate();
   };
-  const { dot, label } = noteCategory(page.category);
   return (
     <>
       <Link to={home} className="inline-flex max-w-full items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content">
@@ -81,20 +84,23 @@ function Page({ page }: { page: INotePage }) {
         <PageForm page={page} onClose={() => setIsEditing(false)} />
       ) : (
         <article className="surface space-y-4 p-4 sm:p-6">
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-4">
+            <NotePicture page={page} className="h-24 w-18 text-3xl sm:h-32 sm:w-24" language={language} />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="flex items-center gap-1.5 text-sm text-base-content/70">
-                <span className={`size-2.5 rounded-sm ${dot}`} aria-hidden="true" />
-                {label}
+                <span className={`size-2.5 rounded-sm ${noteColor(page.category?.color).dot}`} aria-hidden="true" />
+                {page.category?.name ?? 'No category'}
               </p>
               <h1 className="text-2xl font-bold wrap-anywhere" lang={textLang(page.name, language)}>{page.name}</h1>
               {page.names.length > 0 && <p className="text-sm wrap-anywhere text-base-content/70" lang={textLang(page.names.join(), language)}>{page.names.join(', ')}</p>}
             </div>
+            <div className="flex gap-1">
             <Button size="sm" onClick={() => setIsEditing(true)}>
               <Pencil className="h-4 w-4" />
               Edit
             </Button>
             <ActionMenu label="Options for the page" actions={[{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void confirmRemove() }]} />
+            </div>
           </div>
           {page.text ? <NoteText text={page.text} isStem={isStem} /> : <p className="text-base-content/70">Nothing written yet.</p>}
         </article>
@@ -107,11 +113,12 @@ function Page({ page }: { page: INotePage }) {
 
 function PageForm({ page, onClose }: { page: INotePage; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [first] = useState({ name: page.name, names: page.names.join(', '), category: page.category, text: page.text });
+  const [first] = useState({ name: page.name, names: page.names.join(', '), category: page.category?.id ?? '', text: page.text });
   const [draft, setDraft] = useState(first);
   const set = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }));
   const changed = (Object.keys(first) as (keyof typeof first)[]).filter((field) => draft[field].trim() !== first[field]);
   const notebook = notebookOf(page);
+  const categories = useNotebook(notebook).data?.categories ?? (page.category ? [page.category] : []);
   const save = useMutation({
     // Only the changed fields go, so a change from another computer in another field stays.
     mutationFn: () =>
@@ -143,9 +150,10 @@ function PageForm({ page, onClose }: { page: INotePage; onClose: () => void }) {
         <Field label="Category">
           {(id) => (
             <DropdownSelect id={id} className="select w-full" value={draft.category} onChange={(event) => set({ category: event.target.value })}>
-              {categoriesOf(notebook).map((category) => (
-                <option key={category.id} value={category.id}>{category.label}</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
               ))}
+              <option value="">No category</option>
             </DropdownSelect>
           )}
         </Field>
@@ -172,19 +180,23 @@ function PageForm({ page, onClose }: { page: INotePage; onClose: () => void }) {
 /** The other pages of the same notebook, by category. */
 function OtherPages({ page }: { page: INotePage }) {
   const notebook = notebookOf(page);
+  const categories = useNotebook(notebook).data?.categories ?? [];
   const { data = [] } = useQuery({ queryKey: ['notes', 'pages', notebook], queryFn: () => getNotePagesFn(notebook) });
   const others = data.filter((other) => other._id !== page._id);
   if (!others.length) return null;
-  const groups = categoriesOf(notebook).map((category) => ({ category, pages: others.filter((other) => noteCategory(other.category).id === category.id) }));
+  const groups = [...categories, { id: '', name: 'No category', color: 'neutral' }].map((category) => ({
+    category,
+    pages: others.filter((other) => (other.category?.id ?? '') === category.id),
+  }));
   return (
     <section className="space-y-3" aria-labelledby="other-pages">
       <h2 id="other-pages" className="text-xl font-semibold">Other pages</h2>
       <div className="surface space-y-3 p-4">
         {groups.filter((group) => group.pages.length).map(({ category, pages }) => (
           <div key={category.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="flex w-24 items-center gap-1.5 text-base-content/70">
-              <span className={`size-2 rounded-sm ${category.dot}`} aria-hidden="true" />
-              {category.label}
+            <span className="flex w-28 items-center gap-1.5 text-base-content/70">
+              <span className={`size-2 rounded-sm ${noteColor(category.color).dot}`} aria-hidden="true" />
+              <span className="truncate">{category.name}</span>
             </span>
             {pages.map((other) => (
               <Link key={other._id} to={`/notes/${other._id}`} className="link link-hover wrap-anywhere" lang={textLang(other.name, page.media?.originalLanguage)}>{other.name}</Link>

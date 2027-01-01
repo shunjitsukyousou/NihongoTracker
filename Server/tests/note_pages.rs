@@ -1,7 +1,10 @@
 //! The pages of the notebook, and the mentions in the texts of both sides.
 use serde_json::{json, Value};
 
-use crate::common::{add, call, encode, get, new_server};
+use nihongotracker::store::Store;
+
+use crate::common::sources::Sources;
+use crate::common::{add, call, encode, get, new_server, server_with};
 
 async fn own_title(server: &axum::Router, name: &str) -> String {
     let (status, title) = call(server, "POST", "/own-titles", json!({ "type": "vn", "name": name })).await;
@@ -45,7 +48,7 @@ async fn keeps_the_pages_of_a_title() {
     }
     assert_eq!(call(&server, "DELETE", &format!("/own-titles/{vn}"), json!({})).await.1["code"], "ownTitle.hasPages");
     assert_eq!(names(&get(&server, &place).await), ["汐見 凪"]);
-    assert_eq!(get(&server, "/notes/categories").await, json!({ &id: "character" }));
+    assert_eq!(get(&server, "/notes/colors").await, json!({ &id: "primary" }));
     assert_eq!(call(&server, "DELETE", &own, json!({})).await.0, 204);
     assert_eq!(call(&server, "GET", &own, json!({})).await.1["code"], "notePage.notFound");
     assert_eq!(call(&server, "DELETE", &format!("/own-titles/{vn}"), json!({})).await.0, 204);
@@ -60,15 +63,15 @@ async fn suggests_only_the_pages_of_one_notebook() {
     page(&server, json!({ "type": "vn", "mediaId": two, "category": "character", "name": "なぎさ" })).await;
     page(&server, json!({ "type": "stem", "category": "mistake", "name": "Sign of the chain rule" })).await;
     let find = |vn: &str, text: &str| format!("/notes/find?type=vn&mediaId={vn}&search={}", encode(text));
-    assert_eq!(names(&get(&server, &find(&one, "なぎ")).await), ["汐見 凪"], "the other title does not show");
-    assert_eq!(names(&get(&server, &find(&one, "")).await), ["汐見 凪"]);
-    assert_eq!(get(&server, &find(&one, "!?")).await, json!([]));
-    assert_eq!(get(&server, &find(&one, "chain rule")).await, json!([]), "STEM needs its own search");
-    let found = get(&server, "/notes/find?type=stem&search=chain%20rule").await;
+    assert_eq!(names(&get(&server, &find(&one, "なぎ")).await["pages"]), ["汐見 凪"], "the other title does not show");
+    assert_eq!(names(&get(&server, &find(&one, "")).await["pages"]), ["汐見 凪"]);
+    assert_eq!(get(&server, &find(&one, "!?")).await["pages"], json!([]));
+    assert_eq!(get(&server, &find(&one, "chain rule")).await["pages"], json!([]), "STEM needs its own search");
+    let found = get(&server, "/notes/find?type=stem&search=chain%20rule").await["pages"].clone();
     assert_eq!(names(&found)[..2], ["Sign of the chain rule", "Chain rule"]);
     assert_eq!((&found[1]["kind"], &found[1]["path"][0]), (&json!("topic"), &json!("Math")));
     let chinese = get(&server, &format!("/notes/find?type=stem&search={}", encode("链式法则"))).await;
-    assert!(names(&chinese).contains(&"Chain rule"), "{chinese}");
+    assert!(names(&chinese["pages"]).contains(&"Chain rule"), "{chinese}");
 }
 
 #[tokio::test]
@@ -77,7 +80,7 @@ async fn finds_the_mentions_on_both_sides_and_in_all_titles() {
     let (one, two) = (own_title(&server, "一").await, own_title(&server, "二").await);
     let nagi = page(&server, json!({ "type": "vn", "mediaId": one, "category": "character", "name": "凪" })).await;
     let topics = get(&server, "/notes/find?type=stem&search=chain%20rule").await;
-    let chain = topics[0]["id"].as_str().unwrap().to_string();
+    let chain = topics["pages"][0]["id"].as_str().unwrap().to_string();
     let mention = format!("[[note:{nagi}|凪]]");
 
     let text = format!("Like {mention} and [[topic:{chain}|the chain rule]].");
@@ -105,4 +108,94 @@ async fn finds_the_mentions_on_both_sides_and_in_all_titles() {
     call(&server, "DELETE", &format!("/notes/pages/{nagi}"), json!({})).await;
     assert_eq!(call(&server, "GET", &format!("/notes/card/note/{nagi}"), json!({})).await.0, 404);
     assert_eq!(call(&server, "GET", "/notes/card/topic/nothing", json!({})).await.0, 404);
+}
+
+#[tokio::test]
+async fn has_a_switch_and_own_categories_for_each_title() {
+    let server = new_server();
+    let vn = own_title(&server, "潮待ちの灯台").await;
+    let place = format!("/notes/notebook?type=vn&mediaId={vn}");
+    let first = get(&server, &place).await;
+    assert_eq!((&first["isOn"], names(&first["categories"])), (&json!(false), vec!["Characters", "Places", "Glossary", "Events", "Theories", "Notes"]));
+    let id = page(&server, json!({ "type": "vn", "mediaId": vn, "category": "place", "name": "灯台" })).await;
+    assert_eq!(get(&server, &place).await["isOn"], true, "a title with pages has its notes on");
+
+    let change = |fields: Value| {
+        let mut body = json!({ "type": "vn", "mediaId": vn });
+        body.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        body
+    };
+    let own = json!([{ "id": "character", "name": "People", "color": "success" }, { "name": " Factions ", "color": "error" }]);
+    let (_, changed) = call(&server, "PATCH", "/notes/notebook", change(json!({ "isOn": false, "categories": own }))).await;
+    assert_eq!((&changed["isOn"], names(&changed["categories"])), (&json!(false), vec!["People", "Factions"]));
+    let gone = get(&server, &format!("/notes/pages/{id}")).await;
+    assert_eq!((&gone["category"], &gone["name"]), (&json!(null), &json!("灯台")), "the page stays without its category");
+    assert_eq!(get(&server, "/notes/colors").await[&id], "neutral");
+    let factions = changed["categories"][1]["id"].clone();
+    let (_, moved) = call(&server, "PATCH", &format!("/notes/pages/{id}"), json!({ "category": factions })).await;
+    assert_eq!(moved["category"]["name"], "Factions");
+    for wrong in [json!([{ "name": " ", "color": "info" }]), json!([{ "name": "a", "color": "red" }]), json!("a")] {
+        assert_eq!(call(&server, "PATCH", "/notes/notebook", change(json!({ "categories": wrong }))).await.0, 400);
+    }
+
+    assert_eq!(call(&server, "PUT", "/notes/draft", change(json!({ "text": "Met 灯子 " }))).await.0, 204);
+    let (_, on) = call(&server, "PATCH", "/notes/notebook", change(json!({ "isOn": true }))).await;
+    assert_eq!((&on["draft"], names(&on["categories"])), (&json!("Met 灯子 "), vec!["People", "Factions"]));
+    call(&server, "PUT", "/notes/draft", change(json!({ "text": " " }))).await;
+    assert_eq!(get(&server, &place).await["draft"], "");
+}
+
+#[tokio::test]
+async fn suggests_connected_titles_and_named_ones() {
+    let server = new_server();
+    let (one, two, three) = (own_title(&server, "潮待ちの灯台").await, own_title(&server, "Fate/stay day").await, own_title(&server, "空の詩").await);
+    for (vn, name) in [(&one, "先生"), (&two, "先生"), (&three, "先生")] {
+        page(&server, json!({ "type": "vn", "mediaId": vn, "category": "character", "name": name })).await;
+    }
+    let owners = |found: &Value| -> Vec<String> {
+        found["pages"].as_array().unwrap().iter().map(|page| page["mediaId"].as_str().unwrap().to_string()).collect()
+    };
+    let find = |vn: &str, text: &str| format!("/notes/find?type=vn&mediaId={vn}&search={}", encode(text));
+    assert_eq!(owners(&get(&server, &find(&one, "先生")).await), std::slice::from_ref(&one));
+
+    let connection = json!({ "type": "vn", "mediaId": one, "other": { "type": "vn", "mediaId": two } });
+    let (_, notebook) = call(&server, "POST", "/notes/connections", connection.clone()).await;
+    assert_eq!((&notebook["connected"][0]["mediaId"], &notebook["connected"][0]["pages"]), (&json!(two), &json!(1)));
+    assert_eq!(owners(&get(&server, &find(&one, "先生")).await), [one.clone(), two.clone()]);
+    assert_eq!(owners(&get(&server, &find(&two, "先生")).await), [two.clone(), one.clone()], "it works in both directions");
+    assert_eq!(get(&server, &find(&one, "先生")).await["pages"][1]["category"]["name"], "Characters");
+
+    // The name of a title can have a slash too.
+    assert_eq!(get(&server, &find(&one, "fate/stay")).await["titles"][0]["contentId"], json!(two));
+    for text in ["空の詩/先", "空の／", "Fate/stay day/先生"] {
+        let owner = if text.starts_with('空') { &three } else { &two };
+        assert_eq!(owners(&get(&server, &find(&one, text)).await)[0], *owner, "{text}");
+    }
+
+    let mut off = connection;
+    off["isConnected"] = json!(false);
+    call(&server, "POST", "/notes/connections", off.clone()).await;
+    assert_eq!(owners(&get(&server, &find(&one, "先生")).await), std::slice::from_ref(&one));
+    off["other"]["mediaId"] = json!(one);
+    assert_eq!(call(&server, "POST", "/notes/connections", off).await.0, 400);
+
+    // The titles of one series are connected without a choice.
+    call(&server, "POST", &format!("/series/vn/{one}/titles"), json!({ "type": "vn", "mediaId": three })).await;
+    let notebook = get(&server, &format!("/notes/notebook?type=vn&mediaId={one}")).await;
+    assert_eq!((&notebook["connected"][0]["mediaId"], &notebook["connected"][0]["isSeries"]), (&json!(three), &json!(true)), "{notebook}");
+    assert_eq!(owners(&get(&server, &find(&one, "先生")).await), [one, three]);
+}
+
+#[tokio::test]
+async fn makes_a_page_of_a_character_without_its_description() {
+    let (_sources, config) = Sources::start().await;
+    let server = server_with(Store::in_memory().unwrap(), config);
+    let body = json!({ "type": "anime", "mediaId": "1", "characterId": "ac11" });
+    let (status, page) = call(&server, "POST", "/notes/characters", body.clone()).await;
+    assert_eq!(status, 200, "{page}");
+    assert_eq!((&page["name"], &page["category"]["id"], &page["text"]), (&json!("猫 11"), &json!("character"), &json!("")));
+    assert!(page["image"].is_string() && page.get("description").is_none(), "{page}");
+    assert_eq!(call(&server, "POST", "/notes/characters", body).await.1["_id"], page["_id"], "a second press gives the same page");
+    let unknown = json!({ "type": "anime", "mediaId": "1", "characterId": "c0" });
+    assert_eq!(call(&server, "POST", "/notes/characters", unknown).await.0, 404);
 }

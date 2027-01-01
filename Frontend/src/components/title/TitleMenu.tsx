@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  CalendarClock, Ellipsis, Image as ImageIcon, Layers, ListPlus, MonitorPlay, Pencil, RefreshCw, Scale, Tag, Trash2,
+  CalendarClock, Ellipsis, Image as ImageIcon, Layers, ListPlus, MonitorPlay, NotebookText, Pencil, RefreshCw, Scale, Tag, Trash2,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { deleteOwnTitleFn } from '../../api/trackerApi';
+import { useNotebook, useNotebookChange } from '../../hooks/useNotebook';
 import { useTitleProgram } from '../../hooks/useTitleProgram';
 import type { IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { getMediaDisplayTitle } from '../../utils/mediaTitle';
+import { notesPath } from '../../utils/notebooks';
 import { isOwnTitle } from '../../utils/ownTitles';
 import { comparePath } from '../../utils/titleKeys';
 import AddToListModal from '../AddToListModal';
@@ -32,6 +34,9 @@ export default function TitleMenu({ media, onRemove }: { media: IMediaDocument; 
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const { status, program, isPending } = useTitleProgram(media);
   const close = () => setDialog(null);
+  const place = { type: media.type, mediaId: media.contentId };
+  const notebook = useNotebook(place);
+  const changeNotebook = useNotebookChange(place);
 
   const remove = useMutation({
     mutationFn: () => deleteOwnTitleFn(media.contentId),
@@ -57,6 +62,11 @@ export default function TitleMenu({ media, onRemove }: { media: IMediaDocument; 
   if (media.type !== 'video') {
     const path = `/series/${encodeURIComponent(media.type)}/${encodeURIComponent(media.contentId)}`;
     actions.push({ label: 'Series', icon: Layers, onSelect: () => navigate(path) });
+  }
+  if (notebook.data) {
+    const { isOn } = notebook.data;
+    const turn = () => changeNotebook.mutate({ isOn: !isOn }, { onSuccess: () => !isOn && navigate(notesPath(place)) });
+    actions.push({ label: isOn ? 'Turn off story notes' : 'Turn on story notes', icon: NotebookText, onSelect: turn });
   }
   actions.push(
     { label: 'Compare', icon: Scale, onSelect: () => navigate(comparePath([media])) },

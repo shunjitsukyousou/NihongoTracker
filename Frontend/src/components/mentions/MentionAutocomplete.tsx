@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AtSign, Plus, Search } from 'lucide-react';
+import { AtSign, ChevronRight, Plus, Search } from 'lucide-react';
 import {
   Fragment,
   useCallback,
@@ -17,7 +17,9 @@ import { createPortal } from 'react-dom';
 import { toast } from 'react-toastify';
 import { addNotePageFn, findNotesFn } from '../../api/notesApi';
 import { multiSearchMediaFn } from '../../api/trackerApi';
-import { categoriesOf, type Notebook } from '../../constants/noteCategories';
+import { noteColor } from '../../constants/noteColors';
+import { useNotebook } from '../../hooks/useNotebook';
+import { STEM_NOTEBOOK, type Notebook } from '../../utils/notebooks';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useUserDataStore } from '../../store/userData';
 import { hasAdultCover } from '../../utils/adultCover';
@@ -28,13 +30,12 @@ import {
   isMentionableMediaType,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle, textLang, titleLang } from '../../utils/mediaTitle';
-import { buildNoteMention, readScope, readTrigger, type MentionTrigger } from '../../utils/noteMentions';
+import { buildNoteMention, readScope, readTrigger, startTitle, type MentionTrigger } from '../../utils/noteMentions';
 import { NotePlace } from '../notes/NoteMention';
 import Spinner from '../ui/Spinner';
 import MentionPickerModal from './MentionPickerModal';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 
-const STEM: Notebook = { type: 'stem' };
 const MIN_SEARCH_LENGTH = 2;
 const RESULTS_PER_KIND = 5;
 const POPOVER_WIDTH = 320;
@@ -49,6 +50,8 @@ interface Option {
   token?: string;
   /** The category of a new page. */
   category?: string;
+  /** The name of another title. Its pages show next. */
+  title?: string;
   content: ReactNode;
 }
 
@@ -77,9 +80,11 @@ export default function MentionAutocomplete({
   textareaRef,
   onChange,
   maxLength,
-  notebook: ownNotebook,
+  notebook: givenNotebook,
   hasWorks: showsWorks = true,
 }: MentionAutocompleteProps) {
+  // A title without story notes suggests only works.
+  const ownNotebook = useNotebook(givenNotebook).data?.isOn ? givenNotebook : undefined;
   const queryClient = useQueryClient();
   const listboxId = useId();
   const [trigger, setTrigger] = useState<MentionTrigger | null>(null);
@@ -96,7 +101,8 @@ export default function MentionAutocomplete({
   const query = trigger?.query ?? '';
   const debouncedQuery = useDebounce(query, 200);
   const scope = ownNotebook ? readScope(query) : { isStem: false, search: query };
-  const notebook: Notebook | undefined = scope.isStem ? STEM : ownNotebook;
+  const notebook: Notebook | undefined = scope.isStem ? STEM_NOTEBOOK : ownNotebook;
+  const categories = useNotebook(notebook).data?.categories;
   const hasWorks = showsWorks && !scope.isStem;
   const canSearch =
     hasWorks && trigger !== null && debouncedQuery.length >= MIN_SEARCH_LENGTH;
@@ -180,7 +186,7 @@ export default function MentionAutocomplete({
         </>
       ),
     };
-    const notes = notebook && noteQuery.data ? noteQuery.data : [];
+    const notes = notebook && noteQuery.data ? noteQuery.data.pages : [];
     const noteOptions = notes.map<Option>((note) => ({
       id: `${note.kind}-${note.id}`,
       kind: 'mention',
@@ -197,8 +203,24 @@ export default function MentionAutocomplete({
     const isSame = (other: string) => other.toLowerCase() === name.toLowerCase();
     const isKnown = notes.some((note) => isSame(note.name) || note.names.some(isSame));
     // The search comes first, so Enter never makes a page that exists already.
-    const canCreate = !!notebook && !!name && !isSearchingNotes && noteQuery.isSuccess && !isKnown;
-    const createOptions = (canCreate ? categoriesOf(notebook) : []).map<Option>((category) => ({
+    // A slash names another title, and a new page goes only into this one.
+    const canCreate = !!notebook && !!name && !/[/／]/.test(name) && !isSearchingNotes && noteQuery.isSuccess && !isKnown;
+    const titleOptions = (notebook && noteQuery.data && !scope.isStem ? noteQuery.data.titles : []).map<Option>((media) => {
+      const title = getMediaDisplayTitle(media);
+      return {
+        id: `title-${media.type}-${media.contentId}`,
+        kind: 'mention',
+        group: 'Pages of another story',
+        title,
+        content: (
+          <>
+            <span className="min-w-0 flex-1 truncate font-medium" lang={titleLang(media)}>{title}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 opacity-60" />
+          </>
+        ),
+      };
+    });
+    const createOptions = (canCreate ? (categories ?? []) : []).map<Option>((category) => ({
       id: `create-${category.id}`,
       kind: 'create',
       group: `New ${scope.isStem ? 'STEM page' : 'page'} "${name}"`,
@@ -206,15 +228,15 @@ export default function MentionAutocomplete({
       content: (
         <>
           <Plus className="h-4 w-4 shrink-0 opacity-60" />
-          <span className={`size-2 shrink-0 rounded-sm ${category.dot}`} />
-          <span className="min-w-0 flex-1 truncate">{category.label}</span>
+          <span className={`size-2 shrink-0 rounded-sm ${noteColor(category.color).dot}`} />
+          <span className="min-w-0 flex-1 truncate">{category.name}</span>
         </>
       ),
     }));
-    return [...noteOptions, ...mediaOptions, ...createOptions, ...(hasWorks ? [browse] : [])];
+    return [...noteOptions, ...titleOptions, ...mediaOptions, ...createOptions, ...(hasWorks ? [browse] : [])];
     // `works` is a new array each render. Its source data drives the memo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaQuery.data, noteQuery.data, noteQuery.isSuccess, isSearchingNotes, notebook?.type, scope.isStem, scope.search, canSearch, query, blurAdult, hasWorks]);
+  }, [mediaQuery.data, noteQuery.data, noteQuery.isSuccess, isSearchingNotes, notebook?.type, categories, scope.isStem, scope.search, canSearch, query, blurAdult, hasWorks]);
 
   const close = useCallback(() => setTrigger(null), []);
 
@@ -235,23 +257,25 @@ export default function MentionAutocomplete({
   }, [textareaRef]);
 
   const replaceRange = useCallback(
-    (start: number, end: number, token: string) => {
+    (start: number, end: number, token: string, isOpen = false) => {
       const textarea = textareaRef.current;
       if (!textarea) return;
       const { value } = textarea;
       const after = value.slice(end);
-      const inserted = after.startsWith(' ') ? token : `${token} `;
+      // An open text waits for the name of a page, so nothing comes after it.
+      const inserted = isOpen || after.startsWith(' ') ? token : `${token} `;
       const nextValue = value.slice(0, start) + inserted + after;
       if (maxLength !== undefined && nextValue.length > maxLength) return;
       onChange(nextValue);
       setTrigger(null);
-      const cursor = start + inserted.length + (after.startsWith(' ') ? 1 : 0);
+      const cursor = start + inserted.length + (!isOpen && after.startsWith(' ') ? 1 : 0);
       requestAnimationFrame(() => {
         textarea.focus();
         textarea.setSelectionRange(cursor, cursor);
+        if (isOpen) refresh();
       });
     },
-    [maxLength, onChange, textareaRef]
+    [maxLength, onChange, refresh, textareaRef]
   );
 
   const choose = useCallback(
@@ -266,6 +290,7 @@ export default function MentionAutocomplete({
         return;
       }
       if (option.token) replaceRange(trigger.start, end, option.token);
+      if (option.title) replaceRange(trigger.start, end, startTitle(option.title), true);
       if (option.category && notebook) {
         const { start, query: typed } = trigger;
         setTrigger(null);

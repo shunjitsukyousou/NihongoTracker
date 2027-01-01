@@ -13,14 +13,13 @@ use crate::languages;
 use crate::library::Ref;
 use crate::log::{date_text, new_id};
 use crate::media::{self, parse_type, preview};
+use crate::nicknames;
+use crate::notebooks::{self, Category};
 use crate::quizzes::read_text;
 use crate::stem::{Stem, TopicCard};
 use crate::store::{Change, Kind, Store};
 use crate::title_match::normalize;
 
-/// The categories of each title and of STEM. `Frontend/src/constants/noteCategories.ts` has their names.
-const OF_TITLE: [&str; 6] = ["character", "place", "term", "event", "theory", "note"];
-const OF_STEM: [&str; 4] = ["theorem", "method", "mistake", "question"];
 /// The value of `type` for the notebook of STEM, which has one for all subjects.
 const STEM: &str = "stem";
 
@@ -30,6 +29,8 @@ const MAX_TEXT: usize = 20_000;
 const MAX_EXCERPT: usize = 300;
 const FOUND_PAGES: usize = 6;
 const FOUND_TOPICS: usize = 6;
+const FOUND_IN_OTHERS: usize = 4;
+const FOUND_TITLES: usize = 4;
 
 fn not_found() -> ApiError {
     ApiError::new("notePage.notFound", 404, "This page is gone")
@@ -52,6 +53,10 @@ impl Notebook {
         }
     }
 
+    pub fn of((kind, id): &Ref) -> Option<Self> {
+        Some(Self::Title(parse_type(kind).ok()?, id.clone()))
+    }
+
     fn has(&self, page: &Value) -> bool {
         match self {
             Self::Title(kind, id) => page["type"] == *kind && page["mediaId"] == *id,
@@ -59,10 +64,10 @@ impl Notebook {
         }
     }
 
-    fn categories(&self) -> &'static [&'static str] {
+    pub fn title(&self) -> Option<Ref> {
         match self {
-            Self::Title(..) => &OF_TITLE,
-            Self::Stem => &OF_STEM,
+            Self::Title(kind, id) => Some((kind.to_string(), id.clone())),
+            Self::Stem => None,
         }
     }
 }
@@ -75,6 +80,16 @@ pub fn title_of(page: &Value) -> Option<Ref> {
 
 pub fn of_title<'a>(store: &'a Store, kind: &'a str, id: &'a str) -> impl Iterator<Item = &'a Value> {
     store.documents(Kind::NotePage).filter(move |page| page["type"] == kind && page["mediaId"] == id)
+}
+
+/// The pictures of the characters, for the copies on this computer.
+pub fn images(store: &Store) -> impl Iterator<Item = &str> {
+    store.documents(Kind::NotePage).filter_map(|page| page["image"].as_str())
+}
+
+/// The titles that have a page.
+pub fn titles(store: &Store) -> BTreeSet<Ref> {
+    store.documents(Kind::NotePage).filter_map(title_of).collect()
 }
 
 /// A mention in a text, with the bytes that it takes.
@@ -144,39 +159,52 @@ impl Target {
 }
 
 /// The title of a page or a log as a card shows it. Null when no source has it.
-fn title(store: &Store, place: Option<Ref>) -> Value {
+pub fn title(store: &Store, place: Option<Ref>) -> Value {
     json!(place.and_then(|(kind, id)| store.known(&id, &kind)).map(|title| preview(store, title)))
+}
+
+/// The category of a page. A page keeps the ID of a deleted category, and then it has none.
+fn category_of(store: &Store, page: &Value) -> Option<Category> {
+    let notebook = Notebook::read(page["type"].as_str(), page["mediaId"].as_str()).ok()?;
+    notebooks::categories(store, &notebook).into_iter().find(|category| page["category"] == category.id)
 }
 
 fn view(store: &Store, page: &Value) -> Value {
     let mut view = page.clone();
+    view["category"] = json!(category_of(store, page));
     view["media"] = title(store, title_of(page));
     view
 }
 
 /// The short form of a page, for the suggestions and the lists.
 fn page_card(store: &Store, page: &Value) -> Value {
-    let mut card = media::pick(page, &["type", "mediaId", "category", "name", "names"]);
+    let mut card = media::pick(page, &["type", "mediaId", "name", "names", "image", "isAdultImage"]);
     (card["kind"], card["id"]) = (json!("note"), page["_id"].clone());
+    card["category"] = json!(category_of(store, page));
     card["media"] = title(store, title_of(page));
     card
 }
 
 fn topic_card(topic: TopicCard) -> Value {
     let TopicCard { id, name, path, names } = topic;
-    json!({ "kind": "topic", "id": id, "type": STEM, "category": "topic", "name": name, "names": names, "path": path })
+    json!({ "kind": "topic", "id": id, "type": STEM, "category": notebooks::topic(), "name": name, "names": names, "path": path })
 }
 
-/// The pages of a notebook, the last changed first.
-pub fn list(store: &Store, notebook: &Notebook) -> Vec<Value> {
+/// The records of a notebook, the last changed first.
+fn saved<'a>(store: &'a Store, notebook: &Notebook) -> Vec<&'a Value> {
     let mut pages: Vec<&Value> = store.documents(Kind::NotePage).filter(|page| notebook.has(page)).collect();
     pages.sort_by(|a, b| b["updatedAt"].as_str().cmp(&a["updatedAt"].as_str()));
-    pages.into_iter().cloned().collect()
+    pages
 }
 
-/// The category of each page by its ID. A text needs it to color its mentions, and to see which pages are gone.
-pub fn categories(store: &Store) -> Value {
-    let pages = store.documents(Kind::NotePage).filter_map(|page| Some((page["_id"].as_str()?.to_string(), page["category"].clone())));
+pub fn list(store: &Store, notebook: &Notebook) -> Vec<Value> {
+    saved(store, notebook).into_iter().map(|page| view(store, page)).collect()
+}
+
+/// The color of each page by its ID. A text needs it for its mentions, and to see which pages are gone.
+pub fn colors(store: &Store) -> Value {
+    let color = |page: &Value| category_of(store, page).map_or_else(|| notebooks::NO_COLOR.to_string(), |category| category.color);
+    let pages = store.documents(Kind::NotePage).filter_map(|page| Some((page["_id"].as_str()?.to_string(), json!(color(page)))));
     Value::Object(pages.collect())
 }
 
@@ -184,7 +212,7 @@ pub fn read(store: &Store, id: &str) -> Result<Value> {
     store.document(Kind::NotePage, id).map(|page| view(store, page)).ok_or_else(not_found)
 }
 
-fn too_long(max: usize) -> ApiError {
+pub fn too_long(max: usize) -> ApiError {
     ApiError::new("notePage.tooLong", 400, format!("Use {max} characters or fewer")).params(json!({ "max": max.to_string() }))
 }
 
@@ -199,7 +227,7 @@ fn read_name(value: &Value) -> Result<String> {
 }
 
 /// Puts the fields of a request on a page. A missing field stays.
-fn change(page: &mut Value, body: &Value, notebook: &Notebook) -> Result<()> {
+fn change(store: &Store, page: &mut Value, body: &Value, notebook: &Notebook) -> Result<()> {
     if !body["name"].is_null() {
         page["name"] = json!(read_name(&body["name"])?);
     }
@@ -220,9 +248,12 @@ fn change(page: &mut Value, body: &Value, notebook: &Notebook) -> Result<()> {
         }
         page["names"] = json!(found);
     }
-    if !body["category"].is_null() {
-        let category = body["category"].as_str().filter(|category| notebook.categories().contains(category));
-        page["category"] = json!(category.ok_or_else(|| ApiError::invalid("Invalid category"))?);
+    if let Some(category) = body["category"].as_str() {
+        let is_known = notebooks::categories(store, notebook).iter().any(|known| known.id == category);
+        if !is_known && !category.is_empty() {
+            return Err(ApiError::invalid("Invalid category"));
+        }
+        page["category"] = if category.is_empty() { Value::Null } else { json!(category) };
     }
     if !body["text"].is_null() {
         page["text"] = json!(read_text(&body["text"], MAX_TEXT).ok_or_else(|| too_long(MAX_TEXT))?);
@@ -241,10 +272,7 @@ pub fn add(store: &mut Store, notebook: &Notebook, body: &Value) -> Result<Value
         "_id": id, "type": kind, "mediaId": media_id, "category": null, "name": "", "names": [], "text": "",
         "createdAt": date_text(&Utc::now()),
     });
-    change(&mut page, body, notebook)?;
-    if page["category"].is_null() {
-        return Err(ApiError::invalid("Invalid category"));
-    }
+    change(store, &mut page, body, notebook)?;
     store.apply(vec![Change::Put(Kind::NotePage, id, page.clone())])?;
     Ok(view(store, &page))
 }
@@ -252,7 +280,7 @@ pub fn add(store: &mut Store, notebook: &Notebook, body: &Value) -> Result<Value
 pub fn update(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     let mut page = store.document(Kind::NotePage, id).ok_or_else(not_found)?.clone();
     let notebook = Notebook::read(page["type"].as_str(), page["mediaId"].as_str())?;
-    change(&mut page, body, &notebook)?;
+    change(store, &mut page, body, &notebook)?;
     store.apply(vec![Change::Put(Kind::NotePage, id.into(), page.clone())])?;
     Ok(view(store, &page))
 }
@@ -263,26 +291,81 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     store.apply(vec![Change::Delete(Kind::NotePage, id.into())])
 }
 
-/// Suggests what a text can mention: the pages of one notebook, and the topics for STEM. An empty search gives
-/// the pages that the owner changed last. Nothing of another notebook shows, because all stories have a name
-/// such as "teacher", and STEM has hundreds of topics. The owner names the other notebook first (`@STEM/`).
-pub fn find(store: &Store, stem: &Stem, notebook: &Notebook, search: &str) -> Vec<Value> {
-    let wanted = normalize(search);
-    if wanted.is_empty() && !search.trim().is_empty() {
-        return Vec::new();
+/// Makes the page of a character of a source, or gives the one that exists. It takes the name and the picture,
+/// and never the description, because that can be a spoiler.
+pub fn of_character(store: &mut Store, notebook: &Notebook, character: &Value) -> Result<Value> {
+    let id = &character["characterId"];
+    if let Some(page) = store.documents(Kind::NotePage).find(|page| notebook.has(page) && page["characterId"] == *id) {
+        return Ok(view(store, page));
     }
+    let own = ["original", "name"].into_iter().filter_map(|field| character[field].as_str()).filter(|name| !name.trim().is_empty());
+    let names: Vec<&str> = own.collect();
+    let category = notebooks::categories(store, notebook).into_iter().find(|category| category.id == notebooks::CHARACTER);
+    let category = category.map(|category| category.id).unwrap_or_default();
+    let page = add(store, notebook, &json!({ "name": names.first(), "names": names.get(1..), "category": category }))?;
+    let page_id = page["_id"].as_str().unwrap_or_default().to_string();
+    let mut page = store.document(Kind::NotePage, &page_id).ok_or_else(not_found)?.clone();
+    for field in ["characterId", "image", "isAdultImage"] {
+        page[field] = character[field].clone();
+    }
+    store.apply(vec![Change::Put(Kind::NotePage, page_id, page.clone())])?;
+    Ok(view(store, &page))
+}
+
+/// The pages of a notebook with a text in one of their names. An empty text gives the last changed ones.
+fn matching(store: &Store, notebook: &Notebook, wanted: &str, limit: usize) -> Vec<Value> {
     let rank = |page: &Value| {
         let others = page["names"].as_array().into_iter().flatten().filter_map(Value::as_str);
         let names = page["name"].as_str().into_iter().chain(others).map(normalize);
-        names.filter(|name| name.contains(&wanted)).map(|name| !name.starts_with(&wanted)).min()
+        names.filter(|name| name.contains(wanted)).map(|name| !name.starts_with(wanted)).min()
     };
-    let mut pages: Vec<_> = list(store, notebook).into_iter().filter_map(|page| Some((rank(&page)?, page))).collect();
+    let mut pages: Vec<_> = saved(store, notebook).into_iter().filter_map(|page| Some((rank(page)?, page))).collect();
     pages.sort_by_key(|(rank, _)| *rank);
-    let mut found: Vec<Value> = pages.iter().take(FOUND_PAGES).map(|(_, page)| page_card(store, page)).collect();
-    if *notebook == Notebook::Stem {
-        found.extend(stem.find_topics(search, FOUND_TOPICS).into_iter().map(topic_card));
+    pages.iter().take(limit).map(|(_, page)| page_card(store, page)).collect()
+}
+
+/// The other titles with pages that have a text in one of their names. An equal name comes first.
+fn titles_named(store: &Store, notebook: &Notebook, name: &str) -> Vec<Ref> {
+    let wanted = normalize(name);
+    if wanted.is_empty() {
+        return Vec::new();
     }
-    found
+    let rank = |(kind, id): &Ref| {
+        let names = nicknames::all_names(store, store.known(id, kind)?).map(normalize);
+        names.filter(|name| name.contains(&wanted)).map(|name| (name != wanted, !name.starts_with(&wanted))).min()
+    };
+    let own = notebook.title();
+    let others = titles(store).into_iter().filter(|title| Some(title) != own.as_ref());
+    let mut found: Vec<_> = others.filter_map(|title| Some((rank(&title)?, title))).collect();
+    found.sort();
+    found.into_iter().map(|(_, title)| title).take(FOUND_TITLES).collect()
+}
+
+/// Suggests what a text can mention: the pages of its notebook, then the ones of `connected` titles, and the
+/// topics for STEM. Pages of any other title show only after its name and a slash, because all stories have a
+/// name such as "teacher". `titles` has the titles that the owner can name so.
+pub fn find(store: &Store, stem: &Stem, notebook: &Notebook, connected: &[Ref], search: &str) -> Value {
+    let wanted = normalize(search);
+    let is_empty = search.trim().is_empty();
+    let mut pages = Vec::new();
+    if let Some((title, name)) = search.rsplit_once(['/', '／']) {
+        let of_title = titles_named(store, notebook, title).into_iter().filter_map(|title| Notebook::of(&title));
+        pages.extend(of_title.flat_map(|other| matching(store, &other, &normalize(name), FOUND_PAGES)).take(FOUND_PAGES));
+    }
+    if is_empty || !wanted.is_empty() {
+        pages.extend(matching(store, notebook, &wanted, FOUND_PAGES));
+    }
+    if !wanted.is_empty() {
+        let others = connected.iter().filter_map(Notebook::of);
+        pages.extend(others.flat_map(|other| matching(store, &other, &wanted, FOUND_IN_OTHERS)).take(FOUND_IN_OTHERS));
+        if *notebook == Notebook::Stem {
+            pages.extend(stem.find_topics(search, FOUND_TOPICS).into_iter().map(topic_card));
+        }
+    }
+    let mut seen = BTreeSet::new();
+    pages.retain(|page| seen.insert(page["id"].as_str().unwrap_or_default().to_string()));
+    let titles = titles_named(store, notebook, search).into_iter().map(|found| title(store, Some(found)));
+    json!({ "pages": pages, "titles": titles.collect::<Vec<_>>() })
 }
 
 fn excerpt(text: &str) -> String {

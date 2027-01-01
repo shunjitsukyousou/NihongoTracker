@@ -257,6 +257,9 @@
     "invalidKey": "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt",
     "notFound": "This picture is not on this computer"
   },
+  "notebook": {
+    "categoryName": "Give each category a name with at most {{max}} characters"
+  },
   "notePage": {
     "notFound": "This page is gone",
     "nameRequired": "Give the page a name",

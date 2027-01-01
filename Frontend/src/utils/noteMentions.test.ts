@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildNoteMention, noteTargetPath, plainMentions, readScope, readTrigger, splitMentions } from './noteMentions';
+import { buildNoteMention, noteTargetPath, plainMentions, readScope, readTrigger, splitMentions, startTitle } from './noteMentions';
 
 describe('note mentions', () => {
   it('splits a text at its mentions', () => {
@@ -40,6 +40,8 @@ describe('note mentions', () => {
     expect(readTrigger('See [[Chain ru')).toEqual({ start: 4, query: 'Chain ru' });
     expect(readTrigger('mail me@home')).toBeNull();
     expect(readTrigger('[[note:1')).toBeNull();
+    expect(readTrigger('[[Re:Zero/Sub')).toEqual({ start: 0, query: 'Re:Zero/Sub' });
+    expect(readTrigger(startTitle('a [b] c'))).toEqual({ start: 0, query: 'a  b  c/' });
     expect(readTrigger('[[note:1|凪]]')).toBeNull();
   });
 });

@@ -32,7 +32,7 @@ test('suggests, previews, and edits pages', async ({ page, request }) => {
   // A name without a page makes one, and the text stays open.
   await text.pressSequentially('and @真帆');
   await expect(page.getByText('New page "真帆"')).toBeVisible();
-  await page.getByRole('option', { name: 'Character', exact: true }).click();
+  await page.getByRole('option', { name: 'Characters', exact: true }).click();
   await expect(text).toHaveValue(/and \[\[note:[0-9a-f]{24}\|真帆\]\] $/);
 
   // STEM shows only after its name.
@@ -51,7 +51,7 @@ test('suggests, previews, and edits pages', async ({ page, request }) => {
   await mention.hover();
   const preview = page.getByRole('tooltip');
   await expect(preview).toContainText('The narrator.');
-  await expect(preview).toContainText('Character · 潮待ちの灯台');
+  await expect(preview).toContainText('Characters · 潮待ちの灯台');
   await expect(preview).toContainText('Mentioned in 2 places');
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
@@ -61,13 +61,13 @@ test('suggests, previews, and edits pages', async ({ page, request }) => {
   const places = page.getByRole('region', { name: 'Mentioned in' });
   await expect(places.getByText('at the tower')).toBeVisible();
   await expect(places.getByRole('link', { name: '凪', exact: true })).toBeVisible();
-  await expect(places.getByRole('link', { name: /灯台.*Place/ })).toBeVisible();
+  await expect(places.getByRole('link', { name: /灯台.*Places/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Other pages' }).getByRole('link', { name: '真帆' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Options for the page' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page).toHaveURL(new RegExp(`/vn/${title}$`));
+  await expect(page).toHaveURL(new RegExp(`/vn/${title}/notes$`));
   await page.goto(`/notes/${tower}`);
   await expect(page.getByRole('article')).toContainText('Seen by 汐見 凪');
   await expect(page.getByRole('article').getByRole('link', { name: '汐見 凪' })).toHaveCount(0);
@@ -101,4 +101,108 @@ test('joins the notes of STEM, and keeps a review open', async ({ page, request 
   await expect(page.getByRole('tooltip')).toContainText('Outside first');
   await expect(page.getByRole('tooltip').getByRole('link')).toHaveCount(0);
   await expect(page).toHaveURL(/\/stem\/reviews$/);
+});
+
+test('turns the notes of a title on, and keeps its own categories', async ({ page, request }) => {
+  const title = await addTitle(request, '潮待ちの灯台');
+  await page.goto(`/vn/${title}`);
+  const tab = page.getByRole('link', { name: 'Notes', exact: true });
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeVisible();
+  await expect(tab).toHaveCount(0);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Turn on story notes' }).click();
+  await expect(page).toHaveURL(new RegExp(`/vn/${title}/notes$`));
+  await expect(tab).toBeVisible();
+
+  const categories = page.getByRole('list', { name: 'Categories' });
+  await page.getByRole('button', { name: 'Edit categories' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'Add category' });
+  await form.getByRole('button', { name: 'Delete Events' }).click();
+  await form.getByRole('button', { name: 'Add category' }).click();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Give each category a name');
+  await form.getByLabel('Name of category 6').fill('Factions');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(categories.getByRole('button', { name: /^Factions/ })).toBeVisible();
+  await expect(categories.getByRole('button', { name: /^Events/ })).toHaveCount(0);
+
+  await categories.getByRole('button', { name: /^Factions/ }).click();
+  await page.getByRole('button', { name: 'New page' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('灯台守');
+  await page.getByRole('dialog').getByRole('button', { name: 'Make page' }).click();
+  // The new page opens for writing.
+  await page.getByLabel('Other names').fill('とうだいもり');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('article')).toContainText('Factions');
+  await page.getByRole('link', { name: '潮待ちの灯台' }).first().click();
+  await page.getByRole('searchbox', { name: 'Search pages' }).fill('トウダイ');
+  await expect(page.getByRole('region', { name: 'Pages' }).getByRole('link', { name: /灯台守/ })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search pages' }).fill('nobody');
+  await expect(page.getByText('No page matches.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Turn off story notes' }).click();
+  await expect(tab).toHaveCount(0);
+  await page.getByRole('button', { name: 'Turn on story notes' }).click();
+  await expect(page.getByRole('link', { name: /灯台守/ })).toBeVisible();
+});
+
+test('starts the next log with the note of the session', async ({ page, request }) => {
+  const title = await addTitle(request, '潮待ちの灯台');
+  await request.patch('/api/notes/notebook', { data: { type: 'vn', mediaId: title, isOn: true } });
+  await page.goto(`/vn/${title}/notes`);
+  const note = page.getByRole('textbox', { name: 'Note for the next log' });
+  await note.pressSequentially('Met a girl');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(note).toHaveValue('Met a girl');
+  await note.press('End');
+  await note.pressSequentially(' at night');
+  // The button saves the last letters first.
+  await page.getByRole('button', { name: 'Log this session' }).click();
+  await expect(page).toHaveURL(/\/log$/);
+  await expect(page.getByLabel('Story note')).toHaveValue('Met a girl at night');
+
+  // Nobody changed the form, so nothing asks before it goes.
+  await page.goBack();
+  await expect(note).toHaveValue('Met a girl at night');
+  await page.getByRole('button', { name: 'Log this session' }).click();
+  await page.getByPlaceholder('Minutes').fill('30');
+  await page.locator('form').getByRole('button', { name: 'Create Log' }).click();
+  await expect(page).toHaveURL(new RegExp(`/vn/${title}/notes$`));
+  await expect(note).toHaveValue('');
+  // The celebration of the log covers the page for a moment.
+  await page.goto(`/vn/${title}`);
+  await expect(page.getByRole('article', { name: /^Log entry/ }).getByText('Met a girl at night').first()).toBeVisible();
+});
+
+test('mentions the pages of other titles', async ({ page, request }) => {
+  const [own, near, far] = [await addTitle(request, '潮待ちの灯台'), await addTitle(request, '空の詩'), await addTitle(request, 'Re:Night/day')];
+  await addPage(request, { type: 'vn', mediaId: own, category: 'note', name: 'Start' });
+  const near1 = await addPage(request, { type: 'vn', mediaId: near, category: 'character', name: '先生' });
+  const far1 = await addPage(request, { type: 'vn', mediaId: far, category: 'character', name: '先生' });
+  for (const mediaId of [own, near, far]) await request.post('/api/logs', { data: { type: 'vn', mediaId, time: 30, date: '2026-12-20T12:00:00Z' } });
+  await page.goto(`/vn/${own}/notes`);
+  const note = page.getByRole('textbox', { name: 'Note for the next log' });
+  await note.pressSequentially('@先生');
+  await expect(page.getByText('New page "先生"')).toBeVisible();
+  await expect(page.getByRole('option', { name: /^先生/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Connect a story' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /空の詩/ }).click();
+  await expect(page.getByRole('region', { name: 'Connected stories' }).getByRole('link', { name: '空の詩' })).toBeVisible();
+  await note.fill('');
+  await note.pressSequentially('@先生');
+  await page.getByRole('option', { name: /^先生 Characters · 空の詩/ }).click();
+  await expect(note).toHaveValue(`[[note:${near1}|先生]] `);
+
+  // Any other title needs its name first.
+  await note.pressSequentially('@Re:N');
+  await page.getByRole('option', { name: 'Re:Night/day' }).first().click();
+  await expect(note).toHaveValue(/\[\[Re:Night\/day\/$/);
+  await page.getByRole('option', { name: /^先生 Characters · Re:Night\/day/ }).click();
+  await expect(note).toHaveValue(`[[note:${near1}|先生]] [[note:${far1}|先生]] `);
+  await page.goto(`/vn/${near}/notes`);
+  await expect(page.getByRole('region', { name: 'Connected stories' }).getByRole('link', { name: '潮待ちの灯台' })).toBeVisible();
 });

@@ -2,14 +2,15 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { createPortal } from 'react-dom';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getNoteCategoriesFn, getNotePreviewFn, type INoteCard } from '../../api/notesApi';
-import { noteCategory } from '../../constants/noteCategories';
+import { getNoteColorsFn, getNotePreviewFn, type INoteCard } from '../../api/notesApi';
+import { noteColor } from '../../constants/noteColors';
 import { getMediaDisplayTitle, textLang, titleLang } from '../../utils/mediaTitle';
 import { noteTargetPath, type NoteMentionPart } from '../../utils/noteMentions';
 import { plural } from '../../utils/plural';
 import { buttonClass } from '../ui/buttons';
 import Spinner from '../ui/Spinner';
 import { MentionsStay } from './mentionsStay';
+import NotePicture from './NotePicture';
 
 const OPEN_MS = 150;
 /** The pointer has this time to reach the preview. */
@@ -17,21 +18,20 @@ const CLOSE_MS = 200;
 const WIDTH = 320;
 const EDGE = 8;
 
-/** The category of a page with its title or its subject, such as "Character · 潮待ちの灯台". */
+/** The category of a page with its title or its subject, such as "Characters · 潮待ちの灯台". */
 export function NotePlace({ card }: { card: Pick<INoteCard, 'category' | 'media' | 'path' | 'type'> }) {
-  const { dot, label } = noteCategory(card.category);
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-xs text-base-content/70">
-      <span className={`size-2 shrink-0 rounded-sm ${dot}`} aria-hidden="true" />
+      <span className={`size-2 shrink-0 rounded-sm ${noteColor(card.category?.color).dot}`} aria-hidden="true" />
       <span className="truncate">
-        {label}
+        {card.category?.name ?? 'No category'}
         {card.media && (
           <>
             {' · '}
             <span lang={titleLang(card.media)}>{getMediaDisplayTitle(card.media)}</span>
           </>
         )}
-        {card.path?.length ? ` · ${card.path.join(' › ')}` : card.type === 'stem' && card.category !== 'topic' ? ' · STEM' : ''}
+        {card.path?.length ? ` · ${card.path.join(' › ')}` : card.type === 'stem' && card.category?.id !== 'topic' ? ' · STEM' : ''}
       </span>
     </span>
   );
@@ -46,14 +46,14 @@ export default function NoteMention({ kind, id, label }: NoteMentionPart) {
   const pointer = useRef('mouse');
   const [isOpen, setIsOpen] = useState(false);
   const [isTapped, setIsTapped] = useState(false);
-  const categories = useQuery({
-    queryKey: ['notes', 'categories'],
-    queryFn: getNoteCategoriesFn,
+  const colors = useQuery({
+    queryKey: ['notes', 'colors'],
+    queryFn: getNoteColorsFn,
     enabled: kind === 'note',
     staleTime: 60_000,
     meta: { silentError: true },
   });
-  const isGone = kind === 'note' && !!categories.data && !categories.data[id];
+  const isGone = kind === 'note' && !!colors.data && !colors.data[id];
 
   const later = (open: boolean) => {
     window.clearTimeout(timer.current);
@@ -77,7 +77,7 @@ export default function NoteMention({ kind, id, label }: NoteMentionPart) {
     setIsTapped(!stays);
     setIsOpen(true);
   };
-  const { mention } = noteCategory(kind === 'topic' ? 'topic' : categories.data?.[id]);
+  const { mention } = noteColor(kind === 'topic' ? 'info' : colors.data?.[id]);
   const shared = {
     lang: textLang(label),
     className: `not-prose mention-chip cursor-pointer rounded px-1 py-px font-medium text-base-content underline decoration-dotted decoration-2 underline-offset-4 ${mention}`,
@@ -192,10 +192,13 @@ function Preview({ target, anchor, showsLink, onClose, onEnter, onLeave }: {
     >
       {data ? (
         <>
-          <div className="space-y-0.5">
+          <div className="flex gap-3">
+            {data.image && <NotePicture page={data} className="h-16 w-12" />}
+            <div className="min-w-0 flex-1 space-y-0.5">
             <p className="text-base font-semibold wrap-anywhere" lang={textLang(data.name, data.media?.originalLanguage)}>{data.name}</p>
             {data.names.length > 0 && <p className="line-clamp-1 text-xs text-base-content/70">{data.names.join(', ')}</p>}
             <NotePlace card={data} />
+            </div>
           </div>
           <p className="line-clamp-6 wrap-anywhere whitespace-pre-line">{data.text || 'Nothing written yet.'}</p>
           <p className="text-xs text-base-content/70">{`Mentioned in ${data.mentions} ${plural(data.mentions, 'place', 'places')}`}</p>
