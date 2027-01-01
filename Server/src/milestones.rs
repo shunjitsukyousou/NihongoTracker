@@ -13,9 +13,9 @@ use crate::store::Store;
 use crate::user::day_rule;
 
 /// The first milestones of a total, and the distance between the ones after them.
-struct Steps {
-    first: &'static [f64],
-    then: f64,
+pub struct Steps {
+    pub first: &'static [f64],
+    pub then: f64,
 }
 
 const CHARS: Steps = Steps { first: &[100e3, 250e3, 500e3, 1e6, 2e6, 3e6, 4e6, 5e6], then: 5e6 };
@@ -25,7 +25,7 @@ const STEM_HOURS: Steps = Steps { first: &[10.0, 50.0, 100.0, 250.0, 500.0], the
 
 impl Steps {
     /// The highest milestone at or below a total.
-    fn reached(&self, total: f64) -> Option<f64> {
+    pub fn reached(&self, total: f64) -> Option<f64> {
         let last = *self.first.last()?;
         if total >= last {
             return Some(last + ((total - last) / self.then).floor() * self.then);
