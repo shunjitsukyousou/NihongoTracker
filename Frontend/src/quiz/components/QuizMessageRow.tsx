@@ -20,6 +20,7 @@ import CardText from './CardText';
 import Choices from './Choices';
 import { cardCount, type DeckIndex } from '../deckTree';
 import DeckBrowser from './DeckBrowser';
+import LessonButton from './LessonButton';
 
 /** A short page, so the list fits on the screen. */
 const LIST_PAGE = 8;
@@ -165,6 +166,7 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             ['Score', `${message.right} of ${message.done}`],
           ]}
         />
+        {message.outcome !== 'right' && !message.isCorrected && <div className="mt-2 empty:hidden"><LessonButton deckId={message.deckId} /></div>}
       </Embed>
     );
   }
