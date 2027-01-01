@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { MEDIA_STATUS_CONFIG } from '../../constants/mediaStatusConfig';
 import type { MediaStatus, StatusFilter } from '../../utils/immersionList';
+import Spinner from '../ui/Spinner';
 
-/** A title in Browse is usually a new one, so Planning is the first. */
+/** A new title usually starts with Planning. */
 const ORDER: MediaStatus[] = ['planning', 'in_progress', 'completed', 'paused', 'dropped'];
 
 const COLORS: Record<MediaStatus, { text: string; icon: string; chosen: string }> = {
@@ -13,11 +14,23 @@ const COLORS: Record<MediaStatus, { text: string; icon: string; chosen: string }
   dropped: { text: 'text-error', icon: 'text-error hover:bg-base-content/10', chosen: 'bg-error text-error-content' },
 };
 
+interface StatusRowProps {
+  heading: string;
+  status: StatusFilter | null;
+  onChoose: (status: MediaStatus) => void;
+  /** In a menu, the icons are items of the menu. */
+  isMenu?: boolean;
+  isBusy?: boolean;
+  /** Replaces "In progress" for a repeat, such as "Rewatching". */
+  repeating?: string | null;
+}
+
 /** The statuses of a title as icons, for one press. The name of the icon under the pointer shows above them. */
-export default function StatusRow({ status, onChoose }: { status: StatusFilter | null; onChoose: (status: MediaStatus) => void }) {
+export default function StatusRow({ heading, status, onChoose, isMenu = false, isBusy = false, repeating }: StatusRowProps) {
   const [pointed, setPointed] = useState<MediaStatus | null>(null);
   const current = status === 'unset' ? null : status;
   const named = pointed ?? current;
+  const labelOf = (value: MediaStatus) => (value === 'in_progress' && repeating) || MEDIA_STATUS_CONFIG[value].label;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -29,42 +42,40 @@ export default function StatusRow({ status, onChoose }: { status: StatusFilter |
   };
 
   return (
-    <li role="none" className="border-b border-base-content/10 pb-2 mb-2">
-      <div
-        role="group"
-        aria-label="Set status"
-        className="block p-0 hover:bg-transparent active:bg-transparent active:text-base-content"
-        onKeyDown={onKeyDown}
-      >
-        <div className="flex justify-between gap-2 px-2 pb-1.5 pt-1">
-          <span className="font-semibold">Set status</span>
+    <div role="group" aria-label={heading} className="text-sm" onKeyDown={onKeyDown}>
+      <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
+        <span className="font-semibold">{heading}</span>
+        {isBusy ? (
+          <Spinner size="xs" />
+        ) : (
           <span className={named ? COLORS[named].text : 'text-base-content/70'} aria-hidden="true">
-            {named ? MEDIA_STATUS_CONFIG[named].label : 'None'}
+            {named ? labelOf(named) : 'None'}
           </span>
-        </div>
-        <div className="flex gap-0.5" onPointerLeave={() => setPointed(null)}>
-          {ORDER.map((value) => {
-            const { label, icon: Icon } = MEDIA_STATUS_CONFIG[value];
-            const isChosen = value === current;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="menuitemradio"
-                aria-checked={isChosen}
-                aria-label={label}
-                className={`flex h-9 flex-1 cursor-pointer items-center justify-center rounded-field ${isChosen ? COLORS[value].chosen : COLORS[value].icon}`}
-                onPointerEnter={() => setPointed(value)}
-                onFocus={(event) => event.currentTarget.matches(':focus-visible') && setPointed(value)}
-                onBlur={() => setPointed(null)}
-                onClick={() => onChoose(value)}
-              >
-                <Icon className="size-[1.15rem]" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
+        )}
       </div>
-    </li>
+      <div className="flex gap-0.5" onPointerLeave={() => setPointed(null)}>
+        {ORDER.map((value) => {
+          const Icon = MEDIA_STATUS_CONFIG[value].icon;
+          const isChosen = value === current;
+          return (
+            <button
+              key={value}
+              type="button"
+              {...(isMenu ? { role: 'menuitemradio', 'aria-checked': isChosen } : { 'aria-pressed': isChosen })}
+              aria-label={labelOf(value)}
+              // The focus stays on the icon while the change is saved.
+              aria-disabled={isBusy || undefined}
+              className={`flex h-9 flex-1 cursor-pointer items-center justify-center rounded-field ${isChosen ? COLORS[value].chosen : COLORS[value].icon}`}
+              onPointerEnter={() => setPointed(value)}
+              onFocus={(event) => event.currentTarget.matches(':focus-visible') && setPointed(value)}
+              onBlur={() => setPointed(null)}
+              onClick={() => !isBusy && onChoose(value)}
+            >
+              <Icon className="size-[1.15rem]" aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

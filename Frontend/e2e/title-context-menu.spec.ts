@@ -85,3 +85,21 @@ test('shows no error for a source that fails until an action needs it', async ({
   await menu.getByRole('menuitem', { name: 'Nicknames' }).click();
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 20_000 });
 });
+
+test('sets a status with one press on the page of a title', async ({ page, request }) => {
+  await addLog(request, { type: 'vn', mediaId: 'v1', mediaData: { contentTitleNative: '長い話' }, chars: 3000, time: 20 });
+  await page.goto('/vn/v1');
+  const statuses = page.getByRole('group', { name: 'Status', exact: true });
+  const status = (name: string, pressed: boolean) => statuses.getByRole('button', { name, pressed });
+  await expect(status('In progress', true)).toBeVisible();
+  await status('Paused', false).click();
+  await expect(status('Paused', true)).toBeVisible();
+  await expect(status('In progress', false)).toBeVisible();
+  await page.reload();
+  await expect(status('Paused', true)).toBeVisible();
+
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from list' }).click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(status('Paused', false)).toBeVisible();
+});

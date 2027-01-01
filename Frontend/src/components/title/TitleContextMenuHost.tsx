@@ -73,11 +73,12 @@ function TitleContextMenu({ place, isOpen, close }: { place: TitleMenuPlace; isO
       if (!menuRef.current?.contains(event.target as Node)) close();
     };
     document.addEventListener('pointerdown', closeOutside);
-    window.addEventListener('scroll', closeOutside, true);
+    // A scroll event can still come from a scroll before the press, so it must not close the menu.
+    window.addEventListener('wheel', closeOutside, { passive: true });
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
-      window.removeEventListener('scroll', closeOutside, true);
+      window.removeEventListener('wheel', closeOutside);
       window.removeEventListener('resize', close);
     };
   }, [isOpen, close, x, y]);
@@ -109,7 +110,13 @@ function TitleContextMenu({ place, isOpen, close }: { place: TitleMenuPlace; isO
             onKeyDown={onKeyDown}
             onContextMenu={(event) => event.preventDefault()}
           >
-            {type !== 'video' && <StatusRow status={status} onChoose={choose} />}
+            {type !== 'video' && (
+              <li role="none" className="mb-2 border-b border-base-content/10 pb-2">
+                <div className="block cursor-auto p-0 hover:bg-transparent active:bg-transparent active:text-base-content">
+                  <StatusRow isMenu heading="Set status" status={status} onChoose={choose} />
+                </div>
+              </li>
+            )}
             <MenuItems actions={actions} onSelect={select} />
           </ul>,
           document.body

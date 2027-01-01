@@ -121,12 +121,16 @@ test('shows what the owner drops', async ({ page, request }) => {
 
 for (const place of ['list', 'page']) {
   test(`removes a title with its logs from its ${place}`, async ({ page, request }) => {
+    const openMenu = () =>
+      place === 'list'
+        ? page.getByRole('button', { name: 'Set status' }).first().focus()
+        : page.getByRole('button', { name: 'More actions' }).click();
     const mediaData = { contentTitleNative: '長い話' };
     await addLog(request, { type: 'vn', mediaId: 'v1', mediaData, chars: 3000, time: 20 });
     await addLog(request, { type: 'vn', mediaId: 'v1', chars: 2000, time: 10 });
     await page.goto(place === 'list' ? '/user/learner/list' : '/vn/v1');
-    await page.getByRole('button', { name: place === 'list' ? 'Set status' : 'In progress' }).first().focus();
-    const remove = page.getByRole('button', { name: /^Remove/ });
+    await openMenu();
+    const remove = page.getByRole(place === 'list' ? 'button' : 'menuitem', { name: /^Remove/ });
     await remove.click();
     const dialog = page.locator('dialog.modal-open');
     await expect(dialog).toContainText('長い話');
@@ -138,7 +142,7 @@ for (const place of ['list', 'page']) {
     // The next question starts without the choice to delete the logs.
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
-    await page.getByRole('button', { name: place === 'list' ? 'Set status' : 'In progress' }).first().focus();
+    await openMenu();
     await remove.click();
     await expect(withLogs).not.toBeChecked();
 

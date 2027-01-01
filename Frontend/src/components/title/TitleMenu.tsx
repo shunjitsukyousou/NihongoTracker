@@ -5,7 +5,7 @@ import type { IMediaDocument } from '../../types';
 import ActionMenu from '../ui/ActionMenu';
 import { buttonClass } from '../ui/buttons';
 
-/** The menu on the page of a title. `onRemove` is only for a title without a status. */
+/** The menu on the page of a title. `onRemove` is only for a title in the list. */
 export default function TitleMenu({ media, onRemove }: { media: IMediaDocument; onRemove?: () => void }) {
   const navigate = useNavigate();
   const { actions, dialogs } = useTitleActions({
