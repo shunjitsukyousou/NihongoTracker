@@ -2,6 +2,7 @@
   {
     "version": "1.1.7",
     "changes": [
+      "Home, the activity of your profile, and the card of a day show the totals of the day: episodes, pages, characters, and exercises.",
       "The photos that you add in the STEM log form no longer stay in memory after the form closes.",
       "The texthooker saves a line faster in a long session."
     ]

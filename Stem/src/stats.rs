@@ -37,6 +37,11 @@ pub struct StudyDay {
     pub reviews_right: usize,
     /// All tries, on the review screen and in the logs.
     pub tries: usize,
+    pub tries_right: usize,
+    pub pages: i64,
+    /// The units of the logs of videos, and of all other logs.
+    pub videos: i64,
+    pub lectures: i64,
     pub subjects: BTreeSet<String>,
 }
 
@@ -55,12 +60,20 @@ pub fn days(store: &Store, day_of: impl Fn(DateTime<Utc>) -> NaiveDate) -> BTree
     for (log, topics) in logs::with_topics(store, &tree, &tried) {
         let day = found.entry(day_of(log.date)).or_default();
         day.minutes += log.minutes.unwrap_or(0.0);
+        day.pages += pages_of(log);
+        let resource = log.resource_id.as_ref().and_then(|id| store.resources().get(id));
+        if resource.is_some_and(|resource| resource.kind.as_str() == "video") {
+            day.videos += log.units;
+        } else {
+            day.lectures += log.units;
+        }
         day.subjects.extend(tree.only_subjects(&topics).into_iter().map(String::from));
     }
     for tried in &tried {
         for attempt in &tried.attempts {
             let day = found.entry(day_of(attempt.date)).or_default();
             day.tries += 1;
+            day.tries_right += usize::from(is_right(attempt));
             if attempt.log_id.is_some() {
                 continue;
             }

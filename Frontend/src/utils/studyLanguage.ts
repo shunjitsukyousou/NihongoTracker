@@ -3,7 +3,7 @@ import type { LanguageSum, Study, StudyDay } from '../api/studyApi';
 const NO_STREAK = { current: 0, longest: 0 };
 
 const add = (sum: LanguageSum | undefined, minutes: number): LanguageSum => ({
-  chars: 0, xp: 0, ...sum, minutes: (sum?.minutes ?? 0) + minutes,
+  episodes: 0, pages: 0, chars: 0, xp: 0, ...sum, minutes: (sum?.minutes ?? 0) + minutes,
 });
 
 function addShared(byLanguage: Record<string, LanguageSum>, shared: Record<string, number>) {

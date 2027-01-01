@@ -16,7 +16,7 @@ import { achievementIcon } from '../../utils/achievementIcon';
 import { achievementName } from '../../utils/achievementText';
 import { dayItemView } from '../../utils/dayItemView';
 import { languageName, logLanguage } from '../../utils/immersionLanguages';
-import { exerciseAmounts, logAmounts, readingAmounts } from '../../utils/logAmounts';
+import { exerciseAmounts, itemAmounts, logAmounts, readingAmounts } from '../../utils/logAmounts';
 import { getDayKeyInTimezone, shiftByDayStart } from '../../utils/timezone';
 import AchievementGlyph from '../achievements/AchievementGlyph';
 import { RARITY_COLOR } from '../achievements/rarity';
@@ -36,6 +36,7 @@ export default function DayCard({ day, name, style, onClose }: { day: string; na
   useEffect(() => card.current?.focus({ preventScroll: true }), []);
 
   const items = data?.items ?? [];
+  const totals = itemAmounts(items);
   const languageOf = ({ side, log }: DayItem) => (side === 'languages' ? logLanguage(log as ILog) : null);
   const used = new Set(items.map(languageOf).filter((code) => code !== null));
   const groups = [
@@ -59,6 +60,7 @@ export default function DayCard({ day, name, style, onClose }: { day: string; na
         <div>
           <h3 className="text-sm text-base-content/70">{name}</h3>
           <p className="min-h-8 text-2xl font-semibold tabular-nums">{data && minutesText(sum(items))}</p>
+          {totals.length > 0 && <p className="text-sm text-base-content/70 tabular-nums">{totals.join(' · ')}</p>}
         </div>
         <Button size="sm" appearance="ghost" shape="circle" aria-label="Close" onClick={onClose}>
           <X className="h-4 w-4" aria-hidden="true" />
