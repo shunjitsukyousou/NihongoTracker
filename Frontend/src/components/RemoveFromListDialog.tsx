@@ -7,7 +7,7 @@ import ModalBackdrop from './ui/ModalBackdrop';
 import Spinner from './ui/Spinner';
 
 interface RemoveFromListDialogProps {
-  media: IMediaDocument;
+  media: Pick<IMediaDocument, 'title' | 'originalLanguage'>;
   /** The logs of the title, and their XP. */
   logCount: number;
   xp: number;
