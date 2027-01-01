@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import '../utils/gsapReducedMotion';
-import { confetti } from '@tsparticles/confetti';
+import confetti from 'canvas-confetti';
 import { Volume2, VolumeX, Flame } from 'lucide-react';
 import { ILogCelebration } from '../types';
 import LevelUpAnimation from './LevelUpAnimation';
