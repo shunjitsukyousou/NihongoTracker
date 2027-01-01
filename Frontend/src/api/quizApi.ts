@@ -216,6 +216,12 @@ export interface ExamPlanAnswer {
   mocks: { channel: string; day: string }[];
 }
 
+/** The seconds of the newest answers to a quiz of the app that were right at the first try, the newest first. */
+export interface RightTimes {
+  deckId: string;
+  seconds: number[];
+}
+
 export interface QuizTotals {
   answers: number;
   right: number;
@@ -251,6 +257,7 @@ export const quizKeys = {
   conquests: (channel: string) => ['quiz', 'results', 'conquests', channel],
   stats: (channel: string, range: DayRange) => ['quiz', 'results', 'stats', channel, range],
   problems: (channel: string) => ['quiz', 'results', 'problems', channel],
+  times: (channel: string) => ['quiz', 'results', 'times', channel],
   plan: ['quiz', 'results', 'plan'],
   mocks: (channel: string) => ['quiz', 'results', 'mocks', channel],
   reviews: ['quiz', 'results', 'reviews'],
@@ -357,6 +364,10 @@ export async function getConquestsFn(channel: string) {
 /** The quizzes of the app of all channels. The ones to review first are at the start. */
 export async function getQuizReviewsFn() {
   return (await api.get<{ quizzes: QuizReview[] }>('quiz/reviews')).data.quizzes;
+}
+
+export async function getRightTimesFn(channel: string) {
+  return (await api.get<RightTimes[]>('quiz/times', { params: { channel } })).data;
 }
 
 export async function getExamPlanFn() {

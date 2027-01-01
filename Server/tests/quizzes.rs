@@ -819,3 +819,25 @@ async fn keeps_the_plan_until_the_exam() {
     assert_eq!(get(&app, "/quiz/reviews").await["quizzes"][0]["knownOn"], "2026-12-26");
     assert_eq!(save(json!(null)).await.1["plan"], json!(null));
 }
+
+#[tokio::test]
+async fn gives_the_times_of_the_newest_right_answers() {
+    let app = new_server();
+    let answer = |seconds: usize, right: bool, tries: usize| {
+        json!({
+            "deckId": "a".repeat(24), "question": "1+1", "answer": "2", "note": "", "typed": "", "right": right, "tries": tries,
+            "seconds": seconds, "generated": true,
+        })
+    };
+    let quiz = |hour: usize, answers: Value| {
+        let moment = format!("2026-12-26T{hour}:00:00Z");
+        json!({ "channel": MATH, "title": "Mix", "startedAt": moment, "endedAt": moment, "answers": answers })
+    };
+    finish(&app, quiz(12, json!([answer(7, true, 1), answer(8, false, 1), answer(9, true, 2), answer(10, true, 1)]))).await;
+    finish(&app, quiz(11, json!([answer(1, true, 1), answer(2, true, 1), answer(3, true, 1), answer(4, true, 1)]))).await;
+    let own = create(&app, deck("n5")).await;
+    finish(&app, report(&own, 1, &[("駅", true)])).await;
+    let times = get(&app, &format!("/quiz/times?channel={MATH}")).await;
+    assert_eq!(times, json!([{ "deckId": "a".repeat(24), "seconds": [10.0, 7.0, 4.0, 3.0, 2.0] }]));
+    assert_eq!(get(&app, "/quiz/times?channel=ja").await, json!([]));
+}

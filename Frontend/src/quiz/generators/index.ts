@@ -50,6 +50,8 @@ for (const { channel, groups } of SUBJECTS) {
 
 export const isGenerator = (id: string) => byId.has(id);
 export const generatorOf = (id: string) => byId.get(id);
+/** The time for a question of a quiz of the app, or undefined for another quiz. */
+export const secondsFor = (id: string) => (byId.get(id) ?? banks.get(id))?.seconds;
 const titleOf = (id: string) => (byId.get(id) ?? banks.get(id))?.title;
 
 /** The text of a question that a quiz keeps. The reports do not have it. */
