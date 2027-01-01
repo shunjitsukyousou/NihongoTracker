@@ -34,6 +34,17 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The automatic log of Anki with the real Anki (2026-12-31): the sync with AnkiWeb during a review, with reviews from the phone, and when Anki asks which side to keep. The start of a closed Anki on Windows and on NixOS: if the app finds it, how long it takes, and if it takes the focus. A day with the computer asleep at its end. The logs of both computers with the GitHub sync on.
 - [ ] A title in two languages with your own data (2026-12-29): the shows that already have logs in Japanese and Chinese, and the status that each language got. Update both computers first, because an older version shows only the active language.
 
+- [ ] The notes with your own data (2027-01-01): a mention in a log with a Japanese and a Chinese keyboard, the preview after a tap on a real phone, and a page on the second computer after a sync. Update both computers first, because an older version does not know the pages.
+
+## Notes
+
+Step 1 is done (2027-01-01). [notes-plan.md](notes-plan.md) has the decisions and the details of each step.
+
+- [ ] Step 2: the Notes tab of a title, with its switch, categories, and connected titles
+- [ ] Step 3: the notebook of STEM
+- [ ] Step 4: the state of a theory, and mentions in saved lines
+- [ ] Step 5: bring back a text that the sync replaced
+
 ## Quizzes
 
 Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the decisions and the details of each step.

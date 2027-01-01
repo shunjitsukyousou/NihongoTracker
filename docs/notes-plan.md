@@ -1,0 +1,41 @@
+# Plan: story notes and STEM notes
+
+Status: step 1 of the [build order](#build-order) is built (2027-01-01). The other steps are open.
+
+The notebook helps the owner understand a story or a subject. The owner writes pages about characters, places, and terms, and mentions them in the logs. A mention shows a preview under the pointer. Each page lists the logs that mention it, from the oldest to the newest, so the owner sees how the view of a character changed. The owner approved a prototype on 2027-01-01.
+
+## Words
+
+| Word | Meaning |
+| --- | --- |
+| Page | A text about one thing, with a name, other names, and a category |
+| Notebook | The pages of one title, or the pages of STEM |
+| Mention | A link in a text to a page or to a STEM topic. The app does not call it a link, because a link opens a web page |
+| Topic | A topic of the STEM tree. Its note is its page, so nobody makes a second one |
+
+## Decisions of the owner (2027-01-01)
+
+- **One switch for each title** decides if the title has story notes. A log has no switch of its own. Turning it off deletes nothing.
+- **Six categories for each title:** character, place, term, event, theory, and note. The owner can delete them and add new ones for a title. The defaults have no setting, because the owner changes the code for that.
+- **Pages stay** when the owner deletes the last log of their title.
+- **STEM has one notebook for all subjects.** It is not apart from the rest: study logs, exercises, topics, and stories can all mention each other.
+- **Other stories:** `@` shows the pages of the title first, and then the ones of the connected titles. Titles of one series are connected. For any other title, the owner chooses it first: `@title/page`.
+- **STEM in a story:** the suggestions of a title have nothing of STEM until the owner types `@STEM/`. A new page after it goes to STEM.
+
+## Rules
+
+- The text keeps a mention as `[[note:<id>|<words>]]` or `[[topic:<id>|<words>]]`, in the form that the mentions of titles have already. The ID makes it work in all titles and after a new name. The words stay as the owner wrote them, and they stay readable when the page is gone.
+- No record keeps the links. The server reads them from the texts on each request.
+- A page that comes from a character of VNDB or AniList takes the name and the picture, and never the description, because that is often a spoiler.
+- The connections of a title change only the suggestions. A mention works without one.
+- A mention in a review or a practice shows only its preview, because another page ends the review.
+- The pages of STEM are in the database of the server, as the quizzes of STEM are. `stem.db` keeps the topics, their notes, the logs, and the exercises, and `Server/src/stem.rs` joins both. So one kind of record has all pages, and a mention needs no second format.
+
+## Build order
+
+1. **Pages and mentions (built).** The records, the previews, "Mentioned in", and the suggestions, for both sides. New pages come from the suggestions in a log or in a note.
+2. **The Notes tab of a title:** the switch, the list with categories and a search, own categories, the note for the next log while you read, pages from the characters of a source, connected titles, and `@title/`.
+3. **The notebook of STEM:** its list with categories and a search, the note while you study, and the needs, the opens, and the formula card on the page of a topic.
+4. **More for stories:** theories that are open, confirmed, or wrong, and mentions in the saved lines.
+5. **Safety:** two computers can change one page before a sync, and the newer change then replaces the older one. Keep the replaced text, so the owner can bring it back.
+6. **Perhaps later:** a graph of the pages, and an export as Markdown files for Obsidian.
