@@ -116,6 +116,11 @@ fn lines() -> &'static [Line] {
     })
 }
 
+/// The other names of a skill of the app, by its key.
+pub fn names_of(skill: &str) -> &'static [&'static str] {
+    lines().iter().find(|line| !line.is_field && line.key == skill).map_or(&[], |line| &line.names)
+}
+
 /// Names with what they stand for: the IDs of skills, or the IDs of fields.
 #[derive(Default)]
 struct Index<'a> {
@@ -341,10 +346,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-
-    fn names_of(skill: &str) -> &'static [&'static str] {
-        lines().iter().find(|line| !line.is_field && line.key == skill).map_or(&[], |line| &line.names)
-    }
 
     #[test]
     fn each_skill_has_names_in_three_languages() {

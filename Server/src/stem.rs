@@ -52,6 +52,26 @@ pub struct TimedStudy {
     pub resource: Option<String>,
 }
 
+/// A topic that a text mentions.
+pub struct TopicCard {
+    pub id: String,
+    pub name: String,
+    /// The topics above it, from the subject down.
+    pub path: Vec<String>,
+    /// Its names in other languages.
+    pub names: Vec<String>,
+}
+
+/// A note of the STEM side.
+pub struct Noted {
+    /// `stemLog`, `exercise`, or `topic`.
+    pub source: &'static str,
+    pub id: String,
+    pub name: String,
+    pub date: Option<chrono::DateTime<chrono::Utc>>,
+    pub text: String,
+}
+
 /// What the languages and the main level take from STEM.
 #[derive(Default)]
 pub struct FromStem {
@@ -103,12 +123,17 @@ mod on {
     use crate::day::DayRule;
     use crate::backup::{copy_closed, internal, invalid, too_new, version_of, TempFile};
     use crate::error::{ApiError, Result};
-    use super::{Study, StudyDay, TimedStudy, Xp};
+    use super::{Noted, Study, StudyDay, TimedStudy, TopicCard, Xp};
     use crate::level::continuous_level;
     use crate::quiz_skills::Answer;
     use crate::shared_study::{Entry, Shared};
     use crate::study_day::{Moments, Reviews, Span, StemDay};
     use crate::sync::{is_new_remote, receive, send, sync_pictures, Records, Remote, Report};
+
+    fn own_card(card: nihongotracker_stem::TopicCard) -> TopicCard {
+        let nihongotracker_stem::TopicCard { id, name, path, names } = card;
+        TopicCard { id, name, path, names }
+    }
 
     impl From<nihongotracker_stem::Error> for ApiError {
         fn from(error: nihongotracker_stem::Error) -> Self {
@@ -245,6 +270,31 @@ mod on {
             self.0.topic(id)
         }
 
+        /// The topic that a text mentions, with the note of the owner.
+        pub fn topic_card(&self, id: &str) -> Option<(TopicCard, String)> {
+            self.0.topic_card(id).map(|(card, note)| (own_card(card), note))
+        }
+
+        /// All IDs that a text can have for this topic, because topics can be merged.
+        pub fn ids_of_topic(&self, id: &str) -> BTreeSet<String> {
+            self.0.ids_of_topic(id)
+        }
+
+        pub fn find_topics(&self, text: &str, limit: usize) -> Vec<TopicCard> {
+            self.0.find_topics(text, limit).into_iter().map(own_card).collect()
+        }
+
+        /// The notes of the STEM side that `is_wanted` accepts.
+        pub fn texts(&self, is_wanted: impl Fn(&str) -> bool) -> Vec<Noted> {
+            let source = |source| match source {
+                nihongotracker_stem::Source::Log => "stemLog",
+                nihongotracker_stem::Source::Exercise => "exercise",
+                nihongotracker_stem::Source::Topic => "topic",
+            };
+            let found = self.0.texts(is_wanted).into_iter();
+            found.map(|noted| Noted { source: source(noted.source), id: noted.id, name: noted.name, date: noted.date, text: noted.text }).collect()
+        }
+
         pub fn resource_title(&self, id: &str) -> Option<String> {
             self.0.resource_title(id)
         }
@@ -371,7 +421,7 @@ mod off {
 
     use crate::day::DayRule;
     use crate::error::Result;
-    use super::{Study, TimedStudy, Xp};
+    use super::{Noted, Study, TimedStudy, TopicCard, Xp};
     use crate::quiz_skills::Answer;
     use crate::shared_study::Shared;
     use crate::study_day::{Span, StemDay};
@@ -437,6 +487,22 @@ mod off {
 
         pub fn topic(&self, _id: &str) -> Option<(String, String)> {
             None
+        }
+
+        pub fn topic_card(&self, _id: &str) -> Option<(TopicCard, String)> {
+            None
+        }
+
+        pub fn ids_of_topic(&self, _id: &str) -> BTreeSet<String> {
+            BTreeSet::new()
+        }
+
+        pub fn find_topics(&self, _text: &str, _limit: usize) -> Vec<TopicCard> {
+            Vec::new()
+        }
+
+        pub fn texts(&self, _is_wanted: impl Fn(&str) -> bool) -> Vec<Noted> {
+            Vec::new()
         }
 
         pub fn resource_title(&self, _id: &str) -> Option<String> {

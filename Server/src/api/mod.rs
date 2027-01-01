@@ -21,6 +21,7 @@ mod programs;
 mod quizzes;
 mod release_alerts;
 mod repairs;
+mod note_pages;
 mod saved_lines;
 mod settings;
 mod settings_file;
@@ -929,6 +930,7 @@ fn api() -> Router<App> {
         )
         .merge(game_pictures::routes())
         .merge(saved_lines::routes())
+        .merge(note_pages::routes())
         .merge(series::routes())
         .route("/pinned-log", get(pinned_log::read).delete(pinned_log::unpin))
         .route("/pinned-log/{id}", put(pinned_log::pin))

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Pencil } from 'lucide-react';
+import { MentionsStay } from '../../components/notes/mentionsStay';
 import Button from '../../components/ui/Button';
 import { BTN } from '../../components/ui/buttons';
 import QueryError from '../../components/ui/QueryError';
@@ -33,7 +34,7 @@ export default function PracticeScreen() {
   const source = PRACTICE_SOURCES.find((other) => other === params.get('source'));
   const query = usePractice({ topics, count, source }, topics.length > 0 && !run);
 
-  if (run) return <ReviewRun kind="practice" start={run} day={today} onEnd={() => setRun(null)} />;
+  if (run) return <MentionsStay value><ReviewRun kind="practice" start={run} day={today} onEnd={() => setRun(null)} /></MentionsStay>;
   const choose = (ids: string[]) => set('topics', ids.join(',') || null);
   const { data } = query;
   return (

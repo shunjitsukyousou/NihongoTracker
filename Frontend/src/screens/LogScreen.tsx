@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import Field from '../components/ui/Field';
 import { MentionButton } from '../components/mentions/MentionPicker';
+import { notebookOfLog } from '../utils/notebooks';
 import DatePickerInput from '../components/ui/DatePickerInput';
 import { hasAdultCover } from '../utils/adultCover';
 import { formatDateValue, parseDateValue } from '../utils/dateInput';
@@ -1549,6 +1550,7 @@ function LogForm({ start }: { start?: LogStart }) {
                                 handleInputChange('description', description)
                               }
                               textareaRef={descriptionRef}
+                              notebook={notebookOfLog(logData.type, logData.mediaId)}
                             />
                           </span>
                         }

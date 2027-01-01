@@ -9,6 +9,7 @@ use crate::forecasts;
 use crate::languages;
 use crate::log::{date_text, new_id};
 use crate::nicknames;
+use crate::note_pages;
 use crate::reading_titles::{set_author, Typed, READING};
 use crate::status;
 use crate::store::{media_type, Change, Kind, Store};
@@ -121,6 +122,9 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
     let kind = media_type(store.document(Kind::OwnTitle, id).ok_or_else(not_found)?).to_string();
     if store.logs().any(|log| log.media_id.as_deref() == Some(id)) {
         return Err(ApiError::new("ownTitle.hasLogs", 409, "Move or delete the logs of this title first"));
+    }
+    if note_pages::of_title(store, &kind, id).next().is_some() {
+        return Err(ApiError::new("ownTitle.hasPages", 409, "Delete the note pages of this title first"));
     }
     let mut changes = leave_lists(store, &kind, id);
     let keyed = [
