@@ -61,6 +61,7 @@ import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { TopicTree } from '../topicTree';
 import type { StemLog } from '../types';
+import { usePhotoPreviews } from '../usePhotoPreviews';
 
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
 const NO_ERRORS: FormErrors = { rows: {} };
@@ -180,6 +181,7 @@ function LogFormFields({
   const [usedNote] = useState(firstStart.note === studyNote ? studyNote : '');
   const queryClient = useQueryClient();
   const [ownForm, setForm] = useState(start);
+  usePhotoPreviews(ownForm.rows);
   const [errors, setErrors] = useState(NO_ERRORS);
   const isTimed = timer !== null;
   const [seenTimer, setSeenTimer] = useState(timer);

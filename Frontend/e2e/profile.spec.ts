@@ -21,11 +21,14 @@ test('shows the day under the pointer and all its logs after a press', async ({ 
   await today.click();
   const card = page.getByRole('region', { name: /\(today\)$/ });
   await expect(preview).toHaveCount(0);
+  await expect(card).toContainText('2 h2 episodes · 9 pages');
   await expect(card.getByRole('region', { name: 'Japanese' })).toContainText('海辺Anime · 2 episodes48 min');
   await expect(card.getByRole('region', { name: 'Japanese' })).toContainText('Anki reviewsAnki22 min');
   await expect(card.getByRole('region', { name: 'Chinese' })).toContainText('朝花夕拾Book · 9 pages30 min');
   await expect(card.getByRole('region', { name: 'STEM' })).toContainText('Biology');
   await page.keyboard.press('Escape');
+  const activity = page.getByRole('region', { name: 'Activity', exact: true });
+  await expect(activity.getByRole('region', { name: 'Today' })).toContainText('Today2 episodes · 9 pages · 2 h');
   await expect(card).toHaveCount(0);
   await expect(today).toBeFocused();
 

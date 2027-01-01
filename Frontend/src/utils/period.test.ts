@@ -30,8 +30,8 @@ it('shows days for a short range, and months for a long one', () => {
 
 it('adds the minutes of both sides', () => {
   const days = [
-    { day: '2026-12-20', languages: { minutes: 10, chars: 0, xp: 0 } },
-    { day: '2026-12-21', languages: { minutes: 20, chars: 0, xp: 0 }, stem: { minutes: 45, reviewMinutes: 0, reviews: 0, reviewsRight: 0 } },
+    { day: '2026-12-20', languages: { minutes: 10, episodes: 0, pages: 0, chars: 0, xp: 0 } },
+    { day: '2026-12-21', languages: { minutes: 20, episodes: 0, pages: 0, chars: 0, xp: 0 }, stem: { minutes: 45, reviewMinutes: 0, reviews: 0, reviewsRight: 0, exercises: 0, right: 0, pages: 0, videos: 0, lectures: 0 } },
   ];
   expect(sideMinutes(days, { from: '2026-12-21' })).toEqual({ languages: 20, stem: 45, both: 65 });
   expect(sideMinutes(days, {}).both).toBe(75);

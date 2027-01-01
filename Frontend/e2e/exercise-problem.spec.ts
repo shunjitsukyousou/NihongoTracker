@@ -82,6 +82,49 @@ test('adds a problem and photos in the log form', async ({ page, request }) => {
   expect(logs[0].exercises).toMatchObject([{ problem: 'A box has 5 red balls.', photos: [{ kind: 'problem' }] }]);
 });
 
+test('frees the photos when the log form closes', async ({ page, request }) => {
+  await page.addInitScript(() => {
+    const [create, revoke] = [URL.createObjectURL, URL.revokeObjectURL];
+    const kept = new Set<string>();
+    Object.assign(window, { keptPhotos: () => kept.size });
+    URL.createObjectURL = (file) => {
+      const address = create.call(URL, file);
+      // The confetti of a new level keeps the address of a script.
+      if (file instanceof Blob && file.type.startsWith('image/')) kept.add(address);
+      return address;
+    };
+    URL.revokeObjectURL = (address) => {
+      kept.delete(address);
+      revoke.call(URL, address);
+    };
+  });
+  const kept = () => page.evaluate(() => (window as unknown as { keptPhotos: () => number }).keptPhotos());
+  const { book } = await addExercise(request);
+  await page.goto(`/stem/log?resource=${book}`);
+  await page.getByRole('button', { name: 'One more exercise of Algebra' }).click();
+  await page.getByRole('button', { name: 'Details of exercise 2' }).click();
+  const photos = page.getByRole('img', { name: /^Photo of/ });
+  await page.getByLabel('Add photo to exercise 2: problem: file').setInputFiles(await photo(page, 'page.png'));
+  await page.getByLabel('Add photo to exercise 2: your work: file').setInputFiles(await photo(page, 'work.png'));
+  await expect(photos).toHaveCount(2);
+  expect(await kept()).toBe(2);
+  // The photos that stay must still show.
+  await expect.poll(() => photos.evaluateAll((all) => all.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect.poll(kept).toBe(0);
+
+  await page.getByRole('button', { name: 'One more exercise of Algebra' }).click();
+  await page.getByRole('button', { name: 'Details of exercise 2' }).click();
+  await page.getByLabel('Add photo to exercise 2: problem: file').setInputFiles(await photo(page, 'page.png'));
+  await expect(photos).toHaveCount(1);
+  await page.getByRole('button', { name: 'Save log' }).click();
+  await expect(page.getByText('STEM log added')).toBeVisible();
+  await expect.poll(kept).toBe(0);
+  const { logs } = await (await request.get('/api/stem/logs')).json();
+  expect(logs[0].exercises[0].photos).toHaveLength(1);
+});
+
 test('shows the formulas of a problem and a note, also on a phone', async ({ page, request }) => {
   const { id } = await addExercise(request);
   await page.setViewportSize({ width: 360, height: 740 });

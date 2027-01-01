@@ -3,8 +3,8 @@ import type { Study } from '../api/studyApi';
 import { sharedMinutes } from './period';
 import { languagesOfDays, studyOfLanguage, withShared } from './studyLanguage';
 
-const sum = (minutes: number) => ({ minutes, chars: 0, xp: minutes });
-const stem = { minutes: 45, reviewMinutes: 0, reviews: 0, reviewsRight: 0 };
+const sum = (minutes: number) => ({ minutes, episodes: 0, pages: 0, chars: 0, xp: minutes });
+const stem = { minutes: 45, reviewMinutes: 0, reviews: 0, reviewsRight: 0, exercises: 0, right: 0, pages: 0, videos: 0, lectures: 0 };
 const streak = (current: number) => ({ current, longest: current });
 const study: Study = {
   today: '2026-12-22',
