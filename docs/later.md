@@ -48,7 +48,7 @@ Steps 1 to 5 are done (2027-01-01). [notes-plan.md](notes-plan.md) has the decis
 Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the decisions and the details of each step.
 
 - [ ] The last part of step 6: `inferno`, with less time after each miss
-- [ ] Lessons for the topics of Math that have none (2027-01-01): 287 of the 388 skills, and some quizzes of 12 more. [quiz-lessons.md](quiz-lessons.md) lists them.
+- [ ] Lessons for the topics of Math that have none (2027-01-01): 268 of the 388 skills, and some quizzes of 5 more. [quiz-lessons.md](quiz-lessons.md) lists them.
 - [ ] Step 7: built-in decks. The owner will provide the data (2026-12-29)
 - [ ] Edit the shared texts of a quiz in its form. Today only a JSON file adds or changes them (2026-12-30).
 - [ ] The missed questions of STEM Chinese in Anki (2026-12-31). Anki gets only the cards of your own quizzes today.

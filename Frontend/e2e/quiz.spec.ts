@@ -746,6 +746,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
 
   // A general solution can start at each of its angles.
   await say('!quiz sin-equation-all 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^输入所有解，用 k 表示整数/)).toBeVisible();
   const equation = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
   const value = equation!.split('=')[1].replace(/\\frac\{(.*)\}\{2\}/, '($1)/2').replace(/\\sqrt\{(\d)\}/, 'sqrt($1)');

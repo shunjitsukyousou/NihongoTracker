@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 287 of the 388 skills have no lesson. 12 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 268 of the 388 skills have no lesson. 5 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -10,9 +10,9 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Sets and logic | 6 | 0 | 0 |
 | Functions | 21 | 0 | 0 |
 | Geometry | 20 | 0 | 0 |
-| Trigonometry | 14 | 7 | 7 |
-| Vectors | 7 | 5 | 0 |
-| Complex numbers | 12 | 7 | 0 |
+| Trigonometry | 14 | 0 | 0 |
+| Vectors | 7 | 0 | 0 |
+| Complex numbers | 12 | 0 | 0 |
 | Combinatorics | 8 | 8 | 0 |
 | Sequences | 11 | 4 | 2 |
 | Number theory | 9 | 9 | 0 |
@@ -25,51 +25,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 38 | 3 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 287 | 12 |
-
-## Trigonometry
-
-Older quizzes, no lesson:
-
-- Radians, arcs, and sectors
-- Trigonometric equations
-- Inverse trigonometric functions
-- Law of sines
-- Law of cosines
-- Solving triangles and their area
-- Polar coordinates and curves
-
-Lesson for some quizzes (the number without one):
-
-- Sine, cosine, and tangent in a right triangle (3 of 6)
-- Unit circle and any angle (1 of 24)
-- Basic identities (8 of 30)
-- Graphs of sine, cosine, and tangent (24 of 35)
-- Sum and difference formulas (8 of 14)
-- Double and half angles (10 of 24)
-- Sums of sine and cosine as one wave (8 of 9)
-
-## Vectors
-
-Quizzes since 2027-01-01, no lesson:
-
-- Vectors in space
-- Cross product
-- Triple product and volume
-- Lines and planes with vectors
-- Distances between points, lines, and planes
-
-## Complex numbers
-
-Quizzes since 2027-01-01, no lesson:
-
-- Polar form and multiplication as rotation
-- Euler's formula and complex exponentials
-- De Moivre's theorem and multiple angles
-- Trigonometric and hyperbolic functions of complex numbers
-- Complex logarithms and powers
-- Oscillations as complex exponentials
-- Complex functions as maps of the plane
+| All | 388 | 268 | 5 |
 
 ## Combinatorics
 
