@@ -84,12 +84,9 @@ test('shows the study of both sides', async ({ page, request }) => {
   await expect(page.getByRole('region', { name: 'Time of both' })).toBeHidden();
   await expect(page.getByRole('group', { name: 'Period' })).toBeVisible();
 
-  // The heatmap counts XP for languages, and minutes with STEM.
+  // The calendar of the profile counts both sides with each choice.
   await page.goto('/user/learner');
-  const today = page.locator('[data-tip*="(today)"]');
-  await expect(today).toHaveAttribute('data-tip', /XP, 1 h 30 min, 0 characters$/);
-  await scope(page, 'Both');
-  await expect(today).toHaveAttribute('data-tip', /: 2 h 40 min: languages 1 h 30 min, STEM 1 h 10 min, 0 characters$/);
+  await expect(page.getByRole('button', { name: /\(today\)/ })).toHaveAccessibleName(/: 2 h 40 min$/);
 });
 
 test('counts the episodes of TV shows', async ({ page, request }) => {

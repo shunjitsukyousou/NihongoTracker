@@ -113,17 +113,19 @@ test('mixes the logs of the profile by date', async ({ page, request }) => {
   const logs = page.getByRole('article').filter({ hasText: /Podcast|Calculus|Newest/ });
   await expect(logs).toHaveText([/Newest/, /Calculus/, /Podcast/]);
 
-  await choose(page, 'STEM');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('button', { name: 'All Types' }).click();
+  await page.getByRole('button', { name: 'STEM', exact: true }).click();
   await expect(logs).toHaveText([/Calculus/]);
-  await choose(page, 'Languages');
+  // The menu stays open until the focus leaves it.
+  await page.getByRole('button', { name: 'Audio', exact: true }).click();
   await expect(logs).toHaveText([/Newest/, /Podcast/]);
 });
 
 test('selects logs of both kinds in the mixed list', async ({ page, request }) => {
   await addStudy(request);
   await page.goto('/user/learner');
-  await page.getByRole('button', { name: 'All activity' }).click();
-  await page.locator('.dropdown-content').getByText('Logs', { exact: true }).click();
+  await page.getByRole('button', { name: 'Logs', exact: true }).click();
   const box = (text: string) =>
     page.locator('div').filter({ has: page.getByRole('checkbox', { name: 'Select log' }), hasText: text }).last().getByRole('checkbox', { name: 'Select log' });
   await box('Calculus').check();
@@ -143,14 +145,13 @@ test('selects logs of both kinds in the mixed list', async ({ page, request }) =
   expect((await (await request.get('/api/stem/logs')).json()).total).toBe(0);
 });
 
-test('filters the STEM logs of the profile without a jump of the page', async ({ page, request }) => {
+test('filters the STEM logs without a jump of the page', async ({ page, request }) => {
   await addStudy(request);
   const topics = await (await request.get('/api/stem/topics')).json();
   const topic = topics.find((other: { name: string }) => other.name === 'Dynamics')._id;
   for (let day = 1; day <= 12; day += 1)
     await request.post('/api/stem/logs', { data: { topics: [topic], minutes: 20, note: `Lecture ${day}`, date: minutesAgo(day * 1440) } });
-  await page.goto('/user/learner');
-  await choose(page, 'STEM');
+  await page.goto('/stem/logs');
   const logs = page.getByRole('article');
   await expect(logs).toHaveCount(13);
   const search = page.getByRole('searchbox', { name: 'Search logs' });
@@ -173,21 +174,13 @@ test('filters the STEM logs of the profile without a jump of the page', async ({
   await expect(logs).toHaveCount(13);
 });
 
-test('shows the current content of the chosen kind of study', async ({ page, request }) => {
+test('shows the current content of both kinds of study', async ({ page, request }) => {
   await addStudy(request);
-  const media = { contentTitleNative: '題', episodes: 12 };
-  await addLog(request, { type: 'anime', mediaId: '1', episodes: 3, mediaData: media });
+  await addLog(request, { type: 'anime', mediaId: '1', episodes: 3, mediaData: { contentTitleNative: '題', episodes: 12 } });
   await page.goto('/user/learner');
-  const current = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Current Content' }) });
-  const [work, book] = [current.getByText('題', { exact: true }), current.getByRole('link', { name: 'Calculus', exact: true })];
-  await expect(work).toBeVisible();
-  await expect(book).toBeVisible();
-  await choose(page, 'STEM');
-  await expect(work).toHaveCount(0);
-  await expect(book).toBeVisible();
-  await choose(page, 'Languages');
-  await expect(work).toBeVisible();
-  await expect(book).toHaveCount(0);
+  const current = page.getByRole('region', { name: 'Current content' });
+  await expect(current.getByRole('progressbar', { name: 'Progress of 題' })).toHaveAttribute('aria-valuetext', '3 of 12 episodes');
+  await expect(current.getByRole('link', { name: 'Calculus', exact: true })).toBeVisible();
 });
 
 test('shows this day in the years before', async ({ page, request }) => {

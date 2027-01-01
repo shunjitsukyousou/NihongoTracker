@@ -11,6 +11,7 @@ import {
   FavoritePopover,
   FavoriteTileEditor,
   FavoriteTileLink,
+  TILE_GRID,
   type FavoriteTile,
 } from './FavoriteTiles';
 import { useTilePopover } from '../hooks/useTilePopover';
@@ -20,7 +21,7 @@ import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 const MAX_FAVORITES = 50;
 
-// Display order + labels for the grouped view.
+// The titles of one type stay together.
 const TYPE_ORDER: MediaListMediaType[] = [
   'anime',
   'manga',
@@ -57,10 +58,12 @@ function FavoriteMedia({
   favorites,
   username,
   blurAdult,
+  isPart,
 }: {
   favorites: IFavoriteEntry[];
   username: string;
   blurAdult: boolean;
+  isPart?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
@@ -83,14 +86,13 @@ function FavoriteMedia({
     onError: () => toast.error('Could not update favorites'),
   });
 
-  const groups = useMemo(() => {
-    return TYPE_ORDER.map((type) => ({
-      type,
-      items: [...favorites]
-        .filter((fav) => fav.mediaType === type)
-        .sort((a, b) => a.order - b.order),
-    })).filter((group) => group.items.length > 0);
-  }, [favorites]);
+  const sorted = useMemo(
+    () =>
+      TYPE_ORDER.flatMap((type) =>
+        favorites.filter((fav) => fav.mediaType === type).sort((a, b) => a.order - b.order)
+      ),
+    [favorites]
+  );
 
   function handleAdd(media: SearchResultType) {
     setDraft((prev) => {
@@ -122,7 +124,8 @@ function FavoriteMedia({
   return (
     <>
       <FavoriteCard
-        title="Favorites"
+        title="Favorite media"
+        partTitle={isPart ? 'Media' : undefined}
         isEditing={isEditing}
         isSaving={save.isPending}
         onEdit={() => {
@@ -167,24 +170,15 @@ function FavoriteMedia({
             Add your favorite media to feature them here.
           </p>
         ) : (
-          <div className="flex flex-col gap-4">
-            {groups.map((group) => (
-              <div key={group.type}>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/70 mb-2">
-                  {MEDIA_TYPE_LABELS[group.type]}
-                </h3>
-                <div className="flex flex-wrap gap-3">
-                  {group.items.map((fav) => (
-                    <FavoriteTileLink
-                      key={favoriteKey(fav)}
-                      tile={toTile(fav, blurAdult)}
-                      to={fav.media ? `/${fav.media.type}/${fav.media.contentId}` : undefined}
-                      onShow={show}
-                      onHide={hide}
-                    />
-                  ))}
-                </div>
-              </div>
+          <div className={TILE_GRID}>
+            {sorted.map((fav) => (
+              <FavoriteTileLink
+                key={favoriteKey(fav)}
+                tile={toTile(fav, blurAdult)}
+                to={fav.media ? `/${fav.media.type}/${fav.media.contentId}` : undefined}
+                onShow={show}
+                onHide={hide}
+              />
             ))}
           </div>
         )}

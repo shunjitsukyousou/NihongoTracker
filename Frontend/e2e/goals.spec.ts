@@ -39,6 +39,8 @@ test('adds a STEM goal, and a log moves it', async ({ page, request }) => {
   await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('Math35 min of 30 min');
 
   await page.goto('/user/learner');
+  await expect(page.getByRole('region', { name: 'Goals', exact: true })).toContainText('Math35 min of 30 min');
+  await page.getByRole('link', { name: 'All goals' }).click();
   await expect(math).toContainText('35 min of 30 min');
   await expect(math.getByRole('img', { name: 'Done' })).toBeVisible();
   await math.getByRole('button', { name: /^Options for the goal/ }).click();

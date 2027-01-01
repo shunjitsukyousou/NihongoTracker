@@ -18,7 +18,7 @@ export interface HomeGoal {
   percent: number;
 }
 
-interface HomeGoalSources {
+export interface HomeGoalSources {
   study?: StudyGoal[];
   immersion?: IDailyGoalsResponse;
   longTerm?: ILongTermGoal[];
@@ -46,7 +46,8 @@ function amounts(unit: Unit, progress: number, target: number): Pick<HomeGoal, '
 const immersionName = ({ type, mediaType, language }: Pick<ILongTermGoal, 'type' | 'mediaType' | 'language'>) =>
   [mediaType ? MEDIA_TYPE_LABELS[mediaType] : type === 'titles' ? 'Finished titles' : 'Immersion', language && languageName(language)].filter(Boolean).join(', ');
 
-function goalsOf(period: 'daily' | 'weekly', { study = [], immersion, longTerm = [], stem = [], language, topicName }: HomeGoalSources): HomeGoal[] {
+/** The goals of each day or of each week. */
+export function goalsOf(period: 'daily' | 'weekly', { study = [], immersion, longTerm = [], stem = [], language, topicName }: HomeGoalSources): HomeGoal[] {
   const counts = (goal: { language?: string | null }) => !language || !goal.language || goal.language === language;
   const unitOf = (type: ILongTermGoal['type']): Unit => (type === 'time' ? 'minutes' : type);
 
