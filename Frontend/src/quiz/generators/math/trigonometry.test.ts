@@ -38,9 +38,10 @@ describe('the trigonometric equations', () => {
       const end = ruleOf(/,(.*)\\right/.exec(range)![1])(0);
       let count = 0;
       const total = 40000;
-      const at = (place: number) => left((end * place) / total) - right(0);
+      const level = right(0);
+      const values = Array.from({ length: total + 1 }, (_, place) => left((end * place) / total) - level);
       for (let place = 1; place < total; place += 1) {
-        const [before, now, after] = [at(place - 1), at(place), at(place + 1)];
+        const [before, now, after] = [values[place - 1], values[place], values[place + 1]];
         const isZero = Math.abs(now) < 1e-10;
         if (isZero || (place > 1 && Math.abs(before) >= 1e-10 && before * now < 0) || (Math.abs(now) < 1e-7 && Math.abs(now) < Math.abs(before) && Math.abs(now) < Math.abs(after))) count += 1;
       }
@@ -49,15 +50,12 @@ describe('the trigonometric equations', () => {
   });
 });
 
-/** Whether x is in an interval with k in its ends. */
-function isInside(answer: string, x: number) {
+/** Says if an x is in an interval with k in its ends. Reads the answer only once for all x. */
+function intervalsOf(answer: string) {
   const [, open, low, high, close] = /^\$\\left([[(])(.*),(.*)\\right([\])])\$$/.exec(answer)!;
   const ends = [low, high].map((end) => readExpression(keyboardForm(`$${end}$`, true))!);
-  for (let k = -12; k <= 12; k += 1) {
-    const [from, to] = ends.map((end) => valueOf(end, () => k));
-    if (Math.abs(x - from) < 1e-9 ? open === '[' : Math.abs(x - to) < 1e-9 ? close === ']' : from < x && x < to) return true;
-  }
-  return false;
+  const intervals = Array.from({ length: 25 }, (_, place) => ends.map((end) => valueOf(end, () => place - 12)));
+  return (x: number) => intervals.some(([from, to]) => (Math.abs(x - from) < 1e-9 ? open === '[' : Math.abs(x - to) < 1e-9 ? close === ']' : from < x && x < to));
 }
 // The ends are multiples of pi/72, and these places are between them too.
 const PLACES = Array.from({ length: 289 }, (_, place) => ((place - 144) * Math.PI) / 144);
@@ -84,13 +82,15 @@ describe('the trigonometric inequalities', () => {
   it.each(['sin-inequality-all', 'cos-inequality-all', 'tan-inequality-all', 'trig-inequality-inner'])('%s', (name) => {
     for (const { question, answers } of some(name)) {
       const holds = compare(formulas(question)[0]);
-      expect(PLACES.filter((x) => isInside(answers[0], x) !== holds(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
+      const isInside = intervalsOf(answers[0]);
+      expect(PLACES.filter((x) => isInside(x) !== holds(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
     }
   });
   it('trig-root-domain', () => {
     for (const { question, answers } of some('trig-root-domain')) {
       const inside = ruleOf(/^y=\\sqrt\{(.*)\}$/.exec(formulas(question)[0])![1]);
-      expect(PLACES.filter((x) => isInside(answers[0], x) !== (inside(x) > -1e-9)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
+      const isInside = intervalsOf(answers[0]);
+      expect(PLACES.filter((x) => isInside(x) !== (inside(x) > -1e-9)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
     }
   });
 });
@@ -103,7 +103,8 @@ describe('the graphs', () => {
       const rule = ruleOf(formulas(question)[0].replace('y=', ''));
       const places = PLACES.map((x) => x + 0.003).filter((x) => Math.abs(rule(x)) < 40);
       const changes = (x: number) => (rule(x + 1e-6) - rule(x - 1e-6)) * sign > 0;
-      expect(places.filter((x) => isInside(answers[answers.length - 1], x) !== changes(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
+      const isInside = intervalsOf(answers[answers.length - 1]);
+      expect(places.filter((x) => isInside(x) !== changes(x)), `${question}: ${answers[0]} is wrong for these x`).toEqual([]);
     }
   });
 
