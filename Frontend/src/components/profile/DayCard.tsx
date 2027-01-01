@@ -2,9 +2,10 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getDayStudyFn, type DayItem } from '../../api/studyApi';
+import type { DayItem } from '../../api/studyApi';
 import { useAchievements } from '../../hooks/useAchievements';
 import { useImmersionLanguages } from '../../hooks/useLogLanguage';
+import { dayStudyQuery } from '../../hooks/useStudy';
 import { useToday } from '../../hooks/useToday';
 import { minutesText } from '../../stem/labels';
 import { useStemTopics } from '../../stem/queries';
@@ -31,12 +32,7 @@ export default function DayCard({ day, name, style, onClose }: { day: string; na
   const learned = useImmersionLanguages();
   const { tree } = useStemTopics();
   const { data: achievements } = useAchievements();
-  const { data, isError, error, isFetching, refetch } = useQuery({
-    queryKey: ['study', 'day', day],
-    queryFn: () => getDayStudyFn(day),
-    // Logs can arrive from the other computers through the sync, so read again after a minute.
-    staleTime: 60_000,
-  });
+  const { data, isError, error, isFetching, refetch } = useQuery(dayStudyQuery(day));
   useEffect(() => card.current?.focus({ preventScroll: true }), []);
 
   const items = data?.items ?? [];
