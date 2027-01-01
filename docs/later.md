@@ -38,9 +38,8 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 
 ## Notes
 
-Steps 1 to 3 are done (2027-01-01). [notes-plan.md](notes-plan.md) has the decisions and the details of each step.
+Steps 1 to 4 are done (2027-01-01). [notes-plan.md](notes-plan.md) has the decisions and the details of each step.
 
-- [ ] Step 4: the state of a theory, and mentions in saved lines
 - [ ] Step 5: bring back a text that the sync replaced
 
 ## Quizzes

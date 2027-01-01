@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -10,6 +10,7 @@ import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { textLang } from '../../utils/mediaTitle';
 import { shrinkPhoto } from '../../utils/photos';
+import NoteTextarea from '../notes/NoteTextarea';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
 import Modal from '../ui/Modal';
@@ -26,6 +27,7 @@ interface SavedLineModalProps {
 /** Adds or edits a line. It is mounted only while it is open. */
 export default function SavedLineModal({ media, line, picture: firstPicture = '', onClose }: SavedLineModalProps) {
   const queryClient = useQueryClient();
+  const notebook = useMemo(() => ({ type: media.type, mediaId: media.contentId }), [media.type, media.contentId]);
   const { formatDateTime } = useDateFormatting();
   const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
   const saved = { text: line?.text ?? '', note: line?.note ?? '', picture: line?.picture ?? (line ? '' : firstPicture) };
@@ -57,6 +59,7 @@ export default function SavedLineModal({ media, line, picture: firstPicture = ''
       : addSavedLineFn(media.type, media.contentId, form)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['savedLines', media.type, media.contentId] });
+      void queryClient.invalidateQueries({ queryKey: ['notes'] });
       toast.success('Line saved');
       onClose();
     },
@@ -143,13 +146,7 @@ export default function SavedLineModal({ media, line, picture: firstPicture = ''
         )}
         <Field label="Note">
           {(id) => (
-            <input
-              id={id}
-              className="input w-full focus:input-primary"
-              maxLength={500}
-              value={form.note}
-              onChange={(event) => change({ note: event.target.value })}
-            />
+            <NoteTextarea id={id} rows={2} maxLength={2000} value={form.note} onChange={(note) => change({ note })} notebook={notebook} />
           )}
         </Field>
         <Field label="Picture">

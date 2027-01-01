@@ -4,6 +4,7 @@ import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getNoteColorsFn, getNotePreviewFn, type INoteCard } from '../../api/notesApi';
 import { noteColor } from '../../constants/noteColors';
+import { theoryState } from '../../constants/theoryStates';
 import { getMediaDisplayTitle, textLang, titleLang } from '../../utils/mediaTitle';
 import { noteTargetPath, type NoteMentionPart } from '../../utils/noteMentions';
 import { plural } from '../../utils/plural';
@@ -18,13 +19,21 @@ const CLOSE_MS = 200;
 const WIDTH = 320;
 const EDGE = 8;
 
-/** The category of a page with its title or its subject, such as "Characters · 潮待ちの灯台". */
-export function NotePlace({ card }: { card: Pick<INoteCard, 'category' | 'media' | 'path' | 'type'> }) {
+/** The category of a page with the state of a theory and its title or its subject, such as "Characters · 潮待ちの灯台". */
+export function NotePlace({ card }: { card: Pick<INoteCard, 'category' | 'state' | 'media' | 'path' | 'type'> }) {
+  const state = theoryState(card.state);
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-xs text-base-content/70">
       <span className={`size-2 shrink-0 rounded-sm ${noteColor(card.category?.color).dot}`} aria-hidden="true" />
       <span className="truncate">
         {card.category?.name ?? 'No category'}
+        {state && (
+          <>
+            {' · '}
+            <state.icon className={`mr-1 inline size-3.5 align-text-bottom ${state.color}`} aria-hidden="true" />
+            {state.label}
+          </>
+        )}
         {card.media && (
           <>
             {' · '}

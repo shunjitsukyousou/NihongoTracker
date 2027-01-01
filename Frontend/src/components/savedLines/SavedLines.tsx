@@ -10,6 +10,7 @@ import type { IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { textLang } from '../../utils/mediaTitle';
+import NoteText from '../notes/NoteText';
 import ActionMenu from '../ui/ActionMenu';
 import Button from '../ui/Button';
 import QueryError from '../ui/QueryError';
@@ -30,7 +31,10 @@ export default function SavedLines({ media, blurAdult }: { media: IMediaDocument
   const lines = useQuery({ queryKey, queryFn: () => getSavedLinesFn(media.type, media.contentId) });
   const remove = useMutation({
     mutationFn: deleteSavedLineFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ['notes'] });
+    },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
   const confirmRemove = async (line: ISavedLine) => {
@@ -64,7 +68,7 @@ export default function SavedLines({ media, blurAdult }: { media: IMediaDocument
                     <p className="text-lg wrap-anywhere whitespace-pre-line" lang={textLang(line.text, line.language ?? media.originalLanguage)}>
                       {line.text}
                     </p>
-                    {line.note && <p className="text-sm wrap-anywhere text-base-content/70">{line.note}</p>}
+                    {line.note && <NoteText text={line.note} isStem={false} />}
                     {line.picture && (
                       <button
                         type="button"

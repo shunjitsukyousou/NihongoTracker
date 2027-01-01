@@ -23,6 +23,9 @@ use crate::title_match::normalize;
 /// The value of `type` for the notebook of STEM, which has one for all subjects.
 pub const STEM: &str = "stem";
 
+/// The states of a theory. The first one is the state of a new theory.
+const STATES: [&str; 3] = ["open", "confirmed", "wrong"];
+
 const MAX_NAME: usize = 200;
 const MAX_NAMES: usize = 20;
 const MAX_TEXT: usize = 20_000;
@@ -169,9 +172,18 @@ fn category_of(store: &Store, page: &Value) -> Option<Category> {
     notebooks::categories(store, &notebook).into_iter().find(|category| page["category"] == category.id)
 }
 
+/// Puts the category of a page on its view, and the state of a theory. A page that leaves the theories keeps
+/// its state in its record, and the view then has none.
+fn classify(store: &Store, page: &Value, view: &mut Value) {
+    let category = category_of(store, page);
+    let is_theory = category.as_ref().is_some_and(|category| category.id == notebooks::THEORY);
+    view["state"] = if is_theory { json!(page["state"].as_str().unwrap_or(STATES[0])) } else { Value::Null };
+    view["category"] = json!(category);
+}
+
 fn view(store: &Store, page: &Value) -> Value {
     let mut view = page.clone();
-    view["category"] = json!(category_of(store, page));
+    classify(store, page, &mut view);
     view["media"] = title(store, title_of(page));
     view
 }
@@ -180,7 +192,7 @@ fn view(store: &Store, page: &Value) -> Value {
 fn page_card(store: &Store, page: &Value) -> Value {
     let mut card = media::pick(page, &["type", "mediaId", "name", "names", "image", "isAdultImage"]);
     (card["kind"], card["id"]) = (json!("note"), page["_id"].clone());
-    card["category"] = json!(category_of(store, page));
+    classify(store, page, &mut card);
     card["media"] = title(store, title_of(page));
     card
 }
@@ -254,6 +266,15 @@ fn change(store: &Store, page: &mut Value, body: &Value, notebook: &Notebook) ->
             return Err(ApiError::invalid("Invalid category"));
         }
         page["category"] = if category.is_empty() { Value::Null } else { json!(category) };
+    }
+    if let Some(state) = body["state"].as_str() {
+        if !STATES.contains(&state) {
+            return Err(ApiError::invalid("Invalid state"));
+        }
+        if page["state"].as_str().unwrap_or(STATES[0]) != state {
+            page["state"] = json!(state);
+            page["settledAt"] = if state == STATES[0] { Value::Null } else { json!(date_text(&Utc::now())) };
+        }
     }
     if !body["text"].is_null() {
         page["text"] = json!(read_text(&body["text"], MAX_TEXT).ok_or_else(|| too_long(MAX_TEXT))?);
@@ -393,7 +414,7 @@ pub fn card(store: &Store, stem: &Stem, kind: &str, id: &str) -> Result<Value> {
 }
 
 struct Places {
-    /// Logs and exercises, from the oldest to the newest.
+    /// Logs, saved lines, and exercises, from the oldest to the newest.
     dated: Vec<Value>,
     pages: Vec<Value>,
 }
@@ -405,6 +426,13 @@ fn places(store: &Store, stem: &Stem, target: &Target) -> Places {
         dated.push(json!({
             "source": "log", "id": log.id, "type": log.kind, "date": date_text(&log.date), "unknownDate": log.unknown_date,
             "name": log.media_title, "media": title(store, place), "text": log.description, "language": languages::of_log(log),
+        }));
+    }
+    for line in store.documents(Kind::SavedLine).filter(|line| line["note"].as_str().is_some_and(|note| target.is_in(note))) {
+        let place = line["type"].as_str().zip(line["mediaId"].as_str()).map(|(kind, id)| (kind.into(), id.into()));
+        dated.push(json!({
+            "source": "savedLine", "id": line["_id"], "type": line["type"], "date": line["createdAt"], "name": null,
+            "media": title(store, place), "text": line["note"], "line": line["text"], "language": line["language"],
         }));
     }
     let own = |page: &&Value| page["text"].as_str().is_some_and(|text| target.is_in(text)) && !target.ids.contains(page["_id"].as_str().unwrap_or_default());

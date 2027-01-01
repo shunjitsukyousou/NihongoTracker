@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { deleteNotePageFn, getNotePageFn, getNotePagesFn, updateNotePageFn, type INotePage } from '../api/notesApi';
+import { deleteNotePageFn, getNotePageFn, getNotePagesFn, updateNotePageFn, type INotePage, type TheoryState } from '../api/notesApi';
 import MentionedIn from '../components/notes/MentionedIn';
 import NotePicture from '../components/notes/NotePicture';
 import NoteText from '../components/notes/NoteText';
@@ -18,6 +18,8 @@ import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import { noteColor } from '../constants/noteColors';
+import { THEORY_STATES } from '../constants/theoryStates';
+import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useNotebook } from '../hooks/useNotebook';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
@@ -102,12 +104,47 @@ function Page({ page }: { page: INotePage }) {
             <ActionMenu label="Options for the page" actions={[{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => void confirmRemove() }]} />
             </div>
           </div>
+          {page.state && <StateChoice page={page} />}
           {page.text ? <NoteText text={page.text} isStem={isStem} /> : <p className="text-base-content/70">Nothing written yet.</p>}
         </article>
       )}
       <MentionedIn target={{ kind: 'note', id: page._id }} />
       <OtherPages page={page} />
     </>
+  );
+}
+
+/** Sets what the owner thinks of a theory now. A press saves it. */
+function StateChoice({ page }: { page: INotePage }) {
+  const queryClient = useQueryClient();
+  const { formatDate } = useDateFormatting();
+  const save = useMutation({
+    mutationFn: (state: TheoryState) => updateNotePageFn(page._id, { state }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['notes', 'page', page._id], saved);
+      void queryClient.invalidateQueries({ queryKey: ['notes'] });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="join" role="group" aria-label="State of the theory">
+        {THEORY_STATES.map(({ value, label, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={page.state === value}
+            disabled={save.isPending}
+            className={page.state === value ? 'join-item btn btn-primary btn-sm' : 'join-item btn btn-outline btn-sm'}
+            onClick={() => page.state !== value && save.mutate(value)}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+      {page.state !== 'open' && page.settledAt && <p className="text-sm text-base-content/70">{`Since ${formatDate(page.settledAt)}`}</p>}
+    </div>
   );
 }
 
