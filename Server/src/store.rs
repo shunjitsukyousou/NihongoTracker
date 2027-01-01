@@ -155,6 +155,8 @@ pub enum Kind {
     QuizDeck,
     /// The answers of one finished quiz.
     QuizReport,
+    /// A real paper of an exam, which the owner imports. See `quiz_papers.rs`.
+    QuizPaper,
     /// A line that the owner likes, on a title. See `saved_lines.rs`.
     SavedLine,
     /// The studios, writers, directors, and voice actors of a logged title. Its ID is `<type>:<contentId>`.
@@ -169,11 +171,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 29] = [
+    const ALL: [Kind; 30] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
-        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
+        Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::QuizPaper, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, programs, play
@@ -226,6 +228,7 @@ impl Kind {
             Kind::DeletedLog => "deletedLog",
             Kind::QuizDeck => "quizDeck",
             Kind::QuizReport => "quizReport",
+            Kind::QuizPaper => "quizPaper",
             Kind::SavedLine => "savedLine",
             Kind::TitleMakers => "titleMakers",
             Kind::SeriesTitle => "seriesTitle",

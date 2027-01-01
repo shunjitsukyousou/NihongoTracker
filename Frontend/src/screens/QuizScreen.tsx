@@ -177,6 +177,7 @@ function ChannelView({ channel, allDecks, tab, skill, wantsNew, onOpen }: Channe
     () => ({
       has: (deckIds: string[]) => lessonsOf(index, deckIds).length > 0,
       open: (deckIds: string[]) => setLesson({ ids: lessonsOf(index, deckIds), deckIds }),
+      openOne: (id: string, deckId: string) => setLesson({ ids: [id], deckIds: [deckId] }),
     }),
     [index],
   );

@@ -69,7 +69,7 @@ describe('an exam', () => {
     expect(report.blanks).toMatchObject([{ place: 3, right: false, tries: 0, seconds: 0 }]);
     expect(mockScore(report)).toEqual({ points: 4, maxPoints: 6.5, right: 2, total: 3, seconds: 21 });
     expect(mockQuestions(report).map(({ place }) => place)).toEqual([1, 2, 3]);
-    expect(mockTopics(report, (id) => (id === '5' ? 'five' : 'other'))).toEqual([
+    expect(mockTopics(report, ({ deckId }) => (deckId === '5' ? 'five' : 'other'))).toEqual([
       { title: 'five', right: 0, total: 1, lost: 2.5 },
       { title: 'other', right: 2, total: 2, lost: 0 },
     ]);

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Flag, Play } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { countAsRightFn, setQuizProblemFn, type QuizAnswer, type QuizReport } from '../../api/quizApi';
+import { countAsRightFn, getQuizPapersFn, quizKeys, setQuizProblemFn, type QuizAnswer, type QuizReport } from '../../api/quizApi';
 import { StatsFacts } from '../../components/stats/StatsParts';
 import Button from '../../components/ui/Button';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
@@ -16,9 +16,11 @@ import { mockQuestions, mockScore, mockTopics } from '../mock';
 import { useAskProblem } from '../problemContext';
 import { topicTitle } from '../mockPaper';
 import { refreshResults } from '../refresh';
+import { isOpen, questionsOf } from '../papers';
 import CardContent from './CardContent';
 import CardText from './CardText';
 import LessonButton from './LessonButton';
+import { SharedText, TypeButtons } from './PaperQuestions';
 
 interface MockResultProps {
   report: QuizReport;
@@ -41,6 +43,15 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
   const { points, maxPoints, right, total, seconds } = mockScore(report);
   const questions = mockQuestions(report);
   const shown = isAll ? questions : questions.filter((question) => !question.right);
+  const { data: papers } = useQuery({
+    queryKey: quizKeys.papers(channel.id),
+    queryFn: () => getQuizPapersFn(channel.id),
+    enabled: report.paper !== undefined,
+  });
+  const paper = papers?.filter(isOpen).find(({ _id }) => _id === report.paper);
+  const paperQuestions = paper ? questionsOf(paper) : [];
+  const inPaper = ({ place = 0 }: QuizAnswer) => paperQuestions[place - 1];
+  const topicOf = (question: QuizAnswer) => (report.paper ? inPaper(question)?.topic || 'Other' : topicTitle(index, channel.id, question.deckId));
   const lang = (text: string) => quizLang(text, channel.rule);
   const correct = useMutation({
     mutationFn: (question: QuizAnswer) => countAsRightFn(report._id, [report.answers.indexOf(question)]),
@@ -66,6 +77,7 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
           <ArrowLeft className="h-4 w-4" />
           All exams
         </Button>
+        {report.paper && <h2 className="text-lg font-semibold" lang={lang(report.title)}>{report.title}</h2>}
         <p className="text-base-content/70">{formatDateTime(report.endedAt)}</p>
       </div>
       <div className="max-w-2xl">
@@ -88,7 +100,7 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
             </tr>
           </thead>
           <tbody className="tabular-nums">
-            {mockTopics(report, (deckId) => topicTitle(index, channel.id, deckId)).map((topic) => (
+            {mockTopics(report, topicOf).map((topic) => (
               <tr key={topic.title}>
                 <td lang={lang(topic.title)}>{topic.title}</td>
                 <td className="text-right">{topic.right} / {topic.total}</td>
@@ -122,21 +134,18 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
         <ul className="max-w-3xl divide-y divide-base-content/10">
           {shown.map((question) => {
             const deck = index.byId.get(question.deckId)?.deck;
-            const passage = passageOf(question.deckId, question.variant);
+            const real = inPaper(question);
+            const title = deck?.title ?? real?.type;
+            const passage = real?.sharedText ?? passageOf(question.deckId, question.variant);
             return (
               <li key={question.place} id={`mock-${question.place}`} className="space-y-2 py-4">
                 <p className="flex flex-wrap gap-x-4 text-sm text-base-content/70 tabular-nums">
                   <span className="font-semibold">{question.place}</span>
-                  {deck && <span lang={lang(deck.title)}>{deck.title}</span>}
+                  {title && <span lang={lang(title)}>{title}</span>}
                   <span>{question.points} points</span>
                   <span>{formatSessionTime(Math.round(question.seconds))}</span>
                 </p>
-                {passage && (
-                  <details>
-                    <summary className="cursor-pointer text-sm">Text</summary>
-                    <div className="pt-2 whitespace-pre-wrap" lang={lang(passage)}><CardText text={passage} /></div>
-                  </details>
-                )}
+                {passage && <SharedText text={passage} lang={lang(passage)} />}
                 <CardContent text={question.question} deckId={question.deckId} lang={lang(question.question)} className="text-lg whitespace-pre-wrap" />
                 <p>
                   <span className="text-success" lang={lang(question.answer)}><CardText text={question.answer} /></span>
@@ -149,6 +158,7 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
                 {question.note && (
                   <CardContent isSmall text={question.note} deckId={question.deckId} lang={lang(question.note)} className="text-sm whitespace-pre-line text-base-content/70" />
                 )}
+                {real?.note && <p className="text-sm text-warning" lang={lang(real.note)}><CardText text={real.note} /></p>}
                 {question.problem !== undefined && <span className="badge badge-warning badge-sm">Not counted</span>}
                 {!question.right && question.problem === undefined && (
                   <div className="flex flex-wrap gap-2">
@@ -159,6 +169,7 @@ export default function MockResult({ report, channel, index, onPractice, onBack 
                       </Button>
                     )}
                     <LessonButton deckId={question.deckId} />
+                    {real && <TypeButtons lesson={real.lesson} index={index} onPractice={onPractice} />}
                     {question.tries > 0 && (
                       <Button size="sm" appearance="ghost" disabled={correct.isPending} onClick={() => correct.mutate(question)}>
                         Count as right

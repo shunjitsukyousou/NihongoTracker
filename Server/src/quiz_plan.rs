@@ -31,6 +31,13 @@ pub fn view(store: &Store, now: DateTime<Utc>) -> Value {
     })
 }
 
+/// The day before the last part of the plan and the day of the exam, or none without a plan.
+pub fn last_part(store: &Store) -> Option<(NaiveDate, NaiveDate)> {
+    let plan = &owner(store)["settings"][SETTING];
+    let day = |field: &str| plan[field].as_str()?.parse().ok();
+    Some((day("reviewUntil")?, day("examOn")?))
+}
+
 /// Saves the plan. A null plan removes it.
 pub fn save(store: &mut Store, body: &Value) -> Result<()> {
     let plan = &body["plan"];

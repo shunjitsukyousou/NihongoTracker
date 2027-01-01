@@ -909,6 +909,8 @@ fn api() -> Router<App> {
         .route("/quiz/reports/{id}", delete(quizzes::delete_report).patch(quizzes::correct_report))
         .route("/quiz/mistakes", get(quizzes::mistakes))
         .route("/quiz/plan", get(quizzes::plan).put(quizzes::set_plan))
+        .route("/quiz/papers", get(quizzes::papers).post(quizzes::import_papers).layer(DefaultBodyLimit::max(MAX_QUIZ_BYTES)))
+        .route("/quiz/papers/{id}", get(quizzes::paper).delete(quizzes::delete_paper))
         .route("/quiz/problems", get(quizzes::problems))
         .route("/quiz/tests", get(quizzes::tests))
         .route("/quiz/conquest", get(quizzes::conquest))

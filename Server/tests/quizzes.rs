@@ -841,3 +841,93 @@ async fn gives_the_times_of_the_newest_right_answers() {
     assert_eq!(times, json!([{ "deckId": "a".repeat(24), "seconds": [10.0, 7.0, 4.0, 3.0, 2.0] }]));
     assert_eq!(get(&app, "/quiz/times?channel=ja").await, json!([]));
 }
+
+fn paper(key: &str, is_kept: bool) -> Value {
+    json!({
+        "channel": MATH, "key": key, "title": format!("Paper {key}"), "date": "2026-11-15", "minutes": 60, "isKept": is_kept,
+        "passages": { "moon": "The moon is round." },
+        "questions": [
+            { "text": "1+1", "answer": 2, "points": 2, "solution": "Add.", "topic": "Sums", "type": "Sum", "lesson": "sums", "isOfficial": true },
+            { "text": "What is round?", "options": ["Moon", "Box"], "answer": 0, "points": 2, "passage": "moon" },
+            { "text": "No letter", "points": 2 },
+        ],
+    })
+}
+
+/// The report of the exam of a paper.
+fn paper_exam(paper: &Value) -> Value {
+    let answer = json!({
+        "deckId": paper["_id"], "question": "1+1", "answer": "C", "note": "", "typed": "A", "right": false, "tries": 1, "seconds": 3,
+        "place": 1, "points": 2,
+    });
+    json!({
+        "channel": MATH, "title": paper["title"], "kind": "mock", "minutes": 60, "paper": paper["_id"], "answers": [answer], "blanks": [],
+        "startedAt": "2026-12-26T14:00:00Z", "endedAt": "2026-12-26T15:00:00Z",
+    })
+}
+
+#[tokio::test]
+async fn keeps_the_real_papers() {
+    let app = new_server();
+    let import = async |papers: Value| call(&app, "POST", "/quiz/papers", json!({ "papers": papers })).await;
+    let list = async || get(&app, &format!("/quiz/papers?channel={MATH}")).await;
+    assert_eq!(import(json!([paper("nov", false), paper("dec", false)])).await, (201, json!({ "papers": 2 })));
+    let first = list().await;
+    assert_eq!((first.as_array().unwrap().len(), &first[0]["seal"], &first[0]["count"]), (2, &json!(null), &json!(3)));
+    assert_eq!(first[0]["questions"][1]["passage"], "moon");
+    assert_eq!(first[0]["questions"][2]["answer"], json!(null));
+
+    // The same paper again replaces the old one, and a wrong one in the file stops all of them.
+    let mut other = paper("nov", false);
+    other["title"] = json!("November");
+    import(json!([other.clone()])).await;
+    let titles: Vec<Value> = list().await.as_array().unwrap().iter().map(|paper| paper["title"].clone()).collect();
+    assert!(titles.len() == 2 && titles.contains(&json!("November")), "{titles:?}");
+    other["title"] = json!("Not saved");
+    for (field, value) in [("answer", json!(4)), ("options", json!(["a", "a"])), ("passage", json!("sun")), ("text", json!("")), ("points", json!(null))] {
+        let mut wrong = paper("jan", false);
+        wrong["questions"][0][field] = value;
+        let (status, error) = import(json!([other, wrong])).await;
+        assert_eq!((status, &error["code"], &error["params"]["number"]), (400, &json!("quiz.invalidPaper"), &json!(2)), "{field}");
+    }
+    assert_eq!(code(&app, "POST", "/quiz/papers", json!({ "cards": [] })).await, (400, "quiz.notPapers".into()));
+    assert!(!list().await.to_string().contains("Not saved"));
+
+    // The answers of a paper are in the statistics, and nowhere in the mistakes.
+    finish(&app, paper_exam(&first[0])).await;
+    assert_eq!(get(&app, &format!("/quiz/mistakes?channel={MATH}")).await, json!([]));
+    let title = get(&app, &format!("/quiz/stats?channel={MATH}")).await["decks"][0]["title"].clone();
+    assert!(titles.contains(&title) || title == first[0]["title"], "{title}");
+
+    let path = format!("/quiz/papers/{}", first[0]["_id"].as_str().unwrap());
+    assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 204);
+    assert_eq!(code(&app, "GET", &path, json!({})).await, (404, "quiz.paperNotFound".into()));
+}
+
+#[tokio::test]
+async fn keeps_a_paper_sealed_until_the_last_part_of_the_plan() {
+    let app = new_server();
+    call(&app, "POST", "/quiz/papers", json!({ "papers": [paper("dec", true)] })).await;
+    let kept = async || get(&app, &format!("/quiz/papers?channel={MATH}")).await[0].clone();
+    let today = Utc::now().date_naive();
+    let plan = async |review: i64, exam: i64| {
+        let day = |days: i64| (today + Duration::days(days)).to_string();
+        let plan = json!({ "newUntil": day(review - 1), "reviewUntil": day(review), "examOn": day(exam), "reviewMocks": 1, "examMocks": 2 });
+        assert_eq!(call(&app, "PUT", "/quiz/plan", json!({ "plan": plan })).await.0, 200);
+    };
+    let path = format!("/quiz/papers/{}", kept().await["_id"].as_str().unwrap());
+
+    // Without a plan, the owner can take it, and the list does not show its questions.
+    assert_eq!((&kept().await["seal"], &kept().await["questions"], &kept().await["count"]), (&json!("ready"), &json!(null), &json!(3)));
+    plan(5, 9).await;
+    assert_eq!((&kept().await["seal"], &kept().await["passages"]), (&json!("hidden"), &json!(null)));
+    assert_eq!(code(&app, "GET", &path, json!({})).await, (403, "quiz.paperSealed".into()));
+    plan(-3, 9).await;
+    assert_eq!((&kept().await["seal"], &kept().await["questions"]), (&json!("ready"), &json!(null)));
+    assert_eq!(get(&app, &path).await["questions"][0]["text"], "1+1");
+    plan(-9, -3).await;
+    assert_eq!((&kept().await["seal"], &kept().await["questions"][0]["text"]), (&json!(null), &json!("1+1")));
+    plan(5, 9).await;
+    finish(&app, paper_exam(&kept().await)).await;
+    assert_eq!((&kept().await["seal"], &kept().await["questions"][0]["text"]), (&json!(null), &json!("1+1")));
+}

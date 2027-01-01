@@ -104,6 +104,8 @@ export interface QuizReportInput {
   blanks?: QuizAnswer[];
   /** The time limit of a mock exam. */
   minutes?: number;
+  /** The ID of the real paper of a mock exam. */
+  paper?: string;
   /** The questions of a test or a mock exam, also the ones after a stop, or all cards of the quizzes of a conquest. */
   total?: number;
   /** The ID that the reports of one round of a conquest share. */
@@ -199,6 +201,41 @@ export interface QuizReview {
   knownOn: string | null;
 }
 
+/** A question of a real paper. Keep the fields equal to Server/src/quiz_papers.rs. */
+export interface PaperQuestion {
+  /** Without `options`, it is only a summary, because the choices are in the copy of the owner. */
+  text: string;
+  options: string[] | null;
+  /** The place of the right choice, or null when nobody knows its letter. */
+  answer: number | null;
+  /** The name of a text in `passages`. */
+  passage: string | null;
+  points: number;
+  solution: string;
+  note: string;
+  topic: string;
+  type: string;
+  /** The lesson of its type, or an empty text. */
+  lesson: string;
+  isOfficial: boolean;
+  hasFigure: boolean;
+}
+
+export interface QuizPaper {
+  _id: string;
+  channel: string;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  minutes: number;
+  count: number;
+  /** A kept paper is `hidden` until the last part of the plan, and then `ready` for its exam. */
+  seal: 'hidden' | 'ready' | null;
+  /** A sealed paper has no questions. */
+  questions?: PaperQuestion[];
+  passages?: Record<string, string>;
+}
+
 /** The plan until the exam, in three parts. The days are the last ones of each part (YYYY-MM-DD). */
 export interface ExamPlan {
   newUntil: string;
@@ -260,6 +297,8 @@ export const quizKeys = {
   times: (channel: string) => ['quiz', 'results', 'times', channel],
   plan: ['quiz', 'results', 'plan'],
   mocks: (channel: string) => ['quiz', 'results', 'mocks', channel],
+  /** An exam or a change of the plan can open a paper. */
+  papers: (channel: string) => ['quiz', 'results', 'papers', channel],
   reviews: ['quiz', 'results', 'reviews'],
   tests: (channel: string) => ['quiz', 'results', 'tests', channel],
 } as const;
@@ -330,6 +369,25 @@ export async function countAsRightFn(reportId: string, right: number[]) {
 /** The mock exams of a channel, the newest first. */
 export async function getMockExamsFn(channel: string) {
   return (await api.get<{ reports: QuizReport[] }>('quiz/reports', { params: { channel, kind: 'mock', limit: 200 } })).data.reports;
+}
+
+/** The real papers of a channel, the newest first. */
+export async function getQuizPapersFn(channel: string) {
+  return (await api.get<QuizPaper[]>('quiz/papers', { params: { channel } })).data;
+}
+
+/** A paper with its questions, also a sealed one that is ready. */
+export async function getQuizPaperFn(id: string) {
+  return (await api.get<Omit<QuizPaper, 'count' | 'seal'> & { questions: PaperQuestion[] }>(`quiz/papers/${id}`)).data;
+}
+
+/** Saves the papers of a file, for all channels, and gives their number. */
+export async function importQuizPapersFn(file: unknown) {
+  return (await api.post<{ papers: number }>('quiz/papers', file)).data.papers;
+}
+
+export async function deleteQuizPaperFn(id: string) {
+  await api.delete(`quiz/papers/${id}`);
 }
 
 /** Reports the question of an answer as wrong. Without a text, the answer counts again. */
