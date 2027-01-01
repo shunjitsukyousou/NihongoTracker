@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 81 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 28 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -21,78 +21,11 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Linear algebra | 34 | 0 | 0 |
 | Multivariable calculus | 25 | 0 | 0 |
 | Vector calculus | 15 | 0 | 0 |
-| Differential equations | 29 | 29 | 0 |
-| Fourier and Laplace transforms | 24 | 24 | 0 |
+| Differential equations | 29 | 0 | 0 |
+| Fourier and Laplace transforms | 24 | 0 | 0 |
 | Probability and statistics | 43 | 0 | 0 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 81 | 0 |
-
-## Differential equations
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Differential equations and initial values
-- Direction fields and solution curves
-- Separable equations
-- First-order linear equations
-- Exact equations
-- Homogeneous and Bernoulli equations
-- Mixing, cooling, and circuits
-- Autonomous equations and stability
-- Existence and uniqueness of solutions
-- Second-order equations with constant coefficients
-- Superposition and the Wronskian
-- Undetermined coefficients
-- Operators and the exponential response formula
-- Variation of parameters
-- Damped and forced oscillations, and resonance
-- Linear equations of higher order
-- Euler-Cauchy equations
-- Power series solutions
-- Singular points and the Frobenius method
-- Bessel and Legendre functions
-- Linear systems with eigenvalues
-- Fundamental matrix and systems with a source
-- Phase portraits of linear systems
-- Nonlinear systems and linearization
-- Boundary value problems and eigenfunctions
-- Sturm-Liouville problems
-- Heat, wave, and Laplace equations
-- Separation of variables for partial differential equations
-- Traveling waves and d'Alembert's solution
-
-## Fourier and Laplace transforms
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Fourier series
-- Even and odd extensions
-- Shifts, derivatives, and integrals of Fourier series
-- Convergence of Fourier series and the Gibbs effect
-- Fourier series as an orthogonal basis
-- Complex Fourier series
-- Parseval's theorem
-- Periodic forcing with Fourier series
-- Laplace transform
-- Shift and derivative rules
-- Inverse Laplace transform
-- Initial value problems with Laplace
-- Step functions and delays
-- Delta function and impulse response
-- Convolution
-- Transfer functions and poles
-- Fourier transform
-- Rules of the Fourier transform
-- Inverse Fourier transform and Plancherel
-- Convolution and filters
-- Fourier transforms of deltas and periodic signals
-- Sampling theorem and aliasing
-- Discrete Fourier transform and FFT
-- Partial differential equations with transforms
+| All | 388 | 28 | 0 |
 
 ## Numerical methods
 
