@@ -17,7 +17,6 @@ complement-interval | set_complement
 complement-ray | set_complement
 set-relations | set_relation
 number-sets | set_notation
-inclusion-exclusion | -
 function-values | function_value
 domains | domain
 domain-composite | domain_composite
@@ -485,6 +484,65 @@ rose-petals | polar_curves
 sin-in-triangle | trig_definition
 cos-in-triangle | trig_definition
 tan-in-triangle | trig_definition
+
+# Math: Combinatorics
+product-rule | counting_principles
+factorial | permutations
+factorial-quotient | permutations
+permutations | permutations
+combinations | combinations
+combinations-mirror | combinations
+groups-choose | combinations
+stand-together | arrangement_restrictions
+stand-apart | arrangement_restrictions
+digits-no-repeat | arrangement_restrictions
+at-least-one-woman | at_least_one
+inclusion-exclusion | inclusion_exclusion
+binomial-factor | binomial_theorem
+pigeonhole | pigeonhole
+letters-with-repeats | multinomial
+trinomial-coefficient | multinomial
+split-in-teams | equal_grouping
+
+# Math: Sequences
+sequence-is-term | sequence_position
+arithmetic-sum-ends | arithmetic_sum
+arithmetic-sum-d | arithmetic_sum
+arithmetic-sum-middle | arithmetic_sum
+sum-first-numbers | arithmetic_sum
+arithmetic-sum-blocks | arithmetic_sum
+arithmetic-sum-best | arithmetic_sum_max
+sigma-linear | sigma_sums
+sigma-squares | sigma_sums
+sigma-cubes | sigma_sums
+sum-telescoping | telescoping_sum
+sum-telescoping-roots | telescoping_sum
+limit-of-quotient | sequence_limit
+limit-of-powers | sequence_limit
+limit-of-root-gap | sequence_limit
+limit-to-e | sequence_limit_e
+recursive-limit | recursive_limit
+linear-recursion-limit | recursive_limit
+bounded-monotone-facts | monotone_bounded
+sequence-term | sequence_general_term
+
+# Math: Number theory
+divisibility | divisibility
+prime-check | prime_factorization
+prime-powers | prime_factorization
+factorial-prime-power | prime_factorization
+divisor-count | divisor_functions
+divisor-sum | divisor_functions
+gcd-lcm | gcd_lcm
+euclid | euclid_bezout
+linear-diophantine | linear_diophantine
+modular-arithmetic | modular_arithmetic
+modular-inverse | linear_congruence
+solve-congruence | linear_congruence
+congruence-solution-count | linear_congruence
+chinese-remainder | chinese_remainder
+fermat | fermat_euler
+number-bases | number_bases
 
 # Physics
 point-mass | reference_frame_particle

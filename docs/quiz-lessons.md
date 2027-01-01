@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 268 of the 388 skills have no lesson. 5 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 247 of the 388 skills have no lesson. 3 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -13,9 +13,9 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Trigonometry | 14 | 0 | 0 |
 | Vectors | 7 | 0 | 0 |
 | Complex numbers | 12 | 0 | 0 |
-| Combinatorics | 8 | 8 | 0 |
-| Sequences | 11 | 4 | 2 |
-| Number theory | 9 | 9 | 0 |
+| Combinatorics | 8 | 0 | 0 |
+| Sequences | 11 | 0 | 0 |
+| Number theory | 9 | 0 | 0 |
 | Calculus | 43 | 43 | 0 |
 | Infinite series | 11 | 11 | 0 |
 | Linear algebra | 34 | 34 | 0 |
@@ -25,58 +25,7 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 38 | 3 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 268 | 5 |
-
-## Combinatorics
-
-No skill of this field has a lesson.
-
-Older quizzes, no lesson:
-
-- Addition and multiplication principles
-- Factorials and permutations
-- Combinations
-- Inclusion and exclusion
-- Newton's binomial
-
-Quizzes since 2027-01-01, no lesson:
-
-- Counting with restrictions
-- Pigeonhole principle
-- Multinomial coefficients and distributions into groups
-
-## Sequences
-
-Older quizzes, no lesson:
-
-- Sum of an arithmetic sequence
-- Sigma notation
-
-Quizzes since 2027-01-01, no lesson:
-
-- Limits of sequences
-- Bounded monotone sequences
-
-Lesson for some quizzes (the number without one):
-
-- Sequences and their terms (2 of 12)
-- Telescoping and other sums (2 of 3)
-
-## Number theory
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Divisibility and remainders
-- Primes and factorization
-- Greatest common divisor and least common multiple
-- Euclidean algorithm and Bézout
-- Linear equations in whole numbers
-- Modular arithmetic
-- Linear congruences
-- Fermat's little theorem
-- Number bases
+| All | 388 | 247 | 3 |
 
 ## Calculus
 
