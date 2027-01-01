@@ -46,6 +46,9 @@ const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
 pub const LEARNED: usize = 3;
 
+/// The kind of the report of a mock exam.
+pub const MOCK: &str = "mock";
+
 fn deck_not_found() -> ApiError {
     ApiError::new("quiz.deckNotFound", 404, "Quiz not found")
 }
@@ -383,18 +386,31 @@ fn read_answer(answer: &Value) -> Option<Value> {
     if !answer["variant"].is_null() {
         saved["variant"] = json!(read_text(&answer["variant"], MAX_TITLE)?);
     }
+    // Only the questions of a mock exam have these.
+    if !answer["place"].is_null() {
+        saved["place"] = json!(answer["place"].as_u64().filter(|place| (1..=MAX_CARDS as u64).contains(place))?);
+        saved["points"] = json!(answer["points"].as_f64().filter(|points| (0.0..=100.0).contains(points))?);
+        saved["flagged"] = json!(answer["flagged"] == true);
+    }
     Some(saved)
 }
 
 /// What a test and a conquest keep beside their answers: their decks, which name them, and a number of
 /// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
-/// decks, the ones that its round had before, and the ID of the round.
+/// decks, the ones that its round had before, and the ID of the round. A mock exam has the questions
+/// without an answer in `blanks`, apart from the answers, so they are no mistakes.
 fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if matches!(body["kind"].as_str(), None | Some("practice")) {
         return Some(json!({}));
     }
     if body["kind"] == REVIEW {
         return Some(json!({ "kind": REVIEW }));
+    }
+    if body["kind"] == MOCK {
+        let blanks: Option<Vec<Value>> = body["blanks"].as_array()?.iter().map(read_answer).collect();
+        let blanks = blanks.filter(|blanks| blanks.len() + answers <= MAX_CARDS)?;
+        let minutes = body["minutes"].as_u64().filter(|minutes| (1..=600).contains(minutes))?;
+        return Some(json!({ "kind": MOCK, "total": blanks.len() + answers, "blanks": blanks, "minutes": minutes }));
     }
     let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
     let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
@@ -449,8 +465,12 @@ pub fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
     reports
 }
 
-pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
-    let reports = reports_of(store, channel);
+/// The newest reports of a channel, of all kinds or of one.
+pub fn reports(store: &Store, channel: &str, kind: Option<&str>, limit: usize) -> Value {
+    let mut reports = reports_of(store, channel);
+    if let Some(kind) = kind {
+        reports.retain(|report| report["kind"] == kind);
+    }
     json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
 }
 
@@ -521,7 +541,7 @@ pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
     }
     let view = |((day, channel), mut reports): ((NaiveDate, &str), Vec<&Value>)| {
         reports.sort_by_key(|report| (report["endedAt"].as_str(), report["_id"].as_str()));
-        let answers = reports.iter().flat_map(|report| report["answers"].as_array().into_iter().flatten());
+        let answers = reports.iter().flat_map(|report| [&report["answers"], &report["blanks"]].into_iter().filter_map(Value::as_array).flatten());
         let seconds: f64 = answers.filter_map(|answer| answer["seconds"].as_f64()).sum();
         let mut titles: Vec<&Value> = Vec::new();
         for report in &reports {

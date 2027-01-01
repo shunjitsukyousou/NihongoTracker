@@ -71,7 +71,7 @@ fn channel(params: &Params) -> Result<&str> {
 
 pub async fn reports(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
-    Ok(Json(quizzes::reports(&app.store(), channel(&params)?, params.count("limit", REPORTS))))
+    Ok(Json(quizzes::reports(&app.store(), channel(&params)?, params.one("kind"), params.count("limit", REPORTS))))
 }
 
 pub async fn add_report(State(app): State<App>, headers: HeaderMap, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {

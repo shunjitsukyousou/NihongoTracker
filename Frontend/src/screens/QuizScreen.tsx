@@ -9,6 +9,7 @@ import Button from '../components/ui/Button';
 import { BTN } from '../components/ui/buttons';
 import { useQuizChannels, useQuizDecks, type QuizChannel } from '../quiz/channels';
 import { buildDeckIndex, namesFor } from '../quiz/deckTree';
+import MockExam from '../quiz/components/MockExam';
 import QuizChat from '../quiz/components/QuizChat';
 import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
@@ -16,6 +17,7 @@ import QuizStats from '../quiz/components/QuizStats';
 import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
 import { MISTAKES } from '../quiz/commands';
 import { generatedDecks } from '../quiz/generators';
+import { examOf } from '../quiz/mockPaper';
 import { useQuizChat } from '../quiz/useQuizChat';
 import { useQuizReviews } from '../quiz/useQuizReviews';
 import { plural } from '../utils/plural';
@@ -26,9 +28,13 @@ const TABS = [
   ['quizzes', 'Quizzes'],
   ['reports', 'Reports'],
   ['mistakes', 'Mistakes'],
+  ['mock', 'Mock exam'],
   ['stats', 'Stats'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+
+/** Only some subjects have an exam. */
+const tabsOf = (channel: string) => TABS.filter(([id]) => id !== 'mock' || examOf(channel));
 
 const NO_DECKS: QuizDeck[] = [];
 
@@ -53,7 +59,7 @@ export default function QuizScreen() {
   }
 
   const channel = [...languages, ...stem].find(({ id }) => id === params.get('channel')) ?? languages[0];
-  const tab = TABS.find(([id]) => id === params.get('tab'))?.[0] ?? 'chat';
+  const tab = tabsOf(channel.id).find(([id]) => id === params.get('tab'))?.[0] ?? 'chat';
   const open = (id: string, next: Tab) => setParams({ channel: id, ...(next === 'chat' ? {} : { tab: next }) }, KEEP_SCROLL);
 
   return (
@@ -170,8 +176,8 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
           <Hash className="h-4 w-4" aria-hidden="true" />
           {channel.name}
         </p>
-        <div className="join" role="group" aria-label="Part of the channel">
-          {TABS.map(([id, label]) => (
+        <div className="join max-w-full overflow-x-auto" role="group" aria-label="Part of the channel">
+          {tabsOf(channel.id).map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -210,6 +216,7 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
       )}
       {tab === 'reports' && <QuizReports channel={channel} />}
       {tab === 'mistakes' && <QuizMistakes channel={channel} onStart={() => start(MISTAKES)} />}
+      {tab === 'mock' && <MockExam channel={channel} index={index} onPractice={start} />}
       {tab === 'stats' && <QuizStats channel={channel} index={index} onStart={start} />}
       {editing && (
         <QuizDeckModal

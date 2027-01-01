@@ -41,7 +41,8 @@
       "Write a note on each STEM topic, with formulas. A review shows the notes on the topics of the exercise when you press N.",
       "Make formula cards for your STEM topics. They come back in the reviews from the first day, and count in the accuracy, the exercises, and the XP.",
       "Set a language on a STEM resource, such as a Chinese textbook. Its time also counts for the streak, the goals, and the XP of that language.",
-      "The quizzes of the app come back by themselves. Get one right 3 times in a row, and a review checks it on a later day without its name. Then it returns before you forget it. Type !review in a channel, or press the button at its top."
+      "The quizzes of the app come back by themselves. Get one right 3 times in a row, and a review checks it on a later day without its name. Then it returns before you forget it. Type !review in a channel, or press the button at its top.",
+      "Take a mock exam in the channels of Math, Physics, and Chinese, with the topics, the points, and the time of a real CSCA paper. Skip, mark, and change answers until you hand it in. The result shows the points that each topic cost you."
     ]
   },
   {
