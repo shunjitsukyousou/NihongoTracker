@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 166 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 121 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -17,74 +17,15 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Sequences | 11 | 0 | 0 |
 | Number theory | 9 | 0 | 0 |
 | Calculus | 43 | 0 | 0 |
-| Infinite series | 11 | 11 | 0 |
-| Linear algebra | 34 | 34 | 0 |
+| Infinite series | 11 | 0 | 0 |
+| Linear algebra | 34 | 0 | 0 |
 | Multivariable calculus | 25 | 25 | 0 |
 | Vector calculus | 15 | 15 | 0 |
 | Differential equations | 29 | 29 | 0 |
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 0 | 0 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 166 | 0 |
-
-## Infinite series
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Convergence of a series and the divergence test
-- Integral test and p-series
-- Comparison tests
-- Alternating series and their error
-- Absolute and conditional convergence
-- Ratio and root tests
-- Power series and the radius of convergence
-- Derivatives and integrals of power series
-- Taylor series
-- Limits, integrals, and sums with Taylor series
-- Uniform convergence
-
-## Linear algebra
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Matrix operations and transposes
-- Elimination and reduced row echelon form
-- All solutions of Ax = b
-- Inverse of a matrix
-- LU factorization and permutation matrices
-- Determinants and their properties
-- Cofactors, Cramer's rule, and volume
-- Vector spaces and subspaces
-- Span and linear independence
-- Basis and dimension
-- Rank and the four fundamental subspaces
-- Graphs, networks, and incidence matrices
-- Linear maps, kernel, and image
-- The matrix of a linear map
-- Change of basis and similar matrices
-- Orthogonal vectors and subspaces
-- Projections onto subspaces
-- Least squares
-- Gram-Schmidt and QR
-- Orthogonal matrices
-- Inner product spaces and function spaces
-- Eigenvalues and eigenvectors
-- Complex eigenvalues
-- Diagonalization
-- Matrix powers and linear recurrences
-- Markov matrices and steady states
-- Symmetric matrices and the spectral theorem
-- Hermitian and unitary matrices
-- Quadratic forms and positive definite matrices
-- Singular value decomposition
-- Pseudoinverse
-- Principal component analysis
-- Repeated eigenvalues and Jordan form
-- Matrix exponential
+| All | 388 | 121 | 0 |
 
 ## Multivariable calculus
 
