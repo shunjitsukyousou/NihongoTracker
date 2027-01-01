@@ -17,6 +17,7 @@ import StudyScopeSwitch from './StudyScopeSwitch';
 import ActivityList from './home/ActivityList';
 import ChallengesCard from './home/ChallengesCard';
 import ContinueList from './home/ContinueList';
+import ExamPlan from './home/ExamPlan';
 import HiddenWaiting from './home/HiddenWaiting';
 import HomeLayoutModal from './home/HomeLayoutModal';
 import LevelPicks from './home/LevelPicks';
@@ -30,6 +31,7 @@ import PageContainer from './ui/PageContainer';
 const BLOCKS: Record<HomeBlockId, ReactNode> = {
   today: <TodayCard />,
   waiting: <WaitingRow />,
+  examPlan: <ExamPlan />,
   continue: <ContinueList />,
   activity: <ActivityList />,
   challenges: <ChallengesCard />,
@@ -55,7 +57,7 @@ export default function Dashboard() {
   const shown = layout
     .filter(({ id, visible }) => visible || (id === 'waiting' && showsWaiting))
     .map(({ id }) => id)
-    .filter((id) => id !== 'levelPicks' || scope !== 'stem');
+    .filter((id) => (id !== 'levelPicks' || scope !== 'stem') && (id !== 'examPlan' || scope !== 'languages'));
 
   useEffect(() => {
     if (!username) return;

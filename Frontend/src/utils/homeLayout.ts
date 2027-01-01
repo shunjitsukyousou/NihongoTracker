@@ -9,6 +9,7 @@ export const HOME_BLOCKS: BlockMeta<HomeBlockId>[] = [
     label: 'Waiting for you',
     description: 'Reviews, time to log, new games, and the next title. When it is hidden, one line tells you that something waits.',
   },
+  { id: 'examPlan', label: 'Exam plan', description: 'It shows when the quizzes have a plan. Make one in the tab Mock exam.' },
   { id: 'continue', label: 'Continue' },
   { id: 'activity', label: 'Activity' },
   { id: 'challenges', label: 'Challenges', description: 'Three small goals for this week, from your usual week.' },

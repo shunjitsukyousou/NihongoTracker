@@ -19,11 +19,13 @@ import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
+import { examOf, examQuizzes } from './mockPaper';
+import { nextNew } from './plan';
 import { lessonsOf, newLessons } from './lessons';
 import { usePageVisible } from '../hooks/usePageVisible';
 import { useToday } from '../hooks/useToday';
 import { dueQuizzes } from './reviews';
-import { askAgain, conquestQuestions, openBankCards, pickQuestions, reviewQuestions, withMissed } from './questions';
+import { askAgain, conquestQuestions, newQuestions, openBankCards, pickQuestions, reviewQuestions, withMissed } from './questions';
 import { refreshResults } from './refresh';
 import { useTimeLimit } from './timeLimit';
 import { currentCard, limitMs, pickCards, questionMs, startRun, type ConquestRound, type RunCard } from './run';
@@ -137,22 +139,28 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     const { names, count, mode, isRestart } = command;
     if (useQuizStore.getState().run) return note('A quiz is running already. Type stop in its channel to end it.');
     const isMistakes = names.length === 1 && names[0] === MISTAKES;
-    const chosen = names.flatMap((name) => [...index.byId.values()].filter(({ deck }) => deck.name === name));
+    let chosen = names.flatMap((name) => [...index.byId.values()].filter(({ deck }) => deck.name === name));
     const unknown = names.find((name) => !chosen.some(({ deck }) => deck.name === name));
     if (unknown && !isMistakes) {
       if (unknown === MISTAKES) return note('The mistakes cannot be part of a mix. Type !quiz mistakes for them.');
       return note(`#${channel.name} has no quiz with the name ${unknown}. Type !quiz for the list.`);
     }
     if (isMistakes && mode !== 'practice') return note(`The mistakes have no ${mode}. Type !quiz mistakes for them.`);
+    if (mode === 'learn' && !examOf(channel.id)) return note(`#${channel.name} has no exam.`);
     setIsLoading(true);
     try {
+      if (mode === 'learn') {
+        const next = nextNew(examQuizzes(channel.id, index), await getQuizReviewsFn()).slice(0, count ?? undefined);
+        chosen = next.map((quiz) => index.byId.get(quiz)!);
+        if (!chosen.length) return note(`You practiced every quiz for the exam in #${channel.name}.`);
+      }
       const ids = chosen.map(({ deck }) => deck._id);
-      if (mode === 'practice' && !command.isAfterLesson && lessonsOf(index, ids).length) {
+      if ((mode === 'practice' || mode === 'learn') && !command.isAfterLesson && lessonsOf(index, ids).length) {
         const answered = new Set((await getQuizReviewsFn()).map(({ deckId }) => deckId));
         const lessons = newLessons(index, ids, (id) => answered.has(id));
         if (lessons.length) return onLesson(lessons, ids, { ...command, isAfterLesson: true });
       }
-      const ofChannel = isMistakes ? 'Mistakes' : mode === 'review' ? 'Review' : null;
+      const ofChannel = isMistakes ? 'Mistakes' : mode === 'review' ? 'Review' : mode === 'learn' ? 'New quizzes' : null;
       const title = ofChannel ? `${ofChannel} in #${channel.name}`.slice(0, MAX_TITLE) : mixTitle(chosen);
       const id = newOperationId();
       let cards: RunCard[];
@@ -178,6 +186,8 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
           return note(`You got every card of ${title} right at the first try. Type !quiz ${names.join('+')} conquest restart to start again.`);
         }
         round = { round: state.round ?? id, total, conquered: total - openCards.length - open.length };
+      } else if (mode === 'learn') {
+        cards = newQuestions(ids);
       } else if (mode === 'review') {
         const due = dueQuizzes(await getQuizReviewsFn(), today).filter(({ deckId }) => index.byId.has(deckId));
         cards = reviewQuestions(due, count);
@@ -226,6 +236,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
   };
 
   const again = () => {
+    if (run?.mode === 'learn') return note('A missed quiz comes again by itself.');
     if (run?.mode === 'review') return note('A review asks a missed quiz again by itself.');
     if (run?.mode && run.mode !== 'practice') return note(`A ${run.mode} asks each question once.`);
     if (run?.isStopping) return note('The quiz ends after this question.');
@@ -261,7 +272,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     if (command.kind === 'again') return again();
     if (command.kind === 'lesson') return openLesson(command.names);
     if (command.kind === 'start') return void start(command);
-    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !review, !lesson, !right, !again, !mistakes, or !reports.`);
+    if (command.kind === 'unknown') return note(`I do not know ${command.text}. Try !quiz, !new, !review, !lesson, !right, !again, !mistakes, or !reports.`);
     return onOpen(command.kind);
   };
 

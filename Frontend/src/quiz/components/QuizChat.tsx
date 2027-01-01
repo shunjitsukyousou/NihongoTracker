@@ -75,6 +75,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   const canAskMore = !run?.mode || run.mode === 'practice';
   if (run && answer && !answer.right && answer.generated && canAskMore) return 'Type !again for one more problem of this kind, or !right after a typo.';
   if (answer && !answer.right && answer.tries) return 'Only a typo? Type !right to count the last missed one as right.';
+  if (run?.mode === 'learn') return 'Each new quiz needs 3 right answers in a row. Type s to skip, or stop to end it.';
   if (run?.mode === 'review') return 'A missed quiz comes again until it is right 3 times in a row. Type s to skip, or stop to end the review.';
   if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
