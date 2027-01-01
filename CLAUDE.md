@@ -272,6 +272,7 @@ Banner effects use `BannerEffectOverlay` and vector canvas drawing in `utils/ban
 - Decide if a cover needs the blur with `hasAdultCover` from `utils/adultCover.ts`, not from `isAdult` or `isAdultImage`. The setting `blurAdultContent` then turns the blur on.
 - `getPinnedLogFn` (`Server/src/pinned_log.rs`) gives the log at the top of the profile. The keys of all lists of logs start with `logs`, so one refresh of `['logs']` reaches the profile, Home, and the pin.
 - `TitleUpdate` (Update info) shows what the source of a title says now, and saves it (`Server/src/title_update.rs`). `utils/titleUpdate.ts` has the names of the fields that it shows.
+- A dialog that shows one of several pictures gets its arrow keys from `hooks/useArrowSteps.ts`, as in `VnScreenshotGallery` and `GamePictures`.
 - `utils/keptCovers.ts` replaces a cover that does not load with its copy on the computer, for each `<img>` of the app. Use an `<img>` for a cover, because a CSS background gives no error.
 - `utils/numberFields.ts` keeps the mouse wheel from changing a number field, and `index.css` hides the arrows of all number fields. A field needs no code for this.
 - Filter titles by text with `useTitleMatches` from `hooks/useTitleMatches.ts`, not with `toLowerCase`. The server compares the names, because it knows the nicknames and the forms of kana and of Chinese characters. Search results keep the order of the server.
