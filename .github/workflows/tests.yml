@@ -47,6 +47,11 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Each machine runs a part of the tests. Each one also builds the app, because a shared build job takes longer in total.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: Frontend
@@ -63,7 +68,7 @@ jobs:
           workspaces: Server -> target
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run test:browser -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   server:
     runs-on: ubuntu-latest
