@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 247 of the 388 skills have no lesson. 3 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 209 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -23,9 +23,9 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Vector calculus | 15 | 15 | 0 |
 | Differential equations | 29 | 29 | 0 |
 | Fourier and Laplace transforms | 24 | 24 | 0 |
-| Probability and statistics | 43 | 38 | 3 |
+| Probability and statistics | 43 | 0 | 0 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 247 | 3 |
+| All | 388 | 209 | 0 |
 
 ## Calculus
 
@@ -256,58 +256,6 @@ Quizzes since 2027-01-01, no lesson:
 - Sampling theorem and aliasing
 - Discrete Fourier transform and FFT
 - Partial differential equations with transforms
-
-## Probability and statistics
-
-Older quizzes, no lesson:
-
-- Mean, median, and mode
-- Conditional probability
-- Sample spaces and probability axioms
-- Variance and standard deviation
-- Expected value and variance
-
-Quizzes since 2027-01-01, no lesson:
-
-- Tables and charts
-- Samples and populations
-- Discrete random variables
-- Correlation and regression line
-- Geometric and Poisson distributions
-- Normal distribution
-- Continuous random variables
-- Functions of a random variable
-- Exponential distribution and Poisson process
-- Joint and marginal distributions
-- Markov, Chebyshev, and Jensen inequalities
-- Gamma and beta distributions
-- Sums of independent random variables
-- Covariance and correlation
-- Conditional distributions and expectation
-- Normal density and its integrals
-- Change of variables for joint densities
-- Law of large numbers
-- Markov chains
-- Multivariate normal distribution
-- Estimators, bias, and mean squared error
-- Maximum likelihood
-- Bayesian inference and conjugate priors
-- Moment generating functions
-- Central limit theorem
-- Chi-squared, t, and F distributions
-- Confidence intervals
-- Significance tests and p-values
-- Bootstrap
-- Errors and power of a test
-- Chi-squared tests
-- Analysis of variance
-- Linear regression as a model
-
-Lesson for some quizzes (the number without one):
-
-- Probability with combinations (2 of 7)
-- Independent events (1 of 8)
-- Binomial distribution (2 of 4)
 
 ## Numerical methods
 
