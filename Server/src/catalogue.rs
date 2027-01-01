@@ -27,6 +27,8 @@ DROP TABLE IF EXISTS refreshes;
 CREATE TABLE titles (key TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT;
 CREATE TABLE refreshes (source TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 ";
+/// The difficulties of all VNs, also the ones that are not popular. An older file gets this table too.
+const DIFFICULTIES: &str = "CREATE TABLE IF NOT EXISTS vn_difficulties (id TEXT PRIMARY KEY, difficulty REAL NOT NULL, place INTEGER) STRICT";
 /// A week in milliseconds.
 const REFRESH_AFTER: i64 = 7 * 24 * 60 * 60 * 1000;
 /// AniList allows 30 requests in a minute. The search needs a part of them.
@@ -153,18 +155,22 @@ impl Snapshot {
     }
 }
 
+/// The difficulty of each VN that Jiten has, and its place in the trending list, by its ID.
+pub type VnDifficulties = HashMap<String, (f64, Option<i64>)>;
+
 pub struct Catalogue {
     /// `None` when the file does not work. The titles then stay in memory until the server stops.
     db: Mutex<Option<Connection>>,
     refreshed: Mutex<HashMap<Source, i64>>,
     snapshot: Mutex<Arc<Snapshot>>,
+    vn_difficulties: Mutex<Arc<VnDifficulties>>,
 }
 
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-type Saved = (Connection, Vec<String>, HashMap<Source, i64>);
+type Saved = (Connection, Vec<String>, HashMap<Source, i64>, VnDifficulties);
 
 fn read(path: &Path) -> rusqlite::Result<Saved> {
     let db = Connection::open(path)?;
@@ -178,6 +184,10 @@ fn read(path: &Path) -> rusqlite::Result<Saved> {
         db.execute_batch(SCHEMA)?;
         db.pragma_update(None, "user_version", VERSION)?;
     }
+    db.execute_batch(DIFFICULTIES)?;
+    let mut rows = db.prepare("SELECT id, difficulty, place FROM vn_difficulties")?;
+    let difficulties = rows.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?.collect::<rusqlite::Result<_>>()?;
+    drop(rows);
     let mut rows = db.prepare("SELECT body FROM titles")?;
     let bodies = rows.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
     drop(rows);
@@ -186,16 +196,16 @@ fn read(path: &Path) -> rusqlite::Result<Saved> {
         let query = "SELECT coalesce(max(at), 0) FROM refreshes WHERE source = ?1";
         refreshed.insert(source, db.query_row(query, [source.name()], |row| row.get(0))?);
     }
-    Ok((db, bodies, refreshed))
+    Ok((db, bodies, refreshed, difficulties))
 }
 
 impl Catalogue {
     pub fn in_memory() -> Self {
-        Self { db: Mutex::default(), refreshed: Mutex::default(), snapshot: Mutex::default() }
+        Self { db: Mutex::default(), refreshed: Mutex::default(), snapshot: Mutex::default(), vn_difficulties: Mutex::default() }
     }
 
     pub fn open(path: &Path) -> Self {
-        let Ok((db, bodies, refreshed)) = cache_file::read_or_replace(path, "catalogue", read) else {
+        let Ok((db, bodies, refreshed, difficulties)) = cache_file::read_or_replace(path, "catalogue", read) else {
             return Self::in_memory();
         };
         let entries = bodies.iter().filter_map(|body| serde_json::from_str::<Entry>(body).ok());
@@ -204,7 +214,28 @@ impl Catalogue {
             db: Mutex::new(Some(db)),
             refreshed: Mutex::new(refreshed),
             snapshot: Mutex::new(Arc::new(Snapshot::new(titles))),
+            vn_difficulties: Mutex::new(Arc::new(difficulties)),
         }
+    }
+
+    pub fn vn_difficulties(&self) -> Arc<VnDifficulties> {
+        lock(&self.vn_difficulties).clone()
+    }
+
+    fn set_vn_difficulties(&self, new: VnDifficulties) {
+        // An empty list is more probably an error than the end of all VNs.
+        if new.is_empty() {
+            return;
+        }
+        self.write(|db| {
+            db.execute("DELETE FROM vn_difficulties", [])?;
+            let mut insert = db.prepare("INSERT INTO vn_difficulties (id, difficulty, place) VALUES (?1, ?2, ?3)")?;
+            for (id, (difficulty, place)) in &new {
+                insert.execute(params![id, difficulty, place])?;
+            }
+            Ok(())
+        });
+        *lock(&self.vn_difficulties) = Arc::new(new);
     }
 
     pub fn snapshot(&self) -> Arc<Snapshot> {
@@ -278,7 +309,9 @@ impl Catalogue {
         let last = |source| refreshed.get(&source).copied().unwrap_or(0);
         // New titles of the other sources need a difficulty.
         let is_behind = source == Source::Jiten && last(source) < last(Source::Anilist).max(last(Source::Vndb));
-        is_behind || Utc::now().timestamp_millis() - last(source) >= REFRESH_AFTER
+        // A file from before the list of all VNs reads Jiten again.
+        let has_no_list = source == Source::Jiten && lock(&self.vn_difficulties).is_empty();
+        is_behind || has_no_list || Utc::now().timestamp_millis() - last(source) >= REFRESH_AFTER
     }
 
     /// Reads the sources that are older than a week. A source that fails waits for the next call.
@@ -358,6 +391,7 @@ impl Catalogue {
 
     async fn read_jiten(&self, sources: &Sources, added: &mut HashSet<String>) -> Result<(), Failure> {
         let index = sources.patiently(|| sources.jiten_index()).await?;
+        self.set_vn_difficulties(index.vns());
         self.apply_jiten(&index);
         for (kind, numbers) in jiten::TYPES {
             for number in numbers {

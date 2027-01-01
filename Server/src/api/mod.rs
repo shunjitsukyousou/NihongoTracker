@@ -32,6 +32,7 @@ mod tags;
 mod texthooker;
 mod titles;
 mod transfer;
+mod vn_browse;
 mod vn_routes;
 mod whats_new;
 
@@ -828,6 +829,8 @@ fn api() -> Router<App> {
         .route("/media/sources/check", get(media::check_sources))
         .route("/media/browse", get(discover::browse))
         .route("/media/browse/genres", get(discover::genres))
+        .route("/media/browse/vns", get(vn_browse::browse))
+        .route("/media/browse/vns/options", get(vn_browse::list_options))
         .route("/media/multi-search", get(media::search_all))
         .route("/media/youtube/video", get(media::youtube_video))
         .route("/media/youtube/playlist", get(media::youtube_playlist))

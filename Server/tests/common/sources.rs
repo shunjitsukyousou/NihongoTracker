@@ -234,6 +234,15 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "data": data })
         }
         // The person s5 and the developer p1 made v1.
+        "/vndb/tag" => json!({ "results": [
+            { "id": "g9", "name": "Cats at Sea", "category": "cont", "searchable": true },
+            { "id": "g7", "name": "Cats", "category": "cont", "searchable": true },
+            { "id": "g8", "name": "Cats in Bed", "category": "ero", "searchable": true },
+        ] }),
+        "/vndb/trait" => json!({ "results": [{ "id": "i3", "name": "Tsundere", "group_name": "Personality", "searchable": true, "sexual": false }] }),
+        "/vndb/staff" if body["sort"] == "searchrank" => json!({ "results": [
+            { "id": "s5", "name": "Neko Tarou", "original": "猫太郎" }, { "id": "s5", "name": "Inu", "original": null },
+        ] }),
         "/vndb/staff" => json!({ "results": if body["filters"].to_string().contains("\"s5\"") {
             json!([{ "id": "s5", "name": "Real Name", "original": "本名" }])
         } else { json!([]) } }),

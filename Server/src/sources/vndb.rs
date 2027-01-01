@@ -374,7 +374,7 @@ fn released_in(languages: &[&str]) -> Value {
 }
 
 /// VNs that Browse shows for one of the languages.
-fn browsed_in(languages: &[&str]) -> Value {
+pub(super) fn browsed_in(languages: &[&str]) -> Value {
     let (original, released): (Vec<&str>, Vec<&str>) = languages.iter().partition(|code| ORIGINAL_ONLY.contains(code));
     let codes = original.iter().flat_map(|code| languages::vndb_codes(code));
     let mut filters: Vec<Value> = codes.map(|code| json!(["olang", "=", code])).collect();
@@ -384,16 +384,21 @@ fn browsed_in(languages: &[&str]) -> Value {
     any(filters)
 }
 
-fn has_voiced(level: i64) -> Value {
+pub(super) fn has_voiced(level: i64) -> Value {
     json!(["release", "=", ["voiced", "=", level]])
 }
 
-fn any_id(ids: &[&str]) -> Value {
+/// A VN with a release for adults, or a VN without one.
+pub(super) fn is_adult_release(is_adult: bool) -> Value {
+    json!(["release", if is_adult { "=" } else { "!=" }, ["or", ["has_ero", "=", 1], ["minage", ">=", 18]]])
+}
+
+pub(super) fn any_id(ids: &[&str]) -> Value {
     any(ids.iter().map(|id| json!(["id", "=", id])).collect())
 }
 
 /// A filter with one condition needs no `or`.
-fn any(mut filters: Vec<Value>) -> Value {
+pub(super) fn any(mut filters: Vec<Value>) -> Value {
     if filters.len() == 1 {
         return filters.remove(0);
     }
@@ -414,14 +419,13 @@ impl Sources {
     }
 
     /// A VN is adult when one of its releases is adult. Only a filter can tell this.
-    async fn adult_vns(&self, ids: &[&str]) -> std::result::Result<HashSet<String>, Failure> {
-        let is_adult = json!(["release", "=", ["or", ["has_ero", "=", 1], ["minage", ">=", 18]]]);
-        let filters = json!(["and", any_id(ids), is_adult]);
+    pub(super) async fn adult_vns(&self, ids: &[&str]) -> std::result::Result<HashSet<String>, Failure> {
+        let filters = json!(["and", any_id(ids), is_adult_release(true)]);
         let adult = self.vndb_query("vn", &json!({ "filters": filters, "results": ids.len() })).await?;
         Ok(items(&adult["results"]).filter_map(|vn| vn["id"].as_str().map(String::from)).collect())
     }
 
-    async fn vndb_query(&self, path: &str, body: &Value) -> std::result::Result<Value, Failure> {
+    pub(super) async fn vndb_query(&self, path: &str, body: &Value) -> std::result::Result<Value, Failure> {
         request(self.http.post(format!("{}/{path}", self.config.vndb)).json(body)).await
     }
 

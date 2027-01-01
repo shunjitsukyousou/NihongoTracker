@@ -62,9 +62,13 @@ export interface IBrowseItem {
   year: number | null;
   readers: number;
   rating: number | null;
+  /** The length of a VN from a search of VNDB, from 1 (very short) to 5 (very long). */
+  length?: number | null;
+  /** The average play time of a VN from a search of VNDB. */
+  minutes?: number | null;
 }
 
-interface IBrowseResponse {
+export interface IBrowseResponse {
   items: IBrowseItem[];
   page: number;
   hasMore: boolean;
@@ -102,4 +106,28 @@ export async function getBrowseGenresFn(
     params: { types: types.length ? types.join(',') : undefined, language, adult: adult || undefined },
   });
   return data.genres;
+}
+
+/** The values of a VN that the owner searches by name. */
+export type VnValueKind = 'tags' | 'developers' | 'writers' | 'traits';
+
+export interface IVnOption {
+  id: string;
+  name: string;
+  /** The group of a trait, such as Personality. */
+  group: string | null;
+}
+
+/** Searches VNDB. `vnRequest` makes the parameters from the filters of the page. */
+export async function browseVnsFn(params: Record<string, string>, page: number): Promise<IBrowseResponse> {
+  const { data } = await api.get<IBrowseResponse>('/media/browse/vns', { params: { ...params, page } });
+  return data;
+}
+
+/** Without a text, the answer has the most common values. */
+export async function getVnOptionsFn(kind: VnValueKind, q: string, age?: string): Promise<IVnOption[]> {
+  const { data } = await api.get<{ items: IVnOption[] }>('/media/browse/vns/options', {
+    params: { kind, q: q || undefined, age },
+  });
+  return data.items;
 }

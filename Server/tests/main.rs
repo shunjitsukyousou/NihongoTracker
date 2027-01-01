@@ -56,6 +56,7 @@ mod transfer;
 mod undated_logs;
 mod up_next;
 mod uploads;
+mod vn_browse;
 mod vn_routes;
 mod whats_new;
 mod years;

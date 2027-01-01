@@ -8,6 +8,7 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use super::vndb::is_vn_id;
 use super::{description, items, request, request_text, text, title, year, Failure, Sources};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
@@ -64,6 +65,12 @@ impl Index {
                 known.1 = place.or(known.1);
             }
         }
+    }
+
+    /// The difficulty and the trending place of all VNs, by their ID on VNDB.
+    pub fn vns(&self) -> HashMap<String, (f64, Option<i64>)> {
+        let vns = self.0.iter().filter(|((link, id), _)| Some(*link) == link_type("vn") && is_vn_id(id));
+        vns.map(|((_, id), known)| (id.clone(), *known)).collect()
     }
 
     fn get(&self, kind: &str, id: &str) -> Option<&(f64, Option<i64>)> {

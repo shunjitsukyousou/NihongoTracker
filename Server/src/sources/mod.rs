@@ -8,6 +8,7 @@ pub mod jiten;
 pub mod open_library;
 pub mod manga_updates;
 pub mod tvmaze;
+pub mod vn_search;
 pub mod vndb;
 pub mod youtube;
 
