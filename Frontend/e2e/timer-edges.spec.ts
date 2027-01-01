@@ -59,8 +59,7 @@ test('keeps the keys of an open list, and saves a timer of a deleted resource', 
   await request.delete(`/api/stem/resources/${book._id}`);
   await page.reload();
   await page.getByRole('button', { name: 'Stop and log' }).click();
-  // The page asks the server some times before it knows that the resource is gone.
-  await expect(page.getByRole('textbox', { name: /^Where exercise/ })).toHaveValue('Calculus, exercise 1', { timeout: 15_000 });
+  await expect(page.getByRole('textbox', { name: /^Where exercise/ })).toHaveValue('Calculus, exercise 1');
   await pickTopic(page);
   await page.getByRole('group', { name: /^Difficulty of exercise/ }).getByRole('button', { name: 'Difficulty 3' }).click();
   await page.getByRole('button', { name: 'Save log' }).click();
