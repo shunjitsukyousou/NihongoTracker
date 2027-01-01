@@ -49,7 +49,7 @@ test('shows the relations and recommendations of a title', async ({ page, reques
   // Shift chooses tags, and the search needs all of them.
   await tags.filter({ hasText: /^Tag 2$/ }).getByRole('link').click({ modifiers: ['Shift'] });
   await tags.filter({ hasText: /^Tag 12$/ }).getByRole('link').click({ modifiers: ['Shift'] });
-  const isSearch = (url: string) => url.includes('/api/media/browse/anime?');
+  const isSearch = (url: string) => url.includes('/api/media/browse/anilist/anime?');
   const asked = page.waitForRequest((sent) => isSearch(sent.url()));
   await page.getByRole('link', { name: 'Search 2 tags' }).click();
   expect(new URL((await asked).url()).searchParams.get('tags')).toBe('Tag 2|Tag 12');

@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { browseAnimeFn, getAnimeOptionsFn, type AnimeValueKind } from '../../api/browseApi';
+import { browseAnilistFn, getAnilistOptionsFn, type AnimeValueKind } from '../../api/browseApi';
 import { useSearchText } from '../../hooks/useSearchText';
 import { useStatsLanguage } from '../../store/statsLanguage';
 import {
@@ -58,7 +58,7 @@ export default function AnimeBrowse() {
             label,
             // AniList allows few requests in a minute, so typing offers only the known studios.
             queryKey: ['anime-known', kind, filters.isAdult],
-            load: (text) => getAnimeOptionsFn(kind, text, filters.isAdult, true),
+            load: (text) => getAnilistOptionsFn('anime', kind === 'tags' ? 'tags' : 'makers', text, { isAdult: filters.isAdult, isKnown: true }),
             chosen: filters.values[kind],
             onChoose: (value) => {
               search.clear();
@@ -86,7 +86,7 @@ export default function AnimeBrowse() {
         <section aria-label="Results">
           <BrowseResults
             queryKey={['browse', 'anime', request]}
-            load={(page) => browseAnimeFn(request, page)}
+            load={(page) => browseAnilistFn('anime', request, page)}
             width="beside"
             showsCount
           />

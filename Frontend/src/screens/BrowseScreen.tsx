@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BROWSE_MEDIA_TYPES, type BrowseMediaType } from '../api/browseApi';
 import AnimeBrowse from '../components/browse/AnimeBrowse';
+import MangaBrowse from '../components/browse/MangaBrowse';
 import TypeBrowse from '../components/browse/TypeBrowse';
 import VnBrowse from '../components/browse/VnBrowse';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
@@ -21,6 +22,9 @@ const TABS: { id: BrowseMediaType | typeof EVERYTHING; label: string }[] = [
   { id: 'game', label: 'Video Games' },
   { id: 'book', label: 'Books' },
 ];
+
+/** The types with a search of their own. */
+const OWN_PAGES: string[] = ['vn', 'anime', 'manga', 'light-novel'];
 
 export default function BrowseScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -46,7 +50,8 @@ export default function BrowseScreen() {
       <StatsTabs tabs={TABS} tab={tab} label="Type" onChange={openTab} />
       {tab === 'vn' && <VnBrowse />}
       {tab === 'anime' && <AnimeBrowse />}
-      {tab !== 'vn' && tab !== 'anime' && <div className="space-y-10"><TypeBrowse key={tab} /></div>}
+      {(tab === 'manga' || tab === 'light-novel') && <MangaBrowse key={tab} type={tab} />}
+      {!OWN_PAGES.includes(tab) && <div className="space-y-10"><TypeBrowse key={tab} /></div>}
     </PageContainer>
   );
 }

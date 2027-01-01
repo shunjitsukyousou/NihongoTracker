@@ -29,7 +29,7 @@ export const isSameValue = (a: ChosenValue, b: ChosenValue) =>
 export function readValues(text: string | null, isWanted: boolean): ChosenValues {
   const parts = (text ?? '').split(TAG_SEPARATOR).filter(Boolean);
   return parts.map((part) => {
-    const known = part.match(/^((?:[gpsi]|ast)\d+):(.+)$/);
+    const known = part.match(/^((?:[gpsi]|ast?)\d+):(.+)$/);
     return { value: known ? { id: known[1], name: known[2] } : { name: part }, isWanted };
   });
 }

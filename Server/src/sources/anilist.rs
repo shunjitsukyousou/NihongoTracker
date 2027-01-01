@@ -321,7 +321,7 @@ fn works(maker: &Value, list: &str) -> Works {
 }
 
 /// Removes the notes of a role, such as the episodes in `Script (eps 1-3)`.
-fn plain_role(role: &str) -> String {
+pub(super) fn plain_role(role: &str) -> String {
     let mut plain = String::new();
     let mut rest = role;
     while let Some((before, (_, after))) = rest.split_once('(').and_then(|(before, note)| Some((before, note.split_once(')')?))) {
@@ -413,7 +413,7 @@ pub fn voices(media: &Value) -> Vec<Value> {
 }
 
 /// The IDs start with `a`, so they never match the IDs of VNDB.
-fn staff_id(node: &Value) -> String {
+pub(super) fn staff_id(node: &Value) -> String {
     format!("as{}", node["id"])
 }
 

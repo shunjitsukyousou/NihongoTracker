@@ -1,4 +1,4 @@
-//! Browse for anime, which asks AniList.
+//! Browse for anime, manga, and light novels, which asks AniList.
 
 use axum::Router;
 use crate::common::sources::Sources;
@@ -15,7 +15,7 @@ async fn online() -> (Sources, App, Router) {
 }
 
 async fn shown(page: &Router, query: &str) -> Value {
-    get(page, &format!("/media/browse/anime?{query}")).await
+    get(page, &format!("/media/browse/anilist/anime?{query}")).await
 }
 
 fn ids(found: &Value) -> Vec<&str> {
@@ -45,7 +45,7 @@ async fn anilist_gets_the_filters() {
     let body = asked(&sources);
     assert_eq!((&body["variables"]["episodes_lesser"], &body["variables"]["isAdult"]), (&json!(14), &json!(true)));
     assert!(body["query"].as_str().unwrap().contains("TRENDING_DESC"));
-    assert_eq!(call(&page, "GET", "/media/browse/anime?studios=x", json!({})).await.0, 400);
+    assert_eq!(call(&page, "GET", "/media/browse/anilist/anime?studios=x", json!({})).await.0, 400);
 }
 
 #[tokio::test]
@@ -97,7 +97,7 @@ async fn the_difficulty_needs_no_request_to_jiten() {
 #[tokio::test]
 async fn offers_genres_tags_and_studios() {
     let (sources, app, page) = online().await;
-    let options = async |query: &str| get(&page, &format!("/media/browse/anime/options?{query}")).await["items"].clone();
+    let options = async |query: &str| get(&page, &format!("/media/browse/anilist/anime/options?{query}")).await["items"].clone();
     let names = |found: &Value| found.as_array().unwrap().iter().map(|item| item["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
     assert_eq!(names(&options("kind=tags").await).len(), 18);
     assert!(sources.all().is_empty(), "the server knows the genres");
@@ -105,10 +105,46 @@ async fn offers_genres_tags_and_studios() {
     assert_eq!(names(&options("kind=tags&q=cat&age=adult").await), ["Cats", "Cat Costume", "Big Cats"]);
     assert_eq!(names(&options("kind=tags&q=com").await), ["Comedy"]);
     assert_eq!(sources.all().len(), 1, "one request gives all tags");
-    assert_eq!(options("kind=studios&q=neko").await, json!([{ "id": "ast5", "name": "Neko Studio", "group": null }]));
+    assert_eq!(options("kind=makers&q=neko").await, json!([{ "id": "ast5", "name": "Neko Studio", "group": null }]));
     app.refresh_catalogue().await;
     sources.all();
-    assert_eq!(options("kind=studios&q=neko&known=true").await, json!([]));
+    assert_eq!(options("kind=makers&q=neko&known=true").await, json!([]));
     assert!(sources.all().is_empty());
-    assert_eq!(call(&page, "GET", "/media/browse/anime/options?kind=x", json!({})).await.0, 400);
+    assert_eq!(call(&page, "GET", "/media/browse/anilist/anime/options?kind=x", json!({})).await.0, 400);
+}
+
+#[tokio::test]
+async fn searches_manga_and_light_novels() {
+    let (sources, app, page) = online().await;
+    let books = async |query: &str| get(&page, &format!("/media/browse/anilist/{query}")).await;
+    assert_eq!(ids(&books("manga?status=ongoing,finished&volumes=middle&season=fall&episodes=short&language=ja").await), ["20"]);
+    let variables = asked(&sources)["variables"].clone();
+    assert_eq!(variables, json!({
+        "type": "MANGA", "format_in": ["MANGA", "ONE_SHOT"], "isAdult": false, "countryOfOrigin": "JP",
+        "status_in": ["FINISHED", "RELEASING"], "volumes_greater": 10, "volumes_lesser": 31, "page": 1,
+    }), "the filters of anime do not count");
+    for (query, expected) in [
+        ("manga", vec!["20", "22"]),
+        ("light-novel", vec!["21"]),
+        ("manga?status=ongoing", vec!["22"]),
+        ("manga?volumes=short", vec![]),
+        ("manga?authors=as7", vec!["20"]), // The other one has the person only as an assistant.
+        ("manga?not-authors=as7", vec!["22"]),
+        ("light-novel?authors=as7", vec!["21"]),
+    ] {
+        assert_eq!(ids(&books(query).await), expected, "{query}");
+    }
+    let first = &books("manga").await["items"][1];
+    assert_eq!((&first["type"], &first["volumes"], &first["isOngoing"]), (&json!("manga"), &Value::Null, &json!(true)));
+    assert_eq!(call(&page, "GET", "/media/browse/anilist/manga?authors=ast7", json!({})).await.0, 400);
+    assert_eq!(call(&page, "GET", "/media/browse/anilist/book", json!({})).await.0, 400);
+
+    let options = books("manga/options?kind=makers&q=neko").await;
+    assert_eq!(options["items"], json!([{ "id": "as7", "name": "猫太郎", "group": null }]));
+    app.refresh_catalogue().await;
+    sources.all();
+    assert_eq!(ids(&books("manga?sort=easiest").await), ["20"]);
+    assert_eq!(ids(&books("light-novel?levels=expert").await), ["21"]);
+    assert_eq!(books("light-novel?levels=expert").await["items"][0]["jitenDifficulty"], 4.5);
+    assert!(sources.all().iter().all(|request| request.starts_with("/anilist")));
 }

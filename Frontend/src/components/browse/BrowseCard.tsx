@@ -6,6 +6,7 @@ import { useUserDataStore } from '../../store/userData';
 import { hasAdultCover } from '../../utils/adultCover';
 import { episodesText } from '../../utils/animeFilters';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
+import { volumesText } from '../../utils/mangaFilters';
 import { plural } from '../../utils/plural';
 import { vnLength } from '../../utils/vnFilters';
 
@@ -20,7 +21,7 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
   const meta = [
     MEDIA_TYPE_LABELS[item.type],
     item.year ? String(item.year) : null,
-    vnLength(item) ?? episodesText(item),
+    vnLength(item) ?? episodesText(item) ?? volumesText(item),
   ]
     .filter(Boolean)
     .join(' · ');

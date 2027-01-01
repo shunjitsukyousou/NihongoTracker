@@ -1,6 +1,6 @@
 //! Jiten gives the difficulty of titles, and it knows books, TV shows, games, and live-action
 //! movies that no other free source has. Its data has the license CC BY-SA 4.0.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::Duration;
 
 use futures_util::future::try_join_all;
@@ -49,15 +49,18 @@ struct Link {
 }
 
 /// The types whose complete list of difficulties the catalogue keeps.
-pub const LISTED: [&str; 2] = ["vn", "anime"];
+pub const LISTED: [&str; 4] = ["vn", "anime", "manga", "light-novel"];
+/// The Jiten numbers of novels and web novels, which AniList has as light novels.
+const NOVELS: [i64; 2] = [4, 8];
 
 /// The difficulty and the place in the trending list of titles, by their ID on another service. The second part
-/// has the IDs of the anime, because AniList has one kind of ID for anime and manga.
+/// has the types of the IDs of AniList, because AniList has one kind of ID for all types.
 #[derive(Default)]
-pub struct Index(HashMap<(i64, String), (f64, Option<i64>)>, HashSet<String>);
+pub struct Index(HashMap<(i64, String), (f64, Option<i64>)>, HashMap<String, &'static str>);
 
 impl Index {
-    pub fn add(&mut self, decks: Vec<Deck>) {
+    /// Adds the list of a type with its Jiten number.
+    pub fn add(&mut self, number: i64, decks: Vec<Deck>) {
         for deck in decks {
             let Some(difficulty) = deck.difficulty_raw.filter(|difficulty| *difficulty >= 0.0) else { continue };
             let place = (deck.is_trending == Some(true)).then(|| deck.popularity_rank.unwrap_or(i64::MAX));
@@ -65,8 +68,10 @@ impl Index {
                 let url = link.url.unwrap_or_default();
                 let path = url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
                 let Some(id) = path.rsplit('/').next().filter(|id| !id.is_empty()) else { continue };
-                if link.link_type == LINK_ANILIST && path.contains("/anime/") {
-                    self.1.insert(id.to_string());
+                if link.link_type == LINK_ANILIST {
+                    let is_anime = path.contains("/anime/");
+                    let kind = if is_anime { "anime" } else if NOVELS.contains(&number) { "light-novel" } else { "manga" };
+                    self.1.insert(id.to_string(), kind);
                 }
                 let known = self.0.entry((link.link_type, id.to_string())).or_insert((difficulty, None));
                 known.1 = place.or(known.1);
@@ -76,7 +81,7 @@ impl Index {
 
     /// The difficulty and the trending place of all titles of a type of `LISTED`, by their ID on its source.
     pub fn all(&self, kind: &str) -> HashMap<String, (f64, Option<i64>)> {
-        let is_kind = |id: &String| if kind == "vn" { is_vn_id(id) } else { self.1.contains(id) };
+        let is_kind = |id: &String| if kind == "vn" { is_vn_id(id) } else { self.1.get(id) == Some(&kind) };
         let titles = self.0.iter().filter(|((link, id), _)| Some(*link) == link_type(kind) && is_kind(id));
         titles.map(|((_, id), known)| (id.clone(), *known)).collect()
     }
@@ -222,7 +227,7 @@ impl Sources {
             let url = format!("{}/media-deck/get-media-decks-by-type/{number}", self.config.jiten);
             match request(self.http.get(url).timeout(LIST_TIMEOUT)).await {
                 Err(failure) if failure.is(StatusCode::NOT_FOUND) => {}
-                decks => index.add(decks?),
+                decks => index.add(number, decks?),
             }
         }
         Ok(index)

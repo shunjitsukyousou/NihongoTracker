@@ -51,6 +51,14 @@ pub enum Source {
 }
 
 impl Source {
+    /// The key of the last refresh. A new type in the lists of Jiten changes it, so an older file reads Jiten again.
+    fn refresh_key(self) -> String {
+        match self {
+            Source::Jiten => format!("{}:{}", self.name(), jiten::LISTED.join(",")),
+            _ => self.name().into(),
+        }
+    }
+
     fn name(self) -> &'static str {
         match self {
             Source::Anilist => "anilist",
@@ -180,7 +188,7 @@ fn read(path: &Path) -> rusqlite::Result<Saved> {
     db.pragma_update(None, "synchronous", "NORMAL")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if version == VERSION_WITHOUT_ADULT {
-        db.execute("DELETE FROM refreshes WHERE source = ?1", [Source::Anilist.name()])?;
+        db.execute("DELETE FROM refreshes WHERE source = ?1", [Source::Anilist.refresh_key()])?;
         db.pragma_update(None, "user_version", VERSION)?;
     } else if version != VERSION {
         db.execute_batch(SCHEMA)?;
@@ -202,7 +210,7 @@ fn read(path: &Path) -> rusqlite::Result<Saved> {
     let mut refreshed = HashMap::new();
     for source in [Source::Anilist, Source::Vndb, Source::Jiten] {
         let query = "SELECT coalesce(max(at), 0) FROM refreshes WHERE source = ?1";
-        refreshed.insert(source, db.query_row(query, [source.name()], |row| row.get(0))?);
+        refreshed.insert(source, db.query_row(query, [source.refresh_key()], |row| row.get(0))?);
     }
     Ok((db, bodies, refreshed, difficulties))
 }
@@ -305,7 +313,7 @@ impl Catalogue {
             for key in &old {
                 db.execute("DELETE FROM titles WHERE key = ?1", [key])?;
             }
-            db.execute("INSERT OR REPLACE INTO refreshes (source, at) VALUES (?1, ?2)", params![source.name(), now])?;
+            db.execute("INSERT OR REPLACE INTO refreshes (source, at) VALUES (?1, ?2)", params![source.refresh_key(), now])?;
             Ok(())
         });
         *lock(&self.snapshot) = Arc::new(Snapshot::new(titles));
@@ -317,9 +325,7 @@ impl Catalogue {
         let last = |source| refreshed.get(&source).copied().unwrap_or(0);
         // New titles of the other sources need a difficulty.
         let is_behind = source == Source::Jiten && last(source) < last(Source::Anilist).max(last(Source::Vndb));
-        // A file from before the list of all difficulties reads Jiten again.
-        let has_no_list = source == Source::Jiten && lock(&self.difficulties).is_empty();
-        is_behind || has_no_list || Utc::now().timestamp_millis() - last(source) >= REFRESH_AFTER
+        is_behind || Utc::now().timestamp_millis() - last(source) >= REFRESH_AFTER
     }
 
     /// Reads the sources that are older than a week. A source that fails waits for the next call.

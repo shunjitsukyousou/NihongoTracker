@@ -7,14 +7,14 @@ const anime = (contentId: string, name: string) => ({
 
 test('searches anime by genre, tag, and studio', async ({ page }) => {
   const asked: URLSearchParams[] = [];
-  await page.route('**/api/media/browse/anime?*', (route) => {
+  await page.route('**/api/media/browse/anilist/anime?*', (route) => {
     asked.push(new URL(route.request().url()).searchParams);
     return route.fulfill({ json: { page: 1, hasMore: false, items: [anime('1', '猫物語'), anime('3', '犬物語')] } });
   });
   // The server knows the genres, and it asks AniList for the other values.
-  await page.route(/\/api\/media\/browse\/anime\/options\?.*q=/, (route) => {
+  await page.route(/\/api\/media\/browse\/anilist\/anime\/options\?.*q=/, (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const isStudio = params.get('kind') === 'studios';
+    const isStudio = params.get('kind') === 'makers';
     const item = isStudio ? { id: 'ast5', name: 'Neko Studio', group: null } : { id: null, name: 'Time Travel', group: null };
     const fits = item.name.toLowerCase().includes(params.get('q')!.toLowerCase());
     return route.fulfill({ json: { items: fits ? [item] : [] } });

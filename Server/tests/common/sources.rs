@@ -80,7 +80,18 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             movie["format"] = json!("MOVIE");
             let mut chinese = title(50, "斗罗大陆", 26, json!([]));
             chinese["countryOfOrigin"] = json!("CN");
+            let book = |id: i64, name: &str, format: &str, volumes: Value, role: &str| {
+                let mut media = title(id, name, 0, json!([]));
+                (media["type"], media["format"], media["episodes"]) = (json!("MANGA"), json!(format), Value::Null);
+                media["status"] = json!(if volumes.is_null() { "RELEASING" } else { "FINISHED" });
+                media["volumes"] = volumes;
+                media["staff"] = json!({ "edges": [{ "role": role, "node": { "id": 7 } }] });
+                media
+            };
             let all = vec![
+                book(20, "猫の漫画", "MANGA", json!(12), "Story & Art (vols 1-3)"),
+                book(21, "猫の本", "NOVEL", json!(3), "Story"),
+                book(22, "犬の漫画", "MANGA", Value::Null, "Assistant"),
                 title(1, "猫物語", 4, json!([tag("Cats", 90, false), tag("Dogs", 10, false)])),
                 title(3, "犬物語", 20, json!([tag("Cats", 90, true), tag("Dogs", 80, false)])),
                 movie, chinese,
@@ -88,8 +99,9 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             let ids = &body["variables"]["id_in"];
             let all: Vec<Value> = all.into_iter().filter(|media| ids.as_array().is_none_or(|ids| ids.contains(&media["id"]))).collect();
             let info = json!({ "hasNextPage": false });
-            if body["query"].as_str().is_some_and(|query| query.contains("Studio(")) {
-                return json!({ "data": { "Studio": { "page1": { "pageInfo": info, "nodes": all }, "page2": { "pageInfo": info, "nodes": [] } } } });
+            let maker = ["Studio", "Staff"].into_iter().find(|name| body["query"].as_str().is_some_and(|query| query.contains(&format!("{name}("))));
+            if let Some(maker) = maker {
+                return json!({ "data": { maker: { "page1": { "pageInfo": info, "nodes": all }, "page2": { "pageInfo": info, "nodes": [] } } } });
             }
             json!({ "data": { "page0": { "pageInfo": info, "media": all } } })
         }
@@ -97,6 +109,9 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "data": { "MediaTagCollection": [
                 { "name": "Big Cats", "isAdult": false }, { "name": "Cats", "isAdult": false }, { "name": "Cat Costume", "isAdult": true },
             ] } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("staff(search") || query.contains("staff(id_in")) => {
+            json!({ "data": { "Page": { "staff": [{ "id": 7, "name": { "full": "Neko Tarou", "native": "猫太郎" } }] } } })
         }
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("studios(search")) => json!({ "data": { "Page": { "studios": [
             { "id": 5, "name": "Neko Studio", "isAnimationStudio": true }, { "id": 9, "name": "Neko TV", "isAnimationStudio": false },
@@ -385,6 +400,12 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             ],
             "more": false,
         }),
+        "/jiten/media-deck/get-media-decks-by-type/4" => json!([
+            { "difficultyRaw": 4.5, "links": [{ "linkType": 4, "url": "https://anilist.co/manga/21" }] },
+        ]),
+        "/jiten/media-deck/get-media-decks-by-type/9" => json!([
+            { "difficultyRaw": 1.2, "links": [{ "linkType": 4, "url": "https://anilist.co/manga/20" }] },
+        ]),
         "/jiten/media-deck/get-media-decks-by-type/1" => json!([
             { "difficultyRaw": 2.5, "links": [{ "linkType": 4, "url": "https://anilist.co/anime/3/" }] },
             { "difficultyRaw": 1.5, "isTrending": true, "popularityRank": 8, "links": [{ "linkType": 2, "url": "https://vndb.org/v2" }] },

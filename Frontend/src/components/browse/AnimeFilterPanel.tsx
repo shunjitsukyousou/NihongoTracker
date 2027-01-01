@@ -1,4 +1,4 @@
-import { getAnimeOptionsFn, type AnimeValueKind } from '../../api/browseApi';
+import { getAnilistOptionsFn, type AnimeValueKind } from '../../api/browseApi';
 import { LEVEL_LABELS } from '../../constants/browse';
 import {
   EPISODE_LABELS,
@@ -25,7 +25,7 @@ export default function AnimeFilterPanel({ filters, hasDifficulty, onChange }: A
     <ValueFilter
       label={label}
       queryKey={['anime', kind, filters.isAdult]}
-      load={(text) => getAnimeOptionsFn(kind, text, filters.isAdult)}
+      load={(text) => getAnilistOptionsFn('anime', kind === 'tags' ? 'tags' : 'makers', text, filters)}
       chosen={filters.values[kind]}
       onChange={(value, isWanted) => onChange(withAnimeValue(filters, kind, value, isWanted))}
     />

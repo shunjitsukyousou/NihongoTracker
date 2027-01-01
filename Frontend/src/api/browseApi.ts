@@ -68,6 +68,9 @@ export interface IBrowseItem {
   minutes?: number | null;
   /** The number of episodes of an anime from a search of AniList. */
   episodes?: number | null;
+  /** The number of volumes of a finished manga or light novel from a search of AniList. */
+  volumes?: number | null;
+  isOngoing?: boolean;
 }
 
 export interface IBrowseResponse {
@@ -114,6 +117,8 @@ export async function getBrowseGenresFn(
 export type VnValueKind = 'tags' | 'developers' | 'writers' | 'traits';
 /** The same for an anime. Genres are tags too. */
 export type AnimeValueKind = 'tags' | 'studios';
+/** The same for a manga or a light novel. */
+export type MangaValueKind = 'tags' | 'authors';
 
 /** A value that a filter offers. */
 export interface IBrowseOption {
@@ -142,12 +147,24 @@ export const browseVnsFn = (params: Record<string, string>, page: number) =>
 export const getVnOptionsFn = (kind: VnValueKind, q: string, age?: string) =>
   getOptions('/media/browse/vns/options', { kind, q: q || undefined, age });
 
-/** Searches AniList. `animeRequest` makes the parameters from the filters of the page. */
-export const browseAnimeFn = (params: Record<string, string>, page: number) =>
-  searchTitles('/media/browse/anime', params, page);
+/** The types that AniList has. */
+export type AnilistType = 'anime' | 'manga' | 'light-novel';
 
-/** `isKnown` gives only studios of popular titles, without a request to AniList. */
-export const getAnimeOptionsFn = (kind: AnimeValueKind, q: string, isAdult: boolean, isKnown = false) =>
-  getOptions('/media/browse/anime/options', {
+/** Searches AniList. `animeRequest` and `mangaRequest` make the parameters from the filters of the page. */
+export const browseAnilistFn = (type: AnilistType, params: Record<string, string>, page: number) =>
+  searchTitles(`/media/browse/anilist/${type}`, params, page);
+
+/** The makers are studios for anime, and authors for the other types. */
+export const getAnilistOptionsFn = (
+  type: AnilistType,
+  kind: 'tags' | 'makers',
+  q: string,
+  { isAdult, isKnown }: {
+    isAdult: boolean;
+    /** Gives only makers of popular titles, without a request to AniList. */
+    isKnown?: boolean;
+  },
+) =>
+  getOptions(`/media/browse/anilist/${type}/options`, {
     kind, q: q || undefined, age: isAdult ? 'adult' : undefined, known: isKnown || undefined,
   });
