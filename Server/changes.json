@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.6",
+    "changes": [
+      "Choose single save files for a game without a save folder, in Edit program. The app copies them when the game closes, as it does with a folder, and can restore them."
+    ]
+  },
+  {
     "version": "1.1.5",
     "changes": [
       "The overview of your profile has a new look: your level, the last 52 weeks, and the levels of each language and STEM are at the top, and the activity is a short list by day.",

@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import { pickProgramFn, type IProgram, type IProgramInput } from '../api/programsApi';
 import { getApiErrorMessage } from '../utils/apiError';
 
-const EMPTY: IProgramInput = { path: '', folder: '', savesFolder: '', arguments: '', processName: '', track: true, meikipop: false };
+const EMPTY: IProgramInput = { path: '', folder: '', savesFolder: '', savesFiles: [], arguments: '', processName: '', track: true, meikipop: false };
 
 /** The name of the file of a program, as the tracker compares it. */
 export function programFileName(path: string) {
@@ -19,7 +19,7 @@ export function useProgramForm(open: boolean, program: IProgram | null | undefin
     if (!open) return;
     setForm(
       program
-        ? { path: program.path, folder: program.folder ?? '', savesFolder: program.savesFolder ?? '', arguments: program.arguments, processName: program.processName, track: program.track, meikipop: program.meikipop ?? false }
+        ? { path: program.path, folder: program.folder ?? '', savesFolder: program.savesFolder ?? '', savesFiles: program.savesFiles ?? [], arguments: program.arguments, processName: program.processName, track: program.track, meikipop: program.meikipop ?? false }
         : EMPTY
     );
   }, [open, program]);

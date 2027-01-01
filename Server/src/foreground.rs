@@ -278,6 +278,13 @@ pub fn pick_folder() -> Option<String> {
     rfd::FileDialog::new().set_title("Select the folder").pick_folder().map(|path| path.display().to_string())
 }
 
+/// Shows the dialog to select some files. It gives none when the user cancels.
+#[cfg(all(windows, feature = "file-dialog"))]
+pub fn pick_files() -> Vec<String> {
+    let files = rfd::FileDialog::new().set_title("Select the files").pick_files().unwrap_or_default();
+    files.into_iter().map(|path| path.display().to_string()).collect()
+}
+
 pub const CAN_PICK: bool = cfg!(all(windows, feature = "file-dialog"));
 
 #[cfg(not(all(windows, feature = "file-dialog")))]
@@ -288,4 +295,9 @@ pub fn pick_program() -> Option<String> {
 #[cfg(not(all(windows, feature = "file-dialog")))]
 pub fn pick_folder() -> Option<String> {
     None
+}
+
+#[cfg(not(all(windows, feature = "file-dialog")))]
+pub fn pick_files() -> Vec<String> {
+    Vec::new()
 }

@@ -48,6 +48,7 @@ const COUNTS_NOW_SECONDS: i64 = 3;
 /// The type of a program without a title of the database. The user gives its name and log type.
 pub const CUSTOM: &str = "custom";
 const MAX_NAME: usize = 200;
+const MAX_SAVE_FILES: usize = 200;
 
 pub fn key(kind: &str, id: &str) -> String {
     format!("{kind}:{id}")
@@ -156,6 +157,27 @@ pub fn add_custom(store: &mut Store, body: &Value) -> Result<Value> {
     link(store, CUSTOM, &new_id(), body)
 }
 
+/// The save files that the owner chose, each one once.
+fn chosen_files(files: &[Value]) -> Result<Vec<String>> {
+    let mut chosen: Vec<String> = Vec::new();
+    for file in files.iter().map(|file| file.as_str().unwrap_or_default().trim().trim_matches('"')) {
+        if file.is_empty() || chosen.iter().any(|old| old.to_lowercase() == file.to_lowercase()) {
+            continue;
+        }
+        let path = Path::new(file);
+        if !path.is_absolute() || path.file_name().is_none() || path.is_dir() {
+            let message = format!("{file} is not the full path of a file");
+            return Err(ApiError::new("programs.invalidSaveFile", 400, message).params(json!({ "path": file })));
+        }
+        chosen.push(file.into());
+    }
+    if chosen.len() > MAX_SAVE_FILES {
+        let message = format!("Choose {MAX_SAVE_FILES} files or fewer, or the folder of the saves");
+        return Err(ApiError::new("programs.tooManySaveFiles", 400, message).params(json!({ "max": MAX_SAVE_FILES })));
+    }
+    Ok(chosen)
+}
+
 pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Value> {
     if !(media::TYPES.contains(&kind) || kind == CUSTOM) || id.trim().is_empty() {
         return Err(ApiError::invalid("Invalid media"));
@@ -196,6 +218,10 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
     let game_folder = folder("folder")?
         .unwrap_or_else(|| old.filter(|old| old["path"] == path.as_str()).map_or(Value::Null, |old| old["folder"].clone()));
     let saves_folder = folder("savesFolder")?.unwrap_or_else(|| old.map_or(Value::Null, |old| old["savesFolder"].clone()));
+    let saves_files = match body["savesFiles"].as_array() {
+        Some(files) => json!(chosen_files(files)?),
+        None => old.map_or_else(|| json!([]), |old| json!(old["savesFiles"].as_array().cloned().unwrap_or_default())),
+    };
     let meikipop = body["meikipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["meikipop"] == true));
     let program = json!({
         "_id": program_key,
@@ -204,6 +230,7 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "path": path,
         "folder": game_folder,
         "savesFolder": saves_folder,
+        "savesFiles": saves_files,
         "arguments": text(&body["arguments"]),
         "meikipop": meikipop,
         "processName": process,
