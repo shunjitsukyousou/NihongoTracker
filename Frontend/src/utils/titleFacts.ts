@@ -47,18 +47,31 @@ const STATUSES: Record<string, string> = {
 const count = (value: number | null | undefined) => (value ? value.toLocaleString('en-US') : '');
 const plain = (text: string): FactPart[] => (text ? [{ text }] : []);
 
+/** Puts a comma between the names, in a part of its own. */
+const joined = (names: FactPart[]) => names.flatMap((name, index) => (index > 0 ? [{ text: ', ' }, name] : [name]));
+
 /** An answer that the computer kept from an older version has only the names. */
 function makers(list: (IMakerRef | string)[] | undefined): FactPart[] {
-  const links = (list ?? []).slice(0, 3).map((maker): FactPart =>
+  return joined((list ?? []).map((maker) =>
     typeof maker === 'string' ? { text: maker } : { text: maker.name, to: makerPath(maker.id) },
-  );
-  return links.flatMap((link, index) => (index > 0 ? [{ text: ', ' }, link] : [link]));
+  ));
+}
+
+const SHOWN_NAMES = 6;
+
+/** The parts that a long fact shows first, and the number of the names after them. */
+export function shortFact(parts: FactPart[]): { shown: FactPart[]; hidden: number } {
+  // A comma is between two names.
+  const names = (parts.length + 1) / 2;
+  return names > SHOWN_NAMES
+    ? { shown: parts.slice(0, SHOWN_NAMES * 2 - 1), hidden: names - SHOWN_NAMES }
+    : { shown: parts, hidden: 0 };
 }
 
 /** The saved authors have no ID. The one of free reading can be the name of a site. */
 function authors({ type, authors: saved }: IMediaPage, facts: ITitleFacts | null | undefined): FactPart[] {
   if (!saved?.length) return makers(facts?.writers);
-  return type === 'book' ? makers(saved.map((name) => ({ id: authorId(name), name }))) : plain(saved.slice(0, 3).join(', '));
+  return type === 'book' ? makers(saved.map((name) => ({ id: authorId(name), name }))) : joined(saved.map((text) => ({ text })));
 }
 
 /** Such as `light_novel` to "Light novel". */
@@ -123,6 +136,8 @@ export function titleFacts(
     [isWatched ? 'Studio' : 'Developer', makers(facts?.makers)],
     ['Director', makers(facts?.directors)],
     [isWatched || type === 'vn' ? 'Writer' : 'Author', authors(media, facts)],
+    ['Character design', makers(facts?.characterDesigners)],
+    ['Artist', makers(facts?.artists)],
     ['Based on', isWatched ? basedOn(facts, relations) : ''],
     ['Platforms', (media.platforms ?? []).slice(0, 5).join(', ')],
     ['Language', media.originalLanguage ? languageName(media.originalLanguage) : ''],

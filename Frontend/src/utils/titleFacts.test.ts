@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IMediaPage, IRelatedTitlesResponse, ITitleFacts } from '../types';
-import { sourceScore, titleFacts } from './titleFacts';
+import { shortFact, sourceScore, titleFacts } from './titleFacts';
 
 const NONE: ITitleFacts = {
   score: null, votes: null, format: null, status: null, season: null, year: null, source: null, minutes: null,
@@ -34,6 +34,20 @@ describe('titleFacts', () => {
     expect(shown(title({ type: 'manga' }), { ...NONE, writers: [maker('Azuma Kiyohiko')] })).toEqual({ Author: 'Azuma Kiyohiko' });
     expect(shown(title({ type: 'movie', runtime: 107 }))).toEqual({ Length: '1 h 47 min' });
   });
+});
+
+it('shows each writer, designer, and artist of a VN', () => {
+  const people = (...names: string[]) => names.map((name) => maker(name, `s${name}`));
+  const facts = { ...NONE, writers: people('A', 'B', 'C', 'D'), characterDesigners: people('E'), artists: people('E', 'F') };
+  expect(shown(title({ type: 'vn' }), facts)).toEqual({ Writer: 'A, B, C, D', 'Character design': 'E', Artist: 'E, F' });
+});
+
+it('shortens a fact with many names', () => {
+  const fact = (count: number) =>
+    titleFacts(title({ type: 'vn' }), { ...NONE, artists: Array.from({ length: count }, (_, index) => maker(`${index + 1}`)) })[0].parts;
+  const short = shortFact(fact(8));
+  expect([short.shown.map(({ text }) => text).join(''), short.hidden]).toEqual(['1, 2, 3, 4, 5, 6', 2]);
+  expect(shortFact(fact(6))).toEqual({ shown: fact(6), hidden: 0 });
 });
 
 describe('the links of the facts', () => {
