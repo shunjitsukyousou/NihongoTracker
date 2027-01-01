@@ -68,7 +68,7 @@ describe('the quizzes of the app', () => {
     expect(ids.every((id) => /^[\da-f]{24}$/.test(id))).toBe(true);
     const names = GENERATED_DECKS.map(({ channel, name }) => `${channel} ${name}`);
     expect(names.filter((name, place) => names.indexOf(name) !== place)).toEqual([]);
-    const reserved = ['mistakes', 'all', 'test', 'conquest', 'inferno'];
+    const reserved = ['mistakes', 'all', 'test', 'conquest', 'restart', 'hardcore', 'inferno'];
     expect(GENERATED_DECKS.filter(({ name }) => !/^[a-z][a-z\d-]{1,24}$/.test(name) || reserved.includes(name)).map(({ name }) => name)).toEqual([]);
     expect(GENERATED_DECKS.filter(({ title }) => title.length > 60)).toEqual([]);
   });

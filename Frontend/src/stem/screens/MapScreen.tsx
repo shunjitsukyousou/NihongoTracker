@@ -373,7 +373,7 @@ function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
             actions={
               <>
                 <KnownButton id={id} tree={tree} map={map} />
-                <QuizLink id={id} tree={tree} />
+                <QuizLink id={id} tree={tree} isHardcore />
               </>
             }
             lists={[

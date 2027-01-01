@@ -18,6 +18,7 @@ import { isCardRight } from './answers';
 import type { QuizChannel } from './channels';
 import { MISTAKES, readCommand, readOrder, type StartCommand } from './commands';
 import type { DeckIndex, DeckNode } from './deckTree';
+import { useHardcore } from './hardcore';
 import { bankCards, problemOfMistake, readMistakes, withTitles } from './generators';
 import { examOf, examQuizzes } from './mockPaper';
 import { nextNew } from './plan';
@@ -207,7 +208,11 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
       }
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
-      beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards, isUntimed: mode !== 'test' && !useTimeLimit.getState().hasLimit }, Date.now()));
+      beginRun(startRun({
+        id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards,
+        isUntimed: mode !== 'test' && !useTimeLimit.getState().hasLimit,
+        isHardcore: command.isHardcore || useHardcore.getState().isHardcore,
+      }, Date.now()));
       keepStart(channel.id, command);
     } catch (error) {
       note(getApiErrorMessage(error));

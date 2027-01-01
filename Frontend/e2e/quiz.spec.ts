@@ -650,6 +650,28 @@ test('gives one try in a test, and keeps its scores', async ({ page, request }) 
   await expect(page.getByText('Test passed')).toBeVisible();
 });
 
+test('ends a question after a wrong answer in hardcore', async ({ page, request }) => {
+  await addDeck(request, ['駅', '後', '前'].map((question) => card(question, 'えき')));
+  await page.goto('/quiz');
+  await page.getByLabel('Hardcore').check();
+  await send(page, '!quiz station');
+  await expect(lastNumber(page, 3)).toContainText('1 of 3');
+  await send(page, 'えぎ');
+  await expect(chat(page).getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(lastNumber(page, 3)).toContainText('2 of 3');
+
+  // The switch also changes the quiz that runs.
+  await page.getByLabel('Hardcore').uncheck();
+  await send(page, 'えぎ');
+  await expect(page.getByText('Not that one.')).toBeVisible();
+  await expect(lastNumber(page, 3)).toContainText('2 of 3');
+  await page.getByLabel('Hardcore').check();
+  await send(page, 'えぎ');
+  await expect(lastNumber(page, 3)).toContainText('3 of 3');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('1 of 3 (33%)')).toBeVisible();
+});
+
 test('leaves the first right answers out of a conquest, and shows the numbers', async ({ page, request }) => {
   await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
   await page.goto('/quiz');

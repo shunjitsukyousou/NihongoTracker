@@ -35,6 +35,13 @@ it('reads a conquest, which can start again', () => {
   expect(readCommand('!quiz square test conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
 });
 
+it('reads hardcore with each kind of quiz', () => {
+  const hardcore = { kind: 'start', names: ['square'], count: null, mode: 'practice', isHardcore: true };
+  expect(readCommand('!quiz square hardcore')).toEqual(hardcore);
+  expect(readCommand('!quiz square 10 hardcore')).toEqual({ ...hardcore, count: 10 });
+  expect(readCommand('!quiz square hardcore conquest')).toEqual({ ...hardcore, mode: 'conquest' });
+});
+
 it('reads a review, with 20 questions as the default', () => {
   const review = { kind: 'start', names: [], count: 20, mode: 'review' };
   expect(readCommand('!review')).toEqual(review);
