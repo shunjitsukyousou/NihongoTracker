@@ -711,7 +711,7 @@ async fn the_quizzes_of_the_app_come_back() {
     assert_eq!(states().await.0[0][1], "learned");
 
     // A failed check also comes back.
-    finish(&app, quiz(0, "practice", &[(&two, true), (&two, true)])).await;
+    finish(&app, quiz(1, "practice", &[(&two, true), (&two, true)])).await;
     finish(&app, quiz(0, "review", &[(&two, false)])).await;
     assert!(states().await.0.contains(&json!([two, "practice", 3, true])));
 
