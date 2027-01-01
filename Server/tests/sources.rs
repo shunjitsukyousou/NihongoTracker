@@ -70,7 +70,8 @@ fn titles_are_the_same() {
     for row in rows("characters") {
         check(&json!(vndb::convert_character(&row[0], row[1].as_str().unwrap())), &row[2]);
     }
-    for (name, convert) in [("googleBooks", google_books::convert as fn(&Value) -> Option<Value>), ("igdb", igdb::convert)] {
+    let japanese_game: fn(&Value) -> Option<Value> = |game| igdb::convert_for(game, &["ja".into()]);
+    for (name, convert) in [("googleBooks", google_books::convert as fn(&Value) -> Option<Value>), ("igdb", japanese_game)] {
         let row = &rows(name)[0];
         check(&row["items"].as_array().unwrap().iter().filter_map(convert).collect(), &row["found"]);
     }

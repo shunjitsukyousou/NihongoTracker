@@ -74,11 +74,6 @@ fn is_for(game: &Value, code: &str) -> bool {
         || items(&game["language_supports"]).any(|support| supports(&support["language"]))
 }
 
-/// `None` means that the game is not a Japanese game of its own.
-pub fn convert(game: &Value) -> Option<Value> {
-    convert_for(game, &[languages::JAPANESE.into()])
-}
-
 /// `None` means that the game is not a game of its own in one of the languages. No language
 /// accepts all games, for a title that the user already chose.
 pub fn convert_for(game: &Value, wanted: &[String]) -> Option<Value> {
@@ -165,12 +160,12 @@ mod tests {
             "language_supports": [{ "language": { "locale": "zh-CN", "name": "Chinese (Simplified)" } }] });
         let japanese = json!({ "id": 2, "name": "Game", "game_type": 0, "release_dates": [{ "region": JAPAN }] });
         let in_china = json!({ "id": 3, "name": "Game", "game_type": 0, "release_dates": [{ "region": CHINA }] });
-        let zh = ["zh".to_string()];
+        let (ja, zh) = (["ja".to_string()], ["zh".to_string()]);
         assert!(convert_for(&chinese, &zh).is_some());
         assert!(convert_for(&in_china, &zh).is_some());
         assert!(convert_for(&japanese, &zh).is_none());
-        assert!(convert(&chinese).is_none());
-        assert!(convert(&japanese).is_some());
+        assert!(convert_for(&chinese, &ja).is_none());
+        assert!(convert_for(&japanese, &ja).is_some());
         assert!(convert_for(&chinese, &[]).is_some(), "a chosen title has no language check");
     }
 }

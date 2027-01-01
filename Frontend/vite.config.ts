@@ -16,7 +16,6 @@ export default defineConfig(({ mode }) => {
     ],
     server: {
       host: true, // Allow external connections
-      allowedHosts: ['localhost', '.ngrok.io', '.ngrok-free.app', '.ngrok.app'],
       proxy: {
         '/api': {
           target: env.VITE_API_URL as string,
