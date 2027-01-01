@@ -17,7 +17,7 @@ test('tells the story of the languages in order', async ({ page, request }) => {
 
   const year = (name: string) => momentsOf(page, name);
   await expect(year('2023')).toHaveText([/First logPodcastFeb 1/]);
-  await expect(year('2024')).toHaveText([/Apr 2First Visual Novel finished猫の話/]);
+  await expect(year('2024')).toHaveText([/Mar 1First log of 2024猫の話/, /Apr 2First Visual Novel finished猫の話/]);
   await expect(page.getByRole('region', { name: '2024' }).getByText('Mar: 10 h')).toBeAttached();
   await expect(page).toHaveTitle(/learner's story/);
   await page.getByRole('link', { name: '猫の話' }).last().click();

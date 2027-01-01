@@ -474,8 +474,9 @@ export interface OwnMoment {
 
 /** A big moment from `GET /users/:username/story`. `day` is a local day of the owner. */
 export type StoryMoment = { day: string } & (
-  | { kind: 'firstLog'; type: ILog['type']; description: string | null; media: TitleCard | null }
-  | { kind: 'firstFinished'; type: ILog['type']; media: TitleCard }
+  /** With a `year`, it is the first one of that year and not of all. */
+  | { kind: 'firstLog'; year: number | null; type: ILog['type']; description: string | null; media: TitleCard | null }
+  | { kind: 'firstFinished'; year: number | null; type: ILog['type']; media: TitleCard }
   /** Only round levels, such as 5, 10, and 20. */
   | { kind: 'level'; level: number }
   /** A round total. `finished` counts titles and `streak` counts days. */

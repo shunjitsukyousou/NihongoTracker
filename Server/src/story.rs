@@ -1,5 +1,5 @@
-//! The big moments of the languages in order: the first log, the first finished title of each type,
-//! round totals, streaks, some levels, and the moments that the owner wrote. The app saves only the
+//! The big moments of the languages in order: the first log and the first finished title of each type,
+//! of all and of each year, round totals, streaks, some levels, and the moments that the owner wrote. The app saves only the
 //! last ones (`story_moments.rs`), because a changed log can move the others.
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -27,11 +27,11 @@ const CHARS: Steps = Steps { first: &[1e6, 2e6, 5e6, 10e6], then: 10e6 };
 const TITLE_HOURS: Steps = Steps { first: &[100.0, 500.0], then: 500.0 };
 const STREAK: Steps = Steps { first: &[30.0, 100.0, 365.0], then: 365.0 };
 
-/// The first log with a date.
-fn first_log(store: &Store, log: &Log) -> Value {
+/// The first log of the story, or of a later year.
+fn first_log(store: &Store, log: &Log, year: Option<i32>) -> Value {
     let title = log.media_id.as_deref().and_then(|id| store.title(id, &log.kind));
     json!({
-        "kind": "firstLog", "type": log.kind, "description": log.description,
+        "kind": "firstLog", "year": year, "type": log.kind, "description": log.description,
         "media": title.map(|media| title_report(store, &log.kind, media)),
     })
 }
@@ -156,14 +156,25 @@ pub fn report(store: &Store, shared: &Shared) -> Value {
     let mut moments: Vec<(NaiveDate, Value)> = Vec::new();
     let title = |kind: &str, id: &str| store.known(id, kind).map(|media| title_report(store, kind, media));
 
-    let first = store.logs().filter(|log| !log.unknown_date).min_by(|a, b| a.date.cmp(&b.date).then_with(|| a.id.cmp(&b.id)));
-    moments.extend(first.map(|log| (rule.day_of(log.date), first_log(store, log))));
+    let mut firsts: BTreeMap<i32, &Log> = BTreeMap::new();
+    for log in store.logs().filter(|log| !log.unknown_date) {
+        let first = firsts.entry(rule.day_of(log.date).year()).or_insert(log);
+        if (log.date, &log.id) < (first.date, &first.id) {
+            *first = log;
+        }
+    }
+    for (index, (year, log)) in firsts.into_iter().enumerate() {
+        moments.push((rule.day_of(log.date), first_log(store, log, (index > 0).then_some(year))));
+    }
 
     let (finished, without_date) = finished(store);
-    let mut types = HashSet::new();
+    let (mut types, mut types_of_years) = (HashSet::new(), HashSet::new());
     for (date, kind, id) in &finished {
-        let Some(media) = title(kind, id).filter(|_| types.insert(*kind)) else { continue };
-        moments.push((rule.day_of(*date), json!({ "kind": "firstFinished", "type": kind, "media": media })));
+        let day = rule.day_of(*date);
+        let Some(media) = title(kind, id).filter(|_| types_of_years.insert((day.year(), *kind))) else { continue };
+        // The first one of all is also the first one of its year, and shows once.
+        let year = (!types.insert(*kind)).then_some(day.year());
+        moments.push((day, json!({ "kind": "firstFinished", "year": year, "type": kind, "media": media })));
     }
 
     let (mut xp, mut hours) = (Total::default(), Total::default());

@@ -148,3 +148,24 @@ async fn sums_each_year() {
     assert_eq!(of_year(1)["level"]["end"], of_year(2)["level"]["start"], "a year starts with the level of the last one");
     assert_eq!(of_year(2)["level"]["end"], get(&app, "/levels").await["languages"]["level"]);
 }
+
+#[tokio::test]
+async fn shows_the_firsts_of_each_year() {
+    let app = new_server();
+    for (id, day) in [("v1", "2023-12-30"), ("v2", "2023-12-31"), ("v3", "2024-02-01"), ("v4", "2024-03-01")] {
+        let media = json!({ "contentTitleNative": id });
+        add(&app, json!({ "type": "vn", "time": 10, "mediaId": id, "mediaData": media, "date": format!("{day}T12:00:00.000Z") })).await;
+        finish(&app, "vn", id, day).await;
+    }
+    add(&app, json!({ "type": "anime", "episodes": 1, "mediaId": "7", "mediaData": { "contentTitleNative": "7" }, "date": "2024-04-01T12:00:00.000Z" })).await;
+    finish(&app, "anime", "7", "2024-04-02").await;
+
+    let found = moments(&app, "").await;
+    let firsts = |kind: &str| -> Vec<(Value, Value)> {
+        of_kind(&found, kind).iter().map(|moment| (moment["year"].clone(), moment["media"]["mediaId"].clone())).collect()
+    };
+    assert_eq!(firsts("firstLog"), [(json!(null), json!("v1")), (json!(2024), json!("v3"))]);
+    // The first anime of all shows once, also in its year.
+    let expected = [(json!(null), json!("v1")), (json!(2024), json!("v3")), (json!(null), json!("7"))];
+    assert_eq!(firsts("firstFinished"), expected);
+}

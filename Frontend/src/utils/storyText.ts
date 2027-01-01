@@ -34,7 +34,10 @@ export const totalParts = (moment: Total) => ({
 
 /** The heading of a moment with a title. */
 export function momentText(moment: Exclude<StoryMoment, { kind: 'own' | 'level' }>): string {
-  if (moment.kind === 'firstLog') return 'First log';
-  if (moment.kind === 'firstFinished') return `First ${mediaTypeConfig(moment.type).label} finished`;
+  if (moment.kind === 'firstLog') return moment.year ? `First log of ${moment.year}` : 'First log';
+  if (moment.kind === 'firstFinished') {
+    const text = `First ${mediaTypeConfig(moment.type).label} finished`;
+    return moment.year ? `${text} in ${moment.year}` : text;
+  }
   return `${numberText(moment.amount)} ${unitOf(moment)}`;
 }
