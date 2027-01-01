@@ -309,6 +309,8 @@ Button class order is `btn` -> color -> style -> behavior -> size -> shape. Cano
 
 Do not use removed v4 classes: `input-bordered`, `select-bordered`, `textarea-bordered`, `file-input-bordered`, `form-control`, `label-text`, `label-text-alt`, `tabs-boxed`, `card-compact`, or `tab-lg`. Use `tabs-box`, `card-sm`, and a size class on the tabs container where applicable.
 
+`index.css` loads daisyUI through `scripts/daisyui.js`. It leaves out the rules with `:has()` that make the browser compute the styles of the whole page for each new button. So a disabled field in a wrapper keeps the normal color of its placeholder, and a `toggle` with icons does not work. `src/daisyui.test.ts` checks this after an update of daisyUI. The component `filter` is off.
+
 `loading` is not a button modifier in v5. Disable the button and render a child `<Spinner>`.
 
 ### Surfaces, forms, layout, and color

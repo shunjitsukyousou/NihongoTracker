@@ -332,6 +332,27 @@ export const formatRelativeDateInTimezone = (
   }
 };
 
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** The formatter of a zone. It is slow to make, and a page reads the days of many dates. */
+function zoneFormat(timeZone: string): Intl.DateTimeFormat {
+  let format = zoneFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      // h23 keeps midnight as "00": hour12:false reports it as "24" in some engines.
+      hourCycle: 'h23',
+    });
+    zoneFormats.set(timeZone, format);
+  }
+  return format;
+}
+
 /**
  * Group log dates by the user's configured timezone.
  * Logs store instants. Streaks and heatmaps use each log's local calendar day.
@@ -344,16 +365,7 @@ function zonedParts(
   date: Date,
   timeZone: string
 ): { year: number; month: number; day: number; hour: number; minute: number } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    // h23 keeps midnight as "00": hour12:false reports it as "24" in some engines.
-    hourCycle: 'h23',
-  }).formatToParts(date);
+  const parts = zoneFormat(timeZone).formatToParts(date);
 
   const value = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value ?? '0');

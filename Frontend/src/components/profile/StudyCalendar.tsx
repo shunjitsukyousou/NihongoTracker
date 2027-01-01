@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { StudyDay } from '../../api/studyApi';
 import { useEscape } from '../../hooks/useEscape';
-import { useStudy } from '../../hooks/useStudy';
+import { dayStudyQuery, useStudy } from '../../hooks/useStudy';
 import { useImmersionLanguages } from '../../hooks/useLogLanguage';
 import { minutesText } from '../../stem/labels';
 import { addDays } from '../../stem/studyDays';
@@ -46,6 +47,7 @@ function dayName(day: string, today: string) {
 /** The study of the last 52 weeks. A square shows its time under the pointer, and a press opens all logs of the day. */
 export default function StudyCalendar({ accent }: { accent?: Accent }) {
   const { data, isError, error, isFetching, refetch } = useStudy();
+  const queryClient = useQueryClient();
   const frame = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<Place | null>(null);
@@ -141,6 +143,7 @@ export default function StudyCalendar({ accent }: { accent?: Accent }) {
             onPreview={(day, square) => setPreview(placeOf(day, square, PREVIEW_WIDTH))}
             onLeave={() => setPreview(null)}
             onMove={move}
+            onPointerDown={(day) => void queryClient.prefetchQuery(dayStudyQuery(day))}
             onPress={toggle}
           />
         </div>
@@ -161,11 +164,13 @@ interface SquaresProps {
   onPreview: (day: string, square: HTMLElement) => void;
   onLeave: () => void;
   onMove: (event: KeyboardEvent, day: string) => void;
+  /** Comes before the press ends, so the logs of the day can load in this time. */
+  onPointerDown: (day: string) => void;
   onPress: (day: string, square: HTMLElement) => void;
 }
 
 /** Apart from the preview, so that a move of the pointer does not render a year of squares again. */
-function Squares({ weeks, byDay, today, accent, reached, openedDay, onPreview, onLeave, onMove, onPress }: SquaresProps) {
+function Squares({ weeks, byDay, today, accent, reached, openedDay, onPreview, onLeave, onMove, onPointerDown, onPress }: SquaresProps) {
   const days = weeks.flat();
   const highest = Math.max(1, ...days.map((day) => (day ? minutesOf(byDay.get(day)) : 0)));
   return (
@@ -194,6 +199,7 @@ function Squares({ weeks, byDay, today, accent, reached, openedDay, onPreview, o
             }}
             onBlur={onLeave}
             onKeyDown={(event) => onMove(event, day)}
+            onPointerDown={() => onPointerDown(day)}
             onClick={(event) => onPress(day, event.currentTarget)}
           />
         );
