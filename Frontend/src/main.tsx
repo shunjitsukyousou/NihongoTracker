@@ -1,7 +1,6 @@
 import Spinner from './components/ui/Spinner';
 import './index.css';
 import '@fontsource-variable/inter';
-import 'react-image-crop/dist/ReactCrop.css';
 import 'react-toastify/dist/ReactToastify.css';
 import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';

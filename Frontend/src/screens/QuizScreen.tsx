@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Hash, RotateCw } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -9,13 +9,20 @@ import Button from '../components/ui/Button';
 import { BTN } from '../components/ui/buttons';
 import { useQuizChannels, useQuizDecks, type QuizChannel } from '../quiz/channels';
 import { buildDeckIndex, namesFor } from '../quiz/deckTree';
+import MockExam from '../quiz/components/MockExam';
 import QuizChat from '../quiz/components/QuizChat';
 import QuizDeckModal from '../quiz/components/QuizDeckModal';
 import QuizDecks from '../quiz/components/QuizDecks';
 import QuizStats from '../quiz/components/QuizStats';
 import { QuizMistakes, QuizReports } from '../quiz/components/QuizResults';
-import { MISTAKES } from '../quiz/commands';
+import { MISTAKES, type StartCommand } from '../quiz/commands';
+import LessonModal from '../quiz/components/LessonModal';
+import ProblemModal from '../quiz/components/ProblemModal';
+import { ProblemContext, type AskProblem } from '../quiz/problemContext';
+import { LessonContext } from '../quiz/lessonContext';
+import { lessonsOf } from '../quiz/lessons';
 import { generatedDecks } from '../quiz/generators';
+import { examOf } from '../quiz/mockPaper';
 import { useQuizChat } from '../quiz/useQuizChat';
 import { useQuizReviews } from '../quiz/useQuizReviews';
 import { plural } from '../utils/plural';
@@ -26,9 +33,13 @@ const TABS = [
   ['quizzes', 'Quizzes'],
   ['reports', 'Reports'],
   ['mistakes', 'Mistakes'],
+  ['mock', 'Mock exam'],
   ['stats', 'Stats'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+
+/** Only some subjects have an exam. */
+const tabsOf = (channel: string) => TABS.filter(([id]) => id !== 'mock' || examOf(channel));
 
 const NO_DECKS: QuizDeck[] = [];
 
@@ -53,7 +64,7 @@ export default function QuizScreen() {
   }
 
   const channel = [...languages, ...stem].find(({ id }) => id === params.get('channel')) ?? languages[0];
-  const tab = TABS.find(([id]) => id === params.get('tab'))?.[0] ?? 'chat';
+  const tab = tabsOf(channel.id).find(([id]) => id === params.get('tab'))?.[0] ?? 'chat';
   const open = (id: string, next: Tab) => setParams({ channel: id, ...(next === 'chat' ? {} : { tab: next }) }, KEEP_SCROLL);
 
   return (
@@ -72,6 +83,7 @@ export default function QuizScreen() {
         allDecks={decksQuery.data}
         tab={tab}
         skill={params.get('skill')}
+        wantsNew={params.has('new')}
         onOpen={(next) => open(channel.id, next)}
       />
     </div>
@@ -117,6 +129,13 @@ function ChannelGroup({ title, channels, selected, onSelect }: ChannelGroupProps
   );
 }
 
+/** The lessons on the screen. With a command, its quiz starts after them. */
+interface OpenLesson {
+  ids: string[];
+  deckIds: string[];
+  command?: StartCommand;
+}
+
 interface ChannelViewProps {
   channel: QuizChannel;
   /** The quizzes of all channels. */
@@ -124,10 +143,12 @@ interface ChannelViewProps {
   tab: Tab;
   /** The STEM skill whose quizzes must start. */
   skill: string | null;
+  /** The next new quizzes for the exam must start. */
+  wantsNew: boolean;
   onOpen: (tab: Tab) => void;
 }
 
-function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps) {
+function ChannelView({ channel, allDecks, tab, skill, wantsNew, onOpen }: ChannelViewProps) {
   const decks = useMemo(() => allDecks.filter((deck) => deck.channel === channel.id), [allDecks, channel.id]);
   const index = useMemo(() => buildDeckIndex([...decks, ...generatedDecks(channel.id, decks)]), [channel.id, decks]);
   /** A quiz of the owner cannot go inside one of the app. */
@@ -140,7 +161,30 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
     setEditing(id);
     setParentId(parent);
   };
-  const chat = useQuizChat({ channel, index, isOpen: tab === 'chat' && editing === null, onOpen });
+  const [lesson, setLesson] = useState<OpenLesson | null>(null);
+  /** What saves the text of the open form for a wrong question. */
+  const [saveProblem, setSaveProblem] = useState<((text: string) => void) | null>(null);
+  // A function in a state needs a function around it.
+  const askProblem: AskProblem = useCallback((save) => setSaveProblem(() => save), []);
+  const chat = useQuizChat({
+    channel,
+    index,
+    isOpen: tab === 'chat' && editing === null && lesson === null && saveProblem === null,
+    onOpen,
+    onLesson: (ids, deckIds, command) => setLesson({ ids, deckIds, command }),
+  });
+  const lessons = useMemo(
+    () => ({
+      has: (deckIds: string[]) => lessonsOf(index, deckIds).length > 0,
+      open: (deckIds: string[]) => setLesson({ ids: lessonsOf(index, deckIds), deckIds }),
+      openOne: (id: string, deckId: string) => setLesson({ ids: [id], deckIds: [deckId] }),
+    }),
+    [index],
+  );
+  const startAfterLesson = (command: StartCommand) => {
+    setLesson(null);
+    chat.start(command);
+  };
   const send = (message: string) => {
     onOpen('chat');
     chat.send(message);
@@ -155,71 +199,97 @@ function ChannelView({ channel, allDecks, tab, skill, onOpen }: ChannelViewProps
     if (names.length) start(`${names.join('+')} ${SKILL_QUESTIONS}`);
     else onOpen('chat');
   };
-  const latest = useRef(startSkill);
+  const latest = useRef({ startSkill, startNew: () => send('!new') });
   useEffect(() => {
-    latest.current = startSkill;
+    latest.current = { startSkill, startNew: () => send('!new') };
   });
   useEffect(() => {
-    if (skill && skills) latest.current(skill, skills);
+    if (wantsNew) latest.current.startNew();
+  }, [wantsNew]);
+  useEffect(() => {
+    if (skill && skills) latest.current.startSkill(skill, skills);
   }, [skill, skills]);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-base-100">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-base-content/10 px-4 py-2">
-        <p className="hidden items-center gap-1 font-semibold md:flex">
-          <Hash className="h-4 w-4" aria-hidden="true" />
-          {channel.name}
-        </p>
-        <div className="join" role="group" aria-label="Part of the channel">
-          {TABS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={id === tab}
-              className={id === tab ? BTN.segmentActive : BTN.segment}
-              onClick={() => onOpen(id)}
-            >
-              {label}
-            </button>
-          ))}
+    <LessonContext value={lessons}>
+      <ProblemContext value={askProblem}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-base-100">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-base-content/10 px-4 py-2">
+            <p className="hidden items-center gap-1 font-semibold md:flex">
+              <Hash className="h-4 w-4" aria-hidden="true" />
+              {channel.name}
+            </p>
+            <div className="join max-w-full overflow-x-auto" role="group" aria-label="Part of the channel">
+              {tabsOf(channel.id).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={id === tab}
+                  className={id === tab ? BTN.segmentActive : BTN.segment}
+                  onClick={() => onOpen(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {waiting > 0 && !chat.run && (
+              <Button size="sm" variant="primary" className="ml-auto" onClick={() => send('!review')}>
+                <RotateCw className="h-4 w-4" />
+                Review {waiting} {plural(waiting, 'quiz', 'quizzes')}
+              </Button>
+            )}
+          </div>
+          {tab === 'chat' && (
+            <QuizChat
+              channel={channel}
+              index={index}
+              chat={chat}
+              onAddDeck={() => edit('new')}
+              onOpenReports={() => onOpen('reports')}
+              onOpenStats={() => onOpen('stats')}
+            />
+          )}
+          {tab === 'quizzes' && (
+            <QuizDecks
+              index={index}
+              onStart={start}
+              onEdit={(deck) => edit(deck?._id ?? 'new')}
+              onAddInside={(deck) => edit('new', deck._id)}
+            />
+          )}
+          {tab === 'reports' && <QuizReports channel={channel} index={index} />}
+          {tab === 'mistakes' && <QuizMistakes channel={channel} onStart={() => start(MISTAKES)} />}
+          {tab === 'mock' && <MockExam channel={channel} index={index} onPractice={start} />}
+          {tab === 'stats' && <QuizStats channel={channel} index={index} onStart={start} />}
+          {editing && (
+            <QuizDeckModal
+              channel={channel}
+              deckId={editing === 'new' ? undefined : editing}
+              parentId={parentId}
+              index={ownIndex}
+              onClose={() => setEditing(null)}
+            />
+          )}
+          {saveProblem && (
+            <ProblemModal
+              onClose={() => setSaveProblem(null)}
+              onSave={(text) => {
+                setSaveProblem(null);
+                saveProblem(text);
+              }}
+            />
+          )}
+          {lesson && (
+            <LessonModal
+              channel={channel}
+              ids={lesson.ids}
+              quizId={index.byId.get(lesson.deckIds[0])?.generators[0]}
+              onClose={() => setLesson(null)}
+              onStart={lesson.command && (() => startAfterLesson(lesson.command!))}
+            />
+          )}
         </div>
-        {waiting > 0 && !chat.run && (
-          <Button size="sm" variant="primary" className="ml-auto" onClick={() => send('!review')}>
-            <RotateCw className="h-4 w-4" />
-            Review {waiting} {plural(waiting, 'quiz', 'quizzes')}
-          </Button>
-        )}
-      </div>
-      {tab === 'chat' && (
-        <QuizChat
-          channel={channel}
-          index={index}
-          chat={chat}
-          onAddDeck={() => edit('new')}
-          onOpenReports={() => onOpen('reports')}
-          onOpenStats={() => onOpen('stats')}
-        />
-      )}
-      {tab === 'quizzes' && (
-        <QuizDecks
-          index={index}
-          onStart={start}
-          onEdit={(deck) => edit(deck?._id ?? 'new')}
-          onAddInside={(deck) => edit('new', deck._id)}
-        />
-      )}
-      {tab === 'reports' && <QuizReports channel={channel} />}
-      {tab === 'mistakes' && <QuizMistakes channel={channel} onStart={() => start(MISTAKES)} />}
-      {tab === 'stats' && <QuizStats channel={channel} index={index} onStart={start} />}
-      {editing && (
-        <QuizDeckModal
-          channel={channel}
-          deckId={editing === 'new' ? undefined : editing}
-          parentId={parentId}
-          index={ownIndex}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </div>
+      </ProblemContext>
+    </LessonContext>
   );
 }

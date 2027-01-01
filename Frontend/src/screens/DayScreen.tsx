@@ -1,13 +1,14 @@
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getDayStudyFn, type DayItem, type DayStudy } from '../api/studyApi';
+import type { DayItem, DayStudy } from '../api/studyApi';
 import StudyScopeSwitch from '../components/StudyScopeSwitch';
 import Button from '../components/ui/Button';
 import DatePickerInput from '../components/ui/DatePickerInput';
 import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
 import { useDateFormatting } from '../hooks/useDateFormatting';
+import { dayStudyQuery } from '../hooks/useStudy';
 import { useTimezone } from '../hooks/useTimezone';
 import { minutesText } from '../stem/labels';
 import { useStemTopics } from '../stem/queries';
@@ -37,11 +38,8 @@ export default function DayScreen() {
   const asked = params.get('day') ?? '';
   const day = parseDateValue(asked) && asked <= today ? asked : today;
   const { data, isError, error, isFetching, refetch } = useQuery({
-    queryKey: ['study', 'day', day],
-    queryFn: () => getDayStudyFn(day),
+    ...dayStudyQuery(day),
     placeholderData: keepPreviousData,
-    // Logs can arrive from the other computers through the sync, so read again after a minute.
-    staleTime: 60_000,
   });
   const choose = (next: string) => setParams(next && next < today ? { day: next } : {}, KEEP_SCROLL);
 

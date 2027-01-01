@@ -1,18 +1,20 @@
 /**
  * A conquest leaves out the cards that were right at the first try. A review has the quizzes of the app
- * that come back today.
+ * that come back today. `learn` has the next new quizzes for the exam, and its report is one of a practice.
  */
-export type QuizMode = 'practice' | 'test' | 'conquest' | 'review';
+export type QuizMode = 'practice' | 'test' | 'conquest' | 'review' | 'learn';
 
 export interface StartCommand {
   kind: 'start';
-  /** More than one quiz for a mix, and none for a review. The name `mistakes` is the quiz of the missed cards. */
+  /** More than one quiz for a mix, and none for a review and for new quizzes. The name `mistakes` is the quiz of the missed cards. */
   names: string[];
-  /** Null for all cards, which is the default. */
+  /** Null for all cards, which is the default. For `learn`, it is the number of quizzes. */
   count: number | null;
   mode: QuizMode;
   /** Opens all cards of a conquest again. */
   isRestart?: boolean;
+  /** The owner saw the lessons of the quiz, so it starts now. */
+  isAfterLesson?: boolean;
 }
 
 export type Command =
@@ -20,6 +22,8 @@ export type Command =
   | { kind: 'list' | 'reports' | 'mistakes' | 'right' }
   /** Asks one more question of the last kind, or starts the last quiz again when none is running. */
   | { kind: 'again' }
+  /** Without a name, the lesson of the last answered quiz. */
+  | { kind: 'lesson'; names: string[] }
   | StartCommand
   | { kind: 'unknown'; text: string };
 
@@ -28,6 +32,9 @@ export const MISTAKES = 'mistakes';
 
 /** The questions of a review without a number. */
 const REVIEW_QUESTIONS = 20;
+/** The quizzes of `!new` without a number, and the most of them. */
+const NEW_QUIZZES = 3;
+const MAX_NEW = 20;
 
 /** Reads a message that starts with "!". Full-width letters of a Japanese keyboard count too. */
 export function readCommand(message: string): Command | null {
@@ -44,8 +51,14 @@ export function readCommand(message: string): Command | null {
     if (options.length || (name && name !== 'all' && !isNumber)) return { kind: 'unknown', text: options[0] ?? name };
     return { kind: 'start', names: [], count: isNumber ? Number(name) : name ? null : REVIEW_QUESTIONS, mode: 'review' };
   }
-  if (command !== '!quiz') return { kind: 'unknown', text: command };
+  if (command === '!new') {
+    const count = name === undefined ? NEW_QUIZZES : Number(name);
+    if (options.length || !Number.isInteger(count) || count < 1) return { kind: 'unknown', text: options[0] ?? name };
+    return { kind: 'start', names: [], count: Math.min(count, MAX_NEW), mode: 'learn' };
+  }
   const names = [...new Set((name ?? '').split('+').filter(Boolean))];
+  if (command === '!lesson') return options.length ? { kind: 'unknown', text: options[0] } : { kind: 'lesson', names };
+  if (command !== '!quiz') return { kind: 'unknown', text: command };
   if (!names.length) return { kind: 'list' };
   let count: number | null = null;
   let mode: QuizMode = 'practice';

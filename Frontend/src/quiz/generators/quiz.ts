@@ -14,6 +14,11 @@ export interface Problem {
   a: string | number | { toString(): string } | (string | number)[];
   /** The rule or the formula, which shows after the answer. */
   note?: string;
+  /**
+   * Answers that somebody gets with a usual mistake, the likely ones first, for an exam with choices. They are
+   * written as `a`. One that is right can be among them. `choices/` finds more of them, so most quizzes need none.
+   */
+  wrong?: (string | number | { toString(): string })[];
 }
 
 /** A quiz that makes its problems. It has only one concept or formula, so the owner can train it alone. */

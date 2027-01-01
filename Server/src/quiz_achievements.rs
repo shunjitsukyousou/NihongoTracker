@@ -9,7 +9,7 @@ use crate::day::DayRule;
 use crate::languages;
 use crate::log::parse_date;
 use crate::quiz_conquest::{is_first_try, progress};
-use crate::quizzes::{card_key, is_passed, score, CardKey, LEARNED};
+use crate::quizzes::{card_key, counted, is_passed, score, CardKey, LEARNED};
 use crate::store::{Kind, Store};
 
 /// A quiz or a test with fewer questions is too easy for an achievement about its score.
@@ -51,10 +51,6 @@ pub struct QuizPast<'a> {
     reports: Vec<(DateTime<Utc>, &'a Value)>,
 }
 
-fn answers(report: &Value) -> impl Iterator<Item = &Value> {
-    report["answers"].as_array().into_iter().flatten()
-}
-
 fn is_right(answer: &Value) -> bool {
     answer["right"] == true
 }
@@ -70,11 +66,11 @@ impl<'a> QuizPast<'a> {
     /// The amount at the end of each quiz.
     pub fn points(&self, measure: QuizMeasure) -> Vec<(DateTime<Utc>, f64)> {
         match measure {
-            Quizzes => self.count(|report| usize::from(answers(report).any(is_right))),
-            RightAnswers => self.count(|report| answers(report).filter(|answer| is_right(answer)).count()),
+            Quizzes => self.count(|report| usize::from(counted(report).any(is_right))),
+            RightAnswers => self.count(|report| counted(report).filter(|answer| is_right(answer)).count()),
             RightInRow => self.longest_row(is_right),
             FastInRow => self.longest_row(|answer| is_first_try(answer) && answer["seconds"].as_f64().is_some_and(|seconds| seconds < FAST_SECONDS)),
-            Perfect => self.count(|report| usize::from(answers(report).count() >= MIN_QUESTIONS && answers(report).all(is_first_try))),
+            Perfect => self.count(|report| usize::from(counted(report).count() >= MIN_QUESTIONS && counted(report).all(is_first_try))),
             PassedTests => self.count(|report| usize::from(is_test(report, MIN_QUESTIONS) && is_passed(score(report)))),
             FullMarks => self.count(|report| usize::from(is_test(report, FULL_MARKS) && score(report).0 == score(report).1)),
             LearnedCards => self.learned_cards(),
@@ -101,7 +97,7 @@ impl<'a> QuizPast<'a> {
     fn longest_row(&self, counts: impl Fn(&Value) -> bool) -> Vec<(DateTime<Utc>, f64)> {
         let (mut row, mut longest) = (0, 0);
         self.each(|report, _| {
-            for answer in answers(report) {
+            for answer in counted(report) {
                 row = if counts(answer) { row + 1 } else { 0 };
                 longest = longest.max(row);
             }
@@ -114,7 +110,7 @@ impl<'a> QuizPast<'a> {
         let mut missed: HashMap<CardKey, usize> = HashMap::new();
         let mut learned = 0;
         self.each(|report, _| {
-            for answer in answers(report) {
+            for answer in counted(report) {
                 // A quiz that makes its problems is one card, as in the list of mistakes. A question of the
                 // app that comes back has a variant.
                 let card = card_key(answer);

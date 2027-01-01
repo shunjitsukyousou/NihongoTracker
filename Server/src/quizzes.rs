@@ -19,12 +19,12 @@ const MAX_DECKS: usize = 10_000;
 const MAX_CARDS: usize = 10_000;
 const MAX_ANSWERS: usize = 30;
 const MAX_NAME: usize = 25;
-const MAX_TITLE: usize = 60;
-const MAX_TEXT: usize = 600;
+pub const MAX_TITLE: usize = 60;
+pub const MAX_TEXT: usize = 600;
 /// A note can explain each choice.
-const MAX_NOTE: usize = 2000;
+pub const MAX_NOTE: usize = 2000;
 /// The page gives each choice a letter from A to I.
-const MAX_OPTIONS: usize = 9;
+pub const MAX_OPTIONS: usize = 9;
 /// A report writes the letter of a choice before its text, as "A. ".
 const MAX_CHOICE: usize = MAX_TEXT + 3;
 const MIN_CARD_SECONDS: u64 = 5;
@@ -46,6 +46,14 @@ const TEST_WAIT: Duration = Duration::hours(24);
 /// The right answers in a row that take a card from the list of mistakes.
 pub const LEARNED: usize = 3;
 
+/// The answers of a report that count. The owner reported the other ones, because their question is wrong.
+pub fn counted(report: &Value) -> impl Iterator<Item = &Value> {
+    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["problem"].is_null())
+}
+
+/// The kind of the report of a mock exam.
+pub const MOCK: &str = "mock";
+
 fn deck_not_found() -> ApiError {
     ApiError::new("quiz.deckNotFound", 404, "Quiz not found")
 }
@@ -61,7 +69,7 @@ pub fn read_channel(value: &Value) -> Result<String> {
 }
 
 /// Reads a text without spaces around it. A missing text is empty.
-fn read_text(value: &Value, max: usize) -> Option<String> {
+pub fn read_text(value: &Value, max: usize) -> Option<String> {
     let text = value.as_str().unwrap_or_default().trim();
     (text.chars().count() <= max).then(|| text.to_string())
 }
@@ -165,7 +173,7 @@ fn read_cards(value: &Value) -> Result<Vec<Value>> {
 }
 
 /// Reads the texts that cards share, by their names. A card has only the name of its text.
-fn read_passages(value: &Value) -> Result<Value> {
+pub fn read_passages(value: &Value) -> Result<Value> {
     let invalid = || ApiError::invalid("Validation Error: passages");
     let passages = value.as_object().filter(|passages| passages.len() <= MAX_PASSAGES).ok_or_else(invalid)?;
     let read = |(name, text): (&String, &Value)| {
@@ -383,18 +391,42 @@ fn read_answer(answer: &Value) -> Option<Value> {
     if !answer["variant"].is_null() {
         saved["variant"] = json!(read_text(&answer["variant"], MAX_TITLE)?);
     }
+    if !answer["problem"].is_null() {
+        saved["problem"] = json!(read_text(&answer["problem"], MAX_TEXT)?);
+    }
+    // Only the questions of a mock exam have these.
+    if !answer["place"].is_null() {
+        saved["place"] = json!(answer["place"].as_u64().filter(|place| (1..=MAX_CARDS as u64).contains(place))?);
+        saved["points"] = json!(answer["points"].as_f64().filter(|points| (0.0..=100.0).contains(points))?);
+        saved["flagged"] = json!(answer["flagged"] == true);
+    }
     Some(saved)
 }
 
 /// What a test and a conquest keep beside their answers: their decks, which name them, and a number of
 /// questions. A test has the number that it asks, also after a stop. A conquest has all cards of its
-/// decks, the ones that its round had before, and the ID of the round.
+/// decks, the ones that its round had before, and the ID of the round. A mock exam has the questions
+/// without an answer in `blanks`, apart from the answers, so they are no mistakes. The exam of a real paper
+/// names it in `paper`, and an exam of Math or Physics with the choices A to D has `hasChoices`.
 fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if matches!(body["kind"].as_str(), None | Some("practice")) {
         return Some(json!({}));
     }
     if body["kind"] == REVIEW {
         return Some(json!({ "kind": REVIEW }));
+    }
+    if body["kind"] == MOCK {
+        let blanks: Option<Vec<Value>> = body["blanks"].as_array()?.iter().map(read_answer).collect();
+        let blanks = blanks.filter(|blanks| blanks.len() + answers <= MAX_CARDS)?;
+        let minutes = body["minutes"].as_u64().filter(|minutes| (1..=600).contains(minutes))?;
+        let mut view = json!({ "kind": MOCK, "total": blanks.len() + answers, "blanks": blanks, "minutes": minutes });
+        if !body["paper"].is_null() {
+            view["paper"] = json!(body["paper"].as_str().filter(|id| is_id(id))?);
+        }
+        if body["hasChoices"] == true {
+            view["hasChoices"] = json!(true);
+        }
+        return Some(view);
     }
     let kind = body["kind"].as_str().filter(|kind| matches!(*kind, "test" | "conquest"))?;
     let decks: Option<BTreeSet<&str>> = body["decks"].as_array()?.iter().map(|id| id.as_str().filter(|id| is_id(id))).collect();
@@ -449,18 +481,24 @@ pub fn reports_of<'a>(store: &'a Store, channel: &str) -> Vec<&'a Value> {
     reports
 }
 
-pub fn reports(store: &Store, channel: &str, limit: usize) -> Value {
-    let reports = reports_of(store, channel);
+/// The newest reports of a channel, of all kinds or of one.
+pub fn reports(store: &Store, channel: &str, kind: Option<&str>, limit: usize) -> Value {
+    let mut reports = reports_of(store, channel);
+    if let Some(kind) = kind {
+        reports.retain(|report| report["kind"] == kind);
+    }
     json!({ "total": reports.len(), "reports": reports.iter().take(limit).collect::<Vec<_>>() })
 }
 
 fn right_answers(report: &Value) -> usize {
-    report["answers"].as_array().into_iter().flatten().filter(|answer| answer["right"] == true).count()
+    counted(report).filter(|answer| answer["right"] == true).count()
 }
 
 /// The right answers and the questions of a test.
 pub fn score(report: &Value) -> (usize, usize) {
-    (right_answers(report), report["total"].as_u64().unwrap_or(1).max(1) as usize)
+    let reported = report["answers"].as_array().map_or(0, Vec::len) - counted(report).count();
+    let total = report["total"].as_u64().unwrap_or(1) as usize;
+    (right_answers(report), total.saturating_sub(reported).max(1))
 }
 
 pub fn is_passed((right, total): (usize, usize)) -> bool {
@@ -490,18 +528,43 @@ pub fn tests(store: &Store, channel: &str, now: DateTime<Utc>) -> Value {
     tests.into_iter().map(view).collect()
 }
 
-/// Counts missed answers of a report as right, such as the ones with only a typo. `right` has their places.
+/// Changes the answers of a saved report. `right` has the places of missed answers that count as right, such
+/// as the ones with only a typo. `problem` reports the question of one answer as wrong: with a `text`, which
+/// can be empty, or with null to take the report of the question back. `isSolved` takes it off the list.
 pub fn correct_report(store: &mut Store, id: &str, body: &Value) -> Result<Value> {
     let not_found = || ApiError::new("quiz.reportNotFound", 404, "Report not found");
     let mut report = store.document(Kind::QuizReport, id).cloned().ok_or_else(not_found)?;
     let invalid = || ApiError::invalid("Validation Error: right");
-    for place in body["right"].as_array().ok_or_else(invalid)? {
-        let place = place.as_u64().and_then(|place| usize::try_from(place).ok()).ok_or_else(invalid)?;
-        let answer = report["answers"].get_mut(place).ok_or_else(invalid)?;
-        answer["right"] = json!(true);
+    let place_of = |place: &Value| place.as_u64().and_then(|place| usize::try_from(place).ok()).ok_or_else(invalid);
+    let problem = &body["problem"];
+    for place in body["right"].as_array().or(problem.is_object().then_some(&Vec::new())).ok_or_else(invalid)? {
+        report["answers"].get_mut(place_of(place)?).ok_or_else(invalid)?["right"] = json!(true);
+    }
+    if problem.is_object() {
+        let wrong = || ApiError::invalid("Validation Error: problem");
+        let answer = report["answers"].get_mut(place_of(&problem["place"])?).and_then(Value::as_object_mut).ok_or_else(wrong)?;
+        answer.remove("isSolved");
+        if problem["text"].is_null() {
+            answer.remove("problem");
+        } else {
+            answer.insert("problem".into(), json!(read_text(&problem["text"], MAX_TEXT).ok_or_else(wrong)?));
+            if problem["isSolved"] == true {
+                answer.insert("isSolved".into(), json!(true));
+            }
+        }
     }
     store.apply(vec![Change::Put(Kind::QuizReport, id.into(), report.clone())])?;
     Ok(report)
+}
+
+/// The questions that the owner reported as wrong and that are not solved, the newest first.
+pub fn problems(store: &Store, channel: &str) -> Value {
+    let places = reports_of(store, channel).into_iter().flat_map(|report| {
+        let answers = report["answers"].as_array().into_iter().flatten().enumerate();
+        let open = answers.filter(|(_, answer)| answer["problem"].is_string() && answer["isSolved"] != true);
+        open.map(move |(place, answer)| json!({ "report": report["_id"], "place": place, "endedAt": report["endedAt"], "answer": answer }))
+    });
+    places.collect()
 }
 
 pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
@@ -521,7 +584,7 @@ pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
     }
     let view = |((day, channel), mut reports): ((NaiveDate, &str), Vec<&Value>)| {
         reports.sort_by_key(|report| (report["endedAt"].as_str(), report["_id"].as_str()));
-        let answers = reports.iter().flat_map(|report| report["answers"].as_array().into_iter().flatten());
+        let answers = reports.iter().flat_map(|report| [&report["answers"], &report["blanks"]].into_iter().filter_map(Value::as_array).flatten());
         let seconds: f64 = answers.filter_map(|answer| answer["seconds"].as_f64()).sum();
         let mut titles: Vec<&Value> = Vec::new();
         for report in &reports {
@@ -567,7 +630,7 @@ pub fn mistakes(store: &Store, channel: &str) -> Value {
     }
     let mut scores: HashMap<(&str, &str, Option<&str>), Score> = HashMap::new();
     for report in reports_of(store, channel).into_iter().rev() {
-        for answer in report["answers"].as_array().into_iter().flatten() {
+        for answer in counted(report) {
             let (Some(deck), Some(question)) = (answer["deckId"].as_str(), answer["question"].as_str()) else { continue };
             let is_generated = answer["generated"] == true;
             let score = scores.entry((deck, if is_generated { "" } else { question }, answer["variant"].as_str())).or_default();

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::day::DayRule;
 use crate::quiz_conquest::is_first_try;
-use crate::quizzes::read_moment;
+use crate::quizzes::{counted, read_moment, MOCK};
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
 
@@ -34,7 +34,7 @@ enum Step {
 }
 
 impl Step {
-    /// `is_review` tells that the answer comes from a review, where the quiz is between others.
+    /// `is_review` tells that the answer comes from a review or a mock exam, which do not name the quiz.
     fn after(self, day: NaiveDate, is_right: bool, is_review: bool) -> Self {
         match self {
             Self::Learned | Self::Again(_) if !is_right => Self::Again(0),
@@ -63,8 +63,8 @@ impl Step {
 
 struct Progress {
     step: Step,
-    /// The first practice ended once, so the quiz also comes back after a failed check.
-    is_known: bool,
+    /// The day when the first practice ended. From then on, the quiz also comes back after a failed check.
+    known_on: Option<NaiveDate>,
     /// The first answer of each day. The later ones of a day say little about the memory.
     tries: Vec<(NaiveDate, bool)>,
 }
@@ -76,14 +76,16 @@ fn progress(store: &Store, rule: DayRule) -> HashMap<(&str, &str), Progress> {
     reports.sort_by_key(|(ended, report)| (*ended, report["_id"].as_str()));
     let mut found: HashMap<(&str, &str), Progress> = HashMap::new();
     for (ended, report) in reports {
-        let (day, is_review) = (rule.day_of(ended), report["kind"] == REVIEW);
+        let (day, is_review) = (rule.day_of(ended), report["kind"] == REVIEW || report["kind"] == MOCK);
         let Some(channel) = report["channel"].as_str() else { continue };
-        for answer in report["answers"].as_array().into_iter().flatten().filter(|answer| answer["generated"] == true) {
+        for answer in counted(report).filter(|answer| answer["generated"] == true) {
             let Some(quiz) = answer["deckId"].as_str() else { continue };
             let is_right = is_first_try(answer);
-            let state = found.entry((channel, quiz)).or_insert(Progress { step: Step::Practice(0), is_known: false, tries: Vec::new() });
+            let state = found.entry((channel, quiz)).or_insert(Progress { step: Step::Practice(0), known_on: None, tries: Vec::new() });
             state.step = state.step.after(day, is_right, is_review);
-            state.is_known |= !matches!(state.step, Step::Practice(_));
+            if state.known_on.is_none() && !matches!(state.step, Step::Practice(_)) {
+                state.known_on = Some(day);
+            }
             if state.tries.last().is_none_or(|(last, _)| *last != day) {
                 state.tries.push((day, is_right));
             }
@@ -96,7 +98,7 @@ fn progress(store: &Store, rule: DayRule) -> HashMap<(&str, &str), Progress> {
 /// large mix would bring hundreds of quizzes back.
 fn due_on(progress: &Progress, learned: Option<NaiveDate>) -> Option<NaiveDate> {
     match progress.step {
-        Step::Practice(_) if !progress.is_known => None,
+        Step::Practice(_) if progress.known_on.is_none() => None,
         Step::Check(since, _) => since.succ_opt(),
         Step::Learned => learned,
         Step::Practice(_) | Step::Again(_) => progress.tries.last().map(|(day, _)| *day),
@@ -104,7 +106,7 @@ fn due_on(progress: &Progress, learned: Option<NaiveDate>) -> Option<NaiveDate> 
 }
 
 /// The quizzes of all channels, the ones that a review must ask first at the start. `questions` is the
-/// number that a review asks, and `dueOn` can be a day before today.
+/// number that a review asks, and `dueOn` can be a day before today. `knownOn` is the end of the first practice.
 pub fn list(store: &Store, stem: &Stem, rule: DayRule, now: DateTime<Utc>) -> Value {
     let mut quizzes: Vec<((&str, &str), Progress)> = progress(store, rule).into_iter().collect();
     quizzes.sort_by_key(|(key, _)| *key);
@@ -115,8 +117,8 @@ pub fn list(store: &Store, stem: &Stem, rule: DayRule, now: DateTime<Utc>) -> Va
         .zip(learned)
         .map(|(((channel, quiz), progress), learned)| {
             let (day, (step, questions)) = (due_on(progress, learned), progress.step.view());
-            let day_text = day.map(|day| day.to_string());
-            (day, json!({ "deckId": quiz, "channel": channel, "step": step, "questions": questions, "dueOn": day_text }))
+            let [due, known] = [day, progress.known_on].map(|day| day.map(|day| day.to_string()));
+            (day, json!({ "deckId": quiz, "channel": channel, "step": step, "questions": questions, "dueOn": due, "knownOn": known }))
         })
         .collect();
     // The sort is stable. A quiz without a day comes last.

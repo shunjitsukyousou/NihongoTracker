@@ -42,14 +42,19 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/settings?tab=computer', 'Data folder'],
 ];
 
-test('opens each main page', async ({ page, request }) => {
-  test.slow();
-  await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
-  await addLog(request, { type: 'book', time: 60, pages: 40, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
-  for (const [path, heading] of PAGES) {
-    await test.step(path, async () => {
-      await page.goto(path);
-      await expect.soft(page.getByRole('heading', { name: heading }).first()).toBeVisible();
-    });
-  }
-});
+const PARTS = {
+  'the languages': PAGES.filter(([path]) => !/^\/(stem|settings)/.test(path)),
+  'STEM and the settings': PAGES.filter(([path]) => /^\/(stem|settings)/.test(path)),
+};
+
+for (const [part, pages] of Object.entries(PARTS))
+  test(`opens each main page: ${part}`, async ({ page, request }) => {
+    test.slow();
+    await addLog(request, { type: 'audio', time: 30, description: 'Podcast' });
+    await addLog(request, { type: 'book', time: 60, pages: 40, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
+    for (const [path, heading] of pages)
+      await test.step(path, async () => {
+        await page.goto(path);
+        await expect.soft(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+      });
+  });

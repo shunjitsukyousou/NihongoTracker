@@ -42,3 +42,11 @@ it('reads a review, with 20 questions as the default', () => {
   expect(readCommand('！review all')).toEqual({ ...review, count: null });
   expect(readCommand('!review square')).toEqual({ kind: 'unknown', text: 'square' });
 });
+
+it('reads the wish for new quizzes', () => {
+  const learn = { kind: 'start', names: [], count: 3, mode: 'learn' };
+  expect(readCommand('!new')).toEqual(learn);
+  expect(readCommand('!new 5')).toEqual({ ...learn, count: 5 });
+  expect(readCommand('!new 500')).toEqual({ ...learn, count: 20 });
+  for (const wrong of ['0', 'x', '2.5']) expect(readCommand(`!new ${wrong}`)).toEqual({ kind: 'unknown', text: wrong });
+});

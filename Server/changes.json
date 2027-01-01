@@ -2,6 +2,12 @@
   {
     "version": "1.1.6",
     "changes": [
+      "A mock exam of Math or Physics can have the choices A to D, as in the real exam. Choose it beside Start.",
+      "The form of a tag opens the same color picker as the other color settings. You can still type the code of a color.",
+      "The calendar of your profile no longer lags when you move the pointer over its days.",
+      "The card of a day in this calendar opens faster.",
+      "The Log button of an Anki deck saves the review time at once, without the log form.",
+      "The app no longer freezes when the small timer window opens, such as after the launch of a game.",
       "Choose single save files for a game without a save folder, in Edit program. The app copies them when the game closes, as it does with a folder, and can restore them."
     ]
   },
@@ -50,7 +56,14 @@
       "Write a note on each STEM topic, with formulas. A review shows the notes on the topics of the exercise when you press N.",
       "Make formula cards for your STEM topics. They come back in the reviews from the first day, and count in the accuracy, the exercises, and the XP.",
       "Set a language on a STEM resource, such as a Chinese textbook. Its time also counts for the streak, the goals, and the XP of that language.",
-      "The quizzes of the app come back by themselves. Get one right 3 times in a row, and a review checks it on a later day without its name. Then it returns before you forget it. Type !review in a channel, or press the button at its top."
+      "The quizzes of the app come back by themselves. Get one right 3 times in a row, and a review checks it on a later day without its name. Then it returns before you forget it. Type !review in a channel, or press the button at its top.",
+      "Take a mock exam in the channels of Math, Physics, and Chinese, with the topics, the points, and the time of a real CSCA paper. Skip, mark, and change answers until you hand it in. The result shows the points that each topic cost you.",
+      "Short lessons in Chinese explain the quizzes of Math, Physics, and STEM Chinese. A lesson opens by itself before the first quiz that needs it. Open it again with the book button, after a miss, or with !lesson.",
+      "Report a wrong question of the app after a miss, or in the reports. Your answer then no longer counts, and the tab Reports keeps the question until it is solved.",
+      "Turn off the time limit of the quizzes below the chat. Tests and mock exams keep it.",
+      "Make a plan until the CSCA exam in the tab Mock exam of a quiz channel: new quizzes first, then reviews, then mock exams. Home shows the days left, if you are on track, and the next step. Type !new in a channel for the next new quizzes.",
+      "The tab Stats of a quiz channel lists the quizzes that you get right, but slowly.",
+      "Import the real CSCA papers in the tab Mock exam to read their solutions or to take one as a timed exam. One paper of each subject stays closed until the last part of your exam plan."
     ]
   },
   {

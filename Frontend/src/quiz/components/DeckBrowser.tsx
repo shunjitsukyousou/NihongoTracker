@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { isWithin, mixText, nodesAbove, pathText, searchDecks, sizeText, toggleInMix, type DeckIndex, type DeckNode } from '../deckTree';
+import LessonButton from './LessonButton';
 import { deckLang } from '../language';
 import { reviewText } from '../reviews';
 import { useQuizReviews } from '../useQuizReviews';
@@ -136,6 +137,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
               ) : (
                 text
               )}
+              <LessonButton deckId={deck._id} title={deck.title} />
               {startButton(node)}
               {renderMenu?.(node)}
             </li>

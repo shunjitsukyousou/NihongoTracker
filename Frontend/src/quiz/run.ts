@@ -6,6 +6,8 @@ import type { QuizMode } from './commands';
 export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
+/** The server takes no longer time for one question. */
+export const MAX_SECONDS = 600;
 /** The part of the questions that a test needs, in percent. Server/src/quizzes.rs has the same one. */
 export const PASS_MARK = 80;
 
@@ -46,6 +48,8 @@ export interface QuizRun {
   /** The wrong answers to the question on the screen. */
   tries: number;
   typed: string;
+  /** The questions have no time limit. */
+  isUntimed?: boolean;
   /** The owner typed stop, so the quiz ends after the question on the screen. */
   isStopping?: boolean;
 }
@@ -79,7 +83,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards' | 'isUntimed'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 
@@ -87,8 +91,8 @@ export const currentCard = (run: QuizRun): RunCard | undefined => run.cards[run.
 
 const limitOf = (card: RunCard | undefined) => (card?.seconds ? card.seconds * 1000 : QUESTION_MS);
 
-/** The time that the question on the screen has. */
-export const limitMs = (run: QuizRun) => limitOf(currentCard(run));
+/** The time that the question on the screen has. It is infinite without a time limit. */
+export const limitMs = (run: QuizRun) => (run.isUntimed ? Infinity : limitOf(currentCard(run)));
 
 export const questionMs = (run: QuizRun, now: number) =>
   Math.min(limitMs(run), run.spentMs + (run.since === null ? 0 : Math.max(0, now - run.since)));
@@ -102,6 +106,10 @@ export const resumedRun = (run: QuizRun, now: number): QuizRun => (run.since ===
 export const pausedForBreak = (run: QuizRun, at: number): QuizRun =>
   (run.resumedAt ?? run.startedAt) < at ? pausedRun(run, at) : run;
 
+/** Turns the time limit on or off. The question on the screen gets its whole time again. A test always has the limit. */
+export const withTimeLimit = (run: QuizRun, hasLimit: boolean, now: number): QuizRun =>
+  run.mode === 'test' ? run : { ...run, isUntimed: !hasLimit, spentMs: 0, since: run.since === null ? null : now };
+
 /** Ends the question on the screen. The time of the next one starts at the same moment. */
 export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
   const card = currentCard(run);
@@ -114,7 +122,7 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
     typed: withLetter(run.typed, card.options),
     right: outcome === 'right',
     tries: run.tries,
-    seconds: Math.round(questionMs(run, now) / 100) / 10,
+    seconds: Math.min(MAX_SECONDS, Math.round(questionMs(run, now) / 100) / 10),
     ...(card.generated && { generated: true }),
     ...(card.variant && { variant: card.variant }),
   };
@@ -140,19 +148,26 @@ export function answered(run: QuizRun, typed: string, now: number): { run: QuizR
 
 export function isOver(run: QuizRun): boolean {
   if (!currentCard(run)) return true;
+  if (run.isUntimed) return false;
   const last = run.answers.slice(-MAX_SILENT);
   // A skipped question is an answer of somebody, and it ends before its time.
   const first = run.answers.length - last.length;
   return last.length === MAX_SILENT && last.every(({ tries, seconds }, place) => !tries && seconds * 1000 >= limitOf(run.cards[first + place]));
 }
 
+/** The answers that count: the ones without a wrong question. */
+export const counted = (answers: QuizAnswer[]) => answers.filter(({ problem }) => problem === undefined);
+
 /** The place of the last missed answer, or -1. */
-export const lastMissed = (answers: QuizAnswer[]) => answers.map(({ right }) => right).lastIndexOf(false);
+export const lastMissed = (answers: QuizAnswer[]) => answers.map(({ right, problem }) => right || problem !== undefined).lastIndexOf(false);
+
+export const withProblem = (answers: QuizAnswer[], place: number, problem: string) =>
+  answers.map((answer, index) => (index === place ? { ...answer, problem } : answer));
 
 export const withRight = (answers: QuizAnswer[], place: number) =>
   answers.map((answer, index) => (index === place ? { ...answer, right: true } : answer));
 
-export const rightCount = (answers: QuizAnswer[]) => answers.filter(({ right }) => right).length;
+export const rightCount = (answers: QuizAnswer[]) => counted(answers).filter(({ right }) => right).length;
 
 export const totalSeconds = (answers: QuizAnswer[]) => answers.reduce((sum, { seconds }) => sum + seconds, 0);
 
@@ -168,22 +183,23 @@ export const reportOf = (run: QuizRun, now: number): QuizReportInput => ({
   ...(run.mode === 'conquest' && { kind: run.mode, decks: run.decks, ...run.conquest }),
 });
 
-/** The score of a report. Only a test has a pass mark, and it counts the questions after a stop as missed. */
+/** The score of a report. Only a test has a pass mark. A test and a mock exam count the questions without an answer as missed. */
 export function scoreOf({ answers, kind, total }: QuizReportInput) {
   const right = rightCount(answers);
   const isTest = kind === 'test';
-  const asked = (isTest && total) || answers.length;
+  const all = ((isTest || kind === 'mock') && total) || answers.length;
+  const asked = all - (answers.length - counted(answers).length);
   return {
     right,
     total: asked,
-    percent: Math.round((right / asked) * 100),
-    ...(isTest ? { isPassed: right * 100 >= asked * PASS_MARK } : {}),
+    percent: asked ? Math.round((right / asked) * 100) : 0,
+    ...(isTest ? { isPassed: asked > 0 && right * 100 >= asked * PASS_MARK } : {}),
   };
 }
 
 /** The cards of a conquest that are done after this report, or null for another kind of quiz. */
 export function conquestOf({ kind, answers, conquered = 0, total = 0 }: QuizReportInput) {
   if (kind !== 'conquest') return null;
-  const done = conquered + answers.filter(isFirstTry).length;
+  const done = conquered + counted(answers).filter(isFirstTry).length;
   return { done, total, isOver: done >= total };
 }

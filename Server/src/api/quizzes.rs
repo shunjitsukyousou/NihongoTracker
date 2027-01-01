@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::params::Params;
 use super::{App, Body};
 use crate::error::{ApiError, Result};
-use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_reviews, quiz_skills, quiz_stats, quizzes, user};
+use crate::{quiz_anki, quiz_conquest, quiz_files, quiz_papers, quiz_plan, quiz_reviews, quiz_skills, quiz_stats, quizzes, user};
 
 const REPORTS: usize = 20;
 const MAX_KEY: usize = 200;
@@ -71,7 +71,7 @@ fn channel(params: &Params) -> Result<&str> {
 
 pub async fn reports(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
-    Ok(Json(quizzes::reports(&app.store(), channel(&params)?, params.count("limit", REPORTS))))
+    Ok(Json(quizzes::reports(&app.store(), channel(&params)?, params.one("kind"), params.count("limit", REPORTS))))
 }
 
 pub async fn add_report(State(app): State<App>, headers: HeaderMap, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
@@ -89,6 +89,42 @@ pub async fn correct_report(State(app): State<App>, Path(id): Path<String>, Body
 pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
     quizzes::delete_report(&mut app.store(), &id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The plan until the exam, with the days of the mock exams.
+pub async fn plan(State(app): State<App>) -> Json<Value> {
+    Json(quiz_plan::view(&app.store(), Utc::now()))
+}
+
+pub async fn set_plan(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    quiz_plan::save(&mut store, &body)?;
+    Ok(Json(quiz_plan::view(&store, Utc::now())))
+}
+
+/// The real papers of a channel.
+pub async fn papers(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quiz_papers::papers(&app.store(), channel(&params)?, Utc::now())))
+}
+
+pub async fn import_papers(State(app): State<App>, Body(body): Body) -> Result<(StatusCode, Json<Value>)> {
+    Ok((StatusCode::CREATED, Json(json!({ "papers": quiz_papers::import(&mut app.store(), &body)? }))))
+}
+
+pub async fn paper(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(quiz_papers::paper(&app.store(), &id, Utc::now())?))
+}
+
+pub async fn delete_paper(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
+    quiz_papers::delete(&mut app.store(), &id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The questions that the owner reported as wrong.
+pub async fn problems(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quizzes::problems(&app.store(), channel(&params)?)))
 }
 
 /// The tests of a channel, with their scores and the time of the next try.
@@ -125,6 +161,12 @@ pub async fn stats(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
     let (from, to) = (day("from")?, day("to")?);
     let store = app.store();
     Ok(Json(quiz_stats::stats(&store, channel(&params)?, user::day_rule(&store), from, to)))
+}
+
+/// The times of the newest right answers of each quiz of the app.
+pub async fn times(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quiz_stats::times(&app.store(), channel(&params)?)))
 }
 
 /// The time of the quizzes that no log has yet.

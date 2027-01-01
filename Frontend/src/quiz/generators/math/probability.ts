@@ -103,7 +103,7 @@ export const probability = group('probability', '计数与概率', [
     }, 10),
     quiz('union-events', 'A 或 B 发生', PROBABILITY, 'number', (d) => {
       const [both, a, b] = [d.int(1, 3), d.int(1, 3), d.int(1, 3)];
-      return { q: `$P(A)=${decimal((a + both) / 10)}$，$P(B)=${decimal((b + both) / 10)}$，$P(A\\cap B)=${both / 10}$，求 $P(A\\cup B)$`, a: decimal((a + b + both) / 10), note: '$P(A\\cup B)=P(A)+P(B)-P(A\\cap B)$' };
+      return { q: `$P(A)=${decimal((a + both) / 10)}$，$P(B)=${decimal((b + both) / 10)}$，$P(A\\cap B)=${both / 10}$，求 $P(A\\cup B)$`, a: decimal((a + b + both) / 10), wrong: [(a + b + 2 * both) / 10, (a + b) / 10, ((a + both) * (b + both)) / 100, (a + b + 3 * both) / 10].filter((value) => value < 1).map(decimal), note: '$P(A\\cup B)=P(A)+P(B)-P(A\\cap B)$' };
     }, 25),
     quiz('exclusive-events', '由互斥事件求概率', PROBABILITY, 'number', (d) => {
       const [r, b, y, g] = [d.int(1, 5), d.int(1, 5), d.int(1, 5), d.int(1, 5)];
@@ -126,16 +126,20 @@ export const probability = group('probability', '计数与概率', [
     }, 45),
     quiz('three-none', '三人都没有解出', PROBABILITY, 'number', (d) => {
       const { all, text } = three(d);
-      return { q: `${text}求三人都没有解出的概率`, a: all.reduce((result, p) => result.times(fr(1).minus(p)), fr(1)), note: '$(1-p_1)(1-p_2)(1-p_3)$' };
+      const none = all.reduce((result, p) => result.times(fr(1).minus(p)), fr(1));
+      const every = all.reduce((result, p) => result.times(p), fr(1));
+      return { q: `${text}求三人都没有解出的概率`, a: none, wrong: [fr(1).minus(every), every, fr(1).minus(none), none.times(fr(1, 2))], note: '$(1-p_1)(1-p_2)(1-p_3)$' };
     }, 45),
     quiz('three-at-least-one', '三人中至少一人解出', PROBABILITY, 'number', (d) => {
       const { all, text } = three(d);
-      return { q: `${text}求至少有一人解出的概率`, a: fr(1).minus(all.reduce((result, p) => result.times(fr(1).minus(p)), fr(1))), note: '1 减去三人都没有解出的概率' };
+      const none = all.reduce((result, p) => result.times(fr(1).minus(p)), fr(1));
+      const every = all.reduce((result, p) => result.times(p), fr(1));
+      return { q: `${text}求至少有一人解出的概率`, a: fr(1).minus(none), wrong: [none, fr(1).minus(every), every, none.plus(every)], note: '1 减去三人都没有解出的概率' };
     }, 60),
     quiz('three-exactly-one', '三人中恰有一人解出', PROBABILITY, 'number', (d) => {
       const { all, text } = three(d);
       const cases = all.map((_, solver) => all.reduce((result, p, place) => result.times(place === solver ? p : fr(1).minus(p)), fr(1)));
-      return { q: `${text}求恰有一人解出的概率`, a: cases[0].plus(cases[1]).plus(cases[2]), note: '按解出的人分三种情况相加' };
+      return { q: `${text}求恰有一人解出的概率`, a: cases[0].plus(cases[1]).plus(cases[2]), wrong: [fr(1).minus(all.reduce((result, p) => result.times(fr(1).minus(p)), fr(1))), all.reduce((result, p) => result.times(p), fr(1)), cases[0], cases[1].plus(cases[2]), cases[2]], note: '按解出的人分三种情况相加' };
     }, 90),
     quiz('best-of-three', '三局两胜', PROBABILITY, 'number', (d) => {
       const [p, isLong] = [chance(d), d.is()];
@@ -158,11 +162,11 @@ export const probability = group('probability', '计数与概率', [
   group('total-probability', '全概率公式', [
     quiz('total-good', '取到合格品', PROBABILITY, 'number', (d) => {
       const { share, a, b } = factories(d);
-      return { q: `甲厂的产量占 ${share}%，合格率为 ${a}%；其余由乙厂生产，合格率为 ${b}%。从中任取一件，求取到合格品的概率`, a: decimal((share * a + (100 - share) * b) / 10_000), note: '$P(A_1)P(B\\mid A_1)+P(A_2)P(B\\mid A_2)$' };
+      return { q: `甲厂的产量占 ${share}%，合格率为 ${a}%；其余由乙厂生产，合格率为 ${b}%。从中任取一件，求取到合格品的概率`, a: decimal((share * a + (100 - share) * b) / 10_000), wrong: [(a + b) / 200, ((100 - share) * a + share * b) / 10_000, (a * b) / 10_000, (share * a) / 10_000, 1 - (share * a + (100 - share) * b) / 10_000].map(decimal), note: '$P(A_1)P(B\\mid A_1)+P(A_2)P(B\\mid A_2)$' };
     }, 75),
     quiz('total-bad', '取到不合格品', PROBABILITY, 'number', (d) => {
       const { share, a, b } = factories(d);
-      return { q: `甲厂的产量占 ${share}%，合格率为 ${a}%；其余由乙厂生产，合格率为 ${b}%。从中任取一件，求取到不合格品的概率`, a: decimal(1 - (share * a + (100 - share) * b) / 10_000), note: '用各厂的不合格率计算' };
+      return { q: `甲厂的产量占 ${share}%，合格率为 ${a}%；其余由乙厂生产，合格率为 ${b}%。从中任取一件，求取到不合格品的概率`, a: decimal(1 - (share * a + (100 - share) * b) / 10_000), wrong: [1 - (a + b) / 200, 1 - ((100 - share) * a + share * b) / 10_000, (share * (100 - a)) / 10_000, (share * a + (100 - share) * b) / 10_000, ((100 - a) * (100 - b)) / 10_000].map(decimal), note: '用各厂的不合格率计算' };
     }, 75),
     quiz('total-second-ball', '第二次取到红球', PROBABILITY, 'number', (d) => {
       const [r, w] = [d.int(2, 6), d.int(2, 6)];
@@ -177,26 +181,28 @@ export const probability = group('probability', '计数与概率', [
   group('random-variables', '统计与随机变量', [
     quiz('mean', '平均数', NUMBER, 'number', (d) => {
       const values = Array.from({ length: d.int(4, 5) }, () => d.int(1, 15));
-      return { q: `求 ${values.join(', ')} 的平均数`, a: fr(values.reduce((all, value) => all + value, 0), values.length), note: '总和除以个数' };
+      const sum = values.reduce((all, value) => all + value, 0);
+      const middle = [...values].sort((a, b) => a - b)[2];
+      return { q: `求 ${values.join(', ')} 的平均数`, a: fr(sum, values.length), wrong: [middle, fr(sum, values.length + 1), fr(sum, values.length).plus(1), fr(sum, values.length).plus(-1), sum], note: '总和除以个数' };
     }),
     quiz('median', '中位数', NUMBER, 'number', (d) => {
       const values = Array.from({ length: d.int(5, 6) }, () => d.int(1, 20));
       const sorted = [...values].sort((a, b) => a - b);
       const middle = Math.floor(sorted.length / 2);
-      return { q: `求 ${values.join(', ')} 的中位数`, a: sorted.length % 2 ? sorted[middle] : fr(sorted[middle - 1] + sorted[middle], 2), note: '先排序；个数为偶数时取中间两数的平均数' };
+      return { q: `求 ${values.join(', ')} 的中位数`, a: sorted.length % 2 ? sorted[middle] : fr(sorted[middle - 1] + sorted[middle], 2), wrong: [fr(values.reduce((all, value) => all + value, 0), values.length), values[middle], sorted[middle - 1], sorted[middle + 1], sorted[middle]], note: '先排序；个数为偶数时取中间两数的平均数' };
     }, 25),
     quiz('variance', '方差', NUMBER, 'number', (d) => {
       const [m, a, b] = [d.int(3, 12), d.int(0, 3), d.int(1, 3)];
-      return { q: `求 ${d.shuffled([m - a, m + a, m - b, m + b, m]).join(', ')} 的方差`, a: fr(2 * a * a + 2 * b * b, 5), note: '$s^2=\\frac{1}{n}\\sum(x_i-\\bar{x})^2$' };
+      return { q: `求 ${d.shuffled([m - a, m + a, m - b, m + b, m]).join(', ')} 的方差`, a: fr(2 * a * a + 2 * b * b, 5), wrong: [2 * a * a + 2 * b * b, fr(2 * (a + b), 5), fr(a * a + b * b, 2), fr(a * a + b * b, 5), m], note: '$s^2=\\frac{1}{n}\\sum(x_i-\\bar{x})^2$' };
     }, 60),
     quiz('variance-change', '线性变换后的平均数与方差', NUMBER, 'number', (d) => {
       const [mean, variance, a, b, isMean] = [d.int(1, 9), d.int(1, 9), d.other(-4, 4, 1), d.int(-5, 5), d.is()];
-      return { q: `数据 $x$ 的平均数为 ${mean}，方差为 ${variance}，求 $${a === -1 ? '-' : a}x${b ? (b > 0 ? `+${b}` : b) : ''}$ 的${isMean ? '平均数' : '方差'}`, a: isMean ? a * mean + b : a * a * variance, note: '平均数变为 $a\\bar{x}+b$，方差变为 $a^2s^2$' };
+      return { q: `数据 $x$ 的平均数为 ${mean}，方差为 ${variance}，求 $${a === -1 ? '-' : a}x${b ? (b > 0 ? `+${b}` : b) : ''}$ 的${isMean ? '平均数' : '方差'}`, a: isMean ? a * mean + b : a * a * variance, wrong: isMean ? [a * mean, a * a * mean + b, mean + b, mean] : [a * a * variance + b, Math.abs(a) * variance, a * a * variance + b * b, variance, a * a * (variance + 1)].filter((value) => value >= 0), note: '平均数变为 $a\\bar{x}+b$，方差变为 $a^2s^2$' };
     }, 20),
     quiz('expected-value', '数学期望', NUMBER, 'number', (d) => {
       const [p, q] = [d.int(1, 5), d.int(1, 4)];
       const values = d.several(3, -3, 8);
-      return { q: `随机变量 $X$ 取 ${values[0]}、${values[1]}、${values[2]} 的概率分别为 ${p / 10}、${q / 10}、${(10 - p - q) / 10}，求 $E(X)$`, a: decimal((values[0] * p + values[1] * q + values[2] * (10 - p - q)) / 10), note: '$E(X)=\\sum x_ip_i$' };
+      return { q: `随机变量 $X$ 取 ${values[0]}、${values[1]}、${values[2]} 的概率分别为 ${p / 10}、${q / 10}、${(10 - p - q) / 10}，求 $E(X)$`, a: decimal((values[0] * p + values[1] * q + values[2] * (10 - p - q)) / 10), wrong: [fr(values[0] + values[1] + values[2], 3), decimal((values[1] * p + values[0] * q + values[2] * (10 - p - q)) / 10), decimal((values[2] * p + values[1] * q + values[0] * (10 - p - q)) / 10), decimal((values[0] * p + values[1] * q) / 10)], note: '$E(X)=\\sum x_ip_i$' };
     }, 45),
     quiz('binomial-expected', '二项分布的期望与方差', NUMBER, 'number', (d) => {
       const [n, p, isMean] = [d.int(1, 10) * 10, d.int(1, 9), d.is()];
