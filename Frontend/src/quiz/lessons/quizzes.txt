@@ -341,10 +341,26 @@ focal-chord | focal_chord
 chord-midpoint-slope | chord_midpoint
 parametric-equations | parametric_curves
 
+# Math: Vectors
+space-vectors | space_vector
+cross-product | cross_product
+triple-product | triple_product
+plane-point-normal | plane_equation
+plane-three-points | plane_equation
+line-meets-plane | line_plane
+planes-line-direction | line_plane
+space-distances | space_distances
+
+# Math: Complex numbers
+complex-polar | complex_polar
+complex-exponential | euler_formula
+de-moivre | de_moivre
+complex-trig | complex_trig
+complex-logarithm | complex_log
+phasors | phasor
+complex-mappings | complex_mapping
+
 # Math: Trigonometry
-sin-in-triangle | trig_right_triangle
-cos-in-triangle | trig_right_triangle
-tan-in-triangle | trig_right_triangle
 degrees-to-radians | radian_measure
 radians-to-degrees | radian_measure
 radian-quadrant | radian_measure
@@ -466,25 +482,9 @@ line-to-polar | polar_curves
 circle-to-polar | polar_curves
 polar-chord | polar_curves
 rose-petals | polar_curves
-
-# Math: Vectors
-space-vectors | space_vector
-cross-product | cross_product
-triple-product | triple_product
-plane-point-normal | plane_equation
-plane-three-points | plane_equation
-line-meets-plane | line_plane
-planes-line-direction | line_plane
-space-distances | space_distances
-
-# Math: Complex numbers
-complex-polar | complex_polar
-complex-exponential | euler_formula
-de-moivre | de_moivre
-complex-trig | complex_trig
-complex-logarithm | complex_log
-phasors | phasor
-complex-mappings | complex_mapping
+sin-in-triangle | trig_definition
+cos-in-triangle | trig_definition
+tan-in-triangle | trig_definition
 
 # Physics
 point-mass | reference_frame_particle
