@@ -11,7 +11,7 @@ import { plural } from '../../utils/plural';
 import { letterOf } from '../answers';
 import { splitFiles } from '../cardFiles';
 import { quizLang } from '../language';
-import { answeredCount, chosenIn, deadlineOf, flaggedIn, movedTo, shownMock, typedIn, type MockRun } from '../mock';
+import { answeredCount, chosenIn, deadlineOf, flaggedIn, movedTo, numberAt, shownMock, typedIn, type MockRun } from '../mock';
 import { changeMock, handInMock, leaveMock } from '../mockStore';
 import CardContent from './CardContent';
 import Choices from './Choices';
@@ -43,7 +43,7 @@ export default function MockQuestions({ run }: { run: MockRun }) {
   const left = useTimeLeft(run);
   const isVisible = usePageVisible();
   const fieldRef = useRef<HTMLInputElement>(null);
-  const { card, typed, points, isFlagged } = run.questions[run.at];
+  const { card, typed, points, isFlagged, isSheet } = run.questions[run.at];
   const { options, passage } = card;
   const lang = (text: string) => quizLang(text, run.rule);
   const isLast = run.at === run.questions.length - 1;
@@ -90,6 +90,7 @@ export default function MockQuestions({ run }: { run: MockRun }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-base-content/10 px-4 py-2">
         <p className="font-semibold tabular-nums">
+          {run.title && <span className="mr-3" lang={quizLang(run.title, run.rule)}>{run.title}</span>}
           {run.at + 1} of {run.questions.length}
         </p>
         <p className="text-sm text-base-content/70 tabular-nums">
@@ -108,16 +109,20 @@ export default function MockQuestions({ run }: { run: MockRun }) {
           <section aria-label="Question" className="max-w-3xl">
             <p className="text-sm text-base-content/70" lang={lang(card.instructions ?? '')}>{card.instructions}</p>
             <div className="py-3">
-              <CardContent
-                text={card.question}
-                deckId={card.deckId}
-                lang={lang(splitFiles(card.question).text)}
-                className="text-xl leading-relaxed whitespace-pre-wrap"
-                isAsked
-              />
+              {isSheet ? (
+                <p className="text-xl">Question {numberAt(run, run.at)} in your copy of the paper</p>
+              ) : (
+                <CardContent
+                  text={card.question}
+                  deckId={card.deckId}
+                  lang={lang(splitFiles(card.question).text)}
+                  className="text-xl leading-relaxed whitespace-pre-wrap"
+                  isAsked
+                />
+              )}
             </div>
             {options ? (
-              <Choices options={options} langOf={lang} isAsked chosen={options.indexOf(typed)} onChoose={(letter) => choose(letter.charCodeAt(0) - 65)} />
+              <Choices options={isSheet ? options.map(() => '') : options} langOf={lang} isAsked chosen={options.indexOf(typed)} onChoose={(letter) => choose(letter.charCodeAt(0) - 65)} />
             ) : (
               <form onSubmit={submit}>
                 <input
@@ -156,11 +161,11 @@ export default function MockQuestions({ run }: { run: MockRun }) {
                 key={place}
                 type="button"
                 aria-current={place === run.at || undefined}
-                aria-label={`Question ${place + 1}${question.typed.trim() ? ', answered' : ''}${question.isFlagged ? ', marked' : ''}`}
+                aria-label={`Question ${numberAt(run, place)}${question.typed.trim() ? ', answered' : ''}${question.isFlagged ? ', marked' : ''}`}
                 className={`btn btn-sm w-11 gap-0.5 px-1 tabular-nums ${question.typed.trim() ? 'btn-primary btn-soft' : ''} ${place === run.at ? 'outline-2 outline-primary' : ''}`}
                 onClick={() => go(place)}
               >
-                {place + 1}
+                {numberAt(run, place)}
                 {question.isFlagged && <Flag className="h-3 w-3 shrink-0 fill-current text-warning" aria-hidden="true" />}
               </button>
             ))}

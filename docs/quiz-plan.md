@@ -37,6 +37,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Lessons | The 180 short lessons of `pack-csca` in Chinese, which can be public (2026-12-31). A lesson opens before the first quiz that needs it, and later with a button, after a miss, or with `!lesson <name>`. The topics that the app added, such as algebra and more trigonometry, have none |
 | Wrong question | The owner reports a wrong question of the app, with a text. Its answer does not count, and the question waits in the tab Reports until it is solved. The list can be copied as a text (2026-12-31) |
 | Time limit | A switch below the chat turns it off on this device. Without it, a slow right answer counts as each other one. Tests and mock exams keep the limit (2026-12-31) |
+| Real papers | The owner imports them from a private file, and this repository has no question of them (2026-12-31). One paper of each subject stays sealed until the last part of the plan, as in the CSCA app. Each other paper can be read with its solutions, or taken as an exam. Math and Physics have only the letters, so their exam is an answer sheet beside the PDF. A missed question has a button for the quizzes and the lesson of its type, and counts for no quiz |
 | Exam plan | Three parts until the CSCA exam, as in the CSCA app: new quizzes, reviews, and mock exams (2026-12-31). The owner sets the days. The topic where one quiz stands for the most questions of a real paper comes first. `!new` asks the next 3 new quizzes, and `!new 5` more. Algebra is not in the plan, because the exam has no questions only for it |
 | Right but slow | The tab Stats lists the quizzes of the app where the last right answers take two thirds of the time or more (2026-12-31). It needs 3 right answers at the first try, and the middle one of the last 5 counts |
 | Question generators | A generator makes a new problem each time. Each one has a single formula or concept, and it is a quiz of its own in the tree. The app has them, so they are not decks of the server. During a quiz, `!again` asks one more of the last kind |
@@ -106,7 +107,7 @@ The formula cards of STEM (`Stem/src/cards.rs`) stay apart from the quizzes, bec
 The third subject of `pack-csca` is 理科中文, the Chinese of science lessons. The owner asked for its questions (2026-12-31). The channel of Chinese has them, in the group `csca`, so their time gives XP for Chinese.
 
 - The app has the 511 practice questions of the pack: 32 quizzes, one for each type of question, in the 6 parts of the exam. They are fixed questions with choices, as in the pack.
-- The 320 questions of the real papers are private, so they are not in this repository. The owner imports them as own quizzes.
+- The 320 questions of the real papers are private, so they are not in this repository. The owner imports them in the tab Mock exam.
 - A quiz without a number asks all its questions, as an own quiz does. The choices have a new order each time, and the letters in the notes follow it.
 - The mistakes, a conquest, and the achievements count each question alone, because it comes back. Anki does not get these questions yet.
 - The questions of one text come one after another, also when they are from different quizzes.
