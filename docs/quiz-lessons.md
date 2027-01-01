@@ -1,6 +1,6 @@
 # Topics of Math without a lesson
 
-The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 121 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 81 of the 388 skills have no lesson. 0 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
@@ -19,67 +19,13 @@ The lessons of `pack-csca` have only the topics of the exam, and the app adds th
 | Calculus | 43 | 0 | 0 |
 | Infinite series | 11 | 0 | 0 |
 | Linear algebra | 34 | 0 | 0 |
-| Multivariable calculus | 25 | 25 | 0 |
-| Vector calculus | 15 | 15 | 0 |
+| Multivariable calculus | 25 | 0 | 0 |
+| Vector calculus | 15 | 0 | 0 |
 | Differential equations | 29 | 29 | 0 |
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 0 | 0 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 121 | 0 |
-
-## Multivariable calculus
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Functions of several variables and level curves
-- Quadric surfaces
-- Curves in space, velocity, and acceleration
-- Curvature and the moving frame
-- Limits and continuity in several variables
-- Partial derivatives
-- Tangent planes and total differentials
-- Differentiability in several variables
-- Chain rule in several variables
-- Gradient and directional derivatives
-- Partial derivatives with dependent variables
-- Jacobian matrix
-- Implicit and inverse function theorems
-- Second-order approximation and the Hessian
-- Extrema and the second derivative test
-- Lagrange multipliers
-- Double integrals over rectangles
-- General regions and the order of integration
-- Double integrals in polar coordinates
-- Gaussian integral
-- Triple integrals
-- Cylindrical and spherical coordinates
-- Change of variables in integrals
-- Mass, center of mass, and moments of inertia
-- Derivatives under the integral sign
-
-## Vector calculus
-
-No skill of this field has a lesson.
-
-Quizzes since 2027-01-01, no lesson:
-
-- Vector fields
-- Line integrals of functions
-- Work and line integrals of fields
-- Potentials and path independence
-- Divergence and curl
-- Green's theorem
-- Flux in the plane
-- Parametric surfaces and their area
-- Surface integrals and flux
-- Divergence theorem
-- Stokes' theorem
-- Vector identities and the Laplacian
-- Index notation
-- Gradient, divergence, and curl in other coordinates
-- Continuity and Maxwell's equations
+| All | 388 | 81 | 0 |
 
 ## Differential equations
 
