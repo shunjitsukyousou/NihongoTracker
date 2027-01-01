@@ -25,7 +25,7 @@ test('searches visual novels by their tags', async ({ page }) => {
     const items = (all[params.get('kind')!] ?? []).filter((item) => (item as { name: string }).name.toLowerCase().includes(q));
     return route.fulfill({ json: { items } });
   });
-  const last = () => Object.fromEntries(asked.at(-1)!);
+  const last = () => Object.fromEntries(asked[asked.length - 1]);
 
   await page.goto('/browse');
   await page.getByRole('button', { name: 'Visual Novels' }).click();
