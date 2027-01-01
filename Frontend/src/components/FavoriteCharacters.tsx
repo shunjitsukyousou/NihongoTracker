@@ -5,6 +5,7 @@ import {
   FavoritePopover,
   FavoriteTileEditor,
   FavoriteTileLink,
+  TILE_GRID,
   type FavoriteTile,
 } from './FavoriteTiles';
 import QueryError from './ui/QueryError';
@@ -24,7 +25,7 @@ const toTile = (character: IFavoriteCharacter, blurAdult: boolean): FavoriteTile
 });
 
 /** The characters that the owner pinned, beside the favorite titles of the profile. */
-export default function FavoriteCharacters({ blurAdult }: { blurAdult: boolean }) {
+export default function FavoriteCharacters({ blurAdult, isPart }: { blurAdult: boolean; isPart?: boolean }) {
   const { query, arrange } = useFavoriteCharacters();
   /** Null while the owner does not edit. */
   const [draft, setDraft] = useState<IFavoriteCharacter[] | null>(null);
@@ -38,6 +39,7 @@ export default function FavoriteCharacters({ blurAdult }: { blurAdult: boolean }
     <>
       <FavoriteCard
         title="Favorite characters"
+        partTitle={isPart ? 'Characters' : undefined}
         isEditing={draft !== null}
         isSaving={arrange.isPending}
         onEdit={
@@ -73,7 +75,7 @@ export default function FavoriteCharacters({ blurAdult }: { blurAdult: boolean }
             }
           />
         ) : (
-          <div className="flex flex-wrap gap-3">
+          <div className={TILE_GRID}>
             {characters.map((character) => (
               <FavoriteTileLink
                 key={character.characterId}

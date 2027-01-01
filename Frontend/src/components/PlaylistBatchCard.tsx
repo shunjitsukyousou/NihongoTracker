@@ -3,10 +3,6 @@ import { useCallback, useRef, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ILog } from '../types';
 import {
-  Video,
-  Clock,
-  TrendingUp,
-  Calendar,
   ListVideo,
   X,
   Trash2,
@@ -16,12 +12,14 @@ import {
   AlertTriangle,
   Loader2,
 } from 'lucide-react';
-import { useDateFormatting } from '../hooks/useDateFormatting';
 import { toast } from 'react-toastify';
 import queryClient from '../queryClient';
 import { getApiErrorMessage } from '../utils/apiError';
 import { deleteLogsBulkFn } from '../api/trackerApi';
+import ActivityRow from './ActivityRow';
+import MediaCover from './home/MediaCover';
 import LogCard from './LogCard';
+import { numberText } from '../utils/numberText';
 import { BulkLogEditDialog } from './BulkLogEdit';
 import { MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
@@ -33,13 +31,13 @@ const PAGE_SIZE = 10;
 
 const videoTypeConfig = MEDIA_TYPE_CLASSES.video;
 
+/** The videos that were logged together from a playlist, as one entry of the activity. */
 function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   const modalRef = useRef<HTMLDialogElement>(null);
   const deleteConfirmModalRef = useRef<HTMLDialogElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const { formatRelativeDate, formatDateTime } = useDateFormatting();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [contentReady, setContentReady] = useState(false);
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
@@ -148,17 +146,6 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   const totalTime = logs.reduce((sum, l) => sum + (l.time ?? 0), 0);
   const videoCount = logs.length;
 
-  const relativeDate = representative.unknownDate
-    ? 'Unknown'
-    : representative.date
-      ? formatRelativeDate(representative.date)
-      : '';
-  const fullDate = representative.unknownDate
-    ? 'Unknown date'
-    : representative.date
-      ? formatDateTime(representative.date)
-      : '';
-
   const formatTime = (mins: number) => {
     if (mins <= 0) return null;
     const h = Math.floor(mins / 60);
@@ -224,111 +211,22 @@ function PlaylistBatchCard({ logs, user }: { logs: ILog[]; user?: string }) {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <>
-      <article
-        className={`card bg-base-100 shadow-sm hover:shadow-lg transition-all duration-300 border ${videoTypeConfig.borderColor} group rounded-t-none`}
-        role="article"
-        aria-label={`Playlist: ${playlistTitle}`}
-      >
-        <div className={`h-1 w-full ${videoTypeConfig.accentColor}`} />
-
-        <div className="card-body p-4 space-y-3">
-          <header className="flex justify-between gap-3">
-            <div className="flex items-start gap-3 flex-1 min-w-0">
-              <div
-                className={`badge badge-outline ${videoTypeConfig.color} gap-1 shrink-0`}
-              >
-                <ListVideo className="w-3 h-3" />
-                <span className="text-xs font-medium">
-                  Playlist
-                </span>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <h2
-                  className="font-bold text-base leading-tight text-base-content group-hover:text-primary transition-colors duration-200"
-                  title={playlistTitle}
-                  lang={playlistLang}
-                >
-                  {playlistTitle}
-                </h2>
-                {channelName && (
-                  <p className="text-sm text-base-content/70 mt-1 leading-tight" lang={titleLang(representative.media, language)}>
-                    {channelName}
-                  </p>
-                )}
-                <p className="text-sm text-base-content/70 mt-1">
-                  Logged {videoCount} video
-                  {videoCount !== 1 ? 's' : ''} from this playlist
-                </p>
-              </div>
-            </div>
-          </header>
-
-          <div className="flex flex-wrap gap-2">
-            <div
-              className={`badge badge-soft gap-1 ${videoTypeConfig.bgColor} ${videoTypeConfig.color}`}
-            >
-              <Video className="w-3 h-3" />
-              <span className="text-xs">
-                Videos:{' '}
-                <span className="font-semibold">{videoCount}</span>
-              </span>
-            </div>
-            {timeLabel && (
-              <div
-                className={`badge badge-soft gap-1 ${videoTypeConfig.bgColor} ${videoTypeConfig.color}`}
-              >
-                <Clock className="w-3 h-3" />
-                <span className="text-xs">
-                  Time:{' '}
-                  <span className="font-semibold">{timeLabel}</span>
-                </span>
-              </div>
-            )}
-          </div>
-
-          <footer className="flex justify-between items-center pt-2 border-t border-base-300">
-            <div className="flex items-center gap-2">
-              <div
-                className="tooltip tooltip-left md:tooltip-top"
-                data-tip={`Total experience: ${totalXp} points`}
-              >
-                <div
-                  className={`badge badge-outline ${videoTypeConfig.color} gap-1`}
-                >
-                  <TrendingUp className="w-3 h-3" />
-                  <span className="text-xs font-bold">{totalXp} XP</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs gap-1 text-base-content/70 hover:text-base-content"
-                onClick={openModal}
-              >
-                <ListVideo className="w-3 h-3" />
-                View {videoCount} video{videoCount !== 1 ? 's' : ''}
-              </button>
-            </div>
-
-            <div className="tooltip tooltip-left" data-tip={fullDate}>
-              <time
-                className="text-xs text-base-content/70 hover:text-base-content transition-colors duration-200 cursor-help flex items-center gap-1"
-                dateTime={
-                  !representative.unknownDate && representative.date
-                    ? typeof representative.date === 'string'
-                      ? representative.date
-                      : representative.date.toISOString()
-                    : undefined
-                }
-              >
-                <Calendar className="w-3 h-3" />
-                {relativeDate}
-              </time>
-            </div>
-          </footer>
-        </div>
-      </article>
+      <ActivityRow
+        ariaLabel={`Playlist: ${playlistTitle}`}
+        cover={<MediaCover type="video" media={representative.media} className="h-14 w-10" />}
+        title={playlistTitle}
+        lang={playlistLang}
+        facts={[
+          'Playlist',
+          channelName && <span lang={titleLang(representative.media, language)}>{channelName}</span>,
+          <button type="button" className="link-hover cursor-pointer" onClick={openModal}>
+            View {videoCount} {plural(videoCount, 'video', 'videos')}
+          </button>,
+        ]}
+        dot={videoTypeConfig.accentColor}
+        minutes={totalTime}
+        xp={totalXp > 0 && `+${numberText(totalXp)} XP`}
+      />
 
       <dialog
         ref={modalRef}

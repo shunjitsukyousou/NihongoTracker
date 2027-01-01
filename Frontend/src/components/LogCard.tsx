@@ -3,13 +3,17 @@ import { repeatWords } from '../utils/repeats';
 import Button from './ui/Button';
 import Spinner from './ui/Spinner';
 import DropdownSelect from './ui/DropdownSelect';
+import ActivityRow from './ActivityRow';
 import FeedCard from './FeedCard';
+import MediaCover from './home/MediaCover';
+import { effectiveLogMinutes } from '../utils/immersionTime';
+import { numberText } from '../utils/numberText';
+import { plural } from '../utils/plural';
 import { useMutation } from '@tanstack/react-query';
 import Field from './ui/Field';
 import DatePickerInput from './ui/DatePickerInput';
 import { Link } from 'react-router-dom';
 import type { ILog, IUpdateLogRequest } from '../types';
-import UserAvatar from './UserAvatar';
 import { pinLogFn, unpinLogFn } from '../api/pinnedLogApi';
 
 import {
@@ -119,8 +123,8 @@ interface LogCardProps {
   /** The username of the log owner. */
   user?: string;
   selectionMode?: boolean;
-  /** Shows the owner above the title. */
-  actor?: { username: string; avatar?: string };
+  /** The short form of the activity on the profile. */
+  isRow?: boolean;
   /** The log is at the top of the profile. */
   pinned?: boolean;
   /** Why the log is odd, with the two answers of the owner. */
@@ -131,7 +135,7 @@ function LogCard({
   log,
   user: logUser,
   selectionMode = false,
-  actor,
+  isRow = false,
   pinned = false,
   odd,
 }: LogCardProps) {
@@ -494,7 +498,8 @@ function LogCard({
   // One learned language needs no label, unless the log has another one.
   const languages = useImmersionLanguages();
   const shownLanguage = logLanguage(log);
-  const languageBadge = (languages.length > 1 || shownLanguage !== languages[0]) && (
+  const hasLanguageLabel = languages.length > 1 || shownLanguage !== languages[0];
+  const languageBadge = hasLanguageLabel && (
     <span className="badge badge-ghost badge-sm shrink-0">
       {languages.length > 1 && <LanguageDot code={shownLanguage} />}
       {languageName(shownLanguage)}
@@ -529,8 +534,145 @@ function LogCard({
       ? { src: media.contentImage, href: mediaHref, alt: logTitle, blur: blurCover }
       : null;
 
+  const menu = (
+    <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
+      <button
+        tabIndex={0}
+        className="btn btn-ghost btn-sm btn-square"
+        aria-label="Log options"
+      >
+        <Ellipsis className="w-4 h-4" />
+      </button>
+      <ul className="dropdown-content menu p-2 surface-raised w-48 z-50">
+        {log.canPin && (
+          <li>
+            <button
+              onClick={() => togglePin()}
+              disabled={pinPending}
+              className="text-primary hover:bg-primary/10 gap-2"
+            >
+              {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+              {pinned ? 'Unpin from profile' : 'Pin to profile'}
+            </button>
+          </li>
+        )}
+        <li>
+          <button
+            onClick={openDetailsModal}
+            className="text-info hover:bg-info/10 gap-2"
+          >
+            <Book className="w-4 h-4" />
+            Details
+          </button>
+        </li>
+        <li>
+          <button
+            onClick={openEditModal}
+            className="text-warning hover:bg-warning/10 gap-2"
+          >
+            <Pencil className="w-4 h-4" />
+            Edit
+          </button>
+        </li>
+        {canMove && (
+          <li>
+            <button onClick={() => setIsMoving(true)} className="gap-2">
+              <ArrowRightLeft className="w-4 h-4" />
+              {moveLabel}
+            </button>
+          </li>
+        )}
+        <li>
+          <button
+            onClick={() => deleteModalRef.current?.showModal()}
+            className="text-error hover:bg-error/10 gap-2"
+          >
+            <Trash className="w-4 h-4" />
+            Delete
+          </button>
+        </li>
+      </ul>
+    </div>
+  );
+  const tags = log.tags?.map((tag) => {
+    const tagData = typeof tag === 'object' ? tag : null;
+    if (!tagData) return null;
+
+    return (
+      <span
+        key={tagData._id}
+        className="badge badge-sm"
+        style={{
+          backgroundColor: `${tagData.color}20`,
+          border: `2px solid ${tagData.color}`,
+          color: tagData.color,
+        }}
+      >
+        {tagData.name}
+      </span>
+    );
+  });
+  const note = description &&
+    description.trim() !== '' &&
+    description !== logTitle &&
+    (!(
+      media &&
+      typeof media === 'object' &&
+      media.title?.contentTitleEnglish
+    ) ||
+      description !== media.title.contentTitleEnglish) && (
+      descriptionIsTitle ? (
+        <p className="text-sm text-base-content/80 mt-2 leading-snug line-clamp-3">
+          {description}
+        </p>
+      ) : (
+        <MarkdownContent
+          inlineOnly
+          className="prose prose-sm max-w-none text-base-content/80 mt-2 leading-snug line-clamp-3 [&>*]:my-0 [&_p]:my-0"
+          html={renderedDescription}
+        />
+      )
+    );
+  const repeat =
+    (log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'quiz' && log.type !== 'other'
+      ? repeatWords(log.type).name
+      : null;
+
+  const row = (
+    <ActivityRow
+      ariaLabel={`Log entry: ${logTitle}`}
+      cover={<MediaCover type={type} media={media} className="h-14 w-10" />}
+      title={logTitle}
+      lang={logTitleLang}
+      to={mediaHref ?? undefined}
+      facts={[
+        logTitle === typeLabel ? null : typeLabel,
+        hasLanguageLabel && languageName(shownLanguage),
+        ...quantityInfo
+          .filter(({ label }) => label !== 'Time' && label !== 'Speed')
+          .map(({ label, value, tooltip }) => (
+            <span className="tooltip" data-tip={tooltip}>{`${value} ${plural(Number(value), label.slice(0, -1), label).toLowerCase()}`}</span>
+          )),
+        repeat,
+        unknownDate && 'Unknown date',
+      ]}
+      dot={typeConfig.accentColor}
+      minutes={effectiveLogMinutes(log)}
+      xp={
+        xp > 0 && (
+          <span className="tooltip tooltip-left" data-tip={xpTooltip}>{`+${numberText(xp)} XP`}</span>
+        )
+      }
+      menu={menu}
+    >
+      {note}
+      {Boolean(log.tags?.length) && <div className="mt-1 flex flex-wrap gap-1.5">{tags}</div>}
+    </ActivityRow>
+  );
+
   return (
     <>
+      {isRow ? row : (
       <div className="space-y-3">
       <FeedCard
         ariaLabel={`Log entry: ${logTitle}`}
@@ -538,26 +680,6 @@ function LogCard({
       >
           <header className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              {actor && (
-                <Link
-                  to={`/user/${encodeURIComponent(actor.username)}`}
-                  className="mb-1 flex min-w-0 items-center gap-2 no-underline"
-                >
-                  {!cover && (
-                    <UserAvatar
-                      username={actor.username}
-                      avatar={actor.avatar}
-                      containerClassName="h-6 w-6 shrink-0 overflow-hidden rounded-full"
-                      imageClassName="h-full w-full object-cover"
-                      fallbackClassName="flex h-full w-full items-center justify-center bg-base-300"
-                      textClassName="text-xs font-semibold"
-                    />
-                  )}
-                  <span className="link-hover truncate text-sm font-semibold text-primary">
-                    {actor.username}
-                  </span>
-                </Link>
-              )}
               {mediaHref ? (
                 <Link
                   to={mediaHref}
@@ -604,90 +726,11 @@ function LogCard({
                   {relativeDate}
                 </time>
               </div>
-              {!selectionMode && (
-                <div className="dropdown dropdown-end" onKeyDown={dropdownKeys}>
-                  <button
-                    tabIndex={0}
-                    className="btn btn-ghost btn-sm btn-square"
-                    aria-label="Log options"
-                  >
-                    <Ellipsis className="w-4 h-4" />
-                  </button>
-                  <ul className="dropdown-content menu p-2 surface-raised w-48 z-50">
-                    {log.canPin && (
-                      <li>
-                        <button
-                          onClick={() => togglePin()}
-                          disabled={pinPending}
-                          className="text-primary hover:bg-primary/10 gap-2"
-                        >
-                          {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
-                          {pinned ? 'Unpin from profile' : 'Pin to profile'}
-                        </button>
-                      </li>
-                    )}
-                    <li>
-                      <button
-                        onClick={openDetailsModal}
-                        className="text-info hover:bg-info/10 gap-2"
-                      >
-                        <Book className="w-4 h-4" />
-                        Details
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        onClick={openEditModal}
-                        className="text-warning hover:bg-warning/10 gap-2"
-                      >
-                        <Pencil className="w-4 h-4" />
-                        Edit
-                      </button>
-                    </li>
-                    {canMove && (
-                      <li>
-                        <button onClick={() => setIsMoving(true)} className="gap-2">
-                          <ArrowRightLeft className="w-4 h-4" />
-                          {moveLabel}
-                        </button>
-                      </li>
-                    )}
-                    <li>
-                      <button
-                        onClick={() => deleteModalRef.current?.showModal()}
-                        className="text-error hover:bg-error/10 gap-2"
-                      >
-                        <Trash className="w-4 h-4" />
-                        Delete
-                      </button>
-                    </li>
-                  </ul>
-                </div>
-              )}
+              {!selectionMode && menu}
             </div>
           </header>
 
-          {description &&
-            description.trim() !== '' &&
-            description !== logTitle &&
-            (!(
-              media &&
-              typeof media === 'object' &&
-              media.title?.contentTitleEnglish
-            ) ||
-              description !== media.title.contentTitleEnglish) && (
-              descriptionIsTitle ? (
-                <p className="text-sm text-base-content/80 mt-2 leading-snug line-clamp-3">
-                  {description}
-                </p>
-              ) : (
-                <MarkdownContent
-                  inlineOnly
-                  className="prose prose-sm max-w-none text-base-content/80 mt-2 leading-snug line-clamp-3 [&>*]:my-0 [&_p]:my-0"
-                  html={renderedDescription}
-                />
-              )
-            )}
+          {note}
 
           {(quantityInfo.length > 0 || (log.tags && log.tags.length > 0)) && (
             <div className="mt-2 flex flex-wrap gap-2">
@@ -708,24 +751,7 @@ function LogCard({
                   </div>
                 </div>
               ))}
-              {log.tags?.map((tag) => {
-                const tagData = typeof tag === 'object' ? tag : null;
-                if (!tagData) return null;
-
-                return (
-                  <span
-                    key={tagData._id}
-                    className="badge badge-sm"
-                    style={{
-                      backgroundColor: `${tagData.color}20`,
-                      border: `2px solid ${tagData.color}`,
-                      color: tagData.color,
-                    }}
-                  >
-                    {tagData.name}
-                  </span>
-                );
-              })}
+              {tags}
             </div>
           )}
 
@@ -733,9 +759,7 @@ function LogCard({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {typeBadge}
               {languageBadge}
-              {(log.pass ?? 1) > 1 && log.type !== 'reading' && log.type !== 'audio' && log.type !== 'anki' && log.type !== 'quiz' && log.type !== 'other' && (
-                <span className="badge badge-ghost badge-sm capitalize">{repeatWords(log.type).name}</span>
-              )}
+              {repeat && <span className="badge badge-ghost badge-sm capitalize">{repeat}</span>}
               <div
                 className="tooltip tooltip-right md:tooltip-top"
                 data-tip={xpTooltip}
@@ -750,12 +774,6 @@ function LogCard({
                   )}
                 </span>
               </div>
-              {pinned && (
-                <span className="badge badge-soft badge-primary badge-sm gap-1">
-                  <Pin className="h-3 w-3" />
-                  Pinned
-                </span>
-              )}
             </div>
           </footer>
           {odd && (
@@ -776,6 +794,7 @@ function LogCard({
           )}
       </FeedCard>
       </div>
+      )}
 
       <dialog
         ref={detailsModalRef}

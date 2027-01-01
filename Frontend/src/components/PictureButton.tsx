@@ -19,7 +19,7 @@ interface PictureButtonProps {
   className?: string;
 }
 
-/** Saves or copies the card around it as an image. Mark a control that the image must not show with `data-no-picture`. A `btn` shows only with `aria-pressed`. */
+/** Saves or copies the card around it as an image. `data-picture` marks one part of a card. Mark a control that the image must not show with `data-no-picture`. A `btn` shows only with `aria-pressed`. */
 export default function PictureButton({ title, details, className = '' }: PictureButtonProps) {
   const pageDetails = use(PictureDetails);
   const { timezone, dayStartHour } = useTimezone();
@@ -29,7 +29,7 @@ export default function PictureButton({ title, details, className = '' }: Pictur
   const canCopy = Boolean(navigator.clipboard?.write) && 'ClipboardItem' in window;
 
   const run = async (finish: (image: Promise<Blob>, fileName: string) => Promise<void> | void) => {
-    const card = place.current?.closest<HTMLElement>('.surface');
+    const card = place.current?.closest<HTMLElement>('[data-picture], .surface');
     if (!card || isBusy) return;
     setIsBusy(true);
     const today = getDayKeyInTimezone(shiftByDayStart(new Date(), dayStartHour), timezone);
