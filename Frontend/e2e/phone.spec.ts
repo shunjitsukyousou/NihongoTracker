@@ -131,19 +131,27 @@ test('asks for the real time of a forgotten session', async ({ page, request }) 
   expect(Math.round((Date.parse(log.endedAt) - Date.parse(log.startedAt)) / 60_000)).toBe(70);
 });
 
-test('has no page that is wider than a phone', async ({ page, request }) => {
-  // It opens many pages.
-  test.slow();
-  await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
-  await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
-  await addLog(request, { type: 'vn', time: 60, chars: 90000, description: 'Odd' });
-  const paths = ['/', '/day', '/quiz', '/quiz?tab=quizzes', '/quiz?tab=reports', '/quiz?tab=mistakes', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back', '/user/learner', '/user/learner/stats', '/user/learner/stats?tab=years', '/user/learner/goals', '/user/learner/goals?tab=week', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/user/learner/list', '/user/learner/list?view=table', '/user/learner/list?view=table&order=speed.desc', '/settings', '/check-up', '/whats-new', '/stem', '/stem/log', '/stem/resources', '/stem/map', '/stem/map/57e000000000010000000008', '/stem/topics', '/stem/topics/57e000000000010000000008', '/stem/topics/57e000000000010000000008/known', '/stem/logs', '/stem/reviews', '/stem/practice', '/stem/mistakes', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights'];
-  for (const path of paths) {
-    await page.goto(path);
-    await page.waitForLoadState('networkidle');
-    expect.soft(await tooWide(page), path).toEqual([]);
-  }
-});
+/** The pages of the app, in parts that run at the same time. */
+const NARROW_PAGES: [part: string, paths: string[]][] = [
+  ['Home and the logs', ['/', '/day', '/book/test-1', '/log', '/log-check', '/log-check?tab=gaps', '/deleted-logs', '/bring-back']],
+  ['the profile', ['/user/learner', '/user/learner/stats', '/user/learner/stats?tab=years', '/user/learner/goals', '/user/learner/goals?tab=week', '/user/learner/wrapped', '/user/learner/story', '/user/learner/wrapped?view=covers', '/user/learner/list', '/user/learner/list?view=table', '/user/learner/list?view=table&order=speed.desc']],
+  ['the quizzes and the settings', ['/quiz', '/quiz?tab=quizzes', '/quiz?tab=reports', '/quiz?tab=mistakes', '/settings', '/check-up', '/whats-new']],
+  ['STEM', ['/stem', '/stem/log', '/stem/resources', '/stem/map', '/stem/map/57e000000000010000000008', '/stem/topics', '/stem/topics/57e000000000010000000008', '/stem/topics/57e000000000010000000008/known']],
+  ['the rest of STEM', ['/stem/logs', '/stem/reviews', '/stem/practice', '/stem/mistakes', '/stem/stats', '/stem/stats?tab=exercises', '/stem/stats?tab=topics', '/stem/stats?tab=insights']],
+];
+
+for (const [part, paths] of NARROW_PAGES)
+  test(`has no page that is wider than a phone: ${part}`, async ({ page, request }) => {
+    test.slow();
+    await addLog(request, { type: 'reading', description: 'A long evening', time: 45 });
+    await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
+    await addLog(request, { type: 'vn', time: 60, chars: 90000, description: 'Odd' });
+    for (const path of paths) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      expect.soft(await tooWide(page), path).toEqual([]);
+    }
+  });
 
 test('shows all tabs and choices of the statistics on a small phone', async ({ page, request }) => {
   await addLog(request, { type: 'vn', time: 60, chars: 9000, description: 'Novel' });
