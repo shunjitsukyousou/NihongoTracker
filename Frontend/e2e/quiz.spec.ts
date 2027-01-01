@@ -696,6 +696,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('!quiz linear equations');
   await expect(chat(page).getByText('I do not know equations')).toBeVisible();
   await say('!quiz linear-add 2');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await say(String((await solution('1 of 2')) + 1));
   await expect(page.getByText('Not that one.')).toBeVisible();
   await say(`x = ${await solution('1 of 2')}`);
@@ -738,6 +739,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say(`公差d=${step}，首项a1=${first - (m - 1) * step}`);
   await expect(chat(page).getByText('Report: 由两项求首项与公差')).toBeVisible();
   await say('!quiz linear-add+minus-square 2');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
   await say('s');

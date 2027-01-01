@@ -1,15 +1,14 @@
 The lessons of the quizzes of the app.
 
-Each line has the name of a quiz or of a group, and its lesson in the file of its subject (`math.md`,
-`physics.md`, or `chinese.md`). A quiz takes the lesson of its own line, or the one of the nearest group
-above it. A group with a line can have more than one lesson. "-" is for a quiz without a lesson in a group with one.
+Each line has the name of a quiz or of a group, and its lesson in the files of its subject: `math.md` and the
+folder `math/`, `physics.md`, or `chinese.md`. A quiz takes the lesson of its own line, or the one of the
+nearest group above it. A group with a line can have more than one lesson. "-" is for a quiz without a lesson
+in a group with one.
 
 # Math
 quadratic-inequalities | quadratic_inequality
 rational-inequalities | rational_inequality
 inequality-laws | inequality_properties
-mean-inequality-min | -
-mean-inequality-max | -
 set-lists | set_ops_interval
 complement-list | set_complement
 set-builder | set_notation
@@ -204,6 +203,71 @@ total-probability | probability_total
 number-one-ball | probability_classical
 three-all | probability_independent
 three-factories | probability_total
+
+# Math: Algebra
+order-of-operations | order_of_operations
+fractions | fraction_operations
+percent | percentage
+proportion | proportion
+power-rules | power_rules
+scientific-notation | scientific_notation
+power-root | rational_exponent
+power-fraction | rational_exponent
+root-simplify | root_simplify
+root-product | root_simplify
+root-sum | root_simplify
+root-rationalize | root_rationalize
+root-conjugate | root_rationalize
+expressions | algebraic_expression
+expand-number | expand_brackets
+expand-monic | expand_brackets
+expand-general | expand_brackets
+square-sum | special_products
+square-difference | special_products
+sum-times-difference | special_products
+cube-of-sum | special_products
+factor-common | factor_cross
+factor-monic | factor_cross
+factor-general | factor_cross
+factor-squares | factor_formulas
+factor-perfect | factor_formulas
+factor-cubes | factor_formulas
+cancel-factor | fraction_cancel
+cancel-squares | fraction_cancel
+zero-of-fraction | fraction_zero
+linear-add | linear_equation
+linear-divide | linear_equation
+linear-two-steps | linear_equation
+linear-both-sides | linear_equation
+linear-system | linear_system
+formulas | formula_rearrange
+chickens-rabbits | word_problem_mixture
+mixture | word_problem_mixture
+two-prices | word_problem_mixture
+meeting-time | word_problem_motion
+catch-up-time | word_problem_motion
+linear-inequality | linear_inequality
+linear-inequality-flip | linear_inequality
+double-inequality | linear_inequality
+absolute-inequalities | absolute_value
+complete-square | complete_square
+quadratic-square | quadratic_by_factoring
+quadratic-no-constant | quadratic_by_factoring
+quadratic-factor | quadratic_by_factoring
+quadratic-formula | quadratic_formula
+discriminant | quadratic_formula
+solution-count | quadratic_formula
+vieta-sum | vieta
+vieta-product | vieta
+vieta-squares | vieta
+remainder-theorem | remainder_theorem
+factor-theorem | remainder_theorem
+polynomial-quotient | polynomial_quotient
+polynomial-equations | higher_equation
+radical-equations | radical_equation
+mean-inequality-min | mean_inequality
+mean-inequality-max | mean_inequality
+partial-fraction-split | partial_fraction
 
 # Physics
 point-mass | reference_frame_particle

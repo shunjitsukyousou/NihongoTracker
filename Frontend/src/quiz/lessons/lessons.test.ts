@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import katex from 'katex';
 import { expect, it } from 'vitest';
 import { splitMath } from '../../utils/mathText';
@@ -6,11 +5,10 @@ import { splitBold } from '../cardText';
 import { buildDeckIndex } from '../deckTree';
 import { GENERATED_DECKS, idOf } from '../generators';
 import { LESSONS_OF, lessonsOf, newLessons } from '.';
-import { hasExample, readLessons, readLines } from './text';
+import { hasExample, loadLessons, readLines } from './text';
 
 const [MATH, PHYSICS] = ['57e000000000010000000000', '57e000000000020000000000'];
-const FILES = [[MATH, 'math', 72], [PHYSICS, 'physics', 76], ['zh', 'chinese', 32]] as const;
-const lessonsIn = (file: string) => readLessons(readFileSync(new URL(`./${file}.md`, import.meta.url), 'utf8'));
+const SUBJECTS = [[MATH, 'math', 105], [PHYSICS, 'physics', 76], ['zh', 'chinese', 32]] as const;
 const indexOf = (channel: string) => buildDeckIndex(GENERATED_DECKS.filter((deck) => deck.channel === channel));
 
 it('knows each name of the list', () => {
@@ -18,16 +16,16 @@ it('knows each name of the list', () => {
   expect([...LESSONS_OF.keys()].filter((name) => !names.has(name))).toEqual([]);
 });
 
-it.each(FILES)('uses each lesson of %s (%s)', (channel, file, count) => {
-  const lessons = lessonsIn(file);
+it.each(SUBJECTS)('uses each lesson of %s (%s)', async (channel, _, count) => {
+  const lessons = await loadLessons(channel);
   expect(lessons.size).toBe(count);
   const index = indexOf(channel);
   const used = new Set([...index.byId.values()].filter(({ children }) => !children.length).flatMap(({ deck }) => lessonsOf(index, [deck._id])));
   expect([...used].sort()).toEqual([...lessons.keys()].sort());
 });
 
-it.each(FILES)('can show each line of %s (%s)', (channel, file) => {
-  for (const [id, { title, text }] of lessonsIn(file)) {
+it.each(SUBJECTS)('can show each line of %s (%s)', async (channel) => {
+  for (const [id, { title, text }] of await loadLessons(channel)) {
     expect(text, id).toMatch(/^## 要点/);
     expect(text, id).toContain('## 易错');
     if (channel === 'zh') expect(hasExample(text), id).toBe(true);

@@ -1,12 +1,12 @@
 # Topics of Math without a lesson
 
-The lessons of the quizzes come from `pack-csca`, which has only the topics of the exam. Every skill of the Math map has a quiz, but 338 of the 388 skills have no lesson (2027-01-01). 19 more have a lesson for only some of their quizzes.
+The lessons of `pack-csca` have only the topics of the exam, and the app adds the other ones in `Frontend/src/quiz/lessons/math/`. Every skill of the Math map has a quiz, but 313 of the 388 skills have no lesson. 18 more have a lesson for only some of their quizzes.
 
 `Frontend/src/quiz/lessons/quizzes.txt` says which quiz has which lesson. Take a skill out of this list when its quizzes have a lesson.
 
 | Field | Skills | Without a lesson | Lesson for some quizzes |
 | --- | --- | --- | --- |
-| Algebra | 28 | 25 | 1 |
+| Algebra | 28 | 0 | 0 |
 | Sets and logic | 6 | 5 | 1 |
 | Functions | 21 | 8 | 4 |
 | Geometry | 20 | 13 | 1 |
@@ -25,44 +25,7 @@ The lessons of the quizzes come from `pack-csca`, which has only the topics of t
 | Fourier and Laplace transforms | 24 | 24 | 0 |
 | Probability and statistics | 43 | 38 | 3 |
 | Numerical methods | 28 | 28 | 0 |
-| All | 388 | 338 | 19 |
-
-## Algebra
-
-Older quizzes, no lesson:
-
-- Whole numbers and order of operations
-- Fractions, decimals, and ratios
-- Percentages
-- Integer powers
-- Roots and rational exponents
-- Expanding and special products
-- Factoring
-- Algebraic fractions
-- Linear equations
-- Systems of linear equations
-- Absolute value equations and inequalities
-- Completing the square
-- Quadratic equations
-- Sums and products of roots (Vieta)
-- Equations with algebraic fractions
-- Arithmetic and geometric mean inequality
-
-Quizzes since 2027-01-01, no lesson:
-
-- Direct and inverse proportion
-- Scientific notation
-- Algebraic expressions
-- Rearranging formulas
-- Word problems with equations
-- Polynomial division and the remainder theorem
-- Polynomial equations of higher degree
-- Equations with roots
-- Splitting into partial fractions
-
-Lesson for some quizzes (the number without one):
-
-- Linear inequalities (3 of 7)
+| All | 388 | 313 | 18 |
 
 ## Sets and logic
 
