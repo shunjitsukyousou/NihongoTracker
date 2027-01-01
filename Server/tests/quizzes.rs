@@ -752,3 +752,43 @@ async fn keeps_mock_exams() {
         assert_eq!(code(&app, "POST", "/quiz/reports", wrong).await.0, 400, "{field}");
     }
 }
+
+#[tokio::test]
+async fn a_reported_question_does_not_count() {
+    let app = new_server();
+    let made = create(&app, deck("n5")).await;
+    let mut body = report(&made, 1, &[("駅", true), ("後", false)]);
+    body["kind"] = json!("test");
+    body["decks"] = json!([made["_id"]]);
+    body["total"] = json!(2);
+    let saved = finish(&app, body).await;
+    let path = format!("/quiz/reports/{}", saved["_id"].as_str().unwrap());
+    let change = async |problem: Value| call(&app, "PATCH", &path, json!({ "problem": problem })).await;
+    let score = async || get(&app, "/quiz/tests?channel=ja").await[0]["scores"][0].clone();
+    assert_eq!((&score().await["right"], &score().await["total"]), (&json!(1), &json!(2)));
+
+    assert_eq!(change(json!({ "place": 1, "text": " The answer is old. " })).await.0, 200);
+    assert_eq!((&score().await["right"], &score().await["total"]), (&json!(1), &json!(1)));
+    assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await, json!([]));
+    assert_eq!(get(&app, "/quiz/stats?channel=ja").await["days"][0]["answers"], 1);
+    let problems = get(&app, "/quiz/problems?channel=ja").await;
+    assert_eq!((&problems[0]["report"], &problems[0]["place"]), (&saved["_id"], &json!(1)));
+    assert_eq!((&problems[0]["answer"]["problem"], &problems[0]["answer"]["question"]), (&json!("The answer is old."), &json!("後")));
+
+    // A solved one leaves the list and still does not count.
+    change(json!({ "place": 1, "text": "", "isSolved": true })).await;
+    assert_eq!(get(&app, "/quiz/problems?channel=ja").await, json!([]));
+    assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await, json!([]));
+    change(json!({ "place": 1, "text": null })).await;
+    assert_eq!(get(&app, "/quiz/mistakes?channel=ja").await.as_array().unwrap().len(), 1);
+
+    for wrong in [json!({ "place": 2, "text": "" }), json!({ "place": 0, "text": "x".repeat(601) }), json!({ "text": "" })] {
+        assert_eq!(change(wrong.clone()).await.0, 400, "{wrong}");
+    }
+
+    // A question can have its problem before the save of the report.
+    let mut early = report(&made, 5, &[("駅", false)]);
+    early["answers"][0]["problem"] = json!("");
+    finish(&app, early).await;
+    assert_eq!(get(&app, "/quiz/problems?channel=ja").await.as_array().unwrap().len(), 1);
+}

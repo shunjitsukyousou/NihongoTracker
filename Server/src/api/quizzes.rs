@@ -91,6 +91,12 @@ pub async fn delete_report(State(app): State<App>, Path(id): Path<String>) -> Re
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The questions that the owner reported as wrong.
+pub async fn problems(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
+    let params = Params::new(query);
+    Ok(Json(quizzes::problems(&app.store(), channel(&params)?)))
+}
+
 /// The tests of a channel, with their scores and the time of the next try.
 pub async fn tests(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);

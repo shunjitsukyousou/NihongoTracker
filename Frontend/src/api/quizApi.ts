@@ -76,6 +76,19 @@ export interface QuizAnswer {
   /** The points of the question in a mock exam. */
   points?: number;
   flagged?: boolean;
+  /** What is wrong with the question, which can be empty. Such an answer does not count. */
+  problem?: string;
+  /** The question is corrected, so it leaves the list. */
+  isSolved?: boolean;
+}
+
+/** An answer to a question that the owner reported as wrong. */
+export interface QuizProblem {
+  /** The ID of the report. */
+  report: string;
+  place: number;
+  endedAt: string;
+  answer: QuizAnswer;
 }
 
 /** Without a kind, a report is of a practice. A test and a conquest name their quizzes. */
@@ -218,6 +231,7 @@ export const quizKeys = {
   time: ['quiz', 'results', 'time'],
   conquests: (channel: string) => ['quiz', 'results', 'conquests', channel],
   stats: (channel: string, range: DayRange) => ['quiz', 'results', 'stats', channel, range],
+  problems: (channel: string) => ['quiz', 'results', 'problems', channel],
   mocks: (channel: string) => ['quiz', 'results', 'mocks', channel],
   reviews: ['quiz', 'results', 'reviews'],
   tests: (channel: string) => ['quiz', 'results', 'tests', channel],
@@ -289,6 +303,16 @@ export async function countAsRightFn(reportId: string, right: number[]) {
 /** The mock exams of a channel, the newest first. */
 export async function getMockExamsFn(channel: string) {
   return (await api.get<{ reports: QuizReport[] }>('quiz/reports', { params: { channel, kind: 'mock', limit: 200 } })).data.reports;
+}
+
+/** Reports the question of an answer as wrong. Without a text, the answer counts again. */
+export async function setQuizProblemFn(reportId: string, problem: { place: number; text: string | null; isSolved?: boolean }) {
+  return (await api.patch<QuizReport>(`quiz/reports/${reportId}`, { problem })).data;
+}
+
+/** The questions of a channel that are wrong and not solved yet, the newest first. */
+export async function getQuizProblemsFn(channel: string) {
+  return (await api.get<QuizProblem[]>('quiz/problems', { params: { channel } })).data;
 }
 
 export async function deleteQuizReportFn(id: string) {

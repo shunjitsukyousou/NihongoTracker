@@ -14,6 +14,7 @@ import {
   resumedRun,
   rightCount,
   settled,
+  withProblem,
   withRight,
   type Outcome,
   type QuizRun,
@@ -25,7 +26,7 @@ export type QuizMessage = { id: string } & (
   | { kind: 'list' }
   | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; passage?: string; number: number; total: number }
   /** `showsQuiz` names the quiz, which a review hides in the question. */
-  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean; showsQuiz?: boolean }
+  | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean; showsQuiz?: boolean; isReported?: boolean }
   /** The ID of the message is also the key of the save. */
   | { kind: 'report'; report: QuizReportInput; state: 'saving' | 'saved' | 'failed' }
 );
@@ -166,6 +167,29 @@ export function countLastAsRight(channel: string): { answer: QuizAnswer; reportI
   });
   useQuizStore.setState({ chats: { ...chats, [channel]: messages }, ...(isRunning && { run: { ...run, answers: corrected } }) });
   return { answer: answers[place], reportId: isRunning ? null : report.id };
+}
+
+/**
+ * Reports the question of a result in the chat as wrong, so its answer does not count. Gives the ID of the
+ * report to save again, or null while the quiz runs.
+ */
+export function reportResult(channel: string, messageId: string, text: string): string | null {
+  const { chats, run } = useQuizStore.getState();
+  const chat = chats[channel] ?? [];
+  const at = chat.findIndex(({ id }) => id === messageId);
+  const result = chat[at];
+  if (result?.kind !== 'result') return null;
+  const place = result.done - 1;
+  const report = chat.slice(at).find(({ kind }) => kind === 'report');
+  const messages = chat.map((message): QuizMessage => {
+    if (message === result) return { ...result, isReported: true };
+    return message === report && message.kind === 'report'
+      ? { ...message, report: { ...message.report, answers: withProblem(message.report.answers, place, text) } }
+      : message;
+  });
+  const isRunning = !report && run?.channel === channel;
+  useQuizStore.setState({ chats: { ...chats, [channel]: messages }, ...(isRunning && { run: { ...run, answers: withProblem(run.answers, place, text) } }) });
+  return report?.id ?? null;
 }
 
 export const setReportState = (channel: string, id: string, reportState: 'saving' | 'saved' | 'failed') =>

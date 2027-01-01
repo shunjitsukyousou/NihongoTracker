@@ -1,9 +1,6 @@
 import type { QuizAnswer, QuizReportInput } from '../api/quizApi';
 import { chosenOption, isCardRight, withLetter, type AnswerRule } from './answers';
-import type { RunCard } from './run';
-
-/** The server takes no longer time for one question. */
-const MAX_SECONDS = 600;
+import { counted, MAX_SECONDS, type RunCard } from './run';
 
 /** A question of a mock exam, with what the owner did with it. */
 export interface MockQuestion {
@@ -119,7 +116,7 @@ export const mockQuestions = ({ answers, blanks = [] }: QuizReportInput) =>
 const pointsOf = (answers: QuizAnswer[]) => answers.reduce((sum, { points = 0 }) => sum + points, 0);
 
 export function mockScore(report: QuizReportInput) {
-  const questions = mockQuestions(report);
+  const questions = counted(mockQuestions(report));
   const right = questions.filter((question) => question.right);
   return {
     points: pointsOf(right),
@@ -140,7 +137,7 @@ export interface TopicScore {
 /** The score by topic, the one with the most lost points first. `topicOf` gives the topic of a quiz. */
 export function mockTopics(report: QuizReportInput, topicOf: (deckId: string) => string): TopicScore[] {
   const topics = new Map<string, TopicScore>();
-  for (const { deckId, right, points = 0 } of mockQuestions(report)) {
+  for (const { deckId, right, points = 0 } of counted(mockQuestions(report))) {
     const title = topicOf(deckId);
     const topic = topics.get(title) ?? { title, right: 0, total: 0, lost: 0 };
     topics.set(title, { ...topic, right: topic.right + (right ? 1 : 0), total: topic.total + 1, lost: topic.lost + (right ? 0 : points) });

@@ -8,6 +8,7 @@ import {
   getQuizMistakesFn,
   getQuizReviewsFn,
   getQuizTestsFn,
+  setQuizProblemFn,
   type QuizReportInput,
 } from '../api/quizApi';
 import { useDateFormatting } from '../hooks/useDateFormatting';
@@ -24,6 +25,7 @@ import { useToday } from '../hooks/useToday';
 import { dueQuizzes } from './reviews';
 import { askAgain, conquestQuestions, openBankCards, pickQuestions, reviewQuestions, withMissed } from './questions';
 import { refreshResults } from './refresh';
+import { useTimeLimit } from './timeLimit';
 import { currentCard, limitMs, pickCards, questionMs, startRun, type ConquestRound, type RunCard } from './run';
 import {
   answerQuestion,
@@ -32,6 +34,7 @@ import {
   endQuestion,
   keepStart,
   say,
+  reportResult,
   setReportState,
   setRunVisible,
   stopAfterQuestion,
@@ -84,7 +87,9 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
 
   useEffect(() => {
     if (!run || run.since === null) return undefined;
-    const timer = window.setTimeout(() => endQuestion('timeout', undefined, withMissed), limitMs(run) - questionMs(run, Date.now()));
+    const limit = limitMs(run);
+    if (!Number.isFinite(limit)) return undefined;
+    const timer = window.setTimeout(() => endQuestion('timeout', undefined, withMissed), limit - questionMs(run, Date.now()));
     return () => window.clearTimeout(timer);
   }, [run]);
 
@@ -96,6 +101,9 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
         // The same key gives the report of the first save, which does not have a later correction.
         const right = report.answers.flatMap((answer, place) => (answer.right && !saved.answers[place]?.right ? [place] : []));
         if (right.length) await countAsRightFn(saved._id, right);
+        for (const [place, { problem }] of report.answers.entries()) {
+          if (problem !== undefined && saved.answers[place]?.problem === undefined) await setQuizProblemFn(saved._id, { place, text: problem });
+        }
         setReportState(report.channel, id, 'saved');
         void refreshResults(queryClient);
       } catch {
@@ -189,7 +197,7 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
       }
       // Another press can start a quiz while the cards load.
       if (useQuizStore.getState().run) return undefined;
-      beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards }, Date.now()));
+      beginRun(startRun({ id, channel: channel.id, title, rule: channel.rule, mode, decks: ids, conquest: round, cards, isUntimed: mode !== 'test' && !useTimeLimit.getState().hasLimit }, Date.now()));
       keepStart(channel.id, command);
     } catch (error) {
       note(getApiErrorMessage(error));
@@ -257,5 +265,10 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     return onOpen(command.kind);
   };
 
-  return { messages, run, isLoading, send, start: (command: StartCommand) => void start(command), retry: save };
+  const reportProblem = (messageId: string, text: string) => {
+    const reportId = reportResult(channel.id, messageId, text);
+    if (reportId) saveReport(reportId);
+  };
+
+  return { messages, run, isLoading, send, reportProblem, start: (command: StartCommand) => void start(command), retry: save };
 }

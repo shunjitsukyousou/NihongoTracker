@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::day::DayRule;
 use crate::log::parse_date;
 use crate::quiz_conquest::is_first_try;
-use crate::quizzes::reports_of;
+use crate::quizzes::{counted, reports_of};
 use crate::store::{Kind, Store};
 
 #[derive(Default)]
@@ -47,7 +47,7 @@ pub fn stats(store: &Store, channel: &str, rule: DayRule, from: Option<NaiveDate
         }
         let totals = days.entry(day).or_default();
         totals.quizzes += 1;
-        for answer in report["answers"].as_array().into_iter().flatten() {
+        for answer in counted(report) {
             totals.add(answer);
             let deck = answer["deckId"].as_str().filter(|id| answer["generated"] == true || store.document(Kind::QuizDeck, id).is_some());
             decks.entry(deck).or_default().add(answer);

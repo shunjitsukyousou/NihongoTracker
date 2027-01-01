@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::day::DayRule;
 use crate::quiz_conquest::is_first_try;
-use crate::quizzes::{read_moment, MOCK};
+use crate::quizzes::{counted, read_moment, MOCK};
 use crate::stem::Stem;
 use crate::store::{Kind, Store};
 
@@ -78,7 +78,7 @@ fn progress(store: &Store, rule: DayRule) -> HashMap<(&str, &str), Progress> {
     for (ended, report) in reports {
         let (day, is_review) = (rule.day_of(ended), report["kind"] == REVIEW || report["kind"] == MOCK);
         let Some(channel) = report["channel"].as_str() else { continue };
-        for answer in report["answers"].as_array().into_iter().flatten().filter(|answer| answer["generated"] == true) {
+        for answer in counted(report).filter(|answer| answer["generated"] == true) {
             let Some(quiz) = answer["deckId"].as_str() else { continue };
             let is_right = is_first_try(answer);
             let state = found.entry((channel, quiz)).or_insert(Progress { step: Step::Practice(0), is_known: false, tries: Vec::new() });
