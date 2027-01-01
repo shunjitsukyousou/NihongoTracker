@@ -19,7 +19,7 @@ export const forces = group('forces', '力与平衡', [
   group('units-concepts', '单位与力的概念', [
     quiz('si-units', '物理量的单位', '输入国际单位制中的单位，例如 N 或 m/s。', 'word', (d) => {
       const [name, unit, words] = d.pick(UNITS);
-      return { q: `${name}的单位`, a: [unit, ...words] };
+      return { q: `${name}的单位`, a: [unit, ...words], wrong: d.shuffled(UNITS.map(([, other]) => other)) };
     }, 12),
     situations('unit-in-base', '用基本单位表示', '输入基本单位的组合，例如 kg*m/s。', [
       ['力的单位 $\\mathrm{N}$', ['kg*m/s^2', 'kgm/s^2', 'kgm/s2'], '$F=ma$'], ['功的单位 $\\mathrm{J}$', ['kg*m^2/s^2', 'kgm^2/s^2', 'kgm2/s2'], '$W=Fs$'], ['功率的单位 $\\mathrm{W}$', ['kg*m^2/s^3', 'kgm^2/s^3', 'kgm2/s3'], '$P=\\frac{W}{t}$'],
@@ -207,7 +207,7 @@ export const forces = group('forces', '力与平衡', [
     }, 90),
     calc('slope-steady-factor', '匀速下滑时的动摩擦因数', '', (d) => {
       const [angle, a, hint] = d.pick<[number, string, string]>([[30, '\\frac{\\sqrt{3}}{3}', ''], [45, '1', ''], [37, '0.75', '（$\\tan37^\\circ=0.75$）']]);
-      return [`质量为 ${qty(d.int(1, 9), 'kg')} 的物体恰好沿${slopeOf(angle)}匀速下滑${hint}，求动摩擦因数`, a, '$mg\\sin\\theta=\\mu mg\\cos\\theta$，所以 $\\mu=\\tan\\theta$'];
+      return [`质量为 ${qty(d.int(1, 9), 'kg')} 的物体恰好沿${slopeOf(angle)}匀速下滑${hint}，求动摩擦因数`, a, '$mg\\sin\\theta=\\mu mg\\cos\\theta$，所以 $\\mu=\\tan\\theta$', angle === 37 ? [0.6, 0.8, 0.5] : [0.5, '\\frac{\\sqrt{3}}{2}', '\\frac{\\sqrt{3}}{3}', '\\sqrt{3}', '\\frac{\\sqrt{2}}{2}']];
     }, 30),
   ]),
 ]);

@@ -21,6 +21,9 @@ export const useMockStore = create<MockState>()(
   }),
 );
 
+/** Whether the next exam of Math or Physics has the choices A to D, on this device. */
+export const useMockChoices = create<{ hasChoices: boolean }>()(persist((): { hasChoices: boolean } => ({ hasChoices: false }), { name: 'mockChoices' }));
+
 export const changeMock = (change: (run: MockRun) => MockRun) =>
   useMockStore.setState(({ run }) => (run ? { run: change(run) } : {}));
 

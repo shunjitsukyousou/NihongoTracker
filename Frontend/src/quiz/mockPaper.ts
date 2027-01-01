@@ -1,5 +1,6 @@
 import type { DeckIndex, DeckNode } from './deckTree';
 import { bankCards, generatorOf, makeProblem } from './generators';
+import { makeChoiceProblem } from './generators/choices';
 import type { MockPaper } from './mock';
 import { pickCards, type RunCard } from './run';
 
@@ -14,6 +15,8 @@ interface Exam {
   points: number;
   /** The last questions are the longest ones and give more points. */
   hard?: { questions: number; points: number };
+  /** The owner can type the answers. The real exam has choices in each subject. */
+  canType?: boolean;
   /** The questions of each topic in a real paper, on average. The names are the ones of the groups, in the order of the paper. */
   topics: Record<string, number>;
 }
@@ -21,14 +24,14 @@ interface Exam {
 /** The shape of the real CSCA papers. `catalog.json` of `pack-csca` has the numbers. */
 const EXAMS: Record<string, Exam> = {
   [MATH]: {
-    minutes: 60, questions: 48, points: 2, hard: { questions: 8, points: 2.5 },
+    minutes: 60, questions: 48, points: 2, hard: { questions: 8, points: 2.5 }, canType: true,
     topics: {
       sets: 2.14, inequalities: 3.29, functions: 5.71, 'exp-log': 3.14, trigonometry: 10.14, sequences: 6.71,
       'analytic-geometry': 9.71, conics: 3.86, vectors: 1.29, 'complex-numbers': 1, probability: 1,
     },
   },
   [PHYSICS]: {
-    minutes: 60, questions: 48, points: 2, hard: { questions: 8, points: 2.5 },
+    minutes: 60, questions: 48, points: 2, hard: { questions: 8, points: 2.5 }, canType: true,
     topics: {
       // The pack has the forces and the laws of Newton as one topic with 9.4 questions.
       kinematics: 6.6, forces: 4.7, 'newton-laws': 4.7, 'circular-motion': 3.8, 'work-energy': 4.8, 'momentum-impulse': 2.4, waves: 2.2,
@@ -73,12 +76,19 @@ function pickWeighted<T>(items: [T, number][], count: number, random: () => numb
 
 const secondsOf = (id: string) => generatorOf(id)?.seconds ?? 0;
 
-/** Problems of different quizzes, more often of the ones with more steps. */
-function problemsOf(node: DeckNode, count: number, random: () => number): RunCard[] {
+/** Problems of different quizzes, more often of the ones with more steps. A quiz that gives no problem is left out. */
+function problemsOf(node: DeckNode, count: number, make: (id: string) => RunCard | null, random: () => number): RunCard[] {
   const longest = [...node.generators].sort((a, b) => secondsOf(b) - secondsOf(a));
   const long = longest.filter((id) => secondsOf(id) >= MIN_SECONDS);
   const pool = long.length >= count * 2 ? long : longest.slice(0, count * 2);
-  return pickWeighted(pool.map((id) => [id, secondsOf(id)]), count, random).flatMap((id) => makeProblem(id, random) ?? []);
+  const order = pickWeighted(pool.map((id) => [id, secondsOf(id)]), pool.length, random);
+  const cards: RunCard[] = [];
+  for (const id of [...order, ...longest.filter((id) => !pool.includes(id))]) {
+    if (cards.length === count) break;
+    const card = make(id);
+    if (card) cards.push(card);
+  }
+  return cards;
 }
 
 /** The place of a topic of an exam in the tree of its channel. */
@@ -108,8 +118,8 @@ export function examQuizzes(channel: string, index: DeckIndex): string[] {
 
 export const EXAM_CHANNELS = Object.keys(EXAMS);
 
-/** A new paper for a channel with an exam, in the mix of topics of the real ones. */
-export function makePaper(channel: string, index: DeckIndex, random = Math.random): MockPaper {
+/** A new paper for a channel with an exam, in the mix of topics of the real ones. With `hasChoices`, its problems have the choices A to D. */
+export function makePaper(channel: string, index: DeckIndex, hasChoices = false, random = Math.random): MockPaper {
   const { minutes, questions, points, hard, topics } = EXAMS[channel];
   const shares = shareOut(topics, questions, random);
   for (const [name, size] of Object.entries(WHOLE_TEXTS)) {
@@ -121,13 +131,14 @@ export function makePaper(channel: string, index: DeckIndex, random = Math.rando
   }
   const cards = [...shares].flatMap(([name, count]) => {
     const node = topicNode(index, name)!;
-    return node.generators.length ? problemsOf(node, count, random) : pickCards(node.banks.flatMap((id) => bankCards(id, random)), count, random);
+    return node.generators.length ? problemsOf(node, count, (id) => (hasChoices ? makeChoiceProblem(id, random) : makeProblem(id, random)), random) : pickCards(node.banks.flatMap((id) => bankCards(id, random)), count, random);
   });
   const byLength = cards.map((_, place) => place).sort((a, b) => (cards[b].seconds ?? 0) - (cards[a].seconds ?? 0));
   const last = new Set(byLength.slice(0, hard?.questions ?? 0));
   const part = (isHard: boolean) => cards.filter((_, place) => last.has(place) === isHard);
   return {
     minutes,
+    ...(hasChoices && { hasChoices }),
     questions: [...part(false).map((card) => ({ card, points })), ...part(true).map((card) => ({ card, points: hard?.points ?? points }))],
   };
 }

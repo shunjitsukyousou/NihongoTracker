@@ -32,9 +32,11 @@ export interface MockRun {
   /** The ID and the title of a real paper. */
   paper?: string;
   title?: string;
+  /** The owner chose the answers of Math or Physics from A to D. */
+  hasChoices?: boolean;
 }
 
-export type MockPaper = Pick<MockRun, 'minutes' | 'paper' | 'title'> & { questions: Pick<MockQuestion, 'card' | 'points' | 'number' | 'isSheet'>[] };
+export type MockPaper = Pick<MockRun, 'minutes' | 'paper' | 'title' | 'hasChoices'> & { questions: Pick<MockQuestion, 'card' | 'points' | 'number' | 'isSheet'>[] };
 
 export const startMock = (run: Pick<MockRun, 'id' | 'channel' | 'rule'>, { questions, ...paper }: MockPaper, now: number): MockRun => ({
   ...run,
@@ -112,6 +114,7 @@ export function mockReport(run: MockRun, now: number): QuizReportInput | null {
     title: run.title ?? 'Mock exam',
     kind: 'mock',
     ...(run.paper && { paper: run.paper }),
+    ...(run.hasChoices && { hasChoices: true }),
     minutes: run.minutes,
     startedAt: new Date(run.startedAt).toISOString(),
     endedAt: new Date(endedAt).toISOString(),

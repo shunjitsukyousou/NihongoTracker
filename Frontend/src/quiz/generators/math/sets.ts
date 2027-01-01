@@ -22,15 +22,15 @@ export const sets = group('sets', '集合', [
   group('set-lists', '列举法表示的集合', [
     quiz('intersection-list', '两个集合的交集', LIST, 'list', (d) => {
       const { a, b } = twoLists(d);
-      return { q: `$A=${setText(a)}$，$B=${setText(b)}$，求 $A\\cap B$`, a: setText(a.filter((x) => b.includes(x))), note: '$A\\cap B$ 由两者共有的元素组成' };
+      return { q: `$A=${setText(a)}$，$B=${setText(b)}$，求 $A\\cap B$`, a: setText(a.filter((x) => b.includes(x))), wrong: [setText([...new Set([...a, ...b])].sort((x, y) => x - y)), setText(a.filter((x) => !b.includes(x))), setText(b.filter((x) => !a.includes(x)))], note: '$A\\cap B$ 由两者共有的元素组成' };
     }),
     quiz('union-list', '两个集合的并集', LIST, 'list', (d) => {
       const { a, b, by } = twoLists(d);
-      return { q: `$A=${setText(a)}$，$B=${setText(b)}$，求 $A\\cup B$`, a: setText(by([...new Set([...a, ...b])])), note: '$A\\cup B$ 由至少属于其中一个的元素组成' };
+      return { q: `$A=${setText(a)}$，$B=${setText(b)}$，求 $A\\cup B$`, a: setText(by([...new Set([...a, ...b])])), wrong: [setText(a.filter((x) => b.includes(x))), setText([...a, ...b].filter((x) => a.includes(x) !== b.includes(x)).sort((x, y) => x - y))], note: '$A\\cup B$ 由至少属于其中一个的元素组成' };
     }),
     quiz('difference-list', '两个集合的差集', LIST, 'list', (d) => {
       const { a, b } = twoLists(d);
-      return { q: `$A=${setText(a)}$，$B=${setText(b)}$，求 $A\\setminus B$`, a: setText(a.filter((x) => !b.includes(x))), note: '$A\\setminus B$ 由属于 $A$ 但不属于 $B$ 的元素组成' };
+      return { q: `$A=${setText(a)}$，$B=${setText(b)}$，求 $A\\setminus B$`, a: setText(a.filter((x) => !b.includes(x))), wrong: [setText(b.filter((x) => !a.includes(x))), setText(a.filter((x) => b.includes(x))), setText([...new Set([...a, ...b])].sort((x, y) => x - y))], note: '$A\\setminus B$ 由属于 $A$ 但不属于 $B$ 的元素组成' };
     }),
     quiz('complement-list', '补集', LIST, 'list', (d) => {
       const U = d.several(d.int(4, 6), 0, 9);
@@ -60,19 +60,19 @@ export const sets = group('sets', '集合', [
   ]),
   group('set-intervals', '区间', [
     quiz('intersection-interval', '两个区间的交集', INTERVAL, 'set', (d) => {
-      const { A, B, b, c, bIn, cIn } = overlap(d);
-      return { q: `$A=${A}$，$B=${B}$，求 $A\\cap B$`, a: interval(c, b, cIn, bIn), note: '取较大的左端点与较小的右端点' };
+      const { A, B, a, b, c, e, aIn, bIn, cIn, eIn } = overlap(d);
+      return { q: `$A=${A}$，$B=${B}$，求 $A\\cap B$`, a: interval(c, b, cIn, bIn), wrong: [interval(a, e, aIn, eIn), interval(c, b, !cIn, !bIn), interval(c, b, !cIn, bIn), interval(a, b, aIn, bIn), interval(c, e, cIn, eIn)], note: '取较大的左端点与较小的右端点' };
     }),
     quiz('intersection-inside', '包含关系下的交集', INTERVAL, 'set', (d) => {
       const [a, c, b, e] = d.several(4, -8, 9);
       const [cIn, bIn] = [d.is(), d.is()];
       const [outer, inner] = [interval(a, e, d.is(), d.is()), interval(c, b, cIn, bIn)];
       const [A, B] = d.is() ? [outer, inner] : [inner, outer];
-      return { q: `$A=${A}$，$B=${B}$，求 $A\\cap B$`, a: inner, note: '若 $B\\subseteq A$，则 $A\\cap B=B$' };
+      return { q: `$A=${A}$，$B=${B}$，求 $A\\cap B$`, a: inner, wrong: [outer, interval(c, b, !cIn, !bIn), interval(a, b, d.is(), bIn), interval(c, e, cIn, d.is())], note: '若 $B\\subseteq A$，则 $A\\cap B=B$' };
     }),
     quiz('union-interval', '两个区间的并集', INTERVAL, 'set', (d) => {
-      const { A, B, a, e, aIn, eIn } = overlap(d);
-      return { q: `$A=${A}$，$B=${B}$，求 $A\\cup B$`, a: interval(a, e, aIn, eIn), note: '取较小的左端点与较大的右端点' };
+      const { A, B, a, b, c, e, aIn, bIn, cIn, eIn } = overlap(d);
+      return { q: `$A=${A}$，$B=${B}$，求 $A\\cup B$`, a: interval(a, e, aIn, eIn), wrong: [interval(c, b, cIn, bIn), interval(a, e, !aIn, !eIn), interval(a, e, !aIn, eIn), interval(a, b, aIn, bIn), interval(c, e, cIn, eIn)], note: '取较小的左端点与较大的右端点' };
     }),
     quiz('complement-interval', '区间的补集', INTERVAL, 'set', (d) => {
       const [a, b] = d.several(2, -8, 9);

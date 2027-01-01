@@ -149,7 +149,7 @@ export const logarithms = group('exp-log', '指数与对数函数', [
       const [p, a] = [d.int(2, 9), d.pick(['\\ln', '\\lg', '\\log_2'])];
       const q = d.int(1, p - 1);
       // The equation x(x+q-p) = pq has the roots p and -q, and only p is in the domain.
-      return { q: `$${a} x+${a}(x${signed(q - p)})=${a} ${p * q}$`, a: p, note: '每个真数都要 $>0$，所以要检验' };
+      return { q: `$${a} x+${a}(x${signed(q - p)})=${a} ${p * q}$`, a: p, wrong: [`${-q},\\,${p}`, -q, p + q, `${-p},\\,${q}`], note: '每个真数都要 $>0$，所以要检验' };
     }, 75),
     quiz('exp-equation-hidden', '可化为二次的方程', '输入所有解。', 'list', (d) => {
       const [a, [m, n]] = [d.pick([2, 3]), d.several(2, 0, 3)];
@@ -198,11 +198,11 @@ export const logarithms = group('exp-log', '指数与对数函数', [
   group('exp-log-graphs', '图象与参数', [
     quiz('exp-fixed-point', '指数型函数的定点', POINT, 'tuple', (d) => {
       const [b, c] = [d.int(-6, 6), d.int(-6, 6)];
-      return { q: `函数 $y=a^{${sum([1, 'x'], [b, ''])}}${c ? signed(c) : ''}$ 的图象恒过哪个定点？`, a: `(${-b},${c + 1})`, note: '$a^0=1$，令指数为 0' };
+      return { q: `函数 $y=a^{${sum([1, 'x'], [b, ''])}}${c ? signed(c) : ''}$ 的图象恒过哪个定点？`, a: `(${-b},${c + 1})`, wrong: [`(${-b},${c})`, `(${b},${c + 1})`, `(${1 - b},${c})`, `(${1 - b},${c + 1})`], note: '$a^0=1$，令指数为 0' };
     }, 20),
     quiz('log-fixed-point', '对数型函数的定点', POINT, 'tuple', (d) => {
       const [b, c] = [d.int(-6, 6), d.int(-6, 6)];
-      return { q: `函数 $y=\\log_a(${sum([1, 'x'], [b, ''])})${c ? signed(c) : ''}$ 的图象恒过哪个定点？`, a: `(${1 - b},${c})`, note: '$\\log_a1=0$，令真数为 1' };
+      return { q: `函数 $y=\\log_a(${sum([1, 'x'], [b, ''])})${c ? signed(c) : ''}$ 的图象恒过哪个定点？`, a: `(${1 - b},${c})`, wrong: [`(${-b},${c})`, `(${1 - b},${c + 1})`, `(${1 + b},${c})`, `(${-b},${c + 1})`], note: '$\\log_a1=0$，令真数为 1' };
     }, 20),
     quiz('exp-parameter-up', '由单调递增求参数', INTERVAL, 'set', (d) => {
       const [k, b, isLog] = [d.int(1, 3), d.int(-5, 5), d.is()];

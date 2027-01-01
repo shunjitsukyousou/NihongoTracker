@@ -65,6 +65,7 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Swipe on the phone:** swipe right for a right answer and left for a wrong one in reviews. (2026-12-24)
 - **Which book teaches you best:** compare the accuracy on one topic between the textbooks. (2026-12-24)
 - **CSCA results in STEM:** bring the right and wrong answers of the CSCA app into STEM. "Good parts of the CSCA app" is saved, and the owner deletes that app after it. (2026-12-31)
+- **What went wrong:** after a miss in a quiz of Math or Physics, the app names the likely slip, such as a wrong sign. (2027-01-01)
 
 ## Statistics and the app
 
@@ -80,3 +81,4 @@ Some of these are close to an idea that the owner saved. The line then names the
 - **Go back a version:** return to the previous version of the app after an update, with the data from before it. (2026-12-24)
 - **Search the settings:** type a word and jump to that setting. (2026-12-24)
 - **A proper phone icon:** an icon and a screen without the browser bar for the app on the home screen of a phone. (2026-12-24)
+- **An Android app that runs without the PC:** an app for the phone that logs new titles also when the computer is off. The owner does not want to support two different versions. Two ideas go with it: share a YouTube video to the app to open its log form, and a widget for the home screen of the phone. (2027-01-01)

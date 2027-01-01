@@ -168,7 +168,7 @@ export const motion = group('kinematics', '运动的描述与直线运动', [
     }, 30),
     calc('second-half-time', '后一半位移的时间', 's', (d) => {
       const t = d.int(1, 9);
-      return [`${d.is() ? '自由下落的物体' : `物体${REST}，`}通过前一半位移用了 ${qty(t, 's')}，求通过后一半位移的时间`, `${t === 1 ? '\\sqrt{2}' : `${t}\\sqrt{2}`}-${t}`, '总时间为 $\\sqrt{2}t$，所以后一半用时 $(\\sqrt{2}-1)t$'];
+      return [`${d.is() ? '自由下落的物体' : `物体${REST}，`}通过前一半位移用了 ${qty(t, 's')}，求通过后一半位移的时间`, `${t === 1 ? '\\sqrt{2}' : `${t}\\sqrt{2}`}-${t}`, '总时间为 $\\sqrt{2}t$，所以后一半用时 $(\\sqrt{2}-1)t$', [t, t === 1 ? '\\sqrt{2}' : `${t}\\sqrt{2}`, `${2 * t}-${t === 1 ? '' : t}\\sqrt{2}`, t / 2]];
     }, 60),
     calc('equal-interval-difference', '相邻相等时间的位移差', 'm/s²', (d) => {
       const [a, t, x] = [d.int(1, 6), d.pick([1, 2, 3]), d.int(5, 20)];

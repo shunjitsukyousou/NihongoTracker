@@ -27,7 +27,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The quizzes (2026-12-26): a deck of your own with a Japanese or Chinese keyboard, a real file of Kotoba, an export of Anki with many images and sounds, the images on a second computer after a real sync, the audio on a phone, a STEM quiz, and the page on a real phone with its keyboard open.
 - [ ] Steps 2 to 6 of the quizzes (2026-12-30): missed cards with images and audio in the real Anki, and a quiz from a real Anki deck with thousands of notes. The time of a quiz of a language and of STEM on Home, also after the sync. A break that starts during a quiz on Windows. A test and a conquest that start on one computer and go on on the other one, also with the quizzes that make their problems.
 - [ ] The reviews of the quizzes with your own reports (2026-12-31): the quizzes that wait after the update, if about 20 questions are the right number, and if each question says what to find without the name of its quiz.
-- [ ] A whole mock exam of each subject (2026-12-31): if the problems are as hard as the real ones, and if the time is right with typed answers.
+- [ ] A whole mock exam of each subject (2026-12-31): if the problems are as hard as the real ones, and if the time is right with typed answers. The same exam with the choices A to D (2027-01-01): if the wrong choices are as close as the real ones, and if 60 minutes are right.
 - [ ] The lessons (2026-12-31): if each one fits its quiz, and which quizzes without a lesson need one, such as algebra and the trigonometry that `pack-csca` does not have.
 - [ ] The exam plan with your own pace (2026-12-31): if about 11 new quizzes a day are too many, and if the order of the topics is a good one to learn.
 - [ ] Step 11 of the ideas with your own data (2026-12-27): the genres of all your visual novels in the tab Genres of the statistics, some minutes after the update, and in Wrapped. The tab Makers: the people that AniList and VNDB write differently must show once, and AniList was not tried with real titles. The voices on the Characters pages of a visual novel and an anime, with links in both directions: the voice actors of AniList were not tried with real titles, and the ones of all your anime need some minutes after the update. The new Characters page of an anime, a manga, and a light novel, because AniList was not tried there either, and the pinned characters on the profile of the second computer. The series of your titles: the relations of AniList were not tried with real titles, and a title that you added or removed must be the same on the second computer. A list that fills itself with a limit of the length: the lengths of Jiten for all your visual novels and books, which were not tried with real titles.
@@ -62,7 +62,7 @@ Measured on 2026-12-30 with an invented library of 10,000 logs and 5,000 exercis
 
 ## Ideas to build
 
-Ideas that the owner wants to keep (2026-12-22 and 2026-12-24). None has a plan or a go-ahead yet, so ask before you start one. [declined-ideas.md](declined-ideas.md) has the ideas that the owner chose not to save, so do not suggest those again.
+Ideas that the owner wants to keep (2026-12-22, 2026-12-24, and 2027-01-01). None has a plan or a go-ahead yet, so ask before you start one. [declined-ideas.md](declined-ideas.md) has the ideas that the owner chose not to save, so do not suggest those again.
 
 The ideas are in the order to build them (2026-12-24). The steps group ideas that share work. An idea comes after each idea that it needs. The line below an idea says:
 
@@ -111,6 +111,8 @@ Done on 2026-12-26.
 The photos of the STEM exercises made the storage for pictures of the owner. The backup and the sync copy its files (`uploads.rs` in `Server/README.md`).
 
 - [ ] **Own covers and saved lines from a backup:** the page that brings single items back from a backup (`/bring-back`) does not bring the covers and the saved lines of a title. A restore of the whole backup does.
+- [ ] **Podcasts and audiobooks as titles:** search a podcast or an audiobook, and give it a cover, its episodes, and a page of its own. Today an audio log has only a name, so a long podcast has no total and no progress. (2027-01-01)
+  - The source of the podcasts and the one of the audiobooks are open.
 
 ### Step 9: STEM exercises and exams
 
@@ -122,6 +124,7 @@ The skill map comes first (2026-12-26). It says what the owner knows, what a ski
   - Decided on 2026-12-31: the reviews get cards, and a card counts in the accuracy, the number of exercises, and the XP.
 - [ ] **Slowest exercises:** show where the time goes, by exercise, section, and topic, beside the part of right answers, as a help for timed exams. Today a try can keep its seconds, and the statistics show only exercises per hour and the time of wrong tries by cause. A try without a time must not count as a fast one.
 - [ ] **Exam countdown:** the quizzes have a plan with a countdown for CSCA (2026-12-31). Open is an exam for STEM: an exam with a name and a date, which shows the days left and what is still open before it: the reviews that come due and the sections that are not done. Today a STEM goal with a date already shows its days left and the amount for each day. But it needs a target in minutes or exercises, has no name, and covers all of STEM, one topic, or one resource. An exam needs several topics or resources, and no target.
+- [ ] **Formula sheet:** the formula cards and the topic notes of one subject on one page, to read or to print before the exam. Today the cards are in `/stem/cards`, and each note is on the page of its topic. (2027-01-01)
 - [ ] **Mock exams of other exams:** a timed set of your own exercises with a score, compared over the months. The quizzes have mock exams of CSCA (2026-12-31). STEM has the resource kind "Past exam" and the problem timer, but no time limit and no score.
 - [ ] **Good parts of the CSCA app:** bring the features of the CSCA app that are worth it into this app. The owner then deletes the CSCA app (decided 2026-12-31). Its questions are in the quizzes already, and its old results do not come here. The quizzes that come back, the mock exams, the lessons, the report of a wrong question, the switch of the time limit, the plan until the exam, the list of slow quizzes, and the real papers are built. Open:
   - The real papers of Math and Physics have no texts of their choices, so the owner needs the PDF beside the app. The PDF could open in the app.
