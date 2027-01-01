@@ -335,6 +335,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 ### Story
 
 - `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log, the first finished title of each type, round totals, streaks, and round levels. It has no STEM moments.
+- The answer has `moments` and `years`, both from the oldest. A year has the minutes of each month, the characters, the finished titles, and the level at its start and its end. The levels count the shared study, and the minutes do not.
 - The steps of the levels and the totals are at the top of `story.rs`. They are wider than the ones of the rewards, so the story stays short. A day that passes more than one step of a total shows only the highest one.
 - The app does not save these moments, because a changed log can move a moment.
 - `story_moments.rs` keeps the moments that the owner writes (`/api/story-moments`), with a day, and optionally a language and a title. They sync. One without a language is in the story of each language.

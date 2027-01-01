@@ -1,4 +1,8 @@
+import type { Page } from '@playwright/test';
 import { addLog, expect, test } from './test';
+
+const momentsOf = (page: Page, year: string) =>
+  page.getByRole('region', { name: year }).getByRole('list', { name: 'Moments of' }).getByRole('listitem');
 
 test('tells the story of the languages in order', async ({ page, request }) => {
   await page.goto('/user/learner/story');
@@ -11,9 +15,10 @@ test('tells the story of the languages in order', async ({ page, request }) => {
   await request.post('/api/users/media/status', { data: finished });
   await page.reload();
 
-  const year = (name: string) => page.getByRole('region', { name }).getByRole('listitem');
+  const year = (name: string) => momentsOf(page, name);
   await expect(year('2023')).toHaveText([/First logPodcastFeb 1/]);
-  await expect(year('2024')).toHaveText([/First Visual Novel finished猫の話Apr 2/]);
+  await expect(year('2024')).toHaveText([/Apr 2First Visual Novel finished猫の話/]);
+  await expect(page.getByRole('region', { name: '2024' }).getByText('Mar: 10 h')).toBeAttached();
   await expect(page).toHaveTitle(/learner's story/);
   await page.getByRole('link', { name: '猫の話' }).last().click();
   await expect(page).toHaveURL(/\/vn\/v1/);
@@ -24,8 +29,9 @@ test('adds, changes, and deletes an own moment', async ({ page, request }) => {
     type: 'vn', time: 6000, mediaId: 'v1', mediaData: { contentTitleNative: '猫の話' }, date: '2024-03-01T12:00:00.000Z',
   });
   await page.goto('/user/learner/story');
-  const items = page.getByRole('region', { name: '2024' }).getByRole('listitem');
-  await expect(items).toHaveText([/First log/, /100 hours of immersionMar 1/, /100 hours in one title猫の話Mar 1/, /Level 10Mar 1/]);
+  const items = momentsOf(page, '2024');
+  await expect(items).toHaveText([/First log/, /100 hours of immersionMar 1/, /100 hours in one title猫の話/]);
+  await expect(page.getByTitle('Level 10: Mar 1, 2024')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add a moment' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'What happened' });

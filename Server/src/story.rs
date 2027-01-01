@@ -3,15 +3,16 @@
 //! last ones (`story_moments.rs`), because a changed log can move the others.
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde_json::{json, Value};
 
+use crate::day::DayRule;
 use crate::languages;
 use crate::level::level_for_xp;
 use crate::log::Log;
 use crate::milestones::Steps;
 use crate::shared_study::Shared;
-use crate::stats::minutes;
+use crate::stats::{minutes, number};
 use crate::status::finished_titles;
 use crate::store::Store;
 use crate::story_moments;
@@ -107,6 +108,49 @@ fn streak(days: &BTreeSet<NaiveDate>) -> Vec<(NaiveDate, f64)> {
     lengths
 }
 
+/// The numbers of one year for the head of its chapter.
+#[derive(Default)]
+struct Year {
+    /// The minutes of each month, from January.
+    months: [f64; 12],
+    chars: f64,
+    finished: usize,
+    xp: f64,
+}
+
+/// The years of the story, from the oldest. A year with only moments of the owner has empty numbers.
+fn years(store: &Store, rule: DayRule, xp: &Total, moments: &[(NaiveDate, Value)]) -> Value {
+    let mut years: BTreeMap<i32, Year> = BTreeMap::new();
+    for (day, _) in moments {
+        years.entry(day.year()).or_default();
+    }
+    for log in store.logs().filter(|log| !log.unknown_date) {
+        let day = rule.day_of(log.date);
+        let year = years.entry(day.year()).or_default();
+        year.months[day.month0() as usize] += minutes(log);
+        year.chars += log.chars.unwrap_or(0.0);
+    }
+    // A finished repeat counts again, as in the table of the years.
+    for date in finished_titles(store).flat_map(|title| title.dates) {
+        years.entry(rule.day_of(date).year()).or_default().finished += 1;
+    }
+    for (day, more) in &xp.by_day {
+        years.entry(day.year()).or_default().xp += more;
+    }
+    let level = |xp: f64| level_for_xp(xp.round() as i64).max(1);
+    let mut sum = xp.undated;
+    let view = |(year, numbers): (i32, Year)| {
+        let first = level(sum);
+        sum += numbers.xp;
+        json!({
+            "year": year, "months": numbers.months.map(number), "chars": number(numbers.chars),
+            "finished": numbers.finished, "level": { "start": first, "end": level(sum) },
+        })
+    };
+    json!(years.into_iter().map(view).collect::<Vec<_>>())
+}
+
+/// The moments and the years, from the oldest.
 pub fn report(store: &Store, shared: &Shared) -> Value {
     let rule = day_rule(store);
     let mut moments: Vec<(NaiveDate, Value)> = Vec::new();
@@ -176,5 +220,6 @@ pub fn report(store: &Store, shared: &Shared) -> Value {
         moment["day"] = json!(day.to_string());
         moment
     };
-    json!(moments.into_iter().map(with_day).collect::<Vec<_>>())
+    let years = years(store, rule, &xp, &moments);
+    json!({ "moments": moments.into_iter().map(with_day).collect::<Vec<_>>(), "years": years })
 }

@@ -1,24 +1,40 @@
 import type { StoryMoment } from '../types';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { languageName } from './immersionLanguages';
-import { numberWithCommas } from './utils';
+import { numberText } from './numberText';
+import { getLocale } from './timezone';
 
-/** The words of a moment that the app finds. The title or the text of the owner comes below them. */
-export function momentText(moment: Exclude<StoryMoment, { kind: 'own' }>): string {
-  if (moment.kind === 'firstLog') return 'First log';
-  if (moment.kind === 'firstFinished') return `First ${mediaTypeConfig(moment.type).label} finished`;
-  if (moment.kind === 'level') return `Level ${moment.level}`;
-  const amount = numberWithCommas(moment.amount);
+type Total = Extract<StoryMoment, { kind: 'total' }>;
+
+/** The words after the number of a total. */
+function unitOf(moment: Total): string {
   switch (moment.total) {
     case 'hours':
-      return `${amount} hours of immersion`;
+      return 'hours of immersion';
     case 'streak':
-      return `${amount} days in a row`;
+      return 'days in a row';
     case 'chars':
-      return `${amount} characters read in ${languageName(moment.language)}`;
+      return `characters read in ${languageName(moment.language)}`;
     case 'finished':
-      return `${amount} titles finished`;
+      return 'titles finished';
     case 'title':
-      return `${amount} hours in one title`;
+      return 'hours in one title';
   }
+}
+
+/** Such as "5M" for characters. */
+export const shortNumber = (value: number) =>
+  value.toLocaleString(getLocale(), { notation: 'compact', maximumFractionDigits: 1 });
+
+/** A total as a large number with its words. */
+export const totalParts = (moment: Total) => ({
+  amount: moment.total === 'chars' ? shortNumber(moment.amount) : numberText(moment.amount),
+  unit: unitOf(moment),
+});
+
+/** The heading of a moment with a title. */
+export function momentText(moment: Exclude<StoryMoment, { kind: 'own' | 'level' }>): string {
+  if (moment.kind === 'firstLog') return 'First log';
+  if (moment.kind === 'firstFinished') return `First ${mediaTypeConfig(moment.type).label} finished`;
+  return `${numberText(moment.amount)} ${unitOf(moment)}`;
 }

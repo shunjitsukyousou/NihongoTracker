@@ -4,7 +4,7 @@ use axum::Router;
 use serde_json::{json, Value};
 
 async fn moments(app: &Router, language: &str) -> Vec<Value> {
-    get(app, &format!("/users/learner/story{language}")).await.as_array().unwrap().clone()
+    get(app, &format!("/users/learner/story{language}")).await["moments"].as_array().unwrap().clone()
 }
 
 fn of_kind<'a>(moments: &'a [Value], kind: &str) -> Vec<&'a Value> {
@@ -126,4 +126,25 @@ async fn keeps_the_moments_of_the_owner() {
     assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 204);
     assert_eq!(call(&app, "DELETE", &path, json!({})).await.0, 404);
     assert!(of_kind(&moments(&app, "").await, "own").is_empty());
+}
+
+#[tokio::test]
+async fn sums_each_year() {
+    let app = new_server();
+    let log = |date: &str, chars: i64| json!({ "type": "reading", "description": "a", "time": 600, "chars": chars, "date": format!("{date}T12:00:00.000Z") });
+    add(&app, log("2023-03-01", 1000)).await;
+    add(&app, log("2023-03-02", 1000)).await;
+    add(&app, log("2024-12-31", 500)).await;
+    finish(&app, "vn", "v1", "2024-05-01").await;
+    let moment = json!({ "text": "Bought a grammar book", "day": "2021-05-01" });
+    assert_eq!(call(&app, "POST", "/story-moments", moment).await.0, 201);
+
+    let years = get(&app, "/users/learner/story").await["years"].clone();
+    let of_year = |index: usize| &years[index];
+    assert_eq!(years.as_array().unwrap().iter().map(|year| year["year"].as_i64().unwrap()).collect::<Vec<_>>(), [2021, 2023, 2024]);
+    assert_eq!((&of_year(0)["chars"], &of_year(0)["level"]), (&json!(0), &json!({ "start": 1, "end": 1 })));
+    assert_eq!((&of_year(1)["months"][2], &of_year(1)["chars"], &of_year(1)["finished"]), (&json!(1200), &json!(2000), &json!(0)));
+    assert_eq!((&of_year(2)["months"][11], &of_year(2)["finished"]), (&json!(600), &json!(1)));
+    assert_eq!(of_year(1)["level"]["end"], of_year(2)["level"]["start"], "a year starts with the level of the last one");
+    assert_eq!(of_year(2)["level"]["end"], get(&app, "/levels").await["languages"]["level"]);
 }

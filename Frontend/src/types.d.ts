@@ -446,6 +446,22 @@ export interface IGenreReport {
   waiting: number;
 }
 
+/** The numbers of a year for the head of its chapter. */
+export interface StoryYear {
+  year: number;
+  /** The minutes of each month, from January. */
+  months: number[];
+  chars: number;
+  finished: number;
+  level: { start: number; end: number };
+}
+
+/** The answer of `GET /users/:username/story`, from the oldest. */
+export interface IStory {
+  moments: StoryMoment[];
+  years: StoryYear[];
+}
+
 /** A moment that the owner wrote. Without a language, it is in the story of each language. */
 export interface OwnMoment {
   kind: 'own';
