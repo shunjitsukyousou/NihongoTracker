@@ -59,7 +59,7 @@ function Page({ page }: { page: INotePage }) {
   // A page from the form for a new one opens for writing.
   const [isEditing, setIsEditing] = useState(useLocation().state?.isNew === true);
   const isStem = page.type === 'stem';
-  const home = isStem ? '/stem/topics' : notesPath({ type: page.type, mediaId: page.mediaId ?? '' });
+  const home = isStem ? '/stem/notes' : notesPath({ type: page.type, mediaId: page.mediaId ?? '' });
   const language = page.media?.originalLanguage;
   const remove = useMutation({
     mutationFn: () => deleteNotePageFn(page._id),
@@ -78,7 +78,7 @@ function Page({ page }: { page: INotePage }) {
     <>
       <Link to={home} className="inline-flex max-w-full items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content">
         <ArrowLeft className="h-4 w-4 shrink-0" />
-        <span className="truncate" lang={titleLang(page.media)}>{isStem ? 'STEM' : getMediaDisplayTitle(page.media, 'The title')}</span>
+        <span className="truncate" lang={titleLang(page.media)}>{isStem ? 'STEM notes' : getMediaDisplayTitle(page.media, 'The title')}</span>
       </Link>
       {isEditing ? (
         <PageForm page={page} onClose={() => setIsEditing(false)} />

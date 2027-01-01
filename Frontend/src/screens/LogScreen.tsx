@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import Field from '../components/ui/Field';
 import { MentionButton } from '../components/mentions/MentionPicker';
-import { saveNoteDraftFn } from '../api/notesApi';
+import { takeNoteDraftFn } from '../api/notesApi';
 import { useNotebook } from '../hooks/useNotebook';
 import { notebookOfLog } from '../utils/notebooks';
 import DatePickerInput from '../components/ui/DatePickerInput';
@@ -765,7 +765,7 @@ function LogForm({ start }: { start?: LogStart }) {
       }
       pendingVolumeRef.current = null;
       if (notebook && usedNote.title === titleKey && logData.description) {
-        await saveNoteDraftFn(notebook, '').catch((error) => toast.error(getApiErrorMessage(error)));
+        await takeNoteDraftFn(notebook, usedNote.text).catch((error) => toast.error(getApiErrorMessage(error)));
       }
       void queryClient.invalidateQueries({ queryKey: ['notes'] });
 

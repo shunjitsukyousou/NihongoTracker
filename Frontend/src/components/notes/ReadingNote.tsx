@@ -3,21 +3,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ClipboardPen } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { saveNoteDraftFn, type INotebook } from '../../api/notesApi';
-import { useOpenLog } from '../../hooks/useLogStart';
 import { notebookKey } from '../../hooks/useNotebook';
-import type { IMediaDocument } from '../../types';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { titleStart } from '../../utils/logStart';
 import type { Notebook } from '../../utils/notebooks';
 import Button from '../ui/Button';
 import NoteTextarea from './NoteTextarea';
 
 const SAVE_AFTER = 800;
 
-/** The note that the owner writes during a session. It saves itself, and the next log of the title starts with it. */
-export default function ReadingNote({ media, notebook, first }: { media: IMediaDocument; notebook: Notebook; first: string }) {
+/** The note that the owner writes during a session. It saves itself, and the next log of the notebook starts with it. */
+export default function ReadingNote({ notebook, first, onLog }: { notebook: Notebook; first: string; onLog: () => void }) {
   const queryClient = useQueryClient();
-  const openLog = useOpenLog();
   const [text, setText] = useState(first);
   const [state, setState] = useState<'saved' | 'waiting' | 'failed'>('saved');
   const current = useRef({ text: first, saved: first });
@@ -60,7 +56,7 @@ export default function ReadingNote({ media, notebook, first }: { media: IMediaD
   };
   const log = async () => {
     await save();
-    if (current.current.text === current.current.saved) openLog(titleStart(media));
+    if (current.current.text === current.current.saved) onLog();
   };
   return (
     <section className="surface space-y-2 p-4 sm:p-6" aria-labelledby="reading-note">

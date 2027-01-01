@@ -1,6 +1,6 @@
 # Plan: story notes and STEM notes
 
-Status: steps 1 and 2 of the [build order](#build-order) are built (2027-01-01). The other steps are open.
+Status: steps 1 to 3 of the [build order](#build-order) are built (2027-01-01). The other steps are open.
 
 The notebook helps the owner understand a story or a subject. The owner writes pages about characters, places, and terms, and mentions them in the logs. A mention shows a preview under the pointer. Each page lists the logs that mention it, from the oldest to the newest, so the owner sees how the view of a character changed. The owner approved a prototype on 2027-01-01.
 
@@ -29,6 +29,7 @@ The notebook helps the owner understand a story or a subject. The owner writes p
 - A page that comes from a character of VNDB or AniList takes the name and the picture, and never the description, because that is often a spoiler.
 - A title has its notes off until the owner turns them on. A title with pages from before the switch has them on.
 - Without story notes, the suggestions of a log have only works. The mentions that a text already has still show.
+- The list of STEM has the topics with a note in a category of their own. The owner cannot change it, because the topics come from the tree.
 - A page of a deleted category stays, without a category.
 - The note for the next log saves itself and goes into the description of the next log of the title. The save of that log removes it. A log that the app saves without the form, such as with "Log all", does not take it.
 - The suggestions search the series of a title in its sources for at most two seconds, so a slow source never stops them.
@@ -40,7 +41,7 @@ The notebook helps the owner understand a story or a subject. The owner writes p
 
 1. **Pages and mentions (built).** The records, the previews, "Mentioned in", and the suggestions, for both sides. New pages come from the suggestions in a log or in a note.
 2. **The Notes tab of a title (built):** the switch in the menu of the title, the list with categories and a search, own categories, the note for the next log while you read, pages from the characters of a source, connected titles, and `@title/`.
-3. **The notebook of STEM:** its list with categories and a search, the note while you study, and the needs, the opens, and the formula card on the page of a topic.
+3. **The notebook of STEM (built):** the page `/stem/notes` with its categories, a search, the topics that have a note, and the note for the next study log. The page of a topic already had its needs, what it opens, and its formula cards.
 4. **More for stories:** theories that are open, confirmed, or wrong, and mentions in the saved lines.
 5. **Safety:** two computers can change one page before a sync, and the newer change then replaces the older one. Keep the replaced text, so the owner can bring it back.
 6. **Perhaps later:** a graph of the pages, and an export as Markdown files for Obsidian.

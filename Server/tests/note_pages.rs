@@ -199,3 +199,25 @@ async fn makes_a_page_of_a_character_without_its_description() {
     let unknown = json!({ "type": "anime", "mediaId": "1", "characterId": "c0" });
     assert_eq!(call(&server, "POST", "/notes/characters", unknown).await.0, 404);
 }
+
+#[tokio::test]
+async fn stem_has_one_notebook_with_own_categories_and_a_note() {
+    let server = new_server();
+    let place = "/notes/notebook?type=stem";
+    let first = get(&server, place).await;
+    assert_eq!((&first["isOn"], names(&first["categories"])), (&json!(true), vec!["Theorems", "Methods", "Mistakes", "Questions"]));
+    let own = json!([{ "id": "mistake", "name": "Slips", "color": "error" }, { "name": "Proofs", "color": "info" }]);
+    let (_, changed) = call(&server, "PATCH", "/notes/notebook", json!({ "type": "stem", "isOn": false, "categories": own })).await;
+    assert_eq!((&changed["isOn"], names(&changed["categories"])), (&json!(true), vec!["Slips", "Proofs"]), "STEM has no switch");
+    let proof = changed["categories"][1]["id"].clone();
+    page(&server, json!({ "type": "stem", "category": proof, "name": "Irrational root" })).await;
+    assert_eq!(get(&server, "/notes/pages?type=stem").await[0]["category"]["name"], "Proofs");
+
+    let note = |text: &str| json!({ "type": "stem", "text": text });
+    call(&server, "PUT", "/notes/draft", note("The chain rule")).await;
+    call(&server, "PUT", "/notes/draft", note("The chain rule clicked")).await;
+    call(&server, "POST", "/notes/draft/taken", note("The chain rule")).await;
+    assert_eq!(get(&server, place).await["draft"], "The chain rule clicked", "a log took an older text");
+    call(&server, "POST", "/notes/draft/taken", note("The chain rule clicked")).await;
+    assert_eq!(get(&server, place).await["draft"], "");
+}
