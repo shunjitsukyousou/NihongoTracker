@@ -25,6 +25,7 @@ mod release_alerts;
 mod repairs;
 mod note_pages;
 mod saved_lines;
+mod story_moments;
 mod settings;
 mod settings_file;
 mod small_window;
@@ -937,6 +938,7 @@ fn api() -> Router<App> {
         )
         .merge(game_pictures::routes())
         .merge(saved_lines::routes())
+        .merge(story_moments::routes())
         .merge(note_pages::routes())
         .merge(series::routes())
         .route("/pinned-log", get(pinned_log::read).delete(pinned_log::unpin))
