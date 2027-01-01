@@ -3,7 +3,9 @@
     "version": "1.1.6",
     "changes": [
       "The calendar of your profile no longer lags when you move the pointer over its days.",
-      "The card of a day in this calendar opens faster."
+      "The card of a day in this calendar opens faster.",
+      "The Log button of an Anki deck saves the review time at once, without the log form.",
+      "The app no longer freezes when the small timer window opens, such as after the launch of a game."
     ]
   },
   {

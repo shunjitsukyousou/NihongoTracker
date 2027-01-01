@@ -1,15 +1,12 @@
-import { NotebookPen, SquareStack } from 'lucide-react';
+import { SquareStack } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import Button from '../ui/Button';
-import { useOpenLog } from '../../hooks/useLogStart';
-import { ankiStart } from '../../utils/logStart';
 import { formatPlayTime } from '../../utils/playTime';
 import { plural } from '../../utils/plural';
 import type { WaitingDeck } from '../../utils/timeToLog';
+import AnkiLogButton from './AnkiLogButton';
 
 /** The review time of Anki that no log has yet. */
 export default function AnkiTime({ decks }: { decks: WaitingDeck[] }) {
-  const openLog = useOpenLog();
   return (
     <>
       {decks.map((deck) => (
@@ -28,10 +25,7 @@ export default function AnkiTime({ decks }: { decks: WaitingDeck[] }) {
               {`${deck.pending.reviews} ${plural(deck.pending.reviews, 'review', 'reviews')}`}
             </p>
           </div>
-          <Button size="sm" variant="primary" onClick={() => openLog(ankiStart(deck))}>
-            <NotebookPen className="size-4" />
-            Log
-          </Button>
+          <AnkiLogButton deck={deck} />
         </section>
       ))}
     </>

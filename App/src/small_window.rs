@@ -60,7 +60,12 @@ fn create(app: &AppHandle, has_focus: bool) -> tauri::Result<Option<WebviewWindo
     let builder = builder.decorations(false).shadow(false).resizable(false).transparent(true);
     let window = builder.build()?;
     // An older version kept a size and a title bar for this window.
-    let _ = window.restore_state(StateFlags::POSITION);
+    // The plugin locks its list of places here and asks the main thread for the place. The main thread needs the
+    // same lock for a new window, so a call from this thread can block the app for good.
+    let own = window.clone();
+    window.run_on_main_thread(move || {
+        let _ = own.restore_state(StateFlags::POSITION);
+    })?;
     let state = app.state::<State>();
     state.is_see_through.store(false, Ordering::SeqCst);
     #[cfg(windows)]
