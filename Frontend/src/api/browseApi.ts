@@ -66,6 +66,8 @@ export interface IBrowseItem {
   length?: number | null;
   /** The average play time of a VN from a search of VNDB. */
   minutes?: number | null;
+  /** The number of episodes of an anime from a search of AniList. */
+  episodes?: number | null;
 }
 
 export interface IBrowseResponse {
@@ -110,24 +112,42 @@ export async function getBrowseGenresFn(
 
 /** The values of a VN that the owner searches by name. */
 export type VnValueKind = 'tags' | 'developers' | 'writers' | 'traits';
+/** The same for an anime. Genres are tags too. */
+export type AnimeValueKind = 'tags' | 'studios';
 
-export interface IVnOption {
-  id: string;
+/** A value that a filter offers. */
+export interface IBrowseOption {
+  /** A tag of AniList has only its name. */
+  id: string | null;
   name: string;
   /** The group of a trait, such as Personality. */
   group: string | null;
 }
 
-/** Searches VNDB. `vnRequest` makes the parameters from the filters of the page. */
-export async function browseVnsFn(params: Record<string, string>, page: number): Promise<IBrowseResponse> {
-  const { data } = await api.get<IBrowseResponse>('/media/browse/vns', { params: { ...params, page } });
+async function searchTitles(path: string, params: Record<string, string>, page: number): Promise<IBrowseResponse> {
+  const { data } = await api.get<IBrowseResponse>(path, { params: { ...params, page } });
   return data;
 }
 
 /** Without a text, the answer has the most common values. */
-export async function getVnOptionsFn(kind: VnValueKind, q: string, age?: string): Promise<IVnOption[]> {
-  const { data } = await api.get<{ items: IVnOption[] }>('/media/browse/vns/options', {
-    params: { kind, q: q || undefined, age },
-  });
+async function getOptions(path: string, params: Record<string, string | boolean | undefined>): Promise<IBrowseOption[]> {
+  const { data } = await api.get<{ items: IBrowseOption[] }>(path, { params });
   return data.items;
 }
+
+/** Searches VNDB. `vnRequest` makes the parameters from the filters of the page. */
+export const browseVnsFn = (params: Record<string, string>, page: number) =>
+  searchTitles('/media/browse/vns', params, page);
+
+export const getVnOptionsFn = (kind: VnValueKind, q: string, age?: string) =>
+  getOptions('/media/browse/vns/options', { kind, q: q || undefined, age });
+
+/** Searches AniList. `animeRequest` makes the parameters from the filters of the page. */
+export const browseAnimeFn = (params: Record<string, string>, page: number) =>
+  searchTitles('/media/browse/anime', params, page);
+
+/** `isKnown` gives only studios of popular titles, without a request to AniList. */
+export const getAnimeOptionsFn = (kind: AnimeValueKind, q: string, isAdult: boolean, isKnown = false) =>
+  getOptions('/media/browse/anime/options', {
+    kind, q: q || undefined, age: isAdult ? 'adult' : undefined, known: isKnown || undefined,
+  });

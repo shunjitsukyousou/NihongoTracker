@@ -1,16 +1,20 @@
-import { TAG_SEPARATOR, type IBrowseItem, type VnValueKind } from '../api/browseApi';
-import type { Difficulty } from '../constants/browse';
+import type { IBrowseItem, VnValueKind } from '../api/browseApi';
+import { LEVEL_LABELS, type Difficulty } from '../constants/browse';
+import {
+  filledFields,
+  genresIn,
+  joinValues,
+  keysOf,
+  listOf,
+  readYear,
+  valuesIn,
+  withChosen,
+  writeValue,
+  type ChosenValue,
+  type ChosenValues,
+} from './browseFilters';
 
 export const VALUE_KINDS: VnValueKind[] = ['tags', 'developers', 'writers', 'traits'];
-
-/** A link from the page of a title has only the name of a tag, and the server finds its ID. */
-export interface VnValue {
-  id?: string;
-  name: string;
-}
-
-/** `true` wants a value, and `false` leaves out the VNs that have it. */
-export type VnValues = { value: VnValue; isWanted: boolean }[];
 
 export type VnSort = 'relevance' | 'popular' | 'rated' | 'newest' | 'trending' | 'easiest' | 'hardest';
 export type VnVoicing = 'full' | 'partial' | 'ero' | 'none';
@@ -18,7 +22,7 @@ export type VnAge = 'all' | 'adult';
 
 export interface VnFilters {
   q: string;
-  values: Record<VnValueKind, VnValues>;
+  values: Record<VnValueKind, ChosenValues>;
   lengths: string[];
   /** No value means any voicing. */
   voiced: VnVoicing[];
@@ -42,12 +46,6 @@ export const VOICING_LABELS: Record<VnVoicing, string> = {
   ero: 'Only ero scenes voiced',
   none: 'Not voiced',
 };
-export const LEVEL_LABELS: Record<Difficulty, string> = {
-  beginner: 'Beginner',
-  intermediate: 'Intermediate',
-  advanced: 'Advanced',
-  expert: 'Expert',
-};
 export const AGE_LABELS: Record<VnAge, string> = { all: 'All ages', adult: '18+' };
 export const VN_SORT_LABELS: Record<VnSort, string> = {
   relevance: 'Relevance',
@@ -63,58 +61,21 @@ export const JITEN_SORTS: VnSort[] = ['trending', 'easiest', 'hardest'];
 
 const DEFAULT_VOICED: VnVoicing[] = ['full'];
 const ANY_VOICING = 'any';
-const FIRST_YEAR = 1970;
-
-const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
-
-function listOf<T extends string>(text: string | null, allowed: T[]): T[] {
-  const chosen = (text ?? '').split(',');
-  return allowed.filter((value) => chosen.includes(value));
-}
-
-export function readYear(text: string | null): number | undefined {
-  const year = Number(text);
-  return /^\d{4}$/.test(text ?? '') && year >= FIRST_YEAR ? year : undefined;
-}
-
-export const isSameValue = (a: VnValue, b: VnValue) =>
-  a.id && b.id ? a.id === b.id : a.name.toLowerCase() === b.name.toLowerCase();
-
-function readValues(text: string | null, isWanted: boolean): VnValues {
-  const parts = (text ?? '').split(TAG_SEPARATOR).filter(Boolean);
-  return parts.map((part) => {
-    const known = part.match(/^([gpsi]\d+):(.+)$/);
-    return { value: known ? { id: known[1], name: known[2] } : { name: part }, isWanted };
-  });
-}
-
-const writeValue = ({ id, name }: VnValue) => {
-  const safeName = name.split(TAG_SEPARATOR).join(' ');
-  return id ? `${id}:${safeName}` : safeName;
-};
-
-const joinValues = (values: VnValues, isWanted: boolean, write: (value: VnValue) => string) =>
-  values.filter((chosen) => chosen.isWanted === isWanted).map((chosen) => write(chosen.value)).join(TAG_SEPARATOR);
 
 /** Reads the address. Links to one genre, tag, or year of other pages work too. */
 export function readVnFilters(params: URLSearchParams): VnFilters {
-  const values = (kind: VnValueKind) => [
-    ...readValues(params.get(kind), true),
-    ...readValues(params.get(`not-${kind}`), false),
-  ];
   const q = params.get('q') ?? '';
   const sort = keysOf(VN_SORT_LABELS).find((known) => known === params.get('sort'));
   const age = keysOf(AGE_LABELS).find((known) => known === params.get('age'));
   const year = readYear(params.get('year'));
   const voiced = params.get('voiced');
-  const genres = readValues((params.get('genres') ?? '').split(',').join(TAG_SEPARATOR), true);
   return {
     q,
     values: {
-      tags: [...genres, ...values('tags')],
-      developers: values('developers'),
-      writers: values('writers'),
-      traits: values('traits'),
+      tags: [...genresIn(params), ...valuesIn(params, 'tags')],
+      developers: valuesIn(params, 'developers'),
+      writers: valuesIn(params, 'writers'),
+      traits: valuesIn(params, 'traits'),
     },
     lengths: listOf(params.get('length'), keysOf(LENGTH_LABELS)),
     voiced: voiced ? listOf(voiced, keysOf(VOICING_LABELS)) : DEFAULT_VOICED,
@@ -128,8 +89,8 @@ export function readVnFilters(params: URLSearchParams): VnFilters {
 
 const isDefaultVoicing = (voiced: VnVoicing[]) => voiced.join() === DEFAULT_VOICED.join();
 
-function fieldsOf(filters: VnFilters, write: (value: VnValue) => string): Record<string, string> {
-  const fields: [string, string | number | undefined][] = [
+function fieldsOf(filters: VnFilters, write: (value: ChosenValue) => string): Record<string, string> {
+  return filledFields([
     ['q', filters.q],
     ...VALUE_KINDS.flatMap((kind): [string, string][] => [
       [kind, joinValues(filters.values[kind], true, write)],
@@ -141,8 +102,7 @@ function fieldsOf(filters: VnFilters, write: (value: VnValue) => string): Record
     ['to', filters.to],
     ['age', filters.age],
     ['sort', filters.sort],
-  ];
-  return Object.fromEntries(fields.filter(([, value]) => value).map(([name, value]) => [name, String(value)]));
+  ]);
 }
 
 export function vnAddress(filters: VnFilters): URLSearchParams {
@@ -164,17 +124,9 @@ export function hasVnFilters(filters: VnFilters): boolean {
   return filters.voiced.length > 1 || Object.keys(fieldsOf(filters, writeValue)).length > 0;
 }
 
-/** Chooses a value, or takes it off when `isWanted` is undefined. */
-export function withValue(filters: VnFilters, kind: VnValueKind, value: VnValue, isWanted?: boolean): VnFilters {
-  const chosen = filters.values[kind];
-  const place = chosen.findIndex((other) => isSameValue(other.value, value));
-  const next = isWanted === undefined ? [] : [{ value, isWanted }];
-  const values = place < 0 ? [...chosen, ...next] : [...chosen.slice(0, place), ...next, ...chosen.slice(place + 1)];
-  return { ...filters, values: { ...filters.values, [kind]: values } };
+export function withValue(filters: VnFilters, kind: VnValueKind, value: ChosenValue, isWanted?: boolean): VnFilters {
+  return { ...filters, values: { ...filters.values, [kind]: withChosen(filters.values[kind], value, isWanted) } };
 }
-
-export const withToggled = <T,>(chosen: T[], value: T): T[] =>
-  chosen.includes(value) ? chosen.filter((other) => other !== value) : [...chosen, value];
 
 export const withoutVnFilters = (): VnFilters => ({
   ...readVnFilters(new URLSearchParams()),

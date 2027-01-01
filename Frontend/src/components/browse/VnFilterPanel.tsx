@@ -1,15 +1,8 @@
-import { useState } from 'react';
-import type { VnValueKind } from '../../api/browseApi';
-import {
-  AGE_LABELS,
-  LENGTH_LABELS,
-  LEVEL_LABELS,
-  readYear,
-  VOICING_LABELS,
-  withToggled,
-  withValue,
-  type VnFilters,
-} from '../../utils/vnFilters';
+import { getVnOptionsFn, type VnValueKind } from '../../api/browseApi';
+import { LEVEL_LABELS } from '../../constants/browse';
+import { withToggled } from '../../utils/browseFilters';
+import { AGE_LABELS, LENGTH_LABELS, VOICING_LABELS, withValue, type VnFilters } from '../../utils/vnFilters';
+import { Choices, YearRange } from './FilterParts';
 import FilterSection from './FilterSection';
 import ValueFilter from './ValueFilter';
 
@@ -18,63 +11,6 @@ const VALUE_SECTIONS: { kind: VnValueKind; title: string; label: string }[] = [
   { kind: 'writers', title: 'Writer', label: 'Find a writer' },
   { kind: 'traits', title: 'Character traits', label: 'Find a trait' },
 ];
-
-function Choices<T extends string>({
-  labels,
-  chosen,
-  onToggle,
-}: {
-  labels: Record<T, string>;
-  chosen: T[];
-  onToggle: (value: T) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {(Object.keys(labels) as T[]).map((value) => (
-        <button
-          key={value}
-          type="button"
-          className={chosen.includes(value) ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'}
-          aria-pressed={chosen.includes(value)}
-          onClick={() => onToggle(value)}
-        >
-          {labels[value]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Writes a year only when it is complete, so the titles do not change with each digit. */
-function YearInput({ label, placeholder, year, onChange }: {
-  label: string;
-  placeholder: string;
-  year?: number;
-  onChange: (year?: number) => void;
-}) {
-  const [text, setText] = useState(year ? String(year) : '');
-  const [shownYear, setShownYear] = useState(year);
-  if (year !== shownYear) {
-    setShownYear(year);
-    if (readYear(text) !== year) setText(year ? String(year) : '');
-  }
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      maxLength={4}
-      className="input input-sm min-w-0 flex-1 focus:input-primary"
-      aria-label={label}
-      placeholder={placeholder}
-      value={text}
-      onChange={(event) => {
-        const next = event.target.value.replace(/\D/g, '');
-        setText(next);
-        if (readYear(next) !== year) onChange(readYear(next));
-      }}
-    />
-  );
-}
 
 interface VnFilterPanelProps {
   filters: VnFilters;
@@ -86,10 +22,10 @@ interface VnFilterPanelProps {
 export default function VnFilterPanel({ filters, hasDifficulty, onChange }: VnFilterPanelProps) {
   const values = (kind: VnValueKind, label: string) => (
     <ValueFilter
-      kind={kind}
       label={label}
+      queryKey={['vn', kind, filters.age]}
+      load={(text) => getVnOptionsFn(kind, text, filters.age)}
       chosen={filters.values[kind]}
-      age={filters.age}
       onChange={(value, isWanted) => onChange(withValue(filters, kind, value, isWanted))}
     />
   );
@@ -122,11 +58,7 @@ export default function VnFilterPanel({ filters, hasDifficulty, onChange }: VnFi
         </FilterSection>
       )}
       <FilterSection title="Released" startsOpen>
-        <div className="flex items-center gap-2 text-sm">
-          <YearInput label="From year" placeholder="From" year={filters.from} onChange={(from) => onChange({ ...filters, from })} />
-          to
-          <YearInput label="To year" placeholder="Now" year={filters.to} onChange={(to) => onChange({ ...filters, to })} />
-        </div>
+        <YearRange from={filters.from} to={filters.to} onChange={(years) => onChange({ ...filters, ...years })} />
       </FilterSection>
       {VALUE_SECTIONS.map(({ kind, title, label }) => (
         <FilterSection key={kind} title={title} startsOpen={filters.values[kind].length > 0}>

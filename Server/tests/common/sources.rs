@@ -66,6 +66,41 @@ fn playlist_page(name: &str, mut videos: Vec<Value>, next: Option<&str>) -> Valu
 
 fn answer(path: &str, query: &str, body: &Value) -> Value {
     match path {
+        // The search of Browse. The server must take out what does not fit.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("page0: Page(") || query.contains("nodes { ...card")) => {
+            let tag = |name: &str, rank: i64, spoils: bool| json!({ "name": name, "rank": rank, "isMediaSpoiler": spoils });
+            let title = |id: i64, name: &str, episodes: i64, tags: Value| {
+                let mut media = anime(id, name, "Neko", json!(episodes));
+                (media["tags"], media["averageScore"], media["countryOfOrigin"]) = (tags, json!(80), json!("JP"));
+                (media["season"], media["source"]) = (json!("FALL"), json!("WEB_NOVEL"));
+                media["studios"] = json!({ "nodes": [{ "id": 5 }] });
+                media
+            };
+            let mut movie = title(30, "猫の映画", 1, json!([tag("Cats", 90, false)]));
+            movie["format"] = json!("MOVIE");
+            let mut chinese = title(50, "斗罗大陆", 26, json!([]));
+            chinese["countryOfOrigin"] = json!("CN");
+            let all = vec![
+                title(1, "猫物語", 4, json!([tag("Cats", 90, false), tag("Dogs", 10, false)])),
+                title(3, "犬物語", 20, json!([tag("Cats", 90, true), tag("Dogs", 80, false)])),
+                movie, chinese,
+            ];
+            let ids = &body["variables"]["id_in"];
+            let all: Vec<Value> = all.into_iter().filter(|media| ids.as_array().is_none_or(|ids| ids.contains(&media["id"]))).collect();
+            let info = json!({ "hasNextPage": false });
+            if body["query"].as_str().is_some_and(|query| query.contains("Studio(")) {
+                return json!({ "data": { "Studio": { "page1": { "pageInfo": info, "nodes": all }, "page2": { "pageInfo": info, "nodes": [] } } } });
+            }
+            json!({ "data": { "page0": { "pageInfo": info, "media": all } } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("MediaTagCollection")) => {
+            json!({ "data": { "MediaTagCollection": [
+                { "name": "Big Cats", "isAdult": false }, { "name": "Cats", "isAdult": false }, { "name": "Cat Costume", "isAdult": true },
+            ] } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("studios(search")) => json!({ "data": { "Page": { "studios": [
+            { "id": 5, "name": "Neko Studio", "isAnimationStudio": true }, { "id": 9, "name": "Neko TV", "isAnimationStudio": false },
+        ] } } }),
         // Chinese titles: one donghua and one manhua.
         "/anilist" if body["variables"]["country"] == "CN" => {
             let format = body["variables"]["formats"][0].clone();

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BROWSE_MEDIA_TYPES, type BrowseMediaType } from '../api/browseApi';
+import AnimeBrowse from '../components/browse/AnimeBrowse';
 import TypeBrowse from '../components/browse/TypeBrowse';
 import VnBrowse from '../components/browse/VnBrowse';
 import StatsLanguageSwitcher from '../components/StatsLanguageSwitcher';
@@ -43,7 +44,9 @@ export default function BrowseScreen() {
       <h1 className="sr-only">Browse</h1>
       <StatsLanguageSwitcher />
       <StatsTabs tabs={TABS} tab={tab} label="Type" onChange={openTab} />
-      {tab === 'vn' ? <VnBrowse /> : <div className="space-y-10"><TypeBrowse key={tab} /></div>}
+      {tab === 'vn' && <VnBrowse />}
+      {tab === 'anime' && <AnimeBrowse />}
+      {tab !== 'vn' && tab !== 'anime' && <div className="space-y-10"><TypeBrowse key={tab} /></div>}
     </PageContainer>
   );
 }

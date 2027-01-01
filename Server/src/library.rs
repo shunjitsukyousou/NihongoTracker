@@ -114,8 +114,8 @@ pub struct Library {
     /// The titles of series. `None` means that the source does not know the title.
     nodes: Expiring<Option<Arc<Node>>>,
     /// The features of logged titles that are not in the catalogue. `None` means that the source has none.
-    /// The pages and the options of Browse for VNs.
-    pub vn_answers: Expiring<Arc<Value>>,
+    /// The pages and the options of the searches of Browse.
+    pub browse_answers: Expiring<Arc<Value>>,
     features: Expiring<Option<Features>>,
     /// Only one request at a time reads the lost titles again.
     pub restoring: tokio::sync::Mutex<()>,
@@ -224,7 +224,7 @@ impl Library {
             works: Expiring::new(MAX_ENTRIES),
             makers: Expiring::new(MAX_ENTRIES),
             nodes: Expiring::new(MAX_NODES),
-            vn_answers: Expiring::new(MAX_ENTRIES),
+            browse_answers: Expiring::new(MAX_ENTRIES),
             features: Expiring::new(MAX_ENTRIES),
             restoring: tokio::sync::Mutex::default(),
         }

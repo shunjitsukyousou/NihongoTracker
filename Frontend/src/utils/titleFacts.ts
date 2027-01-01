@@ -79,7 +79,7 @@ function released(media: IMediaPage, facts: ITitleFacts | null | undefined): Fac
   if (!year) return [];
   const { type } = media;
   const to = BROWSED.includes(type) ? `/browse?${new URLSearchParams({ types: type, year: String(year) })}` : undefined;
-  // Browse has no seasons, so only the year is a link.
+  // The link finds the whole year, so the season is not in it.
   return [...plain(facts?.season ? `${words(facts.season)} ` : ''), { text: String(year), to }];
 }
 

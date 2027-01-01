@@ -4,6 +4,7 @@ import type { IBrowseItem } from '../../api/browseApi';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { useUserDataStore } from '../../store/userData';
 import { hasAdultCover } from '../../utils/adultCover';
+import { episodesText } from '../../utils/animeFilters';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { plural } from '../../utils/plural';
 import { vnLength } from '../../utils/vnFilters';
@@ -19,7 +20,7 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
   const meta = [
     MEDIA_TYPE_LABELS[item.type],
     item.year ? String(item.year) : null,
-    vnLength(item),
+    vnLength(item) ?? episodesText(item),
   ]
     .filter(Boolean)
     .join(' · ');

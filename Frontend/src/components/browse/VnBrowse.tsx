@@ -1,9 +1,8 @@
-import { Search, SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { browseVnsFn } from '../../api/browseApi';
+import { browseVnsFn, getVnOptionsFn, type VnValueKind } from '../../api/browseApi';
 import { useSearchText } from '../../hooks/useSearchText';
 import { useStatsLanguage } from '../../store/statsLanguage';
+import { keysOf } from '../../utils/browseFilters';
 import { KEEP_SCROLL } from '../../utils/keepScroll';
 import {
   hasVnFilters,
@@ -12,22 +11,28 @@ import {
   VN_SORT_LABELS,
   vnAddress,
   vnRequest,
+  withoutVnFilters,
   withValue,
   type VnFilters,
   type VnSort,
 } from '../../utils/vnFilters';
-import Button from '../ui/Button';
-import DropdownSelect from '../ui/DropdownSelect';
 import { BrowseResults } from './BrowseGrid';
 import BrowseSections from './BrowseSections';
-import VnChips from './VnChips';
+import FilterChips from './FilterChips';
+import SearchLayout from './SearchLayout';
+import ValueHints from './ValueHints';
+import { vnChips } from './vnChips';
 import VnFilterPanel from './VnFilterPanel';
-import VnHints from './VnHints';
+
+const HINTS: { kind: VnValueKind; label: string }[] = [
+  { kind: 'tags', label: 'Tag' },
+  { kind: 'developers', label: 'Developer' },
+  { kind: 'writers', label: 'Writer' },
+];
 
 /** Browse for visual novels. The rows of popular titles come from the catalogue, and a search asks VNDB. */
 export default function VnBrowse() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [showsFilters, setShowsFilters] = useState(false);
   const language = useStatsLanguage();
   const hasDifficulty = language === undefined || language === 'ja';
 
@@ -40,89 +45,61 @@ export default function VnBrowse() {
     ? filters
     : { ...filters, levels: [], sort: filters.sort && JITEN_SORTS.includes(filters.sort) ? undefined : filters.sort };
   const request = vnRequest(shown, language);
-  const sort = shown.sort ?? (shown.q ? 'relevance' : 'popular');
-  const sorts = (Object.keys(VN_SORT_LABELS) as VnSort[]).filter(
-    (value) => (value !== 'relevance' || shown.q) && (hasDifficulty || !JITEN_SORTS.includes(value))
-  );
 
   return (
-    <div className="space-y-4">
-      <label className="input input-lg w-full text-base focus-within:input-primary">
-        <Search className="size-5 opacity-60" aria-hidden="true" />
-        <input
-          type="search"
-          className="grow"
-          aria-label="Search"
-          placeholder="Title, tag, developer, or writer"
-          maxLength={100}
-          value={search.text}
-          onChange={(event) => search.setText(event.target.value)}
+    <SearchLayout<VnSort>
+      text={search.text}
+      onText={search.setText}
+      placeholder="Title, tag, developer, or writer"
+      hints={
+        <ValueHints
+          text={filters.q}
+          sources={HINTS.map(({ kind, label }) => ({
+            label,
+            queryKey: ['vn', kind, filters.age],
+            load: (text) => getVnOptionsFn(kind, text, filters.age),
+            chosen: filters.values[kind],
+            onChoose: (value) => {
+              search.clear();
+              change({ ...withValue(filters, kind, value, true), q: '' });
+            },
+          }))}
         />
-      </label>
-      <VnHints
-        filters={shown}
-        onChoose={(kind, { id, name }) => {
-          search.clear();
-          change({ ...withValue(filters, kind, { id, name }, true), q: '' });
-        }}
-      />
-      <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
-        <div>
-          <Button
-            block
-            appearance="outline"
-            className="lg:hidden"
-            aria-expanded={showsFilters}
-            onClick={() => setShowsFilters(!showsFilters)}
-          >
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
-            {showsFilters ? 'Hide filters' : 'Filters'}
-          </Button>
-          <div className={showsFilters ? 'mt-3 lg:mt-0' : 'hidden lg:block'}>
-            <VnFilterPanel filters={shown} hasDifficulty={hasDifficulty} onChange={change} />
-          </div>
+      }
+      panel={<VnFilterPanel filters={shown} hasDifficulty={hasDifficulty} onChange={change} />}
+      chips={
+        <FilterChips
+          chips={vnChips(shown)}
+          onChange={change}
+          onClear={() => change({ ...withoutVnFilters(), q: filters.q, sort: filters.sort })}
+        />
+      }
+      sort={shown.sort ?? (shown.q ? 'relevance' : 'popular')}
+      sorts={keysOf(VN_SORT_LABELS).filter(
+        (sort) => (sort !== 'relevance' || shown.q) && (hasDifficulty || !JITEN_SORTS.includes(sort))
+      )}
+      sortLabels={VN_SORT_LABELS}
+      onSort={(sort) => change({ ...filters, sort })}
+    >
+      {hasVnFilters(shown) ? (
+        <section aria-label="Results">
+          <BrowseResults
+            queryKey={['browse', 'vns', request]}
+            load={(page) => browseVnsFn(request, page)}
+            width="beside"
+            showsCount
+          />
+        </section>
+      ) : (
+        <div className="space-y-10">
+          <BrowseSections
+            types={['vn']}
+            voiced={shown.voiced[0] ?? 'any'}
+            width="beside"
+            onViewAll={(sort, level) => change({ ...filters, sort, levels: level ? [level] : [] })}
+          />
         </div>
-        <div className="min-w-0 space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 basis-72">
-              <VnChips filters={shown} onChange={change} />
-            </div>
-            <DropdownSelect
-              className="w-44"
-              aria-label="Sort"
-              value={sort}
-              onChange={(event) => change({ ...filters, sort: event.target.value as VnSort })}
-            >
-              {sorts.map((value) => (
-                <option key={value} value={value}>
-                  {VN_SORT_LABELS[value]}
-                </option>
-              ))}
-            </DropdownSelect>
-          </div>
-          {hasVnFilters(shown) ? (
-            <section aria-label="Results">
-              <BrowseResults
-                queryKey={['browse', 'vns', request]}
-                load={(page) => browseVnsFn(request, page)}
-                width="beside"
-                showsCount
-              />
-            </section>
-          ) : (
-            <div className="space-y-10">
-              <BrowseSections
-                types={['vn']}
-                voiced={shown.voiced[0] ?? 'any'}
-                width="beside"
-                onViewAll={(nextSort, level) =>
-                  change({ ...filters, sort: nextSort as VnSort, levels: level ? [level] : [] })
-                }
-              />
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+    </SearchLayout>
   );
 }

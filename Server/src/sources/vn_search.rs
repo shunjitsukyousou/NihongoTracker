@@ -120,6 +120,7 @@ fn item(vn: &Value, is_adult: bool) -> Value {
     let mut item = card(&convert(vn, is_adult));
     item["year"] = json!(year(text(vn, "released")));
     item["rating"] = vn["rating"].clone();
+    item["genres"] = json!([]);
     item["length"] = vn["length"].clone();
     item["minutes"] = vn["length_minutes"].clone();
     item

@@ -96,7 +96,7 @@ async fn an_older_catalogue_reads_the_difficulties_at_once() {
     let open = || app_with(Store::in_memory().unwrap(), config.clone(), Catalogue::open(&file));
     open().refresh_catalogue().await;
     assert_eq!(ids(&shown(&router(open(), None), "sort=easiest").await), ["v2"], "the file keeps the list");
-    rusqlite::Connection::open(&file).unwrap().execute("DROP TABLE vn_difficulties", []).unwrap();
+    rusqlite::Connection::open(&file).unwrap().execute("DROP TABLE difficulties", []).unwrap();
     let app = open();
     sources.all();
     app.refresh_catalogue().await;

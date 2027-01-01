@@ -6,3 +6,10 @@ export const DIFFICULTIES = {
   expert: { minJiten: 4 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
+
+export const LEVEL_LABELS: Record<Difficulty, string> = {
+  beginner: 'Beginner',
+  intermediate: 'Intermediate',
+  advanced: 'Advanced',
+  expert: 'Expert',
+};

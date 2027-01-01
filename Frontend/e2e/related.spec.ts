@@ -49,20 +49,20 @@ test('shows the relations and recommendations of a title', async ({ page, reques
   // Shift chooses tags, and the search needs all of them.
   await tags.filter({ hasText: /^Tag 2$/ }).getByRole('link').click({ modifiers: ['Shift'] });
   await tags.filter({ hasText: /^Tag 12$/ }).getByRole('link').click({ modifiers: ['Shift'] });
-  const asked = page.waitForRequest((sent) => sent.url().includes('/api/media/browse?'));
+  const isSearch = (url: string) => url.includes('/api/media/browse/anime?');
+  const asked = page.waitForRequest((sent) => isSearch(sent.url()));
   await page.getByRole('link', { name: 'Search 2 tags' }).click();
-  const search = new URL((await asked).url()).searchParams;
-  expect([search.get('types'), search.get('tags')]).toEqual(['anime', 'Tag 2|Tag 12']);
-  await page.getByRole('button', { name: 'Remove the tag Tag 2' }).click();
-  await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['Tag 12']);
+  expect(new URL((await asked).url()).searchParams.get('tags')).toBe('Tag 2|Tag 12');
+  await page.getByRole('button', { name: 'Remove Tag 2', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Filters', exact: true }).getByRole('listitem')).toHaveText(['Tag 12']);
   await page.goBack();
   await tags.filter({ hasText: /^Tag 3$/ }).getByRole('link').click();
   await expect(page).toHaveURL(/types=anime&tags=Tag\+3$/);
-  const askedAdult = page.waitForRequest((sent) => sent.url().includes('/api/media/browse?') && sent.url().includes('adult=true'));
+  const askedAdult = page.waitForRequest((sent) => isSearch(sent.url()) && sent.url().includes('age=adult'));
   await page.getByRole('checkbox', { name: 'Adult titles only' }).check();
   await askedAdult;
-  await expect(page).toHaveURL(/types=anime&adult=true$/);
-  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page).toHaveURL(/types=anime&tags=Tag\+3&age=adult$/);
+  await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.getByRole('checkbox', { name: 'Adult titles only' })).not.toBeChecked();
   await page.goBack();
 
