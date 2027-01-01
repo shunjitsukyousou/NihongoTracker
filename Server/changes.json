@@ -2,7 +2,8 @@
   {
     "version": "1.1.6",
     "changes": [
-      "The Log button of an Anki deck saves the review time at once, without the log form."
+      "The Log button of an Anki deck saves the review time at once, without the log form.",
+      "The app no longer freezes when the small timer window opens, such as after the launch of a game."
     ]
   },
   {
@@ -55,7 +56,9 @@
       "Short lessons in Chinese explain the quizzes of Math, Physics, and STEM Chinese. A lesson opens by itself before the first quiz that needs it. Open it again with the book button, after a miss, or with !lesson.",
       "Report a wrong question of the app after a miss, or in the reports. Your answer then no longer counts, and the tab Reports keeps the question until it is solved.",
       "Turn off the time limit of the quizzes below the chat. Tests and mock exams keep it.",
-      "Make a plan until the CSCA exam in the tab Mock exam of a quiz channel: new quizzes first, then reviews, then mock exams. Home shows the days left, if you are on track, and the next step. Type !new in a channel for the next new quizzes."
+      "Make a plan until the CSCA exam in the tab Mock exam of a quiz channel: new quizzes first, then reviews, then mock exams. Home shows the days left, if you are on track, and the next step. Type !new in a channel for the next new quizzes.",
+      "The tab Stats of a quiz channel lists the quizzes that you get right, but slowly.",
+      "Import the real CSCA papers in the tab Mock exam to read their solutions or to take one as a timed exam. One paper of each subject stays closed until the last part of your exam plan."
     ]
   },
   {

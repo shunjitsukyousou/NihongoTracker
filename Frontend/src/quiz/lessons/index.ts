@@ -15,7 +15,7 @@ export const LESSONS_OF: ReadonlyMap<string, string[]> = new Map(
 );
 
 /** The lessons of one quiz: its own ones, or the ones of the nearest group above it. */
-function ownLessons(node: DeckNode): string[] {
+export function ownLessons(node: DeckNode): string[] {
   for (let next: DeckNode | null = node; next; next = next.parent) {
     // A quiz of the app gets another name beside an own quiz with its name.
     const lessons = next.deck.source === 'app' ? LESSONS_OF.get(next.deck.name.replace(/-app$/, '')) : undefined;

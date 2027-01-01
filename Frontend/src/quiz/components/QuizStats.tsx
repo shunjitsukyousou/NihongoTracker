@@ -11,6 +11,7 @@ import { quizLang } from '../language';
 import { conquestNumbers, namesOf } from '../quizStats';
 import { PASS_MARK } from '../run';
 import QuizNumbers from './QuizNumbers';
+import SlowQuizzes from './SlowQuizzes';
 
 /** The scores of a test that show. An older one is in the reports. */
 const SHOWN = 12;
@@ -30,6 +31,7 @@ export default function QuizStats({ channel, index, onStart }: QuizStatsProps) {
   return (
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
       <QuizNumbers channel={channel} index={index} />
+      <SlowQuizzes channel={channel} index={index} onStart={onStart} />
       <Conquests channel={channel} index={index} onStart={onStart} />
       <Tests channel={channel} index={index} onStart={onStart} />
     </div>
