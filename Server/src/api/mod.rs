@@ -2,9 +2,11 @@ mod anki;
 mod anki_log;
 mod breaks;
 mod devices;
+mod anilist_browse;
 mod discover;
 mod forecasts;
 mod kept_answers;
+mod live_browse;
 mod known_words;
 mod lists;
 pub(crate) mod logs;
@@ -33,6 +35,7 @@ mod tags;
 mod texthooker;
 mod titles;
 mod transfer;
+mod vn_browse;
 mod vn_routes;
 mod whats_new;
 
@@ -829,6 +832,10 @@ fn api() -> Router<App> {
         .route("/media/sources/check", get(media::check_sources))
         .route("/media/browse", get(discover::browse))
         .route("/media/browse/genres", get(discover::genres))
+        .route("/media/browse/anilist/{type}", get(anilist_browse::browse))
+        .route("/media/browse/anilist/{type}/options", get(anilist_browse::list_options))
+        .route("/media/browse/vns", get(vn_browse::browse))
+        .route("/media/browse/vns/options", get(vn_browse::list_options))
         .route("/media/multi-search", get(media::search_all))
         .route("/media/youtube/video", get(media::youtube_video))
         .route("/media/youtube/playlist", get(media::youtube_playlist))

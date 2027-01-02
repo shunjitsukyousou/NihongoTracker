@@ -66,6 +66,56 @@ fn playlist_page(name: &str, mut videos: Vec<Value>, next: Option<&str>) -> Valu
 
 fn answer(path: &str, query: &str, body: &Value) -> Value {
     match path {
+        // The search of Browse. The server must take out what does not fit.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("page0: Page(") || query.contains("nodes { ...card")) => {
+            let tag = |name: &str, rank: i64, spoils: bool| json!({ "name": name, "rank": rank, "isMediaSpoiler": spoils });
+            let title = |id: i64, name: &str, episodes: i64, tags: Value| {
+                let mut media = anime(id, name, "Neko", json!(episodes));
+                (media["tags"], media["averageScore"], media["countryOfOrigin"]) = (tags, json!(80), json!("JP"));
+                (media["season"], media["source"]) = (json!("FALL"), json!("WEB_NOVEL"));
+                media["studios"] = json!({ "nodes": [{ "id": 5 }] });
+                media
+            };
+            let mut movie = title(30, "猫の映画", 1, json!([tag("Cats", 90, false)]));
+            movie["format"] = json!("MOVIE");
+            let mut chinese = title(50, "斗罗大陆", 26, json!([]));
+            chinese["countryOfOrigin"] = json!("CN");
+            let book = |id: i64, name: &str, format: &str, volumes: Value, role: &str| {
+                let mut media = title(id, name, 0, json!([]));
+                (media["type"], media["format"], media["episodes"]) = (json!("MANGA"), json!(format), Value::Null);
+                media["status"] = json!(if volumes.is_null() { "RELEASING" } else { "FINISHED" });
+                media["volumes"] = volumes;
+                media["staff"] = json!({ "edges": [{ "role": role, "node": { "id": 7 } }] });
+                media
+            };
+            let all = vec![
+                book(20, "猫の漫画", "MANGA", json!(12), "Story & Art (vols 1-3)"),
+                book(21, "猫の本", "NOVEL", json!(3), "Story"),
+                book(22, "犬の漫画", "MANGA", Value::Null, "Assistant"),
+                title(1, "猫物語", 4, json!([tag("Cats", 90, false), tag("Dogs", 10, false)])),
+                title(3, "犬物語", 20, json!([tag("Cats", 90, true), tag("Dogs", 80, false)])),
+                movie, chinese,
+            ];
+            let ids = &body["variables"]["id_in"];
+            let all: Vec<Value> = all.into_iter().filter(|media| ids.as_array().is_none_or(|ids| ids.contains(&media["id"]))).collect();
+            let info = json!({ "hasNextPage": false });
+            let maker = ["Studio", "Staff"].into_iter().find(|name| body["query"].as_str().is_some_and(|query| query.contains(&format!("{name}("))));
+            if let Some(maker) = maker {
+                return json!({ "data": { maker: { "page1": { "pageInfo": info, "nodes": all }, "page2": { "pageInfo": info, "nodes": [] } } } });
+            }
+            json!({ "data": { "page0": { "pageInfo": info, "media": all } } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("MediaTagCollection")) => {
+            json!({ "data": { "MediaTagCollection": [
+                { "name": "Big Cats", "isAdult": false }, { "name": "Cats", "isAdult": false }, { "name": "Cat Costume", "isAdult": true },
+            ] } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("staff(search") || query.contains("staff(id_in")) => {
+            json!({ "data": { "Page": { "staff": [{ "id": 7, "name": { "full": "Neko Tarou", "native": "猫太郎" } }] } } })
+        }
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("studios(search")) => json!({ "data": { "Page": { "studios": [
+            { "id": 5, "name": "Neko Studio", "isAnimationStudio": true }, { "id": 9, "name": "Neko TV", "isAnimationStudio": false },
+        ] } } }),
         // Chinese titles: one donghua and one manhua.
         "/anilist" if body["variables"]["country"] == "CN" => {
             let format = body["variables"]["formats"][0].clone();
@@ -238,6 +288,15 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "data": data })
         }
         // The person s5 and the developer p1 made v1.
+        "/vndb/tag" => json!({ "results": [
+            { "id": "g9", "name": "Cats at Sea", "category": "cont", "searchable": true },
+            { "id": "g7", "name": "Cats", "category": "cont", "searchable": true },
+            { "id": "g8", "name": "Cats in Bed", "category": "ero", "searchable": true },
+        ] }),
+        "/vndb/trait" => json!({ "results": [{ "id": "i3", "name": "Tsundere", "group_name": "Personality", "searchable": true, "sexual": false }] }),
+        "/vndb/staff" if body["sort"] == "searchrank" => json!({ "results": [
+            { "id": "s5", "name": "Neko Tarou", "original": "猫太郎" }, { "id": "s5", "name": "Inu", "original": null },
+        ] }),
         "/vndb/staff" => json!({ "results": if body["filters"].to_string().contains("\"s5\"") {
             json!([{ "id": "s5", "name": "Real Name", "original": "本名" }])
         } else { json!([]) } }),
@@ -350,6 +409,12 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             ],
             "more": false,
         }),
+        "/jiten/media-deck/get-media-decks-by-type/4" => json!([
+            { "difficultyRaw": 4.5, "links": [{ "linkType": 4, "url": "https://anilist.co/manga/21" }] },
+        ]),
+        "/jiten/media-deck/get-media-decks-by-type/9" => json!([
+            { "difficultyRaw": 1.2, "links": [{ "linkType": 4, "url": "https://anilist.co/manga/20" }] },
+        ]),
         "/jiten/media-deck/get-media-decks-by-type/1" => json!([
             { "difficultyRaw": 2.5, "links": [{ "linkType": 4, "url": "https://anilist.co/anime/3/" }] },
             { "difficultyRaw": 1.5, "isTrending": true, "popularityRank": 8, "links": [{ "linkType": 2, "url": "https://vndb.org/v2" }] },

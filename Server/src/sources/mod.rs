@@ -1,6 +1,7 @@
 //! The web services that know titles. Each module turns the data of one service into the title
 //! format of the app. Nothing in here stores a title.
 pub mod anilist;
+pub mod anilist_search;
 mod check;
 pub mod google_books;
 pub mod igdb;
@@ -8,6 +9,7 @@ pub mod jiten;
 pub mod open_library;
 pub mod manga_updates;
 pub mod tvmaze;
+pub mod vn_search;
 pub mod vndb;
 pub mod youtube;
 

@@ -54,6 +54,7 @@ export const HELP: [command: string, text: string][] = [
   ['!quiz name', 'Start a quiz. Mix quizzes with name+name.'],
   ['!quiz name 20', 'Ask only 20 questions'],
   ['!quiz name test', 'One try for each question, with a pass mark'],
+  ['!quiz name hardcore', 'A wrong answer counts as a miss, and the next question comes'],
   ['!quiz name conquest', 'Leave out the cards that you got right at the first try'],
   ['!quiz name conquest restart', 'Start a conquest again with all cards'],
   ['!quiz mistakes', 'Practice the cards that you missed'],

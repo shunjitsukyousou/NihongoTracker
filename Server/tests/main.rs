@@ -2,6 +2,7 @@
 //! Only `stem.rs` is a program of its own, because it changes the environment.
 mod accounts;
 mod achievements;
+mod anilist_browse;
 mod anki;
 mod anki_log;
 mod api;
@@ -56,6 +57,7 @@ mod transfer;
 mod undated_logs;
 mod up_next;
 mod uploads;
+mod vn_browse;
 mod vn_routes;
 mod whats_new;
 mod years;

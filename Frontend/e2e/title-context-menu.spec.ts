@@ -8,7 +8,7 @@ const ITEM = {
 test('sets a status from the right-click menu of a card', async ({ page, request }) => {
   await addLog(request, { type: 'vn', mediaId: 'v1', mediaData: { contentTitleNative: '長い話' }, chars: 3000, time: 20 });
   // The tests have no internet, so the sources know no titles.
-  await page.route('**/api/media/browse?**', (route) =>
+  await page.route('**/api/media/browse/vns?*', (route) =>
     route.fulfill({ json: { items: [ITEM], page: 1, hasMore: false } }));
   await page.goto('/browse?types=vn&sort=popular');
   const card = page.getByRole('link', { name: '長い話' });
@@ -73,7 +73,7 @@ test('opens the right-click menu in the list and keeps it in the window', async 
 });
 
 test('shows no error for a source that fails until an action needs it', async ({ page }) => {
-  await page.route('**/api/media/browse?**', (route) =>
+  await page.route('**/api/media/browse/vns?*', (route) =>
     route.fulfill({ json: { items: [ITEM], page: 1, hasMore: false } }));
   await page.goto('/browse?types=vn&sort=popular');
   const failed = page.waitForResponse((answer) => answer.url().includes('/api/media/vn/v1') && !answer.ok());

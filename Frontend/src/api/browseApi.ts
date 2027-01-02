@@ -62,9 +62,18 @@ export interface IBrowseItem {
   year: number | null;
   readers: number;
   rating: number | null;
+  /** The length of a VN from a search of VNDB, from 1 (very short) to 5 (very long). */
+  length?: number | null;
+  /** The average play time of a VN from a search of VNDB. */
+  minutes?: number | null;
+  /** The number of episodes of an anime from a search of AniList. */
+  episodes?: number | null;
+  /** The number of volumes of a finished manga or light novel from a search of AniList. */
+  volumes?: number | null;
+  isOngoing?: boolean;
 }
 
-interface IBrowseResponse {
+export interface IBrowseResponse {
   items: IBrowseItem[];
   page: number;
   hasMore: boolean;
@@ -103,3 +112,59 @@ export async function getBrowseGenresFn(
   });
   return data.genres;
 }
+
+/** The values of a VN that the owner searches by name. */
+export type VnValueKind = 'tags' | 'developers' | 'writers' | 'traits';
+/** The same for an anime. Genres are tags too. */
+export type AnimeValueKind = 'tags' | 'studios';
+/** The same for a manga or a light novel. */
+export type MangaValueKind = 'tags' | 'authors';
+
+/** A value that a filter offers. */
+export interface IBrowseOption {
+  /** A tag of AniList has only its name. */
+  id: string | null;
+  name: string;
+  /** The group of a trait, such as Personality. */
+  group: string | null;
+}
+
+async function searchTitles(path: string, params: Record<string, string>, page: number): Promise<IBrowseResponse> {
+  const { data } = await api.get<IBrowseResponse>(path, { params: { ...params, page } });
+  return data;
+}
+
+/** Without a text, the answer has the most common values. */
+async function getOptions(path: string, params: Record<string, string | boolean | undefined>): Promise<IBrowseOption[]> {
+  const { data } = await api.get<{ items: IBrowseOption[] }>(path, { params });
+  return data.items;
+}
+
+/** Searches VNDB. `vnRequest` makes the parameters from the filters of the page. */
+export const browseVnsFn = (params: Record<string, string>, page: number) =>
+  searchTitles('/media/browse/vns', params, page);
+
+export const getVnOptionsFn = (kind: VnValueKind, q: string, age?: string) =>
+  getOptions('/media/browse/vns/options', { kind, q: q || undefined, age });
+
+/** The types that AniList has. */
+export type AnilistType = 'anime' | 'manga' | 'light-novel';
+
+/** Searches AniList. `animeRequest` and `mangaRequest` make the parameters from the filters of the page. */
+export const browseAnilistFn = (type: AnilistType, params: Record<string, string>, page: number) =>
+  searchTitles(`/media/browse/anilist/${type}`, params, page);
+
+/** The makers are studios for anime, and authors for the other types. */
+export const getAnilistOptionsFn = (
+  type: AnilistType,
+  kind: 'tags' | 'makers',
+  q: string,
+  { isAdult, isKnown }: {
+    isAdult: boolean;
+    /** Gives only makers of popular titles, without a request to AniList. */
+    isKnown?: boolean;
+  },
+) =>
+  getOptions(`/media/browse/anilist/${type}/options`, {
+    kind, q: q || undefined, age: isAdult ? 'adult' : undefined, known: isKnown || undefined,
+  });

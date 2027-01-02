@@ -67,7 +67,7 @@ query ($ids: [Int]) {
     }
   }
 }";
-const CARD: &str = "
+pub(super) const CARD: &str = "
 fragment card on Media {
   id
   type
@@ -263,7 +263,7 @@ fn as_kind(mut media: Value, kind: &str) -> Value {
 }
 
 /// A title that another title refers to. Browse has movies as their own type, so this has them too.
-fn linked(node: &Value) -> Value {
+pub(super) fn linked(node: &Value) -> Value {
     let media = convert(node);
     card(&if node["format"] == "MOVIE" { as_kind(media, "movie") } else { media })
 }
@@ -326,7 +326,7 @@ fn works(maker: &Value, list: &str) -> Works {
 }
 
 /// Removes the notes of a role, such as the episodes in `Script (eps 1-3)`.
-fn plain_role(role: &str) -> String {
+pub(super) fn plain_role(role: &str) -> String {
     let mut plain = String::new();
     let mut rest = role;
     while let Some((before, (_, after))) = rest.split_once('(').and_then(|(before, note)| Some((before, note.split_once(')')?))) {
@@ -418,11 +418,11 @@ pub fn voices(media: &Value) -> Vec<Value> {
 }
 
 /// The IDs start with `a`, so they never match the IDs of VNDB.
-fn staff_id(node: &Value) -> String {
+pub(super) fn staff_id(node: &Value) -> String {
     format!("as{}", node["id"])
 }
 
-fn studio_id(node: &Value) -> String {
+pub(super) fn studio_id(node: &Value) -> String {
     format!("ast{}", node["id"])
 }
 
@@ -503,7 +503,7 @@ pub fn entry(media: &Value, list: &List, trending: Option<i64>) -> Entry {
 
 impl Sources {
     /// Sends a query and gives its data.
-    async fn graphql(&self, query: &str, variables: Value) -> std::result::Result<Value, Failure> {
+    pub(super) async fn graphql(&self, query: &str, variables: Value) -> std::result::Result<Value, Failure> {
         let builder = self.http.post(&self.config.anilist).header(header::ACCEPT, "application/json");
         let mut answer: Value = request(builder.json(&json!({ "query": query, "variables": variables }))).await?;
         if answer["data"].is_null() {

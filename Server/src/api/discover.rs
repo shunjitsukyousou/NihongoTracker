@@ -20,11 +20,11 @@ use crate::xp::{round, JITEN_MAX};
 
 const MAX_GENRES: usize = 5;
 const MAX_GENRE: usize = 80;
-const MAX_QUERY: usize = 100;
+pub const MAX_QUERY: usize = 100;
 const MAX_HIDDEN: usize = 1000;
 
 /// The different values of a list with commas.
-fn list<'a>(params: &'a Params, name: &'a str) -> Vec<&'a str> {
+pub fn list<'a>(params: &'a Params, name: &'a str) -> Vec<&'a str> {
     let mut values: Vec<&str> = Vec::new();
     for value in params.all(name).flat_map(|list| list.split(',')).map(str::trim).filter(|value| !value.is_empty()) {
         if !values.contains(&value) {
@@ -35,7 +35,7 @@ fn list<'a>(params: &'a Params, name: &'a str) -> Vec<&'a str> {
 }
 
 /// The languages of the titles: the one of the request, or else all languages of the user.
-fn languages_of(app: &App, params: &Params) -> Result<Vec<String>> {
+pub fn languages_of(app: &App, params: &Params) -> Result<Vec<String>> {
     match params.one("language").filter(|value| *value != "all") {
         None => Ok(languages::of_user(&app.store())),
         Some(text) => languages::parse(text).map(|code| vec![code]).ok_or_else(|| ApiError::invalid("Invalid language")),
@@ -60,7 +60,7 @@ fn types_of(params: &Params, allowed: &[&'static str]) -> Vec<&'static str> {
 }
 
 /// Shows the own covers in an answer with cards in `items`.
-fn with_covers(store: &Store, mut answer: Value) -> Json<Value> {
+pub fn with_covers(store: &Store, mut answer: Value) -> Json<Value> {
     answer["items"].as_array_mut().into_iter().flatten().for_each(|media| covers::apply_to_card(store, media));
     Json(answer)
 }

@@ -27,6 +27,8 @@ DROP TABLE IF EXISTS refreshes;
 CREATE TABLE titles (key TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT;
 CREATE TABLE refreshes (source TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 ";
+/// The difficulties of all titles that Browse searches, also the ones that are not popular. An older file gets this table too.
+const DIFFICULTIES: &str = "CREATE TABLE IF NOT EXISTS difficulties (kind TEXT NOT NULL, id TEXT NOT NULL, difficulty REAL NOT NULL, place INTEGER, PRIMARY KEY (kind, id)) STRICT";
 /// A week in milliseconds.
 const REFRESH_AFTER: i64 = 7 * 24 * 60 * 60 * 1000;
 /// AniList allows 30 requests in a minute. The search needs a part of them.
@@ -49,6 +51,14 @@ pub enum Source {
 }
 
 impl Source {
+    /// The key of the last refresh. A new type in the lists of Jiten changes it, so an older file reads Jiten again.
+    fn refresh_key(self) -> String {
+        match self {
+            Source::Jiten => format!("{}:{}", self.name(), jiten::LISTED.join(",")),
+            _ => self.name().into(),
+        }
+    }
+
     fn name(self) -> &'static str {
         match self {
             Source::Anilist => "anilist",
@@ -153,18 +163,24 @@ impl Snapshot {
     }
 }
 
+/// The difficulty of each title of a type that Jiten has, and its place in the trending list, by its ID.
+pub type Difficulties = HashMap<String, (f64, Option<i64>)>;
+/// The difficulties by type.
+type AllDifficulties = HashMap<String, Arc<Difficulties>>;
+
 pub struct Catalogue {
     /// `None` when the file does not work. The titles then stay in memory until the server stops.
     db: Mutex<Option<Connection>>,
     refreshed: Mutex<HashMap<Source, i64>>,
     snapshot: Mutex<Arc<Snapshot>>,
+    difficulties: Mutex<AllDifficulties>,
 }
 
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-type Saved = (Connection, Vec<String>, HashMap<Source, i64>);
+type Saved = (Connection, Vec<String>, HashMap<Source, i64>, AllDifficulties);
 
 fn read(path: &Path) -> rusqlite::Result<Saved> {
     let db = Connection::open(path)?;
@@ -172,30 +188,40 @@ fn read(path: &Path) -> rusqlite::Result<Saved> {
     db.pragma_update(None, "synchronous", "NORMAL")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if version == VERSION_WITHOUT_ADULT {
-        db.execute("DELETE FROM refreshes WHERE source = ?1", [Source::Anilist.name()])?;
+        db.execute("DELETE FROM refreshes WHERE source = ?1", [Source::Anilist.refresh_key()])?;
         db.pragma_update(None, "user_version", VERSION)?;
     } else if version != VERSION {
         db.execute_batch(SCHEMA)?;
         db.pragma_update(None, "user_version", VERSION)?;
     }
+    db.execute_batch(DIFFICULTIES)?;
+    let mut rows = db.prepare("SELECT kind, id, difficulty, place FROM difficulties")?;
+    let saved = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?, (row.get(2)?, row.get(3)?))))?;
+    let mut difficulties: HashMap<String, Difficulties> = HashMap::new();
+    for row in saved {
+        let (kind, id, known): (String, String, (f64, Option<i64>)) = row?;
+        difficulties.entry(kind).or_default().insert(id, known);
+    }
+    let difficulties = difficulties.into_iter().map(|(kind, known)| (kind, Arc::new(known))).collect();
+    drop(rows);
     let mut rows = db.prepare("SELECT body FROM titles")?;
     let bodies = rows.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
     drop(rows);
     let mut refreshed = HashMap::new();
     for source in [Source::Anilist, Source::Vndb, Source::Jiten] {
         let query = "SELECT coalesce(max(at), 0) FROM refreshes WHERE source = ?1";
-        refreshed.insert(source, db.query_row(query, [source.name()], |row| row.get(0))?);
+        refreshed.insert(source, db.query_row(query, [source.refresh_key()], |row| row.get(0))?);
     }
-    Ok((db, bodies, refreshed))
+    Ok((db, bodies, refreshed, difficulties))
 }
 
 impl Catalogue {
     pub fn in_memory() -> Self {
-        Self { db: Mutex::default(), refreshed: Mutex::default(), snapshot: Mutex::default() }
+        Self { db: Mutex::default(), refreshed: Mutex::default(), snapshot: Mutex::default(), difficulties: Mutex::default() }
     }
 
     pub fn open(path: &Path) -> Self {
-        let Ok((db, bodies, refreshed)) = cache_file::read_or_replace(path, "catalogue", read) else {
+        let Ok((db, bodies, refreshed, difficulties)) = cache_file::read_or_replace(path, "catalogue", read) else {
             return Self::in_memory();
         };
         let entries = bodies.iter().filter_map(|body| serde_json::from_str::<Entry>(body).ok());
@@ -204,7 +230,28 @@ impl Catalogue {
             db: Mutex::new(Some(db)),
             refreshed: Mutex::new(refreshed),
             snapshot: Mutex::new(Arc::new(Snapshot::new(titles))),
+            difficulties: Mutex::new(difficulties),
         }
+    }
+
+    pub fn difficulties(&self, kind: &str) -> Arc<Difficulties> {
+        lock(&self.difficulties).get(kind).cloned().unwrap_or_default()
+    }
+
+    fn set_difficulties(&self, kind: &str, new: Difficulties) {
+        // An empty list is more probably an error than the end of all titles.
+        if new.is_empty() {
+            return;
+        }
+        self.write(|db| {
+            db.execute("DELETE FROM difficulties WHERE kind = ?1", [kind])?;
+            let mut insert = db.prepare("INSERT INTO difficulties (kind, id, difficulty, place) VALUES (?1, ?2, ?3, ?4)")?;
+            for (id, (difficulty, place)) in &new {
+                insert.execute(params![kind, id, difficulty, place])?;
+            }
+            Ok(())
+        });
+        lock(&self.difficulties).insert(kind.into(), Arc::new(new));
     }
 
     pub fn snapshot(&self) -> Arc<Snapshot> {
@@ -266,7 +313,7 @@ impl Catalogue {
             for key in &old {
                 db.execute("DELETE FROM titles WHERE key = ?1", [key])?;
             }
-            db.execute("INSERT OR REPLACE INTO refreshes (source, at) VALUES (?1, ?2)", params![source.name(), now])?;
+            db.execute("INSERT OR REPLACE INTO refreshes (source, at) VALUES (?1, ?2)", params![source.refresh_key(), now])?;
             Ok(())
         });
         *lock(&self.snapshot) = Arc::new(Snapshot::new(titles));
@@ -358,6 +405,9 @@ impl Catalogue {
 
     async fn read_jiten(&self, sources: &Sources, added: &mut HashSet<String>) -> Result<(), Failure> {
         let index = sources.patiently(|| sources.jiten_index()).await?;
+        for kind in jiten::LISTED {
+            self.set_difficulties(kind, index.all(kind));
+        }
         self.apply_jiten(&index);
         for (kind, numbers) in jiten::TYPES {
             for number in numbers {
