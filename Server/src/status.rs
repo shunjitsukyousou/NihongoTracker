@@ -362,7 +362,8 @@ fn finish_of_track<'a>(status: &Value, media: Option<&Value>, logs: &[&'a Log]) 
     finish(status["type"].as_str()?, media, logs.iter().copied().filter(is_counted))
 }
 
-/// Starts or completes a title. All logs must be of this title.
+/// Starts or completes a title. All logs must be of this title. Gives nothing when the status stays the same,
+/// because a save would replace a newer status of another computer that did not sync yet.
 pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Option<Change> {
     let log = new.first()?;
     let id = log.media_id.as_deref()?;
@@ -373,12 +374,14 @@ pub fn after_new_logs(store: &Store, new: &[Log], media: Option<&Value>) -> Opti
     let key = key(kind, id);
     let saved = store.document(Kind::MediaStatus, &key).cloned();
     let mut status = saved.unwrap_or_else(|| new_status(&log.user, kind, id));
-    status["hiddenFromList"] = json!(false);
+    if status["hiddenFromList"] == true {
+        status["hiddenFromList"] = json!(false);
+    }
     let before = tracks::logs_of(store, kind, id);
     let after = before.iter().copied().chain(new).collect();
     let change = LogChange { before, after, changed: new.iter().collect(), saved_media: store.media(id, kind) };
     let status = check(&status, media, &change, true);
-    Some(Change::Put(Kind::MediaStatus, key, status))
+    (store.document(Kind::MediaStatus, &key) != Some(&status)).then(|| Change::Put(Kind::MediaStatus, key, status))
 }
 
 /// The status of a title after its deleted logs come back. `kept` has its statuses from before the

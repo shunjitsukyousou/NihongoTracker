@@ -948,6 +948,140 @@ mod tests {
         assert_eq!((status(&one), status(&two)), (json!("completed"), json!("completed")));
     }
 
+    /// The saved status of a title after an action of the owner, or of a log.
+    fn status_of(store: &Arc<Mutex<Store>>) -> Value {
+        lock(store).document(Kind::MediaStatus, "anime:m1").cloned().unwrap_or_default()
+    }
+
+    fn watch(store: &Arc<Mutex<Store>>, id: &str) {
+        add(store, |store| {
+            let Change::PutLog(mut log) = log(store, id, 20.0, Some("m1")) else { unreachable!() };
+            log.kind = "anime".into();
+            log.episodes = Some(1.0);
+            let mut changes: Vec<Change> = crate::status::after_new_logs(store, std::slice::from_ref(&*log), Some(&title("m1"))).into_iter().collect();
+            changes.extend([Change::PutMedia(title("m1")), Change::PutLog(log)]);
+            changes
+        });
+        std::thread::sleep(Duration::from_millis(3));
+    }
+
+    /// A new computer reads the same files and shows the same data.
+    async fn new_computer(remote: &Memory) -> Arc<Mutex<Store>> {
+        let new = computer();
+        run(&new, &folder(), remote).await.unwrap();
+        new
+    }
+
+    #[tokio::test]
+    async fn a_log_of_another_computer_keeps_the_finish_the_score_and_the_reread() {
+        use crate::status::{set, set_score, start_again};
+        for one_first in [true, false] {
+            let remote = Memory::default();
+            let (one, two) = (computer(), computer());
+            watch(&one, "a");
+            run(&one, &folder(), &remote).await.unwrap();
+            run(&two, &folder(), &remote).await.unwrap();
+            set(&mut lock(&one), &json!({ "type": "anime", "mediaId": "m1", "status": "completed" })).unwrap();
+            set_score(&mut lock(&one), "anime", "m1", &json!(9)).unwrap();
+            start_again(&mut lock(&one), "anime", "m1", None).unwrap();
+            set(&mut lock(&one), &json!({ "type": "anime", "mediaId": "m1", "status": "completed" })).unwrap();
+            std::thread::sleep(Duration::from_millis(3));
+            watch(&two, "b");
+            let order = if one_first { [&one, &two, &one, &two] } else { [&two, &one, &two, &one] };
+            for store in order {
+                run(store, &folder(), &remote).await.unwrap();
+            }
+            for store in [&one, &two, &new_computer(&remote).await] {
+                let status = status_of(store);
+                assert_eq!((&status["status"], &status["score"], &status["pass"]), (&json!("completed"), &json!(9), &json!(2)));
+                assert!(lock(store).log("b").is_some());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn changes_of_different_parts_of_a_record_all_stay() {
+        use crate::status::{set, set_score};
+        for one_first in [true, false] {
+            let remote = Memory::default();
+            let (one, two) = (computer(), computer());
+            watch(&one, "a");
+            run(&one, &folder(), &remote).await.unwrap();
+            run(&two, &folder(), &remote).await.unwrap();
+            let edit = |store: &Arc<Mutex<Store>>, edit: &dyn Fn(&mut crate::log::Log)| {
+                add(store, |store| {
+                    let mut log = store.log("a").unwrap().clone();
+                    edit(&mut log);
+                    log.updated_at = chrono::Utc::now();
+                    vec![Change::PutLog(Box::new(log))]
+                });
+                std::thread::sleep(Duration::from_millis(3));
+            };
+            set_score(&mut lock(&one), "anime", "m1", &json!(7)).unwrap();
+            edit(&one, &|log| log.description = "A good one".into());
+            edit(&one, &|log| log.time = Some(21.0));
+            set(&mut lock(&two), &json!({ "type": "anime", "mediaId": "m1", "status": "paused" })).unwrap();
+            edit(&two, &|log| log.time = Some(25.0));
+            edit(&two, &|log| log.tags = vec!["tag".into()]);
+            let order = if one_first { [&one, &two, &one, &two] } else { [&two, &one, &two, &one] };
+            for store in order {
+                run(store, &folder(), &remote).await.unwrap();
+            }
+            for store in [&one, &two, &new_computer(&remote).await] {
+                let status = status_of(store);
+                assert_eq!((&status["status"], &status["score"]), (&json!("paused"), &json!(7)));
+                let log = lock(store).log("a").unwrap().clone();
+                assert_eq!((log.description.as_str(), log.time, log.tags.len()), ("A good one", Some(25.0), 1));
+            }
+            assert_eq!(lock(&one).log("a").unwrap().updated_at, lock(&two).log("a").unwrap().updated_at);
+            // A restore gives all parts new stamps, and a deletion removes them all.
+            add(&two, |_| vec![Change::DeleteLog("a".into())]);
+            for store in [&two, &one] {
+                run(store, &folder(), &remote).await.unwrap();
+            }
+            for store in [&one, &two, &new_computer(&remote).await] {
+                assert!(lock(store).log("a").is_none());
+            }
+        }
+    }
+
+    /// The entries of 1.1.7 have no stamps of parts, so the newest one wins as a whole.
+    #[tokio::test]
+    async fn a_record_of_an_older_version_still_syncs() {
+        let (one, two) = (computer(), computer());
+        let started = |device: &str, store: &Arc<Mutex<Store>>| lock(store).start_journal(device).unwrap();
+        started("aaa", &one);
+        started("bbb", &two);
+        watch(&one, "a");
+        let entries = |store: &Arc<Mutex<Store>>, is_old: bool| -> Vec<Value> {
+            let pending = lock(store).sync_pending(100).unwrap();
+            lock(store).sync_sent(pending.last().map_or(0, |(seq, _)| *seq), "file").unwrap();
+            pending
+                .iter()
+                .map(|(_, entry)| {
+                    let mut entry: Value = serde_json::from_str(entry).unwrap();
+                    if is_old {
+                        entry.as_object_mut().unwrap().remove("f");
+                    }
+                    entry
+                })
+                .collect()
+        };
+        lock(&two).apply_remote(&entries(&one, false)).unwrap();
+        crate::status::set_score(&mut lock(&one), "anime", "m1", &json!(7)).unwrap();
+        std::thread::sleep(Duration::from_millis(3));
+        crate::status::set(&mut lock(&two), &json!({ "type": "anime", "mediaId": "m1", "status": "paused" })).unwrap();
+        let (new, old) = (entries(&one, false), entries(&two, true));
+        lock(&one).apply_remote(&old).unwrap();
+        lock(&two).apply_remote(&new).unwrap();
+        // The older version only looks at the stamp of the record, so its own record stays there too.
+        assert_eq!((&status_of(&one)["status"], &status_of(&one)["score"]), (&json!("paused"), &Value::Null));
+        // A later change of the new version goes to both.
+        crate::status::set_score(&mut lock(&one), "anime", "m1", &json!(8)).unwrap();
+        lock(&two).apply_remote(&entries(&one, false)).unwrap();
+        assert_eq!((&status_of(&two)["status"], &status_of(&two)["score"]), (&json!("paused"), &json!(8)));
+    }
+
     /// A second computer with a backup of the first one, which went on since then.
     async fn backup_and_changes(remote: &Memory) -> (Arc<Mutex<Store>>, Vec<u8>) {
         let one = computer();
@@ -988,11 +1122,7 @@ mod tests {
         for store in [&two, &one, &two] {
             run(store, &folder(), &remote).await.unwrap();
         }
-        for store in [&one, &two, &{
-            let new = computer();
-            run(&new, &folder(), &remote).await.unwrap();
-            new
-        }] {
+        for store in [&one, &two, &new_computer(&remote).await] {
             assert_eq!((time_of(store, "a"), time_of(store, "b"), time_of(store, "c")), (Some(90.0), None, Some(5.0)));
             assert_eq!(lock(store).document(Kind::MediaStatus, "anime:m1").unwrap()["status"], "completed");
         }
