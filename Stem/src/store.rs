@@ -794,6 +794,14 @@ impl Store {
         Ok(())
     }
 
+    /// Gives this database a new device ID, because a copy of it on another computer has the same one. The
+    /// repository gets all records again, and this computer reads all its files.
+    pub fn take_new_device(&mut self) -> Result<()> {
+        self.device = new_id();
+        write_info(&self.db, "device", &self.device)?;
+        self.forget_repository()
+    }
+
     /// The changes that the repository does not have yet, oldest first.
     pub fn pending(&self, limit: usize) -> Result<Vec<(i64, String)>> {
         let mut rows = self.db.prepare(

@@ -146,7 +146,7 @@ mod on {
     use crate::quiz_skills::Answer;
     use crate::shared_study::{Entry, Shared};
     use crate::study_day::{Moments, Reviews, Span, StemDay};
-    use crate::sync::{is_new_remote, receive, send, sync_pictures, Records, Remote, Report};
+    use crate::sync::{is_new_remote, is_shared_device, receive, send, sync_pictures, Records, Remote, Report};
 
     fn own_card(card: nihongotracker_stem::TopicCard) -> TopicCard {
         let nihongotracker_stem::TopicCard { id, name, path, names } = card;
@@ -180,6 +180,12 @@ mod on {
 
         fn last_sent(&self) -> Option<String> {
             Store::last_sent(self)
+        }
+
+        fn take_new_device(&mut self) -> Result<String> {
+            Store::take_new_device(self)?;
+            self.start_sending()?;
+            Ok(self.device().into())
         }
     }
 
@@ -387,9 +393,11 @@ mod on {
         pub(crate) async fn sync<R: Remote>(&self, uploads: &Path, remote: &R, files: &HashMap<String, String>) -> Result<Report> {
             let device = {
                 let mut store = self.0.store();
-                let device = store.device().to_string();
+                let mut device = store.device().to_string();
                 if store.is_sending() && is_new_remote(&*store, files, &device)? {
                     store.forget_repository()?;
+                } else if store.is_sending() && is_shared_device(&*store, files, &device)? {
+                    device = Records::take_new_device(&mut *store)?;
                 }
                 store.start_sending()?;
                 device
