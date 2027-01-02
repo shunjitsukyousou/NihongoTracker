@@ -18,7 +18,8 @@
       "Hold Shift and click titles to select more than one, or hold Shift and drag a box over them. Right-click one of them to set the status of all, add them to a list, compare them, turn their story notes on or off, or remove them from your list. Esc clears the selection.",
       "A computer that joins the sync with an older copy of your data, such as a restored backup, no longer replaces newer changes of the other computer.",
       "Two computers that change the same title or log before a sync now keep both changes: a log on one no longer takes back a finish, a score, or a reread of the other. Update both computers first.",
-      "When two computers log the same Anki reviews, the log that stays now has the whole time of the day."
+      "When two computers log the same Anki reviews, the log that stays now has the whole time of the day.",
+      "The folder for backups on another drive keeps the newest 10 copies of each game's saves, also after this computer lost its own copies."
     ]
   },
   {
