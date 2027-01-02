@@ -2,6 +2,7 @@
   {
     "version": "1.1.8",
     "changes": [
+      "Right-click a title in the search (Ctrl+K) to set its status or to use the other actions of its menu, as in Browse.",
       "Title pages of VNDB, AniList, IGDB, Jiten, TVmaze, Google Books, and Open Library can open here when you click a link in your browser. Add the extension in Settings, This computer."
     ]
   },

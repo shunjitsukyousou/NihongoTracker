@@ -14,6 +14,7 @@ import {
   useMemo,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -35,6 +36,8 @@ import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
 import { limitResults } from '../utils/searchResults';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { useEscape } from '../hooks/useEscape';
+import { useListedStatus } from '../hooks/useListedStatus';
+import { useTitleContextMenu } from '../store/titleContextMenu';
 
 const MEDIA_TYPE_FILTERS = [
   { value: 'all', label: 'All types', icon: Search, color: '' },
@@ -46,6 +49,7 @@ const MEDIA_TYPE_FILTERS = [
 
 const MAX_RESULTS = 15;
 const RESULTS_OF_ONE_TYPE = 10;
+const NO_RESULTS: SearchResultType[] = [];
 
 function MediaResultRow({
   media,
@@ -55,6 +59,7 @@ function MediaResultRow({
   onSelect,
   onLog,
   blurAdult,
+  inputRef,
   onMouseEnter,
   onMouseLeave,
 }: {
@@ -65,17 +70,23 @@ function MediaResultRow({
   onSelect: () => void;
   onLog: () => void;
   blurAdult: boolean;
+  /** Gets the focus back from the menu of the title. */
+  inputRef: React.RefObject<HTMLInputElement | null>;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
   const shouldBlur =
     hasAdultCover(media) &&
     blurAdult;
-  const isActive = isHovered || isSelected;
+  const menu = useTitleContextMenu(media, inputRef);
+  const isActive = isHovered || isSelected || menu.isOpen;
+  // The menu can change the status after the search, so the list has the newest one.
+  const listed = useListedStatus(media);
+  const marked = listed === undefined ? media : { ...media, mediaStatus: listed === 'unset' ? null : listed, isCompleted: false };
 
   return (
     <div
-      data-selected={isActive}
+      data-selected={isHovered || isSelected}
       className={`relative w-full flex items-center gap-3 px-4 overflow-hidden transition-all duration-200 ${
         isActive
           ? 'bg-primary/15 border-l-3 border-primary pl-3.5'
@@ -83,6 +94,7 @@ function MediaResultRow({
       }`}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      onContextMenu={menu.onContextMenu}
     >
       {/* Background banner image (coverImage preferred, contentImage fallback) */}
       {(media.coverImage || media.contentImage) && (
@@ -110,7 +122,7 @@ function MediaResultRow({
         <SearchResultParts media={media} isBlurred={shouldBlur} isActive={isActive} showsType={showsType} />
         {/* The same width in each row keeps the types in one column. */}
         <span className={`flex flex-shrink-0 justify-end ${showsType ? 'sm:w-26' : ''}`}>
-          <StatusMark media={media} />
+          <StatusMark media={marked} />
         </span>
       </button>
       <button
@@ -136,9 +148,6 @@ function SearchModal({
 }) {
   const [query, setQuery] = useState('');
   const [mediaTypeFilter, setMediaTypeFilter] = useSearchType();
-  const [mediaResults, setMediaResults] = useState<SearchResultType[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [keyboardSelectionVisible, setKeyboardSelectionVisible] =
@@ -147,6 +156,7 @@ function SearchModal({
   /** The name for a new title by hand. */
   const [adding, setAdding] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { user } = useUserDataStore();
@@ -159,7 +169,6 @@ function SearchModal({
   useEffect(() => {
     if (isOpen) {
       setQuery('');
-      setMediaResults([]);
       setSelectedIndex(0);
       setHoveredIndex(null);
       setKeyboardSelectionVisible(false);
@@ -167,42 +176,27 @@ function SearchModal({
     }
   }, [isOpen]);
 
-  // Search logic
-  useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.trim().length < 2) {
-      setMediaResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    const controller = new AbortController();
-
-    async function performSearch() {
-      setIsSearching(true);
-      setSearchError('');
-      try {
-        const allMedia = await (mediaTypeFilter === 'all'
-          ? multiSearchMediaFn({ search: debouncedQuery, perPage: 3 })
-          : searchMediaFn({ type: mediaTypeFilter, search: debouncedQuery, perPage: RESULTS_OF_ONE_TYPE }));
-        if (!controller.signal.aborted) {
-          setMediaResults(
-            hideAdultFromSearch
-              ? allMedia.filter((item) => !item.isAdult)
-              : allMedia
-          );
-        }
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setMediaResults([]);
-        setSearchError(getApiErrorMessage(error));
-      } finally {
-        if (!controller.signal.aborted) setIsSearching(false);
-      }
-    }
-
-    performSearch();
-    return () => controller.abort();
-  }, [debouncedQuery, hideAdultFromSearch, mediaTypeFilter]);
+  const hasQuery = debouncedQuery.trim().length >= 2;
+  const search = useQuery({
+    queryKey: ['quickSearch', mediaTypeFilter, debouncedQuery],
+    queryFn: () =>
+      mediaTypeFilter === 'all'
+        ? multiSearchMediaFn({ search: debouncedQuery, perPage: 3 })
+        : searchMediaFn({ type: mediaTypeFilter, search: debouncedQuery, perPage: RESULTS_OF_ONE_TYPE }),
+    enabled: isOpen && hasQuery,
+    placeholderData: keepPreviousData,
+    // The server also finds saved titles without the internet.
+    networkMode: 'always',
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { silentError: true },
+  });
+  const isSearching = search.isLoading || (search.isFetching && search.isPlaceholderData);
+  const searchError = search.error ? getApiErrorMessage(search.error) : '';
+  const mediaResults = useMemo(() => {
+    const found = hasQuery && search.data ? search.data : NO_RESULTS;
+    return hideAdultFromSearch ? found.filter((item) => !item.isAdult) : found;
+  }, [hasQuery, search.data, hideAdultFromSearch]);
 
   // After a change of the type, the results of the last search stay until the new ones arrive.
   const allResults = useMemo<SearchResultType[]>(
@@ -304,6 +298,9 @@ function SearchModal({
     function handleKeyDown(e: KeyboardEvent) {
       // The input method uses these keys while it converts Japanese or Chinese text.
       if (e.isComposing) return;
+      // A menu, or a dialog that it opened, has its own keys.
+      const layer = (e.target as Element).closest?.('[role="menu"], dialog');
+      if (layer && layer !== dialogRef.current) return;
       const results = allResultsRef.current;
       switch (e.key) {
         case 'ArrowDown':
@@ -374,7 +371,6 @@ function SearchModal({
   if (!isOpen) return ownTitleForm || null;
 
   const hasResults = allResults.length > 0;
-  const hasQuery = debouncedQuery.trim().length >= 2;
   const isAllTypes = mediaTypeFilter === 'all';
   const chosenType = MEDIA_TYPE_FILTERS.find(({ value }) => value === mediaTypeFilter) ?? MEDIA_TYPE_FILTERS[0];
   const TypeIcon = chosenType.icon;
@@ -383,6 +379,7 @@ function SearchModal({
     <>
     {ownTitleForm}
     <dialog
+      ref={dialogRef}
       className="modal modal-bottom sm:modal-middle modal-open"
       onClick={onClose}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
@@ -502,6 +499,7 @@ function SearchModal({
                     isSelected={isKeyboardSelected}
                     isHovered={index === hoveredIndex}
                     blurAdult={blurAdult}
+                    inputRef={inputRef}
                     onSelect={() => handleSelect(media)}
                     onLog={() => handleLog(media)}
                     onMouseEnter={() => setHoveredIndex(index)}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 import {
   User,
@@ -38,7 +38,8 @@ import { formatBadgeCount } from '../utils/notifications';
 function Header() {
   const programStatus = useProgramStatus();
   const { user } = useUserDataStore();
-  const { pathname } = useLocation();
+  const { pathname, key: pageKey } = useLocation();
+  const navigationType = useNavigationType();
   const navigate = useNavigate();
   const navigationDialogRef = useRef<HTMLDialogElement>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -54,6 +55,11 @@ function Header() {
   useEffect(() => {
     navigationDialogRef.current?.close();
   }, [pathname]);
+
+  // The menu of a search result can open another page. A page that only rewrites its address keeps the search.
+  useEffect(() => {
+    if (navigationType !== 'REPLACE') setIsSearchOpen(false);
+  }, [pageKey, navigationType]);
 
   function closeNavigationOnLinkClick(e: React.MouseEvent<HTMLUListElement>) {
     if ((e.target as HTMLElement).closest('a')) {
