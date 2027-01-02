@@ -746,6 +746,11 @@ async fn keeps_mock_exams() {
     assert_eq!(mistakes.as_array().unwrap().iter().map(|mistake| &mistake["deckId"]).collect::<Vec<_>>(), [&json!("b".repeat(24))]);
     assert_eq!(get(&app, "/quiz/time").await[0]["seconds"], 57.0);
 
+    // The owner thinks 25 minutes about one question.
+    let mut long = body.clone();
+    long["answers"][0]["seconds"] = json!(1500.0);
+    assert_eq!(finish(&app, long).await["answers"][0]["seconds"], 1500.0);
+
     for (field, value) in [("minutes", json!(0)), ("blanks", json!(null)), ("blanks", json!([{}]))] {
         let mut wrong = body.clone();
         wrong[field] = value;

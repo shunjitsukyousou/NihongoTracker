@@ -25,7 +25,8 @@
       "When a game runs while you fill in its log, the time after you opened the form stays on Home, so you can log it too.",
       "When your day starts after midnight, a date that you pick in the night now goes to that date and not to the day before.",
       "A copy of the data folder on another computer now gets its own place in the sync, so both computers get each other's changes.",
-      "When GitHub refuses a file of the sync, your changes wait and go again, and the sync shows the error."
+      "When GitHub refuses a file of the sync, your changes wait and go again, and the sync shows the error.",
+      "A mock exam counts all the time that you spend on one question, also more than 10 minutes."
     ]
   },
   {
