@@ -1192,6 +1192,49 @@ mod tests {
         }
     }
 
+    /// One computer logs the reviews of Anki at noon, and the other one logs all of the day.
+    #[tokio::test]
+    async fn two_logs_of_the_same_reviews_keep_the_newest_time() {
+        let anki = |store: &Arc<Mutex<Store>>, id: &str, time: f64| {
+            add(store, |store| {
+                let Change::PutLog(mut log) = imported(store, id, "anki:deck:100") else { unreachable!() };
+                log.time = Some(time);
+                log.xp = time as i64;
+                vec![Change::PutLog(log)]
+            });
+            std::thread::sleep(Duration::from_millis(3));
+        };
+        for (noon, evening) in [("a", "b"), ("b", "a")] {
+            for noon_first in [true, false] {
+                let remote = Memory::default();
+                let (one, two) = (computer(), computer());
+                run(&one, &folder(), &remote).await.unwrap();
+                run(&two, &folder(), &remote).await.unwrap();
+                anki(&one, noon, 10.0);
+                anki(&two, evening, 30.0);
+                let order = if noon_first { [&one, &two, &one, &two] } else { [&two, &one, &two, &one] };
+                for store in order {
+                    run(store, &folder(), &remote).await.unwrap();
+                }
+                let times = |store: &Arc<Mutex<Store>>| -> Vec<_> {
+                    lock(store).logs().map(|log| (log.id.clone(), log.time, log.xp)).collect()
+                };
+                for store in [&one, &two, &new_computer(&remote).await] {
+                    assert_eq!(times(store), [("a".to_string(), Some(30.0), 30)], "{noon} {noon_first}");
+                }
+                // A later edit of the log that stayed wins on all computers, also on a new one.
+                let edited = lock(&one).log("a").unwrap().clone();
+                add(&one, |_| vec![Change::PutLog(Box::new(crate::log::Log { time: Some(25.0), ..edited }))]);
+                for store in [&one, &two] {
+                    run(store, &folder(), &remote).await.unwrap();
+                }
+                for store in [&one, &two, &new_computer(&remote).await] {
+                    assert_eq!(times(store), [("a".to_string(), Some(25.0), 30)]);
+                }
+            }
+        }
+    }
+
     #[tokio::test]
     async fn a_new_import_after_a_deletion_arrives() {
         let remote = Memory::default();
