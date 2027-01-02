@@ -35,6 +35,7 @@ import {
 import { IMediaListEntry } from '../types';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { getLogTypeLabel } from '../utils/logTypes';
+import MediaCover from '../components/home/MediaCover';
 import UserAvatar from '../components/UserAvatar';
 import CompareLink from '../components/title/CompareLink';
 import TitleStatsLink from '../components/title/TitleStatsLink';
@@ -89,12 +90,7 @@ function EntryRow({
           {index + 1}
         </span>
       )}
-      <img
-        src={media?.contentImage || media?.coverImage}
-        alt=""
-        loading="lazy"
-        className="w-12 h-16 object-cover rounded shrink-0 bg-base-300"
-      />
+      <MediaCover type={entry.mediaType} media={media} className="h-16 w-12" />
       <div className="flex-1 min-w-0">
         <p className="font-medium truncate" lang={titleLang(media)}>{title}</p>
         <p className="text-xs text-base-content/70">

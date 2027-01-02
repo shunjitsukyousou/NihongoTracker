@@ -2,7 +2,7 @@ import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
 import OwnTitleModal from './OwnTitleModal';
 import { useOpenLog } from '../hooks/useLogStart';
-import { hasAdultCover } from '../utils/adultCover';
+import { useCoverBlur } from '../hooks/useCoverBlur';
 import { titleStart } from '../utils/logStart';
 import { getApiErrorMessage } from '../utils/apiError';
 import {
@@ -54,7 +54,6 @@ function MediaResultRow({
   isHovered,
   onSelect,
   onLog,
-  blurAdult,
   onMouseEnter,
   onMouseLeave,
 }: {
@@ -64,13 +63,10 @@ function MediaResultRow({
   isHovered: boolean;
   onSelect: () => void;
   onLog: () => void;
-  blurAdult: boolean;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
-  const shouldBlur =
-    hasAdultCover(media) &&
-    blurAdult;
+  const needsBlur = useCoverBlur();
   const isActive = isHovered || isSelected;
 
   return (
@@ -90,7 +86,7 @@ function MediaResultRow({
           <img
             src={media.coverImage || media.contentImage}
             alt=""
-            className={`absolute inset-0 w-full h-full object-cover ${shouldBlur ? 'blur-lg' : ''}`}
+            className={`absolute inset-0 w-full h-full object-cover ${needsBlur(media) ? 'blur-lg' : ''}`}
           />
           <div
             className={`absolute inset-0 bg-gradient-to-r ${
@@ -107,7 +103,7 @@ function MediaResultRow({
         className="relative z-10 flex items-center gap-3 flex-1 min-w-0 py-3 cursor-pointer"
         onClick={onSelect}
       >
-        <SearchResultParts media={media} isBlurred={shouldBlur} isActive={isActive} showsType={showsType} />
+        <SearchResultParts media={media} isActive={isActive} showsType={showsType} />
         {/* The same width in each row keeps the types in one column. */}
         <span className={`flex flex-shrink-0 justify-end ${showsType ? 'sm:w-26' : ''}`}>
           <StatusMark media={media} />
@@ -150,7 +146,6 @@ function SearchModal({
   const resultsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { user } = useUserDataStore();
-  const blurAdult = user?.settings?.blurAdultContent ?? false;
   const hideAdultFromSearch = user?.settings?.hideAdultFromSearch ?? false;
 
   const debouncedQuery = useDebounce(query, 300);
@@ -501,7 +496,6 @@ function SearchModal({
                     showsType={isAllTypes}
                     isSelected={isKeyboardSelected}
                     isHovered={index === hoveredIndex}
-                    blurAdult={blurAdult}
                     onSelect={() => handleSelect(media)}
                     onLog={() => handleLog(media)}
                     onMouseEnter={() => setHoveredIndex(index)}

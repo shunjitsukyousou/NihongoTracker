@@ -385,6 +385,8 @@ pub fn timeline(
             "type": kind,
             "title": media["title"]["contentTitleNative"].as_str().unwrap_or(id),
             "originalLanguage": languages::to_show(store, kind, id),
+            "isAdult": media["isAdult"] == true,
+            "isAdultImage": media["isAdultImage"] == true,
             "firstLogDate": date_text(&first),
             "lastLogDate": date_text(&last),
             "isCompleted": finished.is_some(),

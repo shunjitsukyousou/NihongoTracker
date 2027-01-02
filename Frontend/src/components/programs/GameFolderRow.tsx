@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { IGameFolder } from '../../api/programsApi';
-import { useUserDataStore } from '../../store/userData';
-import { hasAdultCover } from '../../utils/adultCover';
 import { pathInFolder, type GameChoice } from '../../utils/findGames';
 import { titleLang } from '../../utils/mediaTitle';
+import MediaCover from '../home/MediaCover';
 import Button from '../ui/Button';
 import DropdownSelect from '../ui/DropdownSelect';
 import Spinner from '../ui/Spinner';
@@ -23,7 +22,6 @@ interface GameFolderRowProps {
 /** One folder with the title and the program that the app would link. */
 export default function GameFolderRow({ game, choice, isWaiting, hasProgram, isRepeated, onChange }: GameFolderRowProps) {
   const [searching, setSearching] = useState(false);
-  const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
   const { title, name, program } = choice;
   const isCustom = name !== null;
 
@@ -38,15 +36,10 @@ export default function GameFolderRow({ game, choice, isWaiting, hasProgram, isR
             checked={choice.isOn}
             onChange={(event) => onChange({ isOn: event.target.checked })}
           />
-          {!isCustom && title?.contentImage ? (
-            <img
-              src={title.contentImage}
-              alt=""
-              loading="lazy"
-              className={`h-16 w-12 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(title) ? 'blur-sm' : ''}`}
-            />
+          {!isCustom && title ? (
+            <MediaCover type={title.type} media={title} className="h-16 w-12" />
           ) : (
-            <div className="h-16 w-12 shrink-0 rounded-box bg-base-300" />
+            <div className="h-16 w-12 shrink-0 rounded-field bg-base-300" />
           )}
           <div className="min-w-0 flex-1">
             {isCustom ? (
