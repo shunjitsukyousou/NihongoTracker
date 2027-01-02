@@ -640,6 +640,21 @@ impl Sources {
         Ok(found.map(|media| as_kind(media, kind)).collect())
     }
 
+    /// The type of a title in the app. `None` means that AniList does not have the title.
+    pub async fn anilist_kind(&self, id: u32) -> std::result::Result<Option<&'static str>, Failure> {
+        let query = "query ($id: Int) { Media(id: $id) { type format } }";
+        let media = match self.graphql(query, json!({ "id": id })).await {
+            Err(failure) if failure.is(StatusCode::NOT_FOUND) => return Ok(None),
+            answer => answer?["Media"].take(),
+        };
+        Ok(Some(match (media["type"].as_str(), media["format"].as_str()) {
+            (Some("ANIME"), Some("MOVIE")) => "movie",
+            (Some("ANIME"), _) => "anime",
+            (_, Some("MANGA" | "ONE_SHOT")) => "manga",
+            _ => "light-novel",
+        }))
+    }
+
     /// Reads titles by ID. One request can have at most `PAGE_SIZE` IDs.
     pub async fn anilist_titles(&self, kind: &str, ids: &[&str]) -> Result<Vec<Value>> {
         let ids: Vec<u32> = ids.iter().filter_map(|id| id.parse().ok()).collect();

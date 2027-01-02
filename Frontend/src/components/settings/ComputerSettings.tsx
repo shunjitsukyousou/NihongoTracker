@@ -15,6 +15,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { keyTestText } from '../../utils/keyTest';
 import Button from '../ui/Button';
 import Field from '../ui/Field';
+import BrowserLinksCard from './BrowserLinksCard';
 import DataFolderCard from './DataFolderCard';
 import MeikipopCard from './MeikipopCard';
 import ScreenshotKeyCard from './ScreenshotKeyCard';
@@ -228,6 +229,7 @@ export default function ComputerSettings({ settings, onEdit }: {
           Save
         </Button>
       </form>
+      <BrowserLinksCard />
       <MeikipopCard />
       <SmallWindowCard />
       <ScreenshotKeyCard />
