@@ -5,12 +5,12 @@ const DAY = 24 * 60 * 60 * 1000;
 test('sets a finished title back to in progress', async ({ page, request }) => {
   await addLog(request, { type: 'anime', episodes: 12, mediaId: '7', mediaData: { contentTitleNative: '猫の話', episodes: 12 } });
   await page.goto('/anime/7/learner');
-  await page.getByRole('button', { name: 'Completed', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Completed', exact: true }).click();
   await page.getByRole('button', { name: 'In progress', exact: true }).click();
   await expect(page.getByText('Marked as in progress.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('region', { name: 'Repeats' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'In progress', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In progress', exact: true, pressed: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
   const title = await (await request.get('/api/media/anime/7?username=learner')).json();
   expect(title.mediaStatus).toBe('in_progress');

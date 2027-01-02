@@ -189,7 +189,6 @@ test('counts finished titles for a goal of the year, also a finished reread', as
   await page.getByRole('link', { name: 'Immersion List' }).click();
   await page.getByRole('button', { name: 'Table', exact: true }).click();
   await page.getByRole('table', { name: 'All titles' }).getByRole('link', { name: '本v2' }).click();
-  await page.getByRole('button', { name: 'In progress', exact: true }).click();
   await page.getByRole('button', { name: 'Completed', exact: true }).click();
   await page.getByRole('dialog', { name: 'Finished' }).getByRole('button', { name: 'Close' }).click();
   await page.goBack();

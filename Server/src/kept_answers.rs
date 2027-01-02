@@ -76,8 +76,11 @@ impl KeptAnswers {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         });
         let (read_at, body) = report(row.optional())??;
-        let is_old = parse_date(&read_at).is_none_or(|read| now - read >= Duration::hours(KEEP_HOURS));
-        Some(Kept { body: serde_json::from_str(&body).ok()?, is_old })
+        let body: Value = serde_json::from_str(&body).ok()?;
+        // An answer from before version 1.1.7 has no artists.
+        let lacks_artists = part == Part::Related && body["facts"].is_object() && body["facts"]["artists"].is_null();
+        let is_old = lacks_artists || parse_date(&read_at).is_none_or(|read| now - read >= Duration::hours(KEEP_HOURS));
+        Some(Kept { body, is_old })
     }
 
     pub fn put(&self, part: Part, (kind, id): &Ref, body: &Value, now: DateTime<Utc>) {

@@ -33,6 +33,13 @@ describe('a run', () => {
     expect(answered(wrong.run, 'えき', 4000).run.answers[0]).toMatchObject({ right: true, tries: 2 });
   });
 
+  it('ends a question after a wrong answer in hardcore', () => {
+    const { run, isRight } = answered({ ...start(), isHardcore: true }, 'えぎ', 3000);
+    expect(isRight).toBe(false);
+    expect(run.answers[0]).toMatchObject({ question: '駅', right: false, typed: 'えぎ', tries: 1, seconds: 2 });
+    expect(currentCard(run)?.question).toBe('後');
+  });
+
   it('does not count the time of a pause', () => {
     const paused = pausedRun(start(), 3000);
     expect(questionMs(paused, 90_000)).toBe(2000);
@@ -113,7 +120,7 @@ it('reads commands', () => {
   expect(readCommand('!quiz n5 0')).toEqual({ kind: 'unknown', text: '0' });
   expect(readCommand('!quiz n5 inferno')).toEqual({ kind: 'unknown', text: 'inferno' });
   expect(readCommand('!reports')).toEqual({ kind: 'reports' });
-  expect(readCommand('!help')).toEqual({ kind: 'unknown', text: '!help' });
+  expect(readCommand('!helpp')).toEqual({ kind: 'unknown', text: '!helpp' });
   expect([readOrder('S'), readOrder('stop'), readOrder('sa')]).toEqual(['skip', 'stop', null]);
 });
 

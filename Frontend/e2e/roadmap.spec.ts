@@ -3,7 +3,7 @@ import { expect, test } from './test';
 test('follows the road of Math', async ({ page }) => {
   await page.goto('/stem');
   await page.getByRole('navigation', { name: 'STEM' }).getByRole('link', { name: 'Map' }).click();
-  await expect(page.getByText('19 modules, 0 of 388 skills done')).toBeVisible();
+  await expect(page.getByText('19 modules, 0 of 393 skills done')).toBeVisible();
   const road = page.getByRole('region', { name: 'Road' });
   const stops = road.getByRole('button');
   const names = await stops.evaluateAll((all) => all.map((stop) => stop.textContent?.match(/[A-Z][a-z A-Z]+?(?=0 of)/)?.[0]));
@@ -20,7 +20,7 @@ test('follows the road of Math', async ({ page }) => {
   await expect(panel.getByRole('region', { name: 'Take first' }).getByRole('button', { name: 'Calculus' })).toBeVisible();
   await page.getByRole('button', { name: 'Road to' }).click();
   await page.getByRole('option', { name: 'Differential equations' }).click();
-  await expect(page.getByText('15 modules, 0 of 177 skills done')).toBeVisible();
+  await expect(page.getByText('15 modules, 0 of 179 skills done')).toBeVisible();
   await page.reload();
   await expect(stops).toHaveCount(15);
 
@@ -29,7 +29,7 @@ test('follows the road of Math', async ({ page }) => {
   const first = await next.getByRole('heading').innerText();
   await next.getByRole('button', { name: 'I know this' }).click();
   await expect(next.getByRole('heading')).not.toHaveText(first);
-  await expect(page.getByText('15 modules, 1 of 177 skills done')).toBeVisible();
+  await expect(page.getByText('15 modules, 1 of 179 skills done')).toBeVisible();
   await stops.filter({ hasText: 'Algebra' }).first().click();
   await page.getByRole('button', { name: 'See its skills' }).click();
   await expect(page.getByRole('heading', { name: 'Algebra', level: 1 })).toBeVisible();

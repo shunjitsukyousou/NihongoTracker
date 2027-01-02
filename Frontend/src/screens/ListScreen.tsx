@@ -9,6 +9,7 @@ import { useState, useEffect, useTransition } from 'react';
 import { toast } from 'react-toastify';
 
 import { IMediaDocument, IImmersionList } from '../types';
+import { useTitleContextMenu } from '../store/titleContextMenu';
 import { useUserDataStore } from '../store/userData';
 import DOMPurify from 'dompurify';
 
@@ -1154,6 +1155,7 @@ function MediaCard({
   const toggleKey = `${media.type}:${media.contentId}`;
   const isToggling = batchBusy || pendingToggleId === toggleKey;
 
+  const contextMenu = useTitleContextMenu(media);
   const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   // YouTube channels have no status
@@ -1168,8 +1170,9 @@ function MediaCard({
   // The browser skips the work for the cards outside of the window. That would cut off an open menu.
   return (
     <div
-      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'} ${config.borderColor} ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
+      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'} ${config.borderColor} ${contextMenu.isOpen || (selectionMode && selectedKeys.has(mediaSelectionKey(media))) ? 'ring-2 ring-primary' : ''}`}
       onClick={handleCardClick}
+      onContextMenu={selectionMode ? undefined : contextMenu.onContextMenu}
     >
       {selectionMode && (
         <label
@@ -1451,6 +1454,7 @@ function MediaListItem({
     navigate(`/${media.type}/${media.contentId}/${username}`);
   };
 
+  const contextMenu = useTitleContextMenu(media);
   const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   // YouTube channels have no status
@@ -1462,8 +1466,9 @@ function MediaListItem({
 
   return (
     <div
-      className={`card surface hover:shadow-lg transition-all duration-200 cursor-pointer ${selectionMode && selectedKeys.has(mediaSelectionKey(media)) ? 'ring-2 ring-primary' : ''}`}
+      className={`card surface hover:shadow-lg transition-all duration-200 cursor-pointer ${contextMenu.isOpen || (selectionMode && selectedKeys.has(mediaSelectionKey(media))) ? 'ring-2 ring-primary' : ''}`}
       onClick={handleCardClick}
+      onContextMenu={selectionMode ? undefined : contextMenu.onContextMenu}
     >
       <div className="card-body p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">

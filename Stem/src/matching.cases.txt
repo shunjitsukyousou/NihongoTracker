@@ -167,3 +167,28 @@ O Método da Bissecção | bisection
 Iteração de Ponto Fixo | fixed-point-iteration
 Interpolação e o Polinômio de Lagrange | polynomial-interpolation
 O Método de Runge-Kutta | runge-kutta
+
+= Discrete Mathematics and Its Applications
+Chapter 2. Basic Structures: Sets, Functions, Sequences, Sums, and Matrices
+  2.1 Sets | sets
+  2.2 Set Operations | set-operations
+  2.5 Cardinality of Sets | cardinality
+Chapter 9. Relations
+  9.5 Equivalence Relations | equivalence-relations
+
+= Fundamentos de Matemática Elementar: Conjuntos e Funções
+Capítulo II. Conjuntos
+  Operações com conjuntos | set-operations
+Capítulo IV. Relações
+  Produto cartesiano | relations
+Capítulo XI. Função composta e função inversa
+  Funções sobrejetoras | injective-surjective
+  Função inversa | inverse-functions
+
+= 离散数学
+第一章 集合
+  集合的运算 | set-operations
+  笛卡尔积 | relations
+  等价关系 | equivalence-relations
+  单射与满射 | injective-surjective
+  可数集 | cardinality

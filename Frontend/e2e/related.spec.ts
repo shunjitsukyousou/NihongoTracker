@@ -21,6 +21,7 @@ test('shows the relations and recommendations of a title', async ({ page, reques
     score: 82, votes: null, format: 'tv', status: 'finished', season: 'summer', year: 2020, source: 'manga', minutes: null,
     genres: ['Drama'], tags: Array.from({ length: 12 }, (_, index) => `Tag ${index + 1}`),
     makers: [{ id: 'ast5', name: 'Neko Studio' }], writers: [], directors: [{ id: 'as6', name: 'Taro Neko' }, { id: 'as7', name: 'Inu' }],
+    artists: Array.from({ length: 8 }, (_, index) => ({ id: `as${index + 20}`, name: `Artist ${index + 1}` })),
   };
   const votes = Array.from({ length: 14 }, (_, index) => card(`${index + 10}`, `推薦${index + 1}`, { votes: 1500 - index }));
   await page.route('**/api/media/anime/1/related', (route) =>
@@ -37,7 +38,9 @@ test('shows the relations and recommendations of a title', async ({ page, reques
 
   const details = page.getByLabel('Details', { exact: true });
   for (const text of ['8.2 / 10', 'Summer 2020', 'Neko Studio']) await expect(details).toContainText(text);
-  await expect(details.getByRole('link')).toHaveText(['2020', 'Neko Studio', 'Taro Neko', 'Inu']);
+  await expect(details.getByRole('link')).toHaveText(['2020', 'Neko Studio', 'Taro Neko', 'Inu', ...Array.from({ length: 6 }, (_, index) => `Artist ${index + 1}`)]);
+  await details.getByRole('button', { name: 'and 2 more' }).click();
+  await expect(details.getByRole('link', { name: 'Artist 8' })).toHaveAttribute('href', '/makers/as27');
   await expect(details.getByRole('link', { name: '2020' })).toHaveAttribute('href', '/browse?types=anime&year=2020');
   await expect(page.getByRole('list', { name: 'Genres' }).getByRole('link', { name: 'Drama' }))
     .toHaveAttribute('href', '/browse?types=anime&genres=Drama');

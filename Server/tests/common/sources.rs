@@ -164,7 +164,11 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 "format": "TV", "status": "FINISHED", "season": "SUMMER", "seasonYear": 2020, "source": "LIGHT_NOVEL",
                 "averageScore": 82, "genres": ["Drama"], "tags": [tag(1, "Cats", false), tag(2, "Secret", true)],
                 "studios": { "nodes": [{ "id": 5, "name": "Neko Studio", "isAnimationStudio": true }] },
-                "staff": { "edges": [{ "role": "Director", "node": { "id": 6, "name": { "full": "Taro Neko" } } }] },
+                "staff": { "edges": [
+                    { "role": "Director", "node": { "id": 6, "name": { "full": "Taro Neko" } } },
+                    { "role": "Character Design", "node": { "id": 7, "name": { "full": "Jiro Inu" } } },
+                    { "role": "Art Director", "node": { "id": 8, "name": { "full": "Tori" } } },
+                ] },
                 "relations": { "edges": [
                     { "relationType": "CHARACTER", "node": anime(3, "犬物語", "Inumonogatari", json!(12)) },
                     { "relationType": "SUMMARY", "node": movie },
@@ -283,7 +287,12 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             let tag = |id: &str, name: &str, spoiler: i64| {
                 json!({ "id": id, "name": name, "category": "cont", "rating": 3, "spoiler": spoiler, "lie": false })
             };
+            let member = |id: &str, role: &str| json!({ "id": id, "name": format!("Person {id}"), "role": role });
             json!({ "results": [{
+                "staff": [
+                    member("s11", "scenario"), member("s12", "scenario"), member("s13", "scenario"), member("s14", "scenario"),
+                    member("s15", "chardesign"), member("s15", "art"), member("s16", "art"), member("s16", "art"), member("s17", "music"),
+                ],
                 "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)],
                 "released": "2004-04-28", "devstatus": 0, "length_minutes": 3000, "votecount": 100, "rating": 75.5,
                 "tags": [tag("g1", "Drama", 0), tag("g2", "Cats", 0), tag("g3", "Secret", 1)],

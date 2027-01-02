@@ -1,12 +1,29 @@
-import { SquareStack } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { SquareStack, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { updateAnkiDeckFn } from '../../api/ankiApi';
+import { getApiErrorMessage } from '../../utils/apiError';
+import { confirmDialog } from '../../utils/confirmDialog';
 import { formatPlayTime } from '../../utils/playTime';
 import { plural } from '../../utils/plural';
 import type { WaitingDeck } from '../../utils/timeToLog';
+import Button from '../ui/Button';
 import AnkiLogButton from './AnkiLogButton';
 
 /** The review time of Anki that no log has yet. */
 export default function AnkiTime({ decks }: { decks: WaitingDeck[] }) {
+  const queryClient = useQueryClient();
+  const skip = useMutation({
+    mutationFn: ({ _id, pending }: WaitingDeck) => updateAnkiDeckFn(_id, { loggedUntil: pending.until }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['anki'] }),
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+  const confirmSkip = async (deck: WaitingDeck) => {
+    const message = `Skip ${formatPlayTime(deck.pending.time / 1000)} of Anki without a log? The reviews stay in Anki.`;
+    if (await confirmDialog(message, { destructive: true, confirmLabel: 'Skip' })) skip.mutate(deck);
+  };
+
   return (
     <>
       {decks.map((deck) => (
@@ -26,6 +43,9 @@ export default function AnkiTime({ decks }: { decks: WaitingDeck[] }) {
             </p>
           </div>
           <AnkiLogButton deck={deck} />
+          <Button size="sm" appearance="ghost" shape="square" aria-label="Skip" title="Skip" disabled={skip.isPending} onClick={() => void confirmSkip(deck)}>
+            <Trash2 className="size-4" />
+          </Button>
         </section>
       ))}
     </>

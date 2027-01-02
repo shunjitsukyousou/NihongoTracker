@@ -7,23 +7,23 @@ test('watches a title in two languages at once', async ({ page, request }) => {
   await watch('ja', 12);
   await page.goto('/anime/7/learner');
   const languages = page.getByRole('group', { name: 'Language of the progress' });
-  await expect(page.getByRole('button', { name: 'Completed' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Completed', pressed: true })).toBeVisible();
   await expect(languages).toHaveCount(0);
 
   await watch('zh', 5);
   await page.reload();
   await expect(languages.getByRole('button', { name: 'Chinese' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('5 / 12 episodes')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'In progress' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In progress', pressed: true })).toBeVisible();
   const table = page.getByRole('region', { name: 'Each watch' });
   await expect(table.getByRole('columnheader')).toHaveText(['First watch (Japanese)', 'First watch (Chinese)Not finished']);
 
   const repeats = page.getByRole('region', { name: 'Repeats' });
   await expect(repeats).toHaveCount(0);
   await languages.getByRole('button', { name: 'Japanese' }).click();
-  await expect(page.getByRole('button', { name: 'Completed' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Completed', pressed: true })).toBeVisible();
   await repeats.getByRole('button', { name: 'Start again' }).click();
-  await expect(page.getByRole('button', { name: 'Rewatching' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rewatching', pressed: true })).toBeVisible();
   await expect(page.getByText('0 / 12 episodes')).toBeVisible();
   await languages.getByRole('button', { name: 'Chinese' }).click();
   await expect(page.getByText('5 / 12 episodes')).toBeVisible();
