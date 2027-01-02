@@ -2,19 +2,17 @@
 use axum::extract::{Path, RawQuery, State};
 use axum::http::StatusCode;
 use axum::Json;
-use chrono::{Datelike, Utc};
+use chrono::Utc;
 use serde_json::{json, Value};
 
 use super::params::Params;
-use super::{media, App, Body};
+use super::{App, Body};
 use crate::browse::{self, MAX_PAGE};
 use crate::error::{ApiError, Result};
 use crate::level_picks::{self, LISTENING, MAX_BONUS_PERCENT, READING};
-use crate::library::{Limits, SEARCHABLE};
+use crate::library::SEARCHABLE;
 use crate::log::Category;
-use crate::sources::vndb::BrowseFilter;
 use crate::store::{Change, Kind, Store};
-use crate::taste::MAX_TAGS;
 use crate::{covers, languages, taste};
 use crate::xp::{round, JITEN_MAX};
 
@@ -42,11 +40,6 @@ pub fn languages_of(app: &App, params: &Params) -> Result<Vec<String>> {
     }
 }
 
-/// Whether the page asks for adult titles only.
-fn only_adult(params: &Params) -> bool {
-    params.one("adult") == Some("true")
-}
-
 fn genres_of(params: &Params) -> Vec<String> {
     let genres = list(params, "genres").into_iter().filter(|genre| genre.chars().count() <= MAX_GENRE);
     genres.map(String::from).collect()
@@ -68,21 +61,13 @@ pub fn with_covers(store: &Store, mut answer: Value) -> Json<Value> {
 pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let params = Params::new(query);
     let wanted = languages_of(&app, &params)?;
-    let text: String = params.one("q").map(str::trim).unwrap_or_default().chars().take(MAX_QUERY).collect();
     let difficulty = |name| params.number(name).map(|value| round(value.clamp(0.0, JITEN_MAX), 100.0));
     let (mut low, mut high) = (difficulty("minJiten"), difficulty("maxJiten"));
     if low.zip(high).is_some_and(|(low, high)| low > high) {
         (low, high) = (high, low);
     }
-    let years = 1900..=i64::from(Utc::now().year()) + 2;
-    let mut genres = genres_of(&params);
-    genres.truncate(MAX_GENRES);
     let filters = browse::Filters {
         types: types_of(&params, &SEARCHABLE),
-        genres,
-        // A name of a tag can have a comma.
-        tags: params.one("tags").unwrap_or_default().split('|').filter(|tag| !tag.is_empty()).take(MAX_TAGS).map(String::from).collect(),
-        year: params.one("year").and_then(|year| year.parse().ok()).filter(|year| years.contains(year)),
         min_difficulty: low,
         max_difficulty: high,
         sort: match params.one("sort") {
@@ -91,8 +76,7 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
             Some("rated") => browse::Sort::Rated,
             Some("easiest") => browse::Sort::Easiest,
             Some("hardest") => browse::Sort::Hardest,
-            _ if text.is_empty() => browse::Sort::Popular,
-            _ => browse::Sort::Relevance,
+            _ => browse::Sort::Popular,
         },
         page: params.count("page", 1).clamp(1, MAX_PAGE),
         limit: params.count("limit", 24).clamp(1, 48),
@@ -105,30 +89,10 @@ pub async fn browse(State(app): State<App>, RawQuery(query): RawQuery) -> Result
             Some("none") => Some(1),
             Some(_) => return Err(ApiError::invalid("Invalid voiced")),
         },
-        only_adult: only_adult(&params),
-    };
-    let found = if text.is_empty() {
-        None
-    } else {
-        let language = (filters.languages.len() == 1).then(|| filters.languages[0].clone());
-        let limits = Limits {
-            vns: Some(BrowseFilter { voiced: filters.voiced }),
-            only_adult: filters.only_adult,
-            ..Limits::default()
-        };
-        Some(media::find(&app, &filters.types, &text, language, limits).await)
     };
     let catalogue = app.library.catalogue.snapshot();
     let store = app.store();
-    Ok(with_covers(&store, browse::browse(&store, &catalogue, &filters, found.as_ref(), Utc::now())))
-}
-
-pub async fn genres(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
-    let params = Params::new(query);
-    let wanted = languages_of(&app, &params)?;
-    let types = types_of(&params, &SEARCHABLE);
-    let catalogue = app.library.catalogue.snapshot();
-    Ok(Json(json!({ "genres": browse::all_genres(&app.store(), &catalogue, &types, &wanted, only_adult(&params)) })))
+    Ok(with_covers(&store, browse::browse(&store, &catalogue, &filters, Utc::now())))
 }
 
 /// Titles near the level of the user. The level uses Jiten difficulty, which only Japanese titles

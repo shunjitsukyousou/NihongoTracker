@@ -360,13 +360,6 @@ pub fn features(vn: &Value, seiyuu: Vec<Feature>) -> Features {
     }
 }
 
-/// The VNs that Browse wants from a search.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct BrowseFilter {
-    /// The best voicing of the releases, from 1 to `FULLY_VOICED`. `None` means all VNs.
-    pub voiced: Option<i64>,
-}
-
 /// VNs with a release in one of the languages.
 fn released_in(languages: &[&str]) -> Value {
     let codes = languages.iter().flat_map(|code| languages::vndb_codes(code));
@@ -511,15 +504,10 @@ impl Sources {
         Ok(vns.iter().map(entry).collect())
     }
 
-    /// Searches visual novels with a release in one of the languages, or the ones that Browse wants.
-    pub async fn search_vndb(&self, query: &str, languages: &[String], browse: Option<BrowseFilter>) -> Result<Vec<Value>> {
+    /// Searches visual novels with a release in one of the languages.
+    pub async fn search_vndb(&self, query: &str, languages: &[String]) -> Result<Vec<Value>> {
         let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
-        let scope = if browse.is_some() { browsed_in(&languages) } else { released_in(&languages) };
-        let mut filters = vec![json!("and"), json!(["search", "=", query]), scope];
-        if let Some(level) = browse.and_then(|browse| browse.voiced) {
-            filters.push(has_voiced(level));
-            filters.extend((level + 1..=FULLY_VOICED).map(|better| json!(["release", "!=", ["voiced", "=", better]])));
-        }
+        let filters = json!(["and", ["search", "=", query], released_in(&languages)]);
         self.vns(json!({ "filters": filters, "fields": FIELDS, "sort": "searchrank", "results": SEARCH_RESULTS })).await.map_err(Into::into)
     }
 

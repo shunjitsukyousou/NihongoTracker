@@ -16,16 +16,16 @@ use crate::taste::{Feature, Features, MAX_TAGS};
 use crate::xp::round;
 
 const QUERY: &str = "
-query ($search: String, $ids: [Int], $type: MediaType, $format: MediaFormat, $isAdult: Boolean, $perPage: Int) {
+query ($search: String, $ids: [Int], $type: MediaType, $format: MediaFormat, $perPage: Int) {
   Page(perPage: $perPage) {
-    media(id_in: $ids, search: $search, type: $type, format: $format, isAdult: $isAdult, sort: SEARCH_MATCH) { ...found }
+    media(id_in: $ids, search: $search, type: $type, format: $format, sort: SEARCH_MATCH) { ...found }
   }
 }";
 /// One request with two texts, because AniList allows few requests in a minute.
 const QUERY_OF_TWO: &str = "
-query ($search: String, $other: String, $type: MediaType, $format: MediaFormat, $isAdult: Boolean) {
-  Page { media(search: $search, type: $type, format: $format, isAdult: $isAdult, sort: SEARCH_MATCH) { ...found } }
-  other: Page { media(search: $other, type: $type, format: $format, isAdult: $isAdult, sort: SEARCH_MATCH) { ...found } }
+query ($search: String, $other: String, $type: MediaType, $format: MediaFormat) {
+  Page { media(search: $search, type: $type, format: $format, sort: SEARCH_MATCH) { ...found } }
+  other: Page { media(search: $other, type: $type, format: $format, sort: SEARCH_MATCH) { ...found } }
 }";
 const FOUND: &str = "
 fragment found on Media {
@@ -137,26 +137,19 @@ pub struct List {
     /// The country of the titles, and the language that the catalogue gives them.
     country: &'static str,
     pub language: &'static str,
-    /// Adult titles have lists of their own, because few of them are among the popular titles.
-    is_adult: bool,
 }
 
 const SERIES: &[&str] = &["TV", "TV_SHORT", "ONA", "OVA", "SPECIAL"];
 
-pub const LISTS: [List; 12] = [
-    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 12, country: "JP", language: "ja", is_adult: false },
-    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 10, country: "JP", language: "ja", is_adult: false },
-    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 6, country: "JP", language: "ja", is_adult: false },
-    List { kind: "movie", kind_there: "ANIME", formats: &["MOVIE"], pages: 4, country: "JP", language: "ja", is_adult: false },
+pub const LISTS: [List; 7] = [
+    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 12, country: "JP", language: "ja" },
+    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 10, country: "JP", language: "ja" },
+    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 6, country: "JP", language: "ja" },
+    List { kind: "movie", kind_there: "ANIME", formats: &["MOVIE"], pages: 4, country: "JP", language: "ja" },
     // Donghua, manhua, and Chinese web novels. AniList has fewer of them.
-    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 4, country: "CN", language: "zh", is_adult: false },
-    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 3, country: "CN", language: "zh", is_adult: false },
-    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 2, country: "CN", language: "zh", is_adult: false },
-    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 4, country: "JP", language: "ja", is_adult: true },
-    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 6, country: "JP", language: "ja", is_adult: true },
-    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 1, country: "JP", language: "ja", is_adult: true },
-    List { kind: "movie", kind_there: "ANIME", formats: &["MOVIE"], pages: 1, country: "JP", language: "ja", is_adult: true },
-    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 1, country: "CN", language: "zh", is_adult: true },
+    List { kind: "anime", kind_there: "ANIME", formats: SERIES, pages: 4, country: "CN", language: "zh" },
+    List { kind: "manga", kind_there: "MANGA", formats: &["MANGA", "ONE_SHOT"], pages: 3, country: "CN", language: "zh" },
+    List { kind: "light-novel", kind_there: "MANGA", formats: &["NOVEL"], pages: 2, country: "CN", language: "zh" },
 ];
 
 /// A tag needs this rank to describe a title.
@@ -509,10 +502,10 @@ impl Sources {
     /// One page of popular titles of the country of the list, and whether more pages follow.
     pub async fn anilist_page(&self, list: &List, sort: &str, page: usize) -> std::result::Result<(Vec<Value>, bool), Failure> {
         let query = format!(
-            "query ($page: Int, $type: MediaType, $formats: [MediaFormat], $country: CountryCode, $isAdult: Boolean) {{
+            "query ($page: Int, $type: MediaType, $formats: [MediaFormat], $country: CountryCode) {{
   Page(page: $page, perPage: {PAGE_SIZE}) {{
     pageInfo {{ hasNextPage }}
-    media(type: $type, format_in: $formats, countryOfOrigin: $country, isAdult: $isAdult, sort: {sort}) {{
+    media(type: $type, format_in: $formats, countryOfOrigin: $country, isAdult: false, sort: {sort}) {{
       {TASTE_FIELDS}
       {MEDIA_FIELDS}
     }}
@@ -520,7 +513,7 @@ impl Sources {
 }}"
         );
         let variables = json!({
-            "page": page, "type": list.kind_there, "formats": list.formats, "country": list.country, "isAdult": list.is_adult,
+            "page": page, "type": list.kind_there, "formats": list.formats, "country": list.country,
         });
         let mut data = self.graphql(&query, variables).await?;
         let has_more = data["Page"]["pageInfo"]["hasNextPage"] == true;
@@ -625,14 +618,10 @@ impl Sources {
         Ok(pages.map(convert).collect())
     }
 
-    /// `texts` has one text, or the same text in two kinds of characters. Without `only_adult`, the search
-    /// finds all titles.
-    pub async fn search_anilist(&self, kind: &str, texts: &[String], only_adult: bool) -> Result<Vec<Value>> {
+    /// `texts` has one text, or the same text in two kinds of characters.
+    pub async fn search_anilist(&self, kind: &str, texts: &[String]) -> Result<Vec<Value>> {
         let mut variables = variables(kind);
         variables["search"] = json!(texts[0]);
-        if only_adult {
-            variables["isAdult"] = json!(true);
-        }
         let mut query = QUERY;
         if let Some(other) = texts.get(1) {
             variables["other"] = json!(other);

@@ -18,9 +18,9 @@ use crate::store::media_type;
 use crate::taste::Features;
 
 /// A file with another version starts empty. Change it when the format of an entry changes.
-const VERSION: i64 = 3;
-/// Its entries still work, but it has no adult titles of AniList.
-const VERSION_WITHOUT_ADULT: i64 = 2;
+const VERSION: i64 = 4;
+/// Their entries still work. The second one also has lists of adult titles, which no page shows anymore.
+const OLDER_VERSIONS: [i64; 2] = [2, 3];
 const SCHEMA: &str = "
 DROP TABLE IF EXISTS titles;
 DROP TABLE IF EXISTS refreshes;
@@ -105,20 +105,14 @@ impl Entry {
         key(media_type(&self.media), self.id())
     }
 
-    /// Whether the title is from the adult lists of AniList. Only Browse shows these, when the user asks
-    /// for adult titles.
-    pub fn is_adult_extra(&self) -> bool {
-        self.source == Source::Anilist && self.media["isAdult"] == true
-    }
-
     /// Whether the title exists in one of the languages.
     pub fn is_in(&self, wanted: &[String]) -> bool {
         self.languages.iter().any(|code| wanted.contains(code))
     }
 }
 
-/// The source, the type, and whether the titles are adult extras. The popularity compares titles of one group.
-type Group<'a> = (Source, &'a str, bool);
+/// The source and the type. The popularity compares titles of one group.
+type Group<'a> = (Source, &'a str);
 
 /// The titles at one moment. A refresh makes a new snapshot, so readers need no lock.
 #[derive(Default)]
@@ -131,7 +125,7 @@ impl Snapshot {
     fn new(titles: HashMap<String, Arc<Entry>>) -> Self {
         let mut groups: HashMap<Group, Vec<(&String, i64)>> = HashMap::new();
         for (key, entry) in &titles {
-            let group = groups.entry((entry.source, media_type(&entry.media), entry.is_adult_extra())).or_default();
+            let group = groups.entry((entry.source, media_type(&entry.media))).or_default();
             group.push((key, entry.votes.unwrap_or(0)));
         }
         let mut popularity = HashMap::new();
@@ -148,12 +142,8 @@ impl Snapshot {
         self.titles.get(&key(kind, id)).map(Arc::as_ref)
     }
 
-    /// The titles of some types, in no order, without the adult lists of AniList.
+    /// The titles of some types, in no order.
     pub fn of<'a>(&'a self, kinds: &'a [&'a str]) -> impl Iterator<Item = &'a Entry> {
-        self.with_adult(kinds).filter(|entry| !entry.is_adult_extra())
-    }
-
-    pub fn with_adult<'a>(&'a self, kinds: &'a [&'a str]) -> impl Iterator<Item = &'a Entry> {
         self.titles.values().map(Arc::as_ref).filter(|entry| kinds.contains(&media_type(&entry.media)))
     }
 
@@ -187,8 +177,9 @@ fn read(path: &Path) -> rusqlite::Result<Saved> {
     db.pragma_update(None, "journal_mode", "WAL")?;
     db.pragma_update(None, "synchronous", "NORMAL")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if version == VERSION_WITHOUT_ADULT {
-        db.execute("DELETE FROM refreshes WHERE source = ?1", [Source::Anilist.refresh_key()])?;
+    if OLDER_VERSIONS.contains(&version) {
+        let adult = "DELETE FROM titles WHERE json_extract(body, '$.source') = ?1 AND json_extract(body, '$.media.isAdult')";
+        db.execute(adult, [Source::Anilist.name()])?;
         db.pragma_update(None, "user_version", VERSION)?;
     } else if version != VERSION {
         db.execute_batch(SCHEMA)?;

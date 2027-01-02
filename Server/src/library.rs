@@ -15,7 +15,6 @@ use crate::{languages, makers};
 use crate::media::{card, names, release_year};
 use crate::own_titles::is_own;
 use crate::series::{Node, Nodes};
-use crate::sources::vndb::BrowseFilter;
 use crate::sources::{anilist, jiten, open_library, vndb, Config, Related, Sources, Works};
 use crate::store::media_type;
 use crate::taste::{self, Features};
@@ -67,23 +66,10 @@ impl BookSource {
     }
 }
 
-/// Limits of a search for some types.
-#[derive(Clone, Copy, Default, Debug)]
-pub struct Limits {
-    /// The only source for books.
-    pub books: Option<BookSource>,
-    /// The VNs of Browse. The log form also finds translations, so it has none.
-    pub vns: Option<BrowseFilter>,
-    /// AniList then gives only adult titles, and the catalogue adds its adult lists.
-    pub only_adult: bool,
-}
-
 /// The titles of a search.
 pub struct Results {
     /// Each title with its score. The best match comes first.
     pub titles: Vec<(f64, Value)>,
-    /// The IDs of the VNs that VNDB gave for the limits of the search.
-    pub vns: HashSet<String>,
     /// A source did not answer, so titles can be missing.
     pub incomplete: bool,
     /// The names of these sources.
@@ -290,16 +276,16 @@ impl Library {
         (media, failed)
     }
 
-    async fn ask(&self, kind: &str, query: &str, wanted: &[String], limits: Limits) -> Answer {
+    async fn ask(&self, kind: &str, query: &str, wanted: &[String], books: Option<BookSource>) -> Answer {
         let sources = &self.sources;
         let texts = &texts_to_ask(query, wanted);
-        let anilist = async || ("AniList", vec![sources.search_anilist(kind, texts, limits.only_adult).await]);
+        let anilist = async || ("AniList", vec![sources.search_anilist(kind, texts).await]);
         let jiten = async || ("Jiten", vec![self.jiten_search(kind, query, wanted).await]);
         match kind {
             // AniList has titles from all countries, and a title can be watched in another language.
             "anime" | "manga" | "light-novel" => joined([anilist().await]),
-            "vn" => joined([("VNDB", join_all(texts.iter().map(|text| sources.search_vndb(text, wanted, limits.vns))).await)]),
-            "book" => self.books(texts, wanted, limits.books).await,
+            "vn" => joined([("VNDB", join_all(texts.iter().map(|text| sources.search_vndb(text, wanted))).await)]),
+            "book" => self.books(texts, wanted, books).await,
             "movie" => joined(<[_; 2]>::from(join(anilist(), jiten()).await)),
             "tv show" => {
                 let shows = join_all(texts.iter().map(|text| sources.search_tvmaze(text, wanted)));
@@ -317,12 +303,12 @@ impl Library {
     }
 
     /// Searches the sources of one type.
-    async fn search_type(&self, kind: &str, query: &str, wanted: &[String], limits: Limits) -> Found {
-        let key = key(kind, &format!("{limits:?}:{}:{}", wanted.join(","), query.to_lowercase()));
+    async fn search_type(&self, kind: &str, query: &str, wanted: &[String], books: Option<BookSource>) -> Found {
+        let key = key(kind, &format!("{books:?}:{}:{}", wanted.join(","), query.to_lowercase()));
         if let Some(found) = self.searches.get(&key) {
             return found;
         }
-        let (media, failed) = self.ask(kind, query, wanted, limits).await;
+        let (media, failed) = self.ask(kind, query, wanted, books).await;
         let keep = if failed.is_empty() { KEEP } else { RETRY };
         let found = Found { media: Arc::new(media), failed };
         // A search on TVmaze gives no episodes, so the page of a show reads them.
@@ -348,10 +334,10 @@ impl Library {
         kinds: &[&str],
         query: &str,
         wanted: &[String],
-        limits: Limits,
+        books: Option<BookSource>,
     ) -> Results {
         let (query, text) = (query.trim(), &Wanted::new(query));
-        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted, limits))).await;
+        let live = join_all(kinds.iter().map(|kind| self.search_type(kind, query, wanted, books))).await;
         let mut seen = HashSet::new();
         let mut twins = Twins::default();
         let mut results: Vec<(f64, Value)> = Vec::new();
@@ -369,8 +355,7 @@ impl Library {
         // The catalogue has popular Japanese titles.
         let has_japanese = wanted.iter().any(|code| code == languages::JAPANESE);
         let popular: Vec<&Value> = catalogue
-            .with_adult(kinds)
-            .filter(|entry| limits.only_adult || !entry.is_adult_extra())
+            .of(kinds)
             .map(|entry| &entry.media)
             .filter(|media| has_japanese && match_score(text, media) > 0.0)
             .collect();
@@ -387,12 +372,10 @@ impl Library {
             results.push((match_score(text, media).max(LIVE_SCORE), media.clone()));
         }
         results.sort_by(|(a, _), (b, _)| b.total_cmp(a));
-        let live_vns = live.iter().flat_map(|found| found.media.iter()).filter(|media| media_type(media) == "vn");
-        let vns = live_vns.filter_map(|media| media["contentId"].as_str().map(String::from)).collect();
         let mut failed: Vec<&str> = live.iter().flat_map(|found| found.failed.iter().copied()).collect();
         failed.sort_unstable();
         failed.dedup();
-        Results { titles: results, vns, incomplete: !failed.is_empty(), failed }
+        Results { titles: results, incomplete: !failed.is_empty(), failed }
     }
 
     async fn fetch(&self, kind: &str, id: &str) -> Result<Option<Value>> {

@@ -87,15 +87,12 @@ export default function AnimeBrowse() {
           <BrowseResults
             queryKey={['browse', 'anime', request]}
             load={(page) => browseAnilistFn('anime', request, page)}
-            width="beside"
-            showsCount
           />
         </section>
       ) : (
         <div className="space-y-10">
           <BrowseSections
-            types={['anime']}
-            width="beside"
+            type="anime"
             onViewAll={(sort, level) => change({ ...filters, sort, levels: level ? [level] : [] })}
           />
         </div>

@@ -5,16 +5,12 @@ import InfiniteScrollSentinel from '../ui/InfiniteScrollSentinel';
 import QueryError from '../ui/QueryError';
 import BrowseCard from './BrowseCard';
 
-/** `beside` leaves room for the filters beside the titles. */
-const GRID_CLASSES = {
-  full: 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6',
-  beside: 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5',
-};
-export type GridWidth = keyof typeof GRID_CLASSES;
+/** The filters are beside the titles. */
+const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5';
 
-export function BrowseGrid({ items, width = 'full' }: { items: IBrowseItem[]; width?: GridWidth }) {
+export function BrowseGrid({ items }: { items: IBrowseItem[] }) {
   return (
-    <div className={GRID_CLASSES[width]}>
+    <div className={GRID_CLASS}>
       {items.map((item) => (
         <BrowseCard key={`${item.type}:${item.contentId}`} item={item} />
       ))}
@@ -22,9 +18,9 @@ export function BrowseGrid({ items, width = 'full' }: { items: IBrowseItem[]; wi
   );
 }
 
-export function SkeletonGrid({ count, width = 'full' }: { count: number; width?: GridWidth }) {
+export function SkeletonGrid({ count }: { count: number }) {
   return (
-    <div className={GRID_CLASSES[width]} aria-busy="true">
+    <div className={GRID_CLASS} aria-busy="true">
       {Array.from({ length: count }, (_, index) => (
         <div key={index}>
           <div className="skeleton aspect-[2/3] w-full" />
@@ -35,17 +31,13 @@ export function SkeletonGrid({ count, width = 'full' }: { count: number; width?:
   );
 }
 
-/** The pages of a search. `showsCount` adds the number of titles above them. */
+/** The pages of a search, with the number of titles above them. */
 export function BrowseResults({
   queryKey,
   load,
-  width,
-  showsCount = false,
 }: {
   queryKey: unknown[];
   load: (page: number) => Promise<IBrowseResponse>;
-  width?: GridWidth;
-  showsCount?: boolean;
 }) {
   const query = useInfiniteQuery({
     queryKey,
@@ -55,7 +47,7 @@ export function BrowseResults({
     staleTime: 5 * 60 * 1000,
   });
 
-  if (query.isPending) return <SkeletonGrid count={width === 'beside' ? 10 : 12} width={width} />;
+  if (query.isPending) return <SkeletonGrid count={10} />;
   if (query.isError && !query.data) {
     return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
   }
@@ -69,12 +61,12 @@ export function BrowseResults({
   }
   return (
     <div className="space-y-6">
-      {showsCount && items.length > 0 && (
+      {items.length > 0 && (
         <p className="text-sm text-base-content/70">
           {`${items.length}${query.hasNextPage ? '+' : ''} ${plural(items.length, 'title', 'titles')}`}
         </p>
       )}
-      <BrowseGrid items={items} width={width} />
+      <BrowseGrid items={items} />
       {query.isFetchNextPageError ? (
         <QueryError error={query.error} onRetry={() => void query.fetchNextPage()} />
       ) : (
