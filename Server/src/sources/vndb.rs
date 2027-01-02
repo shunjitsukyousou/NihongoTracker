@@ -5,7 +5,7 @@ use futures_util::future::try_join;
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use super::{description, facts, items, request, text, title, year, Failure, Related, Sources, Works};
+use super::{description, facts, items, named, request, text, title, year, Failure, Related, Sources, Works};
 use crate::languages;
 use crate::makers;
 use crate::catalogue::{Entry, Source};
@@ -166,6 +166,8 @@ fn facts_of(vn: &Value) -> Value {
         "year": year(vn["released"].as_str()),
         "source": null,
         "minutes": vn["length_minutes"],
+        "characterDesigners": named(staff(&vn, "chardesign")),
+        "artists": named(staff(&vn, "art")),
     }))
 }
 
@@ -325,18 +327,20 @@ pub fn cast(vn: &Value) -> Vec<Feature> {
     actors.into_iter().take(MAX_SEIYUU).map(|(_, actor)| actor).collect()
 }
 
+/// The people with a role in a VN. VNDB repeats a person for each credit.
+fn staff(vn: &Value, role: &str) -> Vec<Feature> {
+    let mut found: Vec<Feature> = Vec::new();
+    for member in items(&vn["staff"]).filter(|member| member["role"] == role).map(person) {
+        if !found.iter().any(|known| known.id == member.id) {
+            found.push(member);
+        }
+    }
+    found
+}
+
 /// The features of a VN for the recommendations. Spoiler tags are not in it, because the app shows
 /// features as reasons.
 pub fn features(vn: &Value, seiyuu: Vec<Feature>) -> Features {
-    let staff = |role: &str| {
-        let mut found: Vec<Feature> = Vec::new();
-        for member in items(&vn["staff"]).filter(|member| member["role"] == role).map(person) {
-            if !found.iter().any(|known| known.id == member.id) {
-                found.push(member);
-            }
-        }
-        found
-    };
     let is_taste = |tag: &&Value| {
         matches!(tag["category"].as_str(), Some("cont" | "tech"))
             && !NOT_A_TASTE.contains(&tag["name"].as_str().unwrap_or_default().trim().to_lowercase().as_str())
@@ -353,8 +357,8 @@ pub fn features(vn: &Value, seiyuu: Vec<Feature>) -> Features {
     tags.truncate(MAX_TAGS);
     Features {
         tags,
-        writers: staff("scenario"),
-        directors: staff("director"),
+        writers: staff(vn, "scenario"),
+        directors: staff(vn, "director"),
         seiyuu,
         developers: items(&vn["developers"]).map(person).collect(),
     }

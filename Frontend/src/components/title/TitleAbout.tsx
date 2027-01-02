@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { jitenLevel } from '../../constants/jitenLevels';
@@ -7,7 +7,7 @@ import { useRelatedTitles } from '../../hooks/useRelatedTitles';
 import type { IMediaPage } from '../../types';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { isBrowsed } from '../../api/browseApi';
-import { sourceScore, titleFacts } from '../../utils/titleFacts';
+import { shortFact, sourceScore, titleFacts, type FactPart } from '../../utils/titleFacts';
 import { titleLinks } from '../../utils/titleLinks';
 import { numberWithCommas } from '../../utils/utils';
 import { buttonClass } from '../ui/buttons';
@@ -20,6 +20,23 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-xs text-base-content/70">{label}</dt>
       <dd className="break-words text-sm font-medium">{children}</dd>
     </div>
+  );
+}
+
+function FactParts({ parts }: { parts: FactPart[] }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { shown, hidden } = shortFact(parts);
+  return (
+    <>
+      {(isOpen ? parts : shown).map(({ text, to }, index) =>
+        to ? <Link key={index} to={to} className="link-hover text-primary">{text}</Link> : text
+      )}
+      {hidden > 0 && (
+        <button type="button" className="link-hover ml-1 text-base-content/70" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+          {isOpen ? 'Show fewer' : `and ${hidden} more`}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -82,10 +99,8 @@ export default function TitleAbout({ media, children }: { media: IMediaPage; chi
           </Fact>
         )}
         {titleFacts(media, facts, relations).map(({ label: fact, parts }) => (
-          <Fact key={fact} label={fact}>
-            {parts.map(({ text, to }, index) =>
-              to ? <Link key={index} to={to} className="link-hover text-primary">{text}</Link> : text
-            )}
+          <Fact key={`${media.type}:${media.contentId}:${fact}`} label={fact}>
+            <FactParts parts={parts} />
           </Fact>
         ))}
       </dl>

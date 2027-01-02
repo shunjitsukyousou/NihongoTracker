@@ -96,7 +96,7 @@ async fn the_first_topics_do_not_double_and_do_not_undo_a_change() {
     for computer in [&two, &late] {
         assert_eq!(shown(computer).await, shown(&one).await);
         let topics = names(&computer.get("/topics").await, "name");
-        assert_eq!(topics.len(), 441);
+        assert_eq!(topics.len(), 446);
         assert!(topics.contains(&"Algebra 1".into()));
     }
 }

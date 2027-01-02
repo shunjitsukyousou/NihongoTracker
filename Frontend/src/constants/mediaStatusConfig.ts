@@ -6,6 +6,7 @@ interface MediaStatusConfig {
   label: string;
   badgeClass: string;
   buttonClass: string;
+  textClass: string;
   icon: LucideIcon;
 }
 
@@ -15,30 +16,35 @@ export const MEDIA_STATUS_CONFIG: Record<MediaStatus, MediaStatusConfig> = {
     label: MEDIA_STATUS_LABELS.completed,
     badgeClass: 'badge-success',
     buttonClass: 'btn-success',
+    textClass: 'text-success',
     icon: CircleCheck,
   },
   dropped: {
     label: MEDIA_STATUS_LABELS.dropped,
     badgeClass: 'badge-error',
     buttonClass: 'btn-error',
+    textClass: 'text-error',
     icon: Ban,
   },
   paused: {
     label: MEDIA_STATUS_LABELS.paused,
     badgeClass: 'badge-warning',
     buttonClass: 'btn-warning',
+    textClass: 'text-warning',
     icon: Clock,
   },
   planning: {
     label: MEDIA_STATUS_LABELS.planning,
     badgeClass: 'badge-info',
     buttonClass: 'btn-info',
+    textClass: 'text-info',
     icon: Star,
   },
   in_progress: {
     label: MEDIA_STATUS_LABELS.in_progress,
     badgeClass: 'badge-primary',
     buttonClass: 'btn-primary',
+    textClass: 'text-primary',
     icon: Play,
   },
 };

@@ -18,10 +18,12 @@ import { useAskProblem } from '../problemContext';
 import type { QuizMessage } from '../store';
 import { withoutBold } from '../cardText';
 import { useAddToAnki } from '../useAddToAnki';
+import { HELP } from '../commands';
 import CardContent from './CardContent';
 import CardText from './CardText';
 import Choices from './Choices';
 import { cardCount, type DeckIndex } from '../deckTree';
+import ConquestList from './ConquestList';
 import DeckBrowser from './DeckBrowser';
 import LessonButton from './LessonButton';
 
@@ -135,6 +137,27 @@ function Content({ message, channel, index, onSend, onAddDeck, onOpenReports, on
             Add a quiz
           </Button>
         )}
+      </Embed>
+    );
+  }
+  if (message.kind === 'conquests') {
+    return (
+      <Embed title={`Active conquests in #${channel.name}`}>
+        <ConquestList channel={channel} index={index} isActiveOnly onStart={(names) => onSend(`!quiz ${names}`)} />
+      </Embed>
+    );
+  }
+  if (message.kind === 'help') {
+    return (
+      <Embed title="Commands">
+        <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+          {HELP.map(([command, text]) => (
+            <div key={command} className="contents">
+              <dt><code>{command}</code></dt>
+              <dd className="mb-2 text-base-content/70 sm:mb-0">{text}</dd>
+            </div>
+          ))}
+        </dl>
       </Embed>
     );
   }

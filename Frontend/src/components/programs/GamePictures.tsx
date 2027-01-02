@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Camera, ChevronLeft, ChevronRight, EyeOff, Quote, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { deleteGamePictureFn, gamePictureUrl } from '../../api/gamePicturesApi';
+import { useArrowSteps } from '../../hooks/useArrowSteps';
 import { useDateFormatting } from '../../hooks/useDateFormatting';
 import { gamePicturesKey, isAdultWork, useGamePictures } from '../../hooks/useGamePictures';
 import type { IMediaDocument } from '../../types';
@@ -35,13 +36,15 @@ export default function GamePictures({ media, blurAdult }: {
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
+  const index = pictures.findIndex(({ name }) => name === open);
+  const current = pictures[index];
+  const step = (delta: number) => setOpen(pictures[(index + delta + pictures.length) % pictures.length].name);
+  const viewer = useRef<HTMLDivElement>(null);
+  useArrowSteps(step, Boolean(current) && pictures.length > 1, viewer);
   if (pictures.length === 0) return null;
 
   const isBlurred = blurAdult && isAdultWork(media);
-  const index = pictures.findIndex(({ name }) => name === open);
-  const current = pictures[index];
   const urlOf = (name: string) => gamePictureUrl(media.type, media.contentId, name);
-  const step = (delta: number) => setOpen(pictures[(index + delta + pictures.length) % pictures.length].name);
   const confirmRemove = async (name: string) => {
     if (await confirmDialog('Delete this picture? It cannot come back.', { destructive: true, confirmLabel: 'Delete' })) {
       remove.mutate(name);
@@ -87,7 +90,7 @@ export default function GamePictures({ media, blurAdult }: {
 
       <Modal open={Boolean(current)} onClose={() => setOpen(null)} size="xl" title={current && formatDateTime(current.at)}>
         {current && (
-          <div className="flex flex-col gap-3">
+          <div ref={viewer} className="flex flex-col gap-3">
             <img src={urlOf(current.name)} alt="" className="h-auto w-full rounded-box" />
             <div className="flex items-center justify-between">
               <Button appearance="ghost" size="sm" aria-label="Previous picture" disabled={pictures.length < 2} onClick={() => step(-1)}>

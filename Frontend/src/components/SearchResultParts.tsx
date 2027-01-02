@@ -6,10 +6,11 @@ interface SearchResultPartsProps {
   media: SearchResultType;
   isBlurred: boolean;
   isActive?: boolean;
+  showsType?: boolean;
 }
 
 /** The cover, the names, and the type of a search result. The row around them is a button. */
-function SearchResultParts({ media, isBlurred, isActive = false }: SearchResultPartsProps) {
+function SearchResultParts({ media, isBlurred, isActive = false, showsType = true }: SearchResultPartsProps) {
   const { label, icon: TypeIcon, color } = mediaTypeConfig(media.type);
 
   return (
@@ -38,10 +39,12 @@ function SearchResultParts({ media, isBlurred, isActive = false }: SearchResultP
         )}
       </div>
 
-      <span className={`badge badge-sm gap-1 flex-shrink-0 ${isActive ? 'badge-primary' : 'badge-ghost'}`}>
-        <TypeIcon className="w-3 h-3" />
-        <span className="sr-only sm:not-sr-only">{label}</span>
-      </span>
+      {showsType && (
+        <span className={`badge badge-sm gap-1 flex-shrink-0 ${isActive ? 'badge-primary' : 'badge-ghost'}`}>
+          <TypeIcon className="w-3 h-3" />
+          <span className="sr-only sm:not-sr-only">{label}</span>
+        </span>
+      )}
     </>
   );
 }

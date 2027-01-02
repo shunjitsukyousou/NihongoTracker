@@ -45,6 +45,38 @@ test('starts with the last type of the search', async ({ page }) => {
   await expect(type).toHaveText('Manga');
 });
 
+test('shows the status of each title, and the type only with all types', async ({ page, request }) => {
+  await addLog(request, { type: 'book', time: 60, mediaId: 'test-1', mediaData: { contentTitleNative: '猫の本' } });
+  await request.post('/api/own-titles', { data: { type: 'vn', name: '猫の詩' } });
+  await request.post('/api/users/media/status', { data: { type: 'book', mediaId: 'test-1', status: 'paused' } });
+  await page.goto('/check-up');
+  const search = page.getByPlaceholder('Search media...');
+  const type = page.getByRole('button', { name: 'Filter by media type' });
+  const book = page.getByRole('button', { name: /^猫の本.*Paused$/ });
+  const vn = page.getByRole('button', { name: /^猫の詩.*No status$/ });
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await search.fill('猫の');
+  await expect(book).toContainText('Book');
+  await expect(vn).toContainText('Visual Novel');
+
+  await type.click();
+  await page.getByRole('menuitem', { name: 'Visual Novel' }).click();
+  await expect(vn).toBeVisible();
+  await expect(vn).not.toContainText('Visual Novel');
+  await expect(book).toHaveCount(0);
+
+  // Backspace in the empty field goes back to all types.
+  await expect(search).toBeFocused();
+  await search.fill('');
+  await search.press('Backspace');
+  await expect(type).toHaveText('All types');
+  await search.fill('猫の');
+  await expect(book).toBeVisible();
+});
+
 test('logs a title from the search, and goes back to the page', async ({ page, request }) => {
   const short = { contentTitleNative: '猫の話', episodeDuration: 12 };
   await addLog(request, { type: 'anime', episodes: 1, mediaId: '7', mediaData: short });
