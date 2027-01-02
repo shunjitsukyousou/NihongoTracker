@@ -39,6 +39,7 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The search of anime in Browse with the real AniList (2027-01-01): two genres together, a tag that you exclude, a studio with many titles, a season, and a Chinese title. AniList allows 30 requests in a minute, so see if it refuses some after fast changes.
 - [ ] The search of manga and light novels in Browse with the real AniList (2027-01-01): an author with many titles, an author that you exclude, each status, a number of volumes, and the levels some minutes after the update, also for light novels.
 - [ ] The notes with your own data (2027-01-01): a mention in a log with a Japanese and a Chinese keyboard, the preview after a tap on a real phone, and a page on the second computer after a sync. Update both computers first, because an older version does not know the pages. Also the Notes tab: the note for the next log in a real session, a page from a character of VNDB and of AniList, and the titles of a real series as connected stories, which were not tried with the real sources. And a page that both computers change before a sync: the older text must show below the page.
+- [ ] The links of the browser on Windows (2027-01-02): the extension from the folder of the installed app, a link from Discord, the app in front of the browser, and the app in the tray. Each real site: VNDB, AniList, IGDB with your key, Jiten, TVmaze, Google Books, and Open Library. A link in the app to a source must stay on the site.
 
 ## Browse
 

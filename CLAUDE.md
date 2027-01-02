@@ -12,6 +12,7 @@ The repository is a monorepo with no root `package.json`:
 - `Stem/`: a Rust library for STEM study tracking with a database of its own (`stem.db`). The server runs it at `/api/stem`. Read `Stem/README.md` before changing it, and `docs/stem-plan.md` for the plan.
 - `Frontend/`: React 19, TypeScript, Vite, TanStack Query, Zustand, Tailwind CSS v4, and daisyUI v5. Production output is `Frontend/dist`.
 - `App/`: the Tauri desktop app. The Rust server runs inside it and serves the frontend build. Read `App/README.md` for builds and releases.
+- `Extension/`: the browser extension for Chromium. It sends the title pages of the sources to the app, without a build step. `Server/src/page_links.rs` decides which addresses open, so add a new source there and in `SITES` of `background.js`. Never change the `key` of its manifest, because the server knows its ID. `e2e/browser-links.spec.ts` tests it.
 
 The repository had a TypeScript server in `Backend/`, an Electron app in `Desktop/`, and a Capacitor Android app in `Mobile/`. All are gone. Do not add code that needs them.
 

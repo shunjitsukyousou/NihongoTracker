@@ -11,6 +11,7 @@ use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 use std::fs;
 
+use nihongotracker::page_links::{self, BrowserLinks};
 use nihongotracker::{paths, problems};
 use nihongotracker::server::{self, Options, Running};
 use nihongotracker::settings_file::SettingsFile;
@@ -92,7 +93,9 @@ fn is_loading_page(url: &Url) -> bool {
 
 fn open_outside(app: &AppHandle, url: &Url) {
     if matches!(url.scheme(), "http" | "https") {
-        if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
+        // Without the mark, the browser extension sends the page of a source back to the app.
+        let address = page_links::to_site(url.as_str()).unwrap_or_else(|| url.to_string());
+        if let Err(error) = app.opener().open_url(address, None::<&str>) {
             problems::report(format!("The browser did not open {url}: {error}"));
         }
     }
@@ -113,14 +116,27 @@ fn go_to(window: &WebviewWindow, url: &Url) {
     let _ = window.eval(format!("(window.openPage ?? ((path) => location.assign(path)))({path})"));
 }
 
+/// A folder of the installed app with a file that it must have. `cargo run` uses the folder of the repository.
+fn resource_folder(app: &AppHandle, name: &str, repository: &str, file: &str) -> Option<PathBuf> {
+    let bundled = app.path().resource_dir().ok().map(|folder| folder.join(name));
+    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(repository);
+    bundled.into_iter().chain([own]).find(|folder| folder.join(file).is_file())
+}
+
 fn frontend_folder(app: &AppHandle) -> Option<PathBuf> {
-    let bundled = app.path().resource_dir().ok().map(|folder| folder.join("frontend"));
-    if let Some(folder) = bundled.filter(|folder| folder.join("index.html").is_file()) {
-        return Some(folder);
-    }
-    // `cargo run` uses the frontend build of the repository.
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Frontend/dist");
-    repository.join("index.html").is_file().then_some(repository)
+    resource_folder(app, "frontend", "Frontend/dist", "index.html")
+}
+
+/// Opens the pages that the browser extension asks for.
+fn browser_links(app: &AppHandle) -> Option<BrowserLinks> {
+    let extension = resource_folder(app, "extension", "Extension", "manifest.json")?;
+    let app = app.clone();
+    let show = move |page: &str| {
+        if let Some(url) = START_PAGE.get().and_then(|start| start.join(page).ok()) {
+            background::show_page(&app, url);
+        }
+    };
+    Some(BrowserLinks { show: Arc::new(show), extension })
 }
 
 fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -295,6 +311,7 @@ async fn start_server(app: &AppHandle, any_free_port: bool) {
         frontend: frontend_folder(app),
         notifier: Some(notices::notifier(app)),
         small_window: Some(small_window::for_server(app)),
+        browser_links: browser_links(app),
         settings: Some(app.state::<Arc<SettingsFile>>().inner().clone()),
         restart: Some(Arc::new({
             let app = app.clone();

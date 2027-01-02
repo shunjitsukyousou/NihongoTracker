@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.8",
+    "changes": [
+      "Title pages of VNDB, AniList, IGDB, Jiten, TVmaze, Google Books, and Open Library can open here when you click a link in your browser. Add the extension in Settings, This computer."
+    ]
+  },
+  {
     "version": "1.1.7",
     "changes": [
       "A title can have story notes: turn them on in its menu. Its tab Notes has your pages by category, a search, and a note that you write while you read, which goes into your next log.",
