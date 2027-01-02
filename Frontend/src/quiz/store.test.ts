@@ -1,12 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  const items = new Map<string, string>();
-  vi.stubGlobal('sessionStorage', {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => items.set(key, value),
-    removeItem: (key: string) => items.delete(key),
-  });
+  for (const name of ['sessionStorage', 'localStorage']) {
+    const items = new Map<string, string>();
+    vi.stubGlobal(name, {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
+      removeItem: (key: string) => items.delete(key),
+    });
+  }
 });
 
 import { startRun } from './run';
@@ -34,6 +36,21 @@ it('ends after the question on the screen when the owner stops', () => {
   expect(report).toMatchObject({
     kind: 'report', id: 'r', report: { answers: [{ right: true }, { question: '後', right: true, tries: 2, seconds: 2 }] },
   });
+});
+
+it('keeps the running quiz and an unsaved report after a restart of the app', async () => {
+  answerQuestion('えき', 2000);
+  beginRun(startRun({ id: 'zh', channel: 'zh', title: 'HSK', rule: 'zh', cards }, 1000), 1000);
+  answerQuestion('えき', 2000);
+  stopAfterQuestion();
+  endQuestion('skipped', 3000);
+  beginRun(startRun({ id: 'r', channel: 'ja', title: 'N5', rule: 'ja', cards }, 4000), 4000);
+  answerQuestion('えき', 5000);
+  sessionStorage.removeItem('quizChats');
+  await useQuizStore.persist.rehydrate();
+  const { run, chats } = useQuizStore.getState();
+  expect(run).toMatchObject({ id: 'r', since: null, answers: [{ right: true }] });
+  expect(chats.zh.slice(-1)[0]).toMatchObject({ kind: 'report', id: 'zh', state: 'failed' });
 });
 
 it('keeps the last start of each channel after the end of a quiz', () => {

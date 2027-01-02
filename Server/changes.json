@@ -19,7 +19,9 @@
       "A computer that joins the sync with an older copy of your data, such as a restored backup, no longer replaces newer changes of the other computer.",
       "Two computers that change the same title or log before a sync now keep both changes: a log on one no longer takes back a finish, a score, or a reread of the other. Update both computers first.",
       "When two computers log the same Anki reviews, the log that stays now has the whole time of the day.",
-      "The folder for backups on another drive keeps the newest 10 copies of each game's saves, also after this computer lost its own copies."
+      "The folder for backups on another drive keeps the newest 10 copies of each game's saves, also after this computer lost its own copies.",
+      "A running quiz is still there after you quit the app, and a report that was not saved yet is saved on the next start.",
+      "Quit, and an update, ask first when a form has changes that you did not save."
     ]
   },
   {

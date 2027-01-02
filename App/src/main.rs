@@ -409,6 +409,9 @@ async fn check_for_updates(app: &AppHandle, asked: bool) {
             return;
         }
     };
+    if !background::may_close(app).await {
+        return;
+    }
     stop_server(app).await;
     background::show_after_restart(app);
     // On Windows the installer closes this program and opens the new version.

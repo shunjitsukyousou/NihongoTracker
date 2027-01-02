@@ -1,6 +1,7 @@
 //! Keeps the app running in the tray while its window is closed, and starts it with the computer.
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use std::{env, fs};
 
 use nihongotracker::problems;
@@ -22,6 +23,9 @@ const SHOW_FILE: &str = "show-window";
 
 pub const START_LABEL: &str = if cfg!(windows) { "Start with Windows" } else { "Start with the computer" };
 
+/// The time for the page to tell if it has an open form.
+const ANSWER_TIME: Duration = Duration::from_secs(1);
+
 pub const TIMER_LABEL: &str = "Small timer window";
 
 /// Set while the app stops. After this, only a new start of the app shows a window.
@@ -31,6 +35,10 @@ pub struct Quitting(AtomicBool);
 /// Set when the user opens the app while it still stops. The app then starts again.
 #[derive(Default)]
 struct Reopen(AtomicBool);
+
+/// Set while the app asks about an open form, so a second Quit does not ask again.
+#[derive(Default)]
+struct Asking(AtomicBool);
 
 /// The menu item that shows if the app starts with the computer.
 struct StartItem(CheckMenuItem<Wry>);
@@ -66,6 +74,7 @@ pub fn autostart_plugin() -> TauriPlugin<Wry> {
 pub fn set_up(app: &AppHandle) {
     app.manage(Quitting::default());
     app.manage(Reopen::default());
+    app.manage(Asking::default());
     if !can_show_tray() {
         problems::report("The tray needs the library libayatana-appindicator3. Without it, the app stops when the window closes.");
     } else if let Err(error) = create_tray(app) {
@@ -242,30 +251,71 @@ pub fn toggle_start(app: &AppHandle) {
     tauri::async_runtime::spawn(async move { set_start(&app, !starts_with_computer(&app)) });
 }
 
+/// Tells if a form in the main window has unsaved changes. The page answers the same question before a reload,
+/// so this sends the event of a reload. A page that does not answer has no form to keep.
+async fn has_open_form(app: &AppHandle) -> bool {
+    const QUESTION: &str = "!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))";
+    let Some(window) = crate::main_window(app) else { return false };
+    let (answer, mut answers) = tokio::sync::mpsc::unbounded_channel();
+    let asked = window.eval_with_callback(QUESTION, move |text| {
+        let _ = answer.send(text == "true");
+    });
+    asked.is_ok() && tokio::time::timeout(ANSWER_TIME, answers.recv()).await.ok().flatten() == Some(true)
+}
+
+/// Asks the user before the app closes with an open form. Gives false when the app must stay open.
+pub async fn may_close(app: &AppHandle) -> bool {
+    if !has_open_form(app).await {
+        return true;
+    }
+    if app.state::<Asking>().0.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    show_window(app);
+    let question = "A form has changes that are not saved. They go away when NihongoTracker closes.";
+    let may_close = crate::ask(app, question, "Close without saving", "Keep open");
+    app.state::<Asking>().0.store(false, Ordering::SeqCst);
+    may_close
+}
+
 /// Stops the app and starts it again.
 pub fn restart(app: &AppHandle) {
-    app.state::<Reopen>().0.store(true, Ordering::SeqCst);
-    quit(app);
+    close(app, true);
+}
+
+/// Stops the app.
+pub fn quit(app: &AppHandle) {
+    close(app, false);
+}
+
+fn close(app: &AppHandle, opens_again: bool) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if is_quitting(&app) || !may_close(&app).await {
+            return;
+        }
+        if opens_again {
+            app.state::<Reopen>().0.store(true, Ordering::SeqCst);
+        }
+        stop(&app).await;
+    });
 }
 
 /// Stops the server so that the database closes, and then ends the program.
-pub fn quit(app: &AppHandle) {
+async fn stop(app: &AppHandle) {
     if app.state::<Quitting>().0.swap(true, Ordering::SeqCst) {
         return;
     }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Some(window) = crate::main_window(&app) {
-            let _ = app.save_window_state(window_state());
-            let _ = window.destroy();
-        }
-        crate::small_window::close(&app);
-        crate::stop_server(&app).await;
-        if app.state::<Reopen>().0.load(Ordering::SeqCst) {
-            show_after_restart(&app);
-            app.request_restart();
-        } else {
-            app.exit(0);
-        }
-    });
+    if let Some(window) = crate::main_window(app) {
+        let _ = app.save_window_state(window_state());
+        let _ = window.destroy();
+    }
+    crate::small_window::close(app);
+    crate::stop_server(app).await;
+    if app.state::<Reopen>().0.load(Ordering::SeqCst) {
+        show_after_restart(app);
+        app.request_restart();
+    } else {
+        app.exit(0);
+    }
 }
