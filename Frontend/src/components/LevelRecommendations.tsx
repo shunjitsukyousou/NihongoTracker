@@ -7,7 +7,6 @@ import {
   Play,
   Target,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   dismissLevelRecommendationFn,
@@ -25,6 +24,8 @@ import {
 } from '../types';
 import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
+import StatusBadge from './title/StatusBadge';
+import TitleLink from './title/TitleLink';
 import Button from './ui/Button';
 import DropdownSelect from './ui/DropdownSelect';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
@@ -337,14 +338,13 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
       {data.items.map((item) => {
         const image = item.contentImage || item.coverImage;
         const shouldBlur = blurAdult && hasAdultCover(item);
-        const path = `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.contentId)}`;
         return (
           <div
             key={`${item.type}:${item.contentId}`}
             className="group relative min-w-0"
           >
-            <Link to={path} className="block">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300">
+            <TitleLink title={item} className="block">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
                 {image ? (
                   <img
                     src={image}
@@ -360,6 +360,7 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
                 <span className="badge badge-neutral badge-sm absolute left-1 top-1">
                   Jiten {item.jitenDifficulty.toFixed(1)}
                 </span>
+                <StatusBadge title={item} place="bottom" />
               </div>
               <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline" lang={titleLang(item)}>
                 {getMediaDisplayTitle(item)}
@@ -377,7 +378,7 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
                   {MEDIA_TYPE_LABELS[item.type]}
                 </span>
               </div>
-            </Link>
+            </TitleLink>
             {canFilter && (
               <button
                 type="button"

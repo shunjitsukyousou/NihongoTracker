@@ -25,7 +25,6 @@ test('orders the planned titles and starts the first one after a finished title'
       json: [{ contentId: 'v8', type: 'vn', title: { contentTitleNative: '続き' }, isAdult: false, mediaStatus: null, isOut: true, released: '2020' }],
     }));
   await page.goto('/vn/v1');
-  await page.getByRole('button', { name: 'In progress' }).click();
   await page.getByRole('button', { name: 'Completed' }).click();
   const card = page.getByRole('dialog', { name: 'Finished' });
   await expect(card).toContainText('Next in the series');
@@ -37,7 +36,7 @@ test('orders the planned titles and starts the first one after a finished title'
   await expect(next).toContainText('You finished 終わる話');
   await next.getByRole('button', { name: 'Start 三番目' }).click();
   await expect(page).toHaveURL(/\/vn\/v3$/);
-  await expect(page.getByRole('button', { name: 'In progress' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In progress', pressed: true })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Continue' })).toBeVisible();
   await expect(next).toBeHidden();

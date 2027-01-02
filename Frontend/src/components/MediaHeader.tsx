@@ -1,6 +1,5 @@
 import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
-import Spinner from './ui/Spinner';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   getAverageColorFn,
@@ -14,9 +13,6 @@ import { AxiosError } from 'axios';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
   Play,
-  Circle,
-  ChevronDown,
-  Trash2,
   Timer,
 } from 'lucide-react';
 import { useStartSession } from '../hooks/useStartSession';
@@ -33,13 +29,14 @@ import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
+import { useListedStatus } from '../hooks/useListedStatus';
 import { repeatingLabel, withStatusAnswer, withTrack } from '../utils/repeats';
 import TitleAbout from './title/TitleAbout';
+import StatusRow from './title/StatusRow';
 import TitleMenu from './title/TitleMenu';
 import TitleScore from './TitleScore';
 import TitleRepeats from './TitleRepeats';
-import { dropdownKeys } from '../utils/menuKeys';
-import { MEDIA_STATUS_CONFIG, MEDIA_STATUS_ENTRIES } from '../constants/mediaStatusConfig';
+import { MEDIA_STATUS_CONFIG } from '../constants/mediaStatusConfig';
 import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import type { MediaStatus } from '../utils/immersionList';
 import RemoveFromListDialog from './RemoveFromListDialog';
@@ -275,6 +272,7 @@ export default function MediaHeader() {
     }
   );
 
+  const listedStatus = useListedStatus({ type: mediaType as IMediaDocument['type'], contentId: mediaId ?? '' });
   const askToRemove = () => setRemoveModalOpen(true);
 
   if (mediaError) {
@@ -462,8 +460,7 @@ export default function MediaHeader() {
                         // The next title starts without an open dialog.
                         key={`${media.type}:${media.contentId}`}
                         media={media}
-                        // A YouTube channel has no status, so its status menu does not show.
-                        onRemove={media.type === 'video' ? askToRemove : undefined}
+                        onRemove={listedStatus ? askToRemove : undefined}
                       />
                     )}
                   </div>
@@ -498,73 +495,14 @@ export default function MediaHeader() {
                             : undefined
                         }
                       >
-                        <div className="dropdown dropdown-bottom w-full" onKeyDown={dropdownKeys}>
-                          <button
-                            type="button"
-                            tabIndex={0}
-                            className={`btn gap-2 w-full justify-between ${
-                              completionStatus.status
-                                ? MEDIA_STATUS_CONFIG[completionStatus.status].buttonClass
-                                : 'btn-outline'
-                            } ${
-                              completionStatus.completedAt ? 'cursor-help' : ''
-                            }`}
-                            disabled={isUpdatingCompletion}
-                          >
-                            <span className="flex items-center gap-2">
-                              {isUpdatingCompletion ? (
-                                <Spinner size="sm" />
-                              ) : completionStatus.status ? (
-                                (() => {
-                                  const StatusIcon =
-                                    MEDIA_STATUS_CONFIG[completionStatus.status].icon;
-                                  return <StatusIcon className="w-4 h-4" />;
-                                })()
-                              ) : (
-                                <Circle className="w-4 h-4" />
-                              )}
-                              <span>
-                                {completionStatus.status
-                                  ? (repeatingLabel(media) ?? MEDIA_STATUS_CONFIG[completionStatus.status].label)
-                                  : 'Set status'}
-                              </span>
-                            </span>
-                            <ChevronDown className="w-4 h-4" />
-                          </button>
-                          <ul
-                            tabIndex={0}
-                            className="dropdown-content z-20 menu p-1 surface-raised w-full text-sm"
-                          >
-                            {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
-                              <li key={key}>
-                                <button
-                                  type="button"
-                                  className={`gap-2 ${
-                                    completionStatus.status === key
-                                      ? 'active'
-                                      : ''
-                                  }`}
-                                  onClick={() => setMediaStatus(key)}
-                                >
-                                  <cfg.icon className="w-4 h-4" />
-                                  {cfg.label}
-                                </button>
-                              </li>
-                            ))}
-                            <li>
-                              <div className="divider my-1"></div>
-                            </li>
-                            <li>
-                              <button
-                                type="button"
-                                className="gap-2 text-error"
-                                onClick={askToRemove}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                                Remove from list
-                              </button>
-                            </li>
-                          </ul>
+                        <div className="rounded-box border border-base-content/15 p-2 text-left">
+                          <StatusRow
+                            heading="Status"
+                            status={completionStatus.status}
+                            repeating={repeatingLabel(media)}
+                            isBusy={isUpdatingCompletion}
+                            onChoose={(status) => status !== completionStatus.status && setMediaStatus(status)}
+                          />
                         </div>
                       </div>
                       <TitleScore media={media} />
