@@ -13,7 +13,7 @@ import {
   Layers,
   Compass,
   Send,
-  MonitorPlay,
+  LibraryBig,
   SquareStack,
   Atom,
   Keyboard,
@@ -171,11 +171,11 @@ function Header() {
                 {programStatus && (
                   <li>
                     <Link
-                      to="/programs"
+                      to="/library"
                       className="rounded-lg font-medium hover:bg-primary/10 hover:text-primary transition-all duration-200 whitespace-nowrap"
                     >
-                      <MonitorPlay className="w-4 h-4" />
-                      Programs
+                      <LibraryBig className="w-4 h-4" />
+                      Library
                     </Link>
                   </li>
                 )}
@@ -300,9 +300,9 @@ function Header() {
                 <li>
                   <Link
                     className="px-3 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/20 hover:text-primary border border-transparent hover:border-primary/30 whitespace-nowrap"
-                    to="/programs"
+                    to="/library"
                   >
-                    Programs
+                    Library
                   </Link>
                 </li>
               )}

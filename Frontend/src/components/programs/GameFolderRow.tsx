@@ -14,13 +14,15 @@ interface GameFolderRowProps {
   isWaiting: boolean;
   /** The chosen title has a program already. */
   hasProgram: boolean;
+  /** The library has the chosen title, on this computer or on another one. */
+  isInLibrary: boolean;
   /** Another chosen folder has the same title. */
   isRepeated: boolean;
   onChange: (change: Partial<GameChoice>) => void;
 }
 
 /** One folder with the title and the program that the app would link. */
-export default function GameFolderRow({ game, choice, isWaiting, hasProgram, isRepeated, onChange }: GameFolderRowProps) {
+export default function GameFolderRow({ game, choice, isWaiting, hasProgram, isInLibrary, isRepeated, onChange }: GameFolderRowProps) {
   const [searching, setSearching] = useState(false);
   const { title, name, program } = choice;
   const isCustom = name !== null;
@@ -58,6 +60,7 @@ export default function GameFolderRow({ game, choice, isWaiting, hasProgram, isR
               <p className="text-sm text-base-content/70">No title found</p>
             )}
             <p className="truncate text-xs text-base-content/70" title={game.folder}>{game.name}</p>
+            {isInLibrary && !hasProgram && <span className="badge badge-info badge-sm mt-1">In your library</span>}
           </div>
           <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
             <Button size="sm" appearance="outline" aria-expanded={searching} onClick={() => {

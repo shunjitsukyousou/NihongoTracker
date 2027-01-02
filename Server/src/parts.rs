@@ -16,6 +16,8 @@ const LOG: [(&str, &[&str]); 3] = [
 ];
 /// The tracks of a title depend on each other, so they are one part.
 const STATUS: [(&str, &[&str]); 2] = [("score", &["score"]), ("hidden", &["hiddenFromList"])];
+/// One computer can give an entry of the library its link, or a program, while another one changes its name.
+const LIBRARY: [(&str, &[&str]); 2] = [("link", &["link"]), ("kept", &["linkedAt", "deletedAt"])];
 /// The part with all other fields.
 const REST: &str = "rest";
 /// This field changes with each edit, so it is in no part. The later one stays.
@@ -27,6 +29,8 @@ fn named(key: &str) -> Option<&'static [(&'static str, &'static [&'static str])]
         Some(&LOG)
     } else if key.starts_with("doc/mediaStatus/") {
         Some(&STATUS)
+    } else if key.starts_with("doc/libraryEntry/") {
+        Some(&LIBRARY)
     } else {
         None
     }

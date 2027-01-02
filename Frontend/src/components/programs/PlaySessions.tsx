@@ -64,7 +64,7 @@ export default function PlaySessions({ sessions }: { sessions: IPlaySession[] })
           />
           <div className="min-w-0 flex-1">
             <Link
-              to={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
+              to={session.type === CUSTOM_PROGRAM ? '/library' : `/${session.type}/${session.mediaId}`}
               className="link-hover block truncate font-medium"
               lang={titleLang(session.media)}
             >

@@ -14,6 +14,7 @@ use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
 use crate::insights::has_speed;
 use crate::languages;
+use crate::library_entries;
 use crate::log::{date_text, new_id, parse_date, Log, LOG_TYPES};
 use crate::media;
 use crate::meikipop;
@@ -56,7 +57,7 @@ pub fn key(kind: &str, id: &str) -> String {
     format!("{kind}:{id}")
 }
 
-fn text(value: &Value) -> String {
+pub(crate) fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().trim().chars().take(MAX_TEXT).collect()
 }
 
@@ -75,7 +76,7 @@ pub fn file_name(path: &str) -> &str {
 }
 
 /// The title fields that the screens show, so a program works when the title is not stored.
-fn media_snapshot(kind: &str, id: &str, body: &Value) -> Value {
+pub(crate) fn media_snapshot(kind: &str, id: &str, body: &Value) -> Value {
     let title = &body["media"]["title"];
     json!({
         "contentId": id,
@@ -93,27 +94,17 @@ fn media_snapshot(kind: &str, id: &str, body: &Value) -> Value {
 
 pub fn list(store: &Store) -> Vec<Value> {
     let mut programs: Vec<Value> =
-        store.documents(Kind::Program).cloned().map(|program| with_language(store, with_meikipop(program))).collect();
+        store.documents(Kind::Program).cloned().map(|program| with_language(store, program)).collect();
     programs.sort_by(|a, b| text(&b["launchedAt"]).cmp(&text(&a["launchedAt"])));
     programs
 }
 
 pub fn read(store: &Store, kind: &str, id: &str) -> Option<Value> {
-    store.document(Kind::Program, &key(kind, id)).cloned().map(with_meikipop)
+    store.document(Kind::Program, &key(kind, id)).cloned()
 }
 
-/// The app started chibipop before meikipop. A program from that time keeps its choice.
-fn with_meikipop(mut program: Value) -> Value {
-    if let Some(old) = program.as_object_mut().and_then(|fields| fields.remove("chibipop")) {
-        if program["meikipop"].is_null() {
-            program["meikipop"] = old;
-        }
-    }
-    program
-}
-
-/// Adds the language and the current cover to the title of a program or a session.
-fn with_language(store: &Store, mut item: Value) -> Value {
+/// Adds the language and the current cover to the title of a program, an entry of the library, or a session.
+pub(crate) fn with_language(store: &Store, mut item: Value) -> Value {
     let title = item["type"].as_str().zip(item["mediaId"].as_str());
     let language = title.and_then(|(kind, id)| languages::to_show(store, kind, id));
     let cover = title.map(|(kind, id)| covers::current(store, kind, id, &item["media"]["contentImage"]));
@@ -135,7 +126,7 @@ fn with_language(store: &Store, mut item: Value) -> Value {
 }
 
 /// A custom program has the name that the user gave in place of a title.
-fn custom_snapshot(id: &str, body: &Value) -> Result<(Value, String)> {
+pub(crate) fn custom_snapshot(id: &str, body: &Value) -> Result<(Value, String)> {
     let name: String = text(&body["name"]).chars().take(MAX_NAME).collect();
     if name.is_empty() {
         return Err(ApiError::new("programs.nameRequired", 400, "Enter a name for the program"));
@@ -156,7 +147,9 @@ fn custom_snapshot(id: &str, body: &Value) -> Result<(Value, String)> {
 
 /// Adds a program with a name of the user, without a title of the database.
 pub fn add_custom(store: &mut Store, body: &Value) -> Result<Value> {
-    link(store, CUSTOM, &new_id(), body)
+    let (media, _) = custom_snapshot("", body)?;
+    let id = library_entries::id_for_name(store, &text(&media["title"]["contentTitleNative"]));
+    link(store, CUSTOM, &id, body)
 }
 
 /// The save files that the owner chose, each one once.
@@ -180,16 +173,30 @@ fn chosen_files(files: &[Value]) -> Result<Vec<String>> {
     Ok(chosen)
 }
 
+/// Links a program to a title or a name, and adds its entry to the library.
 pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Value> {
     if !(media::TYPES.contains(&kind) || kind == CUSTOM) || id.trim().is_empty() {
         return Err(ApiError::invalid("Invalid media"));
     }
-    let (media, log_type) = if kind == CUSTOM {
-        let (media, log_type) = custom_snapshot(id, body)?;
-        (media, Value::from(log_type))
-    } else {
-        (media_snapshot(kind, id, body), Value::Null)
+    let program_key = key(kind, id);
+    let old = read(store, kind, id);
+    let entry = old.as_ref().map_or(program_key.as_str(), library_entries::key_of).to_string();
+    // The library knows the title of an entry, so a request can have only the program.
+    let known = library_entries::active(store, &entry).or(old.as_ref());
+    let (media, log_type) = match known {
+        Some(known) if body["name"].is_null() && !body["media"].is_object() => (known["media"].clone(), known["logType"].clone()),
+        _ if kind == CUSTOM => custom_snapshot(id, body).map(|(media, log_type)| (media, Value::from(log_type)))?,
+        _ => (media_snapshot(kind, id, body), Value::Null),
     };
+    let program = build(&program_key, &entry, media, log_type, old.as_ref(), body)?;
+    let changes = vec![library_entries::after_link(store, &program, old.is_none()), Change::Put(Kind::Program, program_key, program.clone())];
+    store.apply(changes)?;
+    Ok(program)
+}
+
+/// The record of a program from the fields of a request. `entry` is the key of its entry in the library.
+pub fn build(program_key: &str, entry: &str, media: Value, log_type: Value, old: Option<&Value>, body: &Value) -> Result<Value> {
+    let (kind, id) = program_key.split_once(':').unwrap_or_default();
     let path = text(&body["path"]);
     let path = path.trim_matches('"').to_string();
     let link = is_link(&path);
@@ -210,9 +217,6 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         let message = "Enter the file name of the program to track it, such as game.exe";
         return Err(ApiError::new("programs.processRequired", 400, message));
     }
-    let program_key = key(kind, id);
-    let old = read(store, kind, id);
-    let old = old.as_ref();
     let folder = |field: &str| match body[field].as_str().map(|folder| folder.trim().trim_matches('"')) {
         Some("") => Ok(Some(Value::Null)),
         Some(folder) if !Path::new(folder).is_absolute() => {
@@ -229,11 +233,13 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         Some(files) => json!(chosen_files(files)?),
         None => old.map_or_else(|| json!([]), |old| json!(old["savesFiles"].as_array().cloned().unwrap_or_default())),
     };
-    let meikipop = body["meikipop"].as_bool().unwrap_or_else(|| old.is_some_and(|old| old["meikipop"] == true));
-    let program = json!({
+    // It is on for each new program, as the owner decided.
+    let meikipop = body["meikipop"].as_bool().unwrap_or_else(|| old.is_none_or(|old| old["meikipop"] != false));
+    Ok(json!({
         "_id": program_key,
         "mediaId": id,
         "type": kind,
+        "entry": entry,
         "path": path,
         "folder": game_folder,
         "savesFolder": saves_folder,
@@ -246,19 +252,18 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         "logType": log_type,
         "createdAt": old.map_or_else(|| json!(date_text(&Utc::now())), |old| old["createdAt"].clone()),
         "launchedAt": old.map_or(Value::Null, |old| old["launchedAt"].clone()),
-    });
-    if body["meikipop"] == true {
-        let typed = text(&body["meikipopPath"]);
-        if !typed.is_empty() {
-            meikipop::set_path(store, &typed)?;
-        } else if meikipop::path(store).is_none() {
-            return Err(ApiError::new("programs.meikipopPath", 400, "Choose the program file of meikipop"));
-        }
-    }
-    store.apply(vec![Change::Put(Kind::Program, program_key, program.clone())])?;
+    }))
+}
+
+/// Turns the start of meikipop with a program on or off.
+pub fn set_meikipop(store: &mut Store, kind: &str, id: &str, is_on: bool) -> Result<Value> {
+    let mut program = read(store, kind, id).ok_or_else(not_linked)?;
+    program["meikipop"] = json!(is_on);
+    store.apply(vec![Change::Put(Kind::Program, key(kind, id), program.clone())])?;
     Ok(program)
 }
 
+/// Takes a program off this computer. Its entry stays in the library.
 pub fn unlink(store: &mut Store, kind: &str, id: &str) -> Result<()> {
     store.apply(vec![Change::Delete(Kind::Program, key(kind, id))])
 }
@@ -326,7 +331,8 @@ pub fn launch(store: &mut Store, kind: &str, id: &str) -> Result<Value> {
     let mut program = read(store, kind, id).ok_or_else(not_linked)?;
     check(&text(&program["path"]))?;
     // The game starts last, so it gets the focus.
-    let problem = (program["meikipop"] == true).then(|| meikipop::start(meikipop::path(store).as_deref())).flatten();
+    // Without the path of meikipop, this computer has none, and that is no problem.
+    let problem = meikipop::path(store).filter(|_| program["meikipop"] != false).and_then(|path| meikipop::start(&path));
     start(&program)?;
     program["launchedAt"] = json!(date_text(&Utc::now()));
     store.apply(vec![Change::Put(Kind::Program, key(kind, id), program.clone())])?;
@@ -1276,23 +1282,6 @@ mod tests {
         tracker.step(&mut store, Some(&window("game.exe")), start + Duration::seconds(1), 1.0).unwrap();
         let sessions = tracker.sessions(&store);
         assert_eq!((sessions.len(), &sessions[0]["seconds"]), (1, &json!(1)), "the discarded time does not return");
-    }
-
-    #[test]
-    fn keeps_the_choice_from_the_time_of_chibipop() {
-        let mut store = store_with_program("game.exe");
-        let body = json!({ "path": full("/games/old.exe") });
-        link(&mut store, "game", "g2", &body).unwrap();
-        let mut old = read(&store, "game", "g2").unwrap();
-        old.as_object_mut().unwrap().remove("meikipop");
-        old["chibipop"] = json!(true);
-        store.apply(vec![Change::Put(Kind::Program, key("game", "g2"), old)]).unwrap();
-
-        assert_eq!(read(&store, "game", "g2").unwrap()["meikipop"], true);
-        assert!(list(&store).iter().any(|program| program["meikipop"] == true && program["chibipop"].is_null()));
-        assert_eq!(link(&mut store, "game", "g2", &body).unwrap()["meikipop"], true);
-        let saved = store.document(Kind::Program, &key("game", "g2")).unwrap();
-        assert_eq!((&saved["meikipop"], &saved["chibipop"]), (&json!(true), &Value::Null));
     }
 
     #[test]

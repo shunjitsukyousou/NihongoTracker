@@ -124,7 +124,7 @@ function getTitle(pathname: string): string | null {
   if (segments[0] === 'browse') return 'Browse';
   if (segments[0] === 'day') return 'Day';
   if (segments[0] === 'notes') return 'Notes';
-  if (segments[0] === 'programs') return segments[1] === 'find' ? 'Find my games' : 'Programs';
+  if (segments[0] === 'library') return segments[1] === 'find' ? 'Find my games' : 'Library';
   if (segments[0] === 'anki') return 'Anki';
   if (segments[0] === 'quiz') return 'Quiz';
   if (segments[0] === 'check-up') return 'App check-up';

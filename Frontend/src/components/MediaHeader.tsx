@@ -23,7 +23,7 @@ import DOMPurify from 'dompurify';
 import { convertBBCodeToHtml } from '../utils/utils';
 import { useOpenLog } from '../hooks/useLogStart';
 import { titleStart } from '../utils/logStart';
-import ProgramActions from './programs/ProgramActions';
+import LibraryButtons from './library/LibraryButtons';
 import { useUserDataStore } from '../store/userData';
 import MediaNavbar from './MediaNavbar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
@@ -475,7 +475,7 @@ export default function MediaHeader() {
                       Start session
                     </button>
                   )}
-                  {user && media && <ProgramActions media={media} />}
+                  {user && media && <LibraryButtons media={media} />}
                   {media?.contentId &&
                     media?.type &&
                     media.type !== 'video' && (

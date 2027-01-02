@@ -40,7 +40,7 @@ const MediaNotes = lazy(() => import('./screens/MediaNotes.tsx'));
 const NotePageScreen = lazy(() => import('./screens/NotePageScreen.tsx'));
 const MakerScreen = lazy(() => import('./screens/MakerScreen.tsx'));
 const DayScreen = lazy(() => import('./screens/DayScreen.tsx'));
-const ProgramsScreen = lazy(() => import('./screens/ProgramsScreen.tsx'));
+const LibraryScreen = lazy(() => import('./screens/LibraryScreen.tsx'));
 const FindGamesScreen = lazy(() => import('./screens/FindGamesScreen.tsx'));
 const AnkiScreen = lazy(() => import('./screens/AnkiScreen.tsx'));
 const QuizScreen = lazy(() => import('./screens/QuizScreen.tsx'));
@@ -141,8 +141,10 @@ const router = createBrowserRouter(
         <Route path="notifications" element={<NotificationsScreen />} />
         <Route path="recommendations" element={<RecommendationsScreen />} />
         <Route path="day" element={<DayScreen />} />
-        <Route path="programs" element={<ProgramsScreen />} />
-        <Route path="programs/find" element={<FindGamesScreen />} />
+        <Route path="library" element={<LibraryScreen />} />
+        <Route path="library/find" element={<FindGamesScreen />} />
+        <Route path="programs" element={<Navigate to="/library" replace />} />
+        <Route path="programs/find" element={<Navigate to="/library/find" replace />} />
         <Route path="anki" element={<AnkiScreen />} />
         <Route path="quiz" element={<QuizScreen />} />
         <Route path="check-up" element={<CheckUpScreen />} />

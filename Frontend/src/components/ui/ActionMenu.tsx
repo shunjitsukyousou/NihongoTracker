@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Ellipsis, type LucideIcon } from 'lucide-react';
+import { Check, Ellipsis, type LucideIcon } from 'lucide-react';
 import { buttonClass, type ButtonSize } from './buttons';
 import { moveInMenu } from '../../utils/menuKeys';
 
@@ -10,6 +10,8 @@ export interface MenuAction {
   onSelect: () => void;
   destructive?: boolean;
   disabled?: boolean;
+  /** Makes a switch of the action and shows its state. */
+  checked?: boolean;
 }
 
 interface ActionMenuProps {
@@ -31,13 +33,15 @@ export function MenuItems({ actions, onSelect }: { actions: MenuAction[]; onSele
       <li key={action.label} role="none" className={action.disabled ? 'menu-disabled' : undefined}>
         <button
           type="button"
-          role="menuitem"
+          role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+          aria-checked={action.checked}
           disabled={action.disabled}
           className={action.destructive ? 'gap-3 text-error' : 'gap-3'}
           onClick={() => onSelect(action)}
         >
           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
           {action.label}
+          {action.checked && <Check className="ml-auto h-4 w-4 shrink-0 text-success" aria-hidden="true" />}
         </button>
       </li>
     );
@@ -82,9 +86,14 @@ function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
     };
   }, [open]);
 
+  // The menu is hidden until it has its place, and a hidden element cannot take the focus.
+  const isPlaced = position !== null;
+  useEffect(() => {
+    if (open && isPlaced) menuRef.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
+  }, [open, isPlaced]);
+
   useEffect(() => {
     if (!open) return undefined;
-    menuRef.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) setOpen(false);

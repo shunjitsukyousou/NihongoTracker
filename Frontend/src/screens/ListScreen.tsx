@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Check, ChevronDown, ChevronRight, Circle, Dices, Languages, ListChecks, ListOrdered, Snowflake, Trophy } from 'lucide-react';
+import { Check, Circle, Dices, Languages, ListChecks, ListOrdered, Snowflake, Trophy } from 'lucide-react';
 import { getImmersionListFn } from '../api/trackerApi';
 import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
 import ColdTitlesModal from '../components/list/ColdTitlesModal';
@@ -10,6 +10,7 @@ import ListCard from '../components/list/ListCard';
 import { listFacets } from '../components/list/listFacets';
 import ListFilterRail, { type ListTool } from '../components/list/ListFilterRail';
 import ListRow from '../components/list/ListRow';
+import ListSection from '../components/list/ListSection';
 import type { ListSelection } from '../components/list/listSelection';
 import ListTable from '../components/list/ListTable';
 import ListToolbar from '../components/list/ListToolbar';
@@ -29,6 +30,7 @@ import { coldTitles, mediaSelectionKey, type StatusFilter } from '../utils/immer
 import { DEFAULT_LIST_SORT, listSortText, parseListSort, sortTitles } from '../utils/listTable';
 import { plural } from '../utils/plural';
 import { tierListText } from '../utils/tierList';
+import { toggled } from '../utils/toggled';
 import {
   filterTitles, LISTED_TYPES, readTitleFilter, titlesByStatus, WHOLE_LIST, writeTitleFilter, type TitleFilter,
 } from '../utils/titleFilter';
@@ -179,7 +181,7 @@ export default function ListScreen() {
         />
       )}
 
-      <ListFilterRail facets={facets} filter={filter} onChange={change} tools={tools} />
+      <ListFilterRail facets={facets} filter={filter} onChange={(key, value) => change({ [key]: value })} tools={tools} />
 
       <div className="min-w-0 flex-1">
         <ListToolbar
@@ -224,28 +226,17 @@ export default function ListScreen() {
           ) : (
             titlesByStatus(shown).map(({ status, titles }) => {
               const { icon: Icon, textClass } = status === 'unset' ? { icon: Circle, textClass: 'text-base-content/70' } : MEDIA_STATUS_CONFIG[status];
-              const isOpen = !folded.has(status);
-              const Chevron = isOpen ? ChevronDown : ChevronRight;
               return (
-                <section key={status} aria-label={MEDIA_STATUS_LABELS[status]}>
-                  <h2 className="mb-3">
-                    <button
-                      type="button"
-                      className="flex cursor-pointer items-center gap-2 py-1 text-lg font-bold"
-                      aria-expanded={isOpen}
-                      onClick={() => setFolded((before) => {
-                        const next = new Set(before);
-                        if (!next.delete(status)) next.add(status);
-                        return next;
-                      })}
-                    >
-                      <Icon className={`h-5 w-5 ${textClass}`} aria-hidden="true" />
-                      {MEDIA_STATUS_LABELS[status]}
-                      <span className="text-sm font-normal tabular-nums text-base-content/70">{titles.length}</span>
-                      <Chevron className="h-4 w-4 text-base-content/70" aria-hidden="true" />
-                    </button>
-                  </h2>
-                  {isOpen && (view === 'grid' ? (
+                <ListSection
+                  key={status}
+                  label={MEDIA_STATUS_LABELS[status]}
+                  icon={Icon}
+                  iconClass={textClass}
+                  count={titles.length}
+                  isOpen={!folded.has(status)}
+                  onToggle={() => setFolded((before) => toggled(before, status))}
+                >
+                  {view === 'grid' ? (
                     <div className={GRID}>
                       {titles.map((item) => <ListCard key={mediaSelectionKey(item)} media={item} selection={selection} />)}
                     </div>
@@ -253,8 +244,8 @@ export default function ListScreen() {
                     <ul className="surface divide-y divide-base-content/10 overflow-hidden">
                       {titles.map((item) => <ListRow key={mediaSelectionKey(item)} media={item} selection={selection} />)}
                     </ul>
-                  ))}
-                </section>
+                  )}
+                </ListSection>
               );
             })
           )}

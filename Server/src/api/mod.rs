@@ -18,6 +18,7 @@ mod problems;
 mod game_pictures;
 mod game_saves;
 mod series;
+mod library_entries;
 mod pinned_log;
 mod programs;
 mod quizzes;

@@ -10,7 +10,7 @@ use super::{App, Body};
 use crate::error::{ApiError, Result};
 use crate::log::{amounts_of, Log};
 use crate::store::{Kind, Store};
-use crate::{log_check, log_view, media, status, user};
+use crate::{library_entries, log_check, log_view, media, status, user};
 
 fn has_title(log: &Log, kind: &str, id: &str) -> bool {
     log.kind == kind && log.media_id.as_deref() == Some(id)
@@ -45,7 +45,7 @@ fn stays(store: &Store, kind: &str, id: &str) -> Vec<&'static str> {
         entries.any(|entry| entry["mediaType"] == kind && entry["mediaId"] == id)
     };
     let mut stays = Vec::new();
-    if store.document(Kind::Program, &status::key(kind, id)).is_some() {
+    if library_entries::active(store, &status::key(kind, id)).is_some() {
         stays.push("program");
     }
     if store.documents(Kind::MediaList).any(|list| has(&list["entries"])) {

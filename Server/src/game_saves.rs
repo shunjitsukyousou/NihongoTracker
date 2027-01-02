@@ -235,7 +235,7 @@ pub fn list(data: &Path, program: &str) -> Vec<Value> {
 /// and a chosen file also goes to the one of now with its name. Without a clear place, nothing comes back.
 fn targets(found: &Files, sources: &[String], places: &Places) -> Result<BTreeMap<PathBuf, PathBuf>> {
     let no_place = |path: &str| {
-        let message = format!("The app does not know where {path} belongs now. Choose its place in Edit program first.");
+        let message = format!("The app does not know where {path} belongs now. Choose its place in the library first.");
         ApiError::new("saves.noPlace", 409, message).params(json!({ "path": path }))
     };
     let is_path = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();

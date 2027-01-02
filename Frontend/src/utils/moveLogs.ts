@@ -8,7 +8,7 @@ import { plural } from './plural';
 export type Leftover = 'program' | 'lists' | 'favorites' | 'forecast';
 
 const LEFTOVERS: Record<Leftover, string> = {
-  program: 'linked program',
+  program: 'library entry',
   lists: 'lists',
   favorites: 'favorites',
   forecast: 'forecast',

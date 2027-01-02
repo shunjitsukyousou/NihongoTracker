@@ -290,7 +290,7 @@
     "running": "Close the game first",
     "noFolder": "Choose the folder or the files of the saves first",
     "notFound": "This copy is not there",
-    "noPlace": "The app does not know where {{path}} belongs now. Choose its place in Edit program first.",
+    "noPlace": "The app does not know where {{path}} belongs now. Choose its place in the library first.",
     "notRestored": "Not all files came back: {{error}}. The saves of before are in the newest copy."
   },
   "programs": {
@@ -298,10 +298,9 @@
     "invalidFolder": "Enter the full path of the folder",
     "invalidSaveFile": "{{path}} is not the full path of a file",
     "tooManySaveFiles": "Choose {{max}} files or fewer, or the folder of the saves",
-    "meikipopPath": "Choose the program file of meikipop",
     "invalidPath": "Enter the full path of the program or a link.",
     "processRequired": "Enter the file name of the program to track it, such as game.exe.",
-    "notFound": "No program is linked to this title.",
+    "notFound": "No program on this computer opens this title.",
     "launchFailed": "The program did not start: {{error}}",
     "missing": "{{path}} does not exist.",
     "sessionNotFound": "Session not found.",
@@ -375,5 +374,13 @@
     "topicNotFound": "Topic not found.",
     "topicTooDeep": "The tree has three levels: subject, field, and topic.",
     "topicsChanged": "The topics changed in the meantime. Open the topics again."
+  },
+  "library": {
+    "exists": "This is in your library already",
+    "invalidLink": "Enter a link that starts with https:// or magnet:",
+    "linkFailed": "The link did not open",
+    "noLink": "This entry has no link",
+    "noTorrentProgram": "No program on this computer opens magnets. Install a torrent program first.",
+    "notFound": "This entry is not in the library"
   }
 }

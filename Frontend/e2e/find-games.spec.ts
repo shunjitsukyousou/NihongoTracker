@@ -12,8 +12,9 @@ test('links the games of a folder at once', async ({ page, request }) => {
     }
     for (const name of ['空の詩', '空の詩 2']) await request.post('/api/own-titles', { data: { type: 'vn', name } });
 
-    await page.goto('/programs');
-    await page.getByRole('link', { name: 'Find my games' }).click();
+    await request.post('/api/library', { data: { type: 'custom', name: '空の詩 (planned)', logType: 'vn' } });
+    await page.goto('/library');
+    await page.getByRole('button', { name: 'Find my games' }).click();
     await page.getByLabel('Folder with your games').fill(join(root, 'nothing'));
     await page.getByRole('button', { name: 'Look for games' }).click();
     await expect(page.getByText('This folder does not exist')).toBeVisible();

@@ -48,6 +48,7 @@ pub mod level;
 pub mod level_picks;
 pub mod link_page;
 pub mod library;
+pub mod library_entries;
 pub mod lists;
 pub mod log;
 pub mod log_check;

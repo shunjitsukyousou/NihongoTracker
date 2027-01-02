@@ -352,7 +352,7 @@ pub struct Job {
 
 impl Job {
     fn link(&self) -> &'static str {
-        if self.failure == SAVES.failure { "/programs" } else { "/check-up" }
+        if self.failure == SAVES.failure { "/library" } else { "/check-up" }
     }
 }
 

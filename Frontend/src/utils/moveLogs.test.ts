@@ -29,7 +29,7 @@ describe('move logs', () => {
   it('names what stays with the old title', () => {
     expect(leftoverText({ from: [group('vn', 1)] })).toBeNull();
     expect(leftoverText({ from: [group('vn', 1, ['favorites']), group('vn', 1, ['program', 'favorites'])] })).toBe(
-      'These stay with the old title: linked program and favorites.'
+      'These stay with the old title: library entry and favorites.'
     );
   });
 

@@ -14,8 +14,8 @@ export interface FacetOption {
   iconClass?: string;
 }
 
-export interface Facet {
-  key: keyof TitleFilter;
+export interface Facet<Key extends string = keyof TitleFilter> {
+  key: Key;
   label: string;
   options: FacetOption[];
 }
