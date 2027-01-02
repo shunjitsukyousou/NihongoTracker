@@ -175,7 +175,12 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
                 json!({ "Studio": if *id == 5 { json!({ "name": "Neko Studio", "media": list }) } else { Value::Null } })
             } else {
                 let name = json!({ "full": "Taro Neko", "native": "猫太郎" });
-                json!({ "Staff": if *id == 6 { json!({ "name": name, "staffMedia": list }) } else { Value::Null } })
+                let mut popular = anime(2, "猫", "Neko", Value::Null);
+                popular["popularity"] = json!(9);
+                let voiced = json!({ "pageInfo": { "hasNextPage": false }, "edges": if first {
+                    json!([{ "characters": [{ "name": { "full": "Neko 11", "native": "猫 11" } }], "node": popular }])
+                } else { json!([]) } });
+                json!({ "Staff": if *id == 6 { json!({ "name": name, "staffMedia": list, "characterMedia": voiced }) } else { Value::Null } })
             } })
         }
         // The anime 1 has a sequel, a movie, and the novel 21. The anime 3 only has the same characters.
@@ -306,7 +311,12 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             vn["released"] = json!("2004-04-28");
             let role = |id: &str, role: &str| json!({ "id": id, "role": role, "name": "Neko Tarou", "original": "猫太郎" });
             vn["staff"] = json!([role("s5", "staff"), role("s5", "scenario"), role("s6", "art"), role("s5", "director"), role("s5", "scenario")]);
-            let is_known = ["\"s5\"", "\"p1\""].iter().any(|id| body["filters"].to_string().contains(id));
+            let voiced = |id: &str, spoiler: i64| json!({
+                "staff": { "id": "s1", "name": "Voice", "original": "声" },
+                "character": { "id": id, "name": id, "original": format!("猫{id}"), "vns": [{ "id": "v1", "role": "main", "spoiler": spoiler }] },
+            });
+            vn["va"] = json!([voiced("c1", 0), voiced("c4", 2)]);
+            let is_known = ["\"s1\"", "\"s5\"", "\"p1\""].iter().any(|id| body["filters"].to_string().contains(id));
             json!({ "results": if is_known { vec![vn] } else { vec![] }, "more": false })
         }
         "/vndb/vn" if body["sort"] == "votecount" && body["filters"].to_string().contains("zh-Hans") => {
@@ -350,7 +360,11 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
             json!({ "results": [{
                 "staff": [
                     member("s11", "scenario"), member("s12", "scenario"), member("s13", "scenario"), member("s14", "scenario"),
-                    member("s15", "chardesign"), member("s15", "art"), member("s16", "art"), member("s16", "art"), member("s17", "music"),
+                    member("s15", "chardesign"), member("s15", "art"), member("s16", "art"), member("s16", "art"), member("s17", "music"), member("s18", "songs"),
+                ],
+                "va": [
+                    { "staff": { "id": "s20", "name": "Side" }, "character": { "vns": [{ "id": "v1", "role": "side" }] } },
+                    { "staff": { "id": "s19", "name": "Main", "original": "声" }, "character": { "vns": [{ "id": "v1", "role": "main" }] } },
                 ],
                 "id": "v1", "relations": [relation("v3", "char", true), relation("v2", "seq", false)],
                 "released": "2004-04-28", "devstatus": 0, "length_minutes": 3000, "votecount": 100, "rating": 75.5,

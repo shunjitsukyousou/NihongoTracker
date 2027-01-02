@@ -27,6 +27,7 @@ pub mod disk;
 pub mod error;
 pub mod expiring;
 pub mod favorite_characters;
+pub mod favorite_makers;
 pub mod filled_lists;
 pub mod forecasts;
 pub mod foreground;

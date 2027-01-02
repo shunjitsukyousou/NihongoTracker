@@ -22,6 +22,7 @@ import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
 import CurrentMedia from '../components/CurrentMedia';
 import FavoriteCharacters from '../components/FavoriteCharacters';
 import FavoriteMedia from '../components/FavoriteMedia';
+import FavoriteMakers from '../components/makers/FavoriteMakers';
 import LogCard from '../components/LogCard';
 import ProfileAchievements from '../components/profile/ProfileAchievements';
 import ProfileGoals from '../components/profile/ProfileGoals';
@@ -537,12 +538,17 @@ function ProfileScreen() {
     immersionActivity: <StudyCalendar accent={user?.customization} />,
     progressStats: <ProfileLevels />,
   };
+  const favoriteParts = (isPart: boolean): Partial<Record<ProfileWidgetId, React.ReactNode>> => ({
+    favorites: <FavoriteMedia favorites={user?.favorites ?? []} username={username ?? ''} blurAdult={blurAdult} isPart={isPart} />,
+    favoriteCharacters: <FavoriteCharacters blurAdult={blurAdult} isPart={isPart} />,
+    favoritePeople: <FavoriteMakers part="people" blurAdult={blurAdult} isPart={isPart} />,
+    favoriteStudios: <FavoriteMakers part="studios" blurAdult={blurAdult} isPart={isPart} />,
+  });
   const sideParts: Partial<Record<ProfileWidgetId, React.ReactNode>> = username
     ? {
         currentMedia: <CurrentMedia username={username} />,
         immersionGoals: <ProfileGoals username={username} />,
-        favorites: <FavoriteMedia favorites={user?.favorites ?? []} username={username} blurAdult={blurAdult} />,
-        favoriteCharacters: <FavoriteCharacters blurAdult={blurAdult} />,
+        ...favoriteParts(false),
         achievements: <ProfileAchievements username={username} />,
       }
     : {};
@@ -1194,17 +1200,13 @@ function ProfileScreen() {
           </section>
           {cards.length > 0 && (
             <div className="flex min-w-0 flex-[1_1_21rem] flex-col gap-5">
-              {cards.map(([first, second]) =>
-                second ? (
+              {cards.map(([first, ...more]) =>
+                more.length > 0 ? (
                   <SideCard key={first} title="Favorites">
                     <div className="space-y-4">
-                    {[first, second].map((id) =>
-                      id === 'favorites' ? (
-                        <FavoriteMedia key={id} favorites={user?.favorites ?? []} username={username ?? ''} blurAdult={blurAdult} isPart />
-                      ) : (
-                        <FavoriteCharacters key={id} blurAdult={blurAdult} isPart />
-                      )
-                    )}
+                      {[first, ...more].map((id) => (
+                        <Fragment key={id}>{favoriteParts(true)[id]}</Fragment>
+                      ))}
                     </div>
                   </SideCard>
                 ) : (

@@ -18,9 +18,11 @@ describe('topRows', () => {
 });
 
 describe('sideCards', () => {
+  const MORE = ['favoriteCharacters', 'favoritePeople', 'favoriteStudios'];
+
   it('joins the favorites only when they follow each other', () => {
-    expect(sideCards()).toEqual([['currentMedia'], ['immersionGoals'], ['favorites', 'favoriteCharacters'], ['achievements']]);
-    expect(sideCards(saved('favorites', 'achievements', 'favoriteCharacters', 'currentMedia', 'immersionGoals'))).toHaveLength(5);
-    expect(sideCards([hidden('favorites')])).toContainEqual(['favoriteCharacters']);
+    expect(sideCards()).toEqual([['currentMedia'], ['immersionGoals'], ['favorites', ...MORE], ['achievements']]);
+    expect(sideCards(saved('favorites', 'achievements', 'favoriteCharacters', 'currentMedia', 'immersionGoals'))).toEqual([['favorites'], ['achievements'], MORE, ['currentMedia'], ['immersionGoals']]);
+    expect(sideCards([hidden('favorites')])).toContainEqual(MORE);
   });
 });
