@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { resizeSmallWindowFn } from '../api/smallWindowApi';
 import { isBareWindow } from '../utils/smallWindow';
 
-const WIDTHS = { bar: 270, offer: 270, card: 320 };
+const WIDTHS = { bar: 302, offer: 302, card: 320 };
 const HEIGHTS = { bar: 44, offer: 80, card: 220 };
 /** The strip above a card, which replaces the title bar of the system. */
 const STRIP = 28;

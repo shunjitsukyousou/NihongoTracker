@@ -418,7 +418,7 @@ fn same_path(a: &str, b: &str) -> bool {
 /// Tells whether a program is the focused one. Many engines name their file `game.exe`, so a program
 /// that tracks its own file must also have the same path. A launcher or a link tracks another
 /// program, so only the file name counts for it.
-fn is_focused(program: &Value, focus: &Focus) -> bool {
+pub fn is_focused(program: &Value, focus: &Focus) -> bool {
     let process = text(&program["processName"]);
     if program["track"] == false || !process.eq_ignore_ascii_case(&focus.process) {
         return false;

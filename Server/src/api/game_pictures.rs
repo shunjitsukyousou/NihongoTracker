@@ -7,7 +7,7 @@ use axum::extract::rejection::BytesRejection;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, put};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -17,10 +17,10 @@ use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
 use crate::hotkey::Key;
 use crate::notices::Notice;
+use crate::store::Kind;
 use crate::{backup, foreground, game_pictures, media, programs, screen, uploads};
 
 /// Windows draws the screen again in this time.
-#[cfg_attr(not(windows), allow(dead_code))]
 const NEW_FRAME: Duration = Duration::from_millis(60);
 
 /// The key while a linked game has the focus. The other programs keep it the rest of the time.
@@ -29,7 +29,6 @@ pub(super) struct PictureKey {
     #[cfg(windows)]
     hotkey: std::sync::OnceLock<Option<crate::hotkey::Hotkey>>,
     /// One press at a time.
-    #[cfg_attr(not(windows), allow(dead_code))]
     taking: Mutex<()>,
 }
 
@@ -79,7 +78,28 @@ impl App {
         let _one = self.picture_key.taking.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(shot) = self.capture_game() else { return };
         let Some(program) = programs::program_of(&self.store(), &shot.focus).cloned() else { return };
-        match self.keep_picture(&program, shot.picture.as_ref()) {
+        self.finish_picture(self.keep_picture(&program, shot.picture.as_ref()));
+    }
+
+    /// Saves a picture of a game after a click in the small window. The game gets the focus back first, so it is in
+    /// front and the owner can play on.
+    fn take_picture_of(&self, program: &Value) {
+        let _one = self.picture_key.taking.lock().unwrap_or_else(PoisonError::into_inner);
+        let window = foreground::open_windows().into_iter().find(|(_, focus)| programs::is_focused(program, focus));
+        if let Some((window, _)) = window {
+            foreground::give_focus(window);
+            std::thread::sleep(NEW_FRAME);
+        }
+        let shot = self.capture_game().filter(|shot| programs::is_focused(program, &shot.focus));
+        self.finish_picture(match shot {
+            Some(shot) => self.keep_picture(program, shot.picture.as_ref()),
+            None => Err("The window of the game is closed or minimized.".into()),
+        });
+    }
+
+    /// Tells the owner with a sound or a notification, because both work above a game.
+    fn finish_picture(&self, saved: std::result::Result<(), String>) {
+        match saved {
             Ok(()) => screen::beep(),
             Err(text) => {
                 crate::problems::report(format!("No picture was saved: {text}"));
@@ -91,7 +111,6 @@ impl App {
     }
 
     /// The small window can be above the game, and it is not a part of the picture.
-    #[cfg_attr(not(windows), allow(dead_code))]
     fn capture_game(&self) -> Option<screen::Shot> {
         let Some(window) = self.small_window.as_ref().filter(|window| window.is_open()) else { return screen::capture() };
         window.hide_from_pictures(true);
@@ -157,9 +176,17 @@ async fn set_key(State(app): State<App>, Body(body): Body) -> Result<StatusCode>
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Takes a picture of a linked program. The owner hears or reads the result.
+async fn take(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {
+    let id = body["program"].as_str().unwrap_or_default();
+    let program = app.store().document(Kind::Program, id).cloned().ok_or_else(programs::not_linked)?;
+    tokio::task::spawn_blocking(move || app.take_picture_of(&program)).await.map_err(backup::internal)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// The key belongs to this computer. `programs.rs` puts it behind its check.
 pub(super) fn key_routes() -> Router<App> {
-    Router::new().route("/programs/screenshot-key", put(set_key).get(read_key))
+    Router::new().route("/programs/screenshot-key", put(set_key).get(read_key)).route("/programs/screenshot", post(take))
 }
 
 /// A phone shows the pictures too.

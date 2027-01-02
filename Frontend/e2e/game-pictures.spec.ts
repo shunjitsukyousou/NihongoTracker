@@ -1,16 +1,29 @@
 import { expect, test } from './test';
 
-test('changes the screenshot key', async ({ page }) => {
-  test.skip(process.platform !== 'win32', 'Only Windows has the key.');
-  await page.goto('/settings?tab=computer');
-  await page.getByRole('button', { name: 'Change the screenshot key, now Ctrl+F10' }).click();
-  await page.keyboard.press('F12');
-  await expect(page.getByText('Use a key from F1 to F11, or a letter or digit with Ctrl or Alt')).toBeVisible();
-  await page.getByRole('button', { name: 'Change the screenshot key, now Ctrl+F10' }).click();
-  await page.keyboard.press('F9');
-  await expect(page.getByRole('button', { name: 'Change the screenshot key, now F9' })).toBeVisible();
+test('changes the screenshot key in the keybindings', async ({ page }) => {
+  const settings = { key: 'Ctrl+F10' as string | null, isSupported: true, isTaken: false };
+  await page.route('**/api/programs/status', (route) => route.fulfill({ json: { tracking: true, canPick: false } }));
+  // Only Windows has the key, so the server of the test only checks the new one.
+  await page.route('**/api/programs/screenshot-key', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fulfill({ json: settings });
+    const answer = await route.fetch();
+    if (answer.ok()) settings.key = route.request().postDataJSON().key;
+    return route.fulfill({ response: answer });
+  });
+  await page.goto('/settings?tab=keybindings');
+  const button = (key: string) => page.getByRole('button', { name: `Change the screenshot key, now ${key}`, exact: true });
+  await button('Ctrl+F10').click();
+  await page.keyboard.press('x');
+  await expect(page.getByText('Use this key with Ctrl, Alt, or Shift')).toBeVisible();
+  let now = 'Ctrl+F10';
+  for (const key of ['F9', 'Shift+S', 'PrintScreen', 'Alt+Semicolon', 'Ctrl+Shift+PageUp']) {
+    await button(now).click();
+    await page.keyboard.press(key.replace('Ctrl', 'Control'));
+    await expect(button(key)).toBeVisible();
+    now = key;
+  }
   await page.getByRole('button', { name: 'Turn off the screenshot key' }).click();
-  await expect(page.getByRole('button', { name: 'Change the screenshot key, now off' })).toBeVisible();
+  await expect(button('off')).toBeVisible();
 });
 
 test('shows, blurs, and deletes the pictures of a title', async ({ page }) => {

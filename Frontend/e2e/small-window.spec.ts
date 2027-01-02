@@ -150,7 +150,7 @@ test('shows a tracked program in the small window and logs it in the main one', 
   const { session, live } = await playGame(context);
   await page.goto('/');
   const small = await openSmall(page);
-  await small.setViewportSize({ width: 270, height: 44 });
+  await small.setViewportSize({ width: 302, height: 44 });
   const timer = small.getByRole('region', { name: 'Timer' });
   await expect(timer.getByRole('heading')).toHaveText('長い名前のゲーム、その第一章');
   await expect(timer).toContainText('1:02:05');
@@ -158,10 +158,10 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(timer).not.toContainText('/h');
   live.speed = 9800;
   await expect(timer.getByText('9,800/h')).toHaveAttribute('title', '9,800 characters per hour, 12% faster');
-  // The owner wants only this button beside the time, also with the mouse over it.
+  // The owner wants only these two buttons beside the time, also with the mouse over them.
   const log = small.getByRole('button', { name: 'Log' });
   await log.hover();
-  await expect(small.getByRole('button')).toHaveText(['1:02:05', '']);
+  await expect(small.getByRole('button')).toHaveText(['1:02:05', '', '']);
   await expect(log).toBeInViewport({ ratio: 1 });
   live.counts = false;
   await expect(timer).toContainText('Paused');
@@ -184,6 +184,28 @@ test('shows a tracked program in the small window and logs it in the main one', 
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('takes a screenshot from the bar, and shows its key', async ({ page, context }) => {
+  await playGame(context);
+  const settings = { key: 'Ctrl+F10', isSupported: true, isTaken: false };
+  await context.route('**/api/programs/screenshot-key', (route) => route.fulfill({ json: settings }));
+  const taken: unknown[] = [];
+  await context.route('**/api/programs/screenshot', async (route) => {
+    taken.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 302, height: 44 });
+  await page.goto('/small-window?bare');
+  const button = page.getByRole('button', { name: 'Screenshot' });
+  await expect(button).toHaveAttribute('title', 'Screenshot (Ctrl + F10)');
+  await expect(button).toBeInViewport({ ratio: 1 });
+  // The main window changed the key.
+  settings.key = 'Shift+S';
+  await button.hover();
+  await expect(button).toHaveAttribute('title', 'Screenshot (Shift + S)');
+  await button.click();
+  await expect.poll(() => taken).toEqual([{ program: 'custom:one' }]);
+});
+
 test('draws the frame of the bar, which a key makes see-through', async ({ page, context }) => {
   const { live } = await playGame(context);
   live.speed = 12_480;
@@ -194,10 +216,10 @@ test('draws the frame of the bar, which a key makes see-through', async ({ page,
   });
   const breaks = { minutes: 50, studiedSeconds: 3000, isDue: false, restingSince: null, crash: null };
   await context.route('**/api/breaks', (route) => route.fulfill({ json: breaks }));
-  await page.setViewportSize({ width: 270, height: 44 });
+  await page.setViewportSize({ width: 302, height: 44 });
   await page.goto('/small-window?bare');
   await expect(page.getByRole('region', { name: 'Timer' })).toContainText('1:02:05');
-  await expect.poll(() => sizes).toEqual([{ width: 270, height: 44 }]);
+  await expect.poll(() => sizes).toEqual([{ width: 302, height: 44 }]);
   const frame = page.getByRole('main');
   const color = () => frame.evaluate((element) => getComputedStyle(element).backgroundColor);
   const region = (part: Locator) => part.evaluate((element) => getComputedStyle(element).getPropertyValue('app-region'));
@@ -211,7 +233,7 @@ test('draws the frame of the bar, which a key makes see-through', async ({ page,
 
   breaks.isDue = true;
   await expect(page.getByRole('button', { name: 'Start break' })).toBeVisible();
-  await expect.poll(() => sizes[sizes.length - 1]).toEqual({ width: 270, height: 80 });
+  await expect.poll(() => sizes[sizes.length - 1]).toEqual({ width: 302, height: 80 });
 });
 
 test('resets the time of a game after a question', async ({ page, context }) => {
@@ -227,7 +249,7 @@ test('resets the time of a game after a question', async ({ page, context }) => 
     if (!localStorage.getItem('nihongo:session-target'))
       localStorage.setItem('nihongo:session-target', JSON.stringify({ kind: 'minutes', amount: 90, session: 'play:one' }));
   });
-  await page.setViewportSize({ width: 270, height: 44 });
+  await page.setViewportSize({ width: 302, height: 44 });
   await page.goto('/small-window?bare');
   const time = page.getByTitle('Reset the time');
   await expect(time).toHaveText('1:02:05');
