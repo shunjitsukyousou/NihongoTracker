@@ -14,6 +14,8 @@ interface RemoveFromListDialogProps {
   /** True while the page still counts the logs. */
   isCounting?: boolean;
   isRemoving: boolean;
+  /** Use this when the element with the focus opens a page with Enter. */
+  takesFocus?: boolean;
   onRemove: (deleteLogs: boolean) => void;
   onClose: () => void;
 }
@@ -25,6 +27,7 @@ function RemoveFromListDialog({
   xp,
   isCounting = false,
   isRemoving,
+  takesFocus = false,
   onRemove,
   onClose,
 }: RemoveFromListDialogProps) {
@@ -87,7 +90,7 @@ function RemoveFromListDialog({
         </div>
 
         <div className="modal-action">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={isRemoving}>
+          <button type="button" autoFocus={takesFocus} className="btn btn-ghost" onClick={onClose} disabled={isRemoving}>
             Cancel
           </button>
           <button

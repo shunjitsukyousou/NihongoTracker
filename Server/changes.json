@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.8",
+    "changes": [
+      "Right-click a title in the search (Ctrl+K) to set its status or to use the other actions of its menu, as in Browse."
+    ]
+  },
+  {
     "version": "1.1.7",
     "changes": [
       "A title can have story notes: turn them on in its menu. Its tab Notes has your pages by category, a search, and a note that you write while you read, which goes into your next log.",

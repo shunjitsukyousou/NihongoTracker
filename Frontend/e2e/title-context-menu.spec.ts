@@ -103,3 +103,62 @@ test('sets a status with one press on the page of a title', async ({ page, reque
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(status('Paused', false)).toBeVisible();
 });
+
+test('opens the right-click menu above the search', async ({ page, request }) => {
+  for (const [mediaId, name] of [['v1', '長い話'], ['v2', '長い夜']])
+    await addLog(request, { type: 'vn', mediaId, mediaData: { contentTitleNative: name }, chars: 3000, time: 20 });
+  await page.goto('/check-up');
+  const search = page.getByPlaceholder('Search media...');
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await search.fill('長い');
+  const row = (status: string) => page.getByRole('button', { name: new RegExp(`^長い話.*${status}$`) });
+  const menu = page.getByRole('menu', { name: 'Actions for 長い話' });
+  const action = (name: string) => menu.getByRole('menuitem', { name });
+
+  await row('In progress').click({ button: 'right' });
+  await menu.getByRole('menuitemradio', { name: 'Paused' }).click();
+  await expect(menu).toBeHidden();
+  await expect(row('Paused')).toBeVisible();
+  await expect(search).toBeFocused();
+
+  // The keys belong to the menu, and Escape closes only the menu.
+  await row('Paused').click({ button: 'right' });
+  await page.keyboard.press('End');
+  await expect(action('Remove from list')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(search).toBeFocused();
+
+  // Enter in a dialog of the menu does not open the title.
+  await row('Paused').click({ button: 'right' });
+  await action('Nicknames').click();
+  const nickname = page.getByRole('textbox', { name: 'New nickname' });
+  await nickname.fill('nagai');
+  await nickname.press('Enter');
+  await expect(nickname).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(nickname).toBeHidden();
+  await expect(search).toBeVisible();
+
+  await row('Paused').click({ button: 'right' });
+  await action('Remove from list').click();
+  const question = page.getByRole('heading', { name: 'Remove from your list?' });
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(question).toBeHidden();
+  await expect(search).toBeFocused();
+  await expect(page).toHaveURL(/\/check-up$/);
+  await row('Paused').click({ button: 'right' });
+  await action('Remove from list').click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(row('No status')).toBeVisible();
+
+  // An action with a page of its own closes the search.
+  await row('No status').click({ button: 'right' });
+  await action('Compare').click();
+  await expect(page).toHaveURL(/\/compare/);
+  await expect(search).toBeHidden();
+});

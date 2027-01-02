@@ -9,7 +9,7 @@ import Field from './ui/Field';
 import Modal from './ui/Modal';
 
 /** The queries that find titles by their names. */
-const SEARCHES = ['titleMatches', 'searchMedia', 'mentionSearch', 'title-search', 'logs'];
+const SEARCHES = ['titleMatches', 'searchMedia', 'mentionSearch', 'title-search', 'quickSearch', 'logs'];
 
 /** The names that the owner gives a title for the search. Each change is saved at once. */
 export default function TitleNicknames({ media, onClose }: { media: IMediaDocument; onClose: () => void }) {
