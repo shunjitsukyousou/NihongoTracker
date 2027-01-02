@@ -86,9 +86,14 @@ function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
     };
   }, [open]);
 
+  // The menu is hidden until it has its place, and a hidden element cannot take the focus.
+  const isPlaced = position !== null;
+  useEffect(() => {
+    if (open && isPlaced) menuRef.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
+  }, [open, isPlaced]);
+
   useEffect(() => {
     if (!open) return undefined;
-    menuRef.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) setOpen(false);

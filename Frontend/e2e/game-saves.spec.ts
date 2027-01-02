@@ -56,9 +56,10 @@ test('copies single save files and restores them', async ({ page, request }) => 
     });
     await page.goto('/library');
     await page.getByRole('button', { name: /^Actions for/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeFocused();
     await expect(page.getByRole('menuitem', { name: 'Saves' })).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await fromMenu(page, 'Edit');
     const form = page.getByRole('dialog');
     await form.getByLabel('Files of the saves').fill(files.join('\n'));
