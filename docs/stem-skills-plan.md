@@ -17,7 +17,7 @@ The STEM side records what the owner did, with time, exercises, and XP. It never
 
 The owner wants to learn integration by parts, and sets it as the target.
 
-- Its direct need is integration by substitution. With all skills below that, it needs 50.
+- Its direct need is integration by substitution. With all skills below that, it needs 51.
 - The owner marked the chain rule as known on the first day. That covers the 19 skills below it too, so the path is much shorter.
 - The STEM home shows the next skill of the path that is ready, and the section of the owner's book that teaches it.
 - After the session, the owner enters "1 to 20, wrong: 4, 7, 13". The app knows the skill from the section.
@@ -27,7 +27,7 @@ The owner wants to learn integration by parts, and sets it as the target.
 
 A **skill** is a topic of the third level, below a subject and a field. It is the same record as today, so logs, exercises, goals, statistics, and XP work without a change. The limit of three levels stays.
 
-- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) describes the one for Math: 388 skills in 19 fields, and 754 links. 269 of the links go to another field. Ten of the fields are new.
+- The app brings the skills and what each one **needs**. [stem-math-map.md](stem-math-map.md) describes the one for Math: 393 skills in 19 fields, and 764 links. 270 of the links go to another field. Ten of the fields are new.
 - Only direct needs are links. The app finds the others by following them.
 - A link can go to another subject, such as from pH in Chemistry to logarithms in Math.
 - The owner can add a skill, and add or remove a link. A link that would make a loop is refused.
@@ -77,7 +77,7 @@ These numbers are first guesses. There is no real data to tune them with yet, so
 
 **Fading** comes after 30 days without practice. Practice is a right answer. Each time that the owner practices a fading skill and it is solid again, the time doubles, up to 240 days.
 
-**Practice below:** a right answer also counts as practice for all skills below that one, so algebra does not fade while the owner studies calculus. It never makes them solid. Without this rule, a map of 388 skills would always have a long list of old school skills to repeat.
+**Practice below:** a right answer also counts as practice for all skills below that one, so algebra does not fade while the owner studies calculus. It never makes them solid. Without this rule, a map of 393 skills would always have a long list of old school skills to repeat.
 
 **Known:** the owner can mark a skill as known. This also covers all skills that it needs. A known skill does not fade. Later tries count more than the mark: 3 wrong exercises after it end the mark, and then the rule above decides. A wrong try with the cause "misread" counts half here too.
 
@@ -91,7 +91,7 @@ A state without a reason is hard to trust. The page of a skill says it in one li
 
 ### Targets
 
-The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. A whole course, such as Differential equations, is a target too: its 29 skills need 148 from other fields. Without a target, the app uses the sections of the active resources that are not done.
+The owner sets one or more skills, or a whole field, as a target. The app follows the needs down to the skills that are not solid. This is the **path**. A whole course, such as Differential equations, is a target too: its 29 skills need 150 from other fields. Without a target, the app uses the sections of the active resources that are not done.
 
 The path stops at each skill that is solid or fading, because the skills below it are no longer needed. An archived skill is not part of the path.
 
@@ -199,7 +199,7 @@ Each step is one pull request that is useful without the next ones.
 - **The map can be wrong.** Order and size of skills are partly a matter of taste. So each link can be edited, and a need that is not solid never blocks study. It only shows.
 - **Names in three languages can be wrong.** The matching must show each suggestion before it saves one.
 - **Too few answers.** Some skills have few exercises in a book. "I know this" is the way out.
-- **388 topics are many in a list.** The pickers have a search already. The topic page and the pickers open with the fields closed. The statistics and the levels must show only topics with study.
+- **393 topics are many in a list.** The pickers have a search already. The topic page and the pickers open with the fields closed. The statistics and the levels must show only topics with study.
 - **Many states on each request.** The app must read the tries once for all skills, not once for each skill.
 - **False precision.** Four states and a reason in words, with no percent for "how well you know it".
 

@@ -24,6 +24,9 @@ export type QuizMessage = { id: string } & (
   | { kind: 'user'; text: string }
   | { kind: 'note'; text: string }
   | { kind: 'list' }
+  | { kind: 'help' }
+  /** The conquests that are not finished. */
+  | { kind: 'conquests' }
   | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; passage?: string; number: number; total: number }
   /** `showsQuiz` names the quiz, which a review hides in the question. */
   | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean; showsQuiz?: boolean; isReported?: boolean }
@@ -99,8 +102,8 @@ export function beginRun(run: QuizRun, now = Date.now()) {
 }
 
 /** Keeps the command of a quiz that started. A repeat of a conquest goes on with it and does not restart it. */
-export const keepStart = (channel: string, { kind, names, count, mode, origin }: StartCommand) =>
-  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode, ...(origin && { origin }) } } }));
+export const keepStart = (channel: string, { kind, names, count, mode, isHardcore, origin }: StartCommand) =>
+  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode, isHardcore, ...(origin && { origin }) } } }));
 
 /** Adds the result and the next question in one step, so there is no wait between them. */
 function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: number, before: NewMessage[] = []): QuizState {

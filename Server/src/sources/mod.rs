@@ -149,16 +149,19 @@ pub struct Related {
     pub facts: Value,
 }
 
+/// The makers of a fact. The page opens the other works of a maker by the ID. See `makers::Id`.
+fn named(list: Vec<Feature>) -> Value {
+    list.into_iter().map(|maker| json!({ "id": maker.id, "name": maker.name })).collect()
+}
+
 /// The facts of a title that the page shows and the app does not save. `more` has the fields that
 /// only one source gives. A list without values is empty, and another missing value is null.
 fn facts(features: Features, more: Value) -> Value {
-    // The page opens the other works of a maker by the ID. See `makers::Id`.
-    let makers = |list: Vec<Feature>| list.into_iter().map(|maker| json!({ "id": maker.id, "name": maker.name })).collect::<Vec<_>>();
     let mut facts = json!({
         "tags": features.tags.into_iter().map(|tag| tag.name).collect::<Vec<_>>(),
-        "makers": makers(features.developers),
-        "writers": makers(features.writers),
-        "directors": makers(features.directors),
+        "makers": named(features.developers),
+        "writers": named(features.writers),
+        "directors": named(features.directors),
     });
     for (field, value) in more.as_object().into_iter().flatten() {
         facts[field] = value.clone();
