@@ -1,9 +1,12 @@
 //! The pictures of games on the page of a title.
+use std::sync::{Arc, Mutex};
+
 use axum::body::Body;
 use axum::http::Request;
 use chrono::{DateTime, Utc};
 use http_body_util::BodyExt;
 use nihongotracker::game_pictures;
+use nihongotracker::notices::Notice;
 use serde_json::json;
 use tower::ServiceExt;
 
@@ -46,4 +49,22 @@ async fn keeps_the_key_for_pictures() {
     assert_eq!(get(&page, place).await["key"], "F9");
     call(&page, "PUT", place, json!({ "key": null })).await;
     assert_eq!(get(&page, place).await["key"], json!(null));
+}
+
+#[tokio::test]
+async fn says_when_the_game_of_a_click_has_no_window() {
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let own = told.clone();
+    let store = nihongotracker::store::Store::in_memory().unwrap();
+    let app = app_with(store, Default::default(), nihongotracker::catalogue::Catalogue::in_memory())
+        .with_notifier(Some(Arc::new(move |notice: Notice| own.lock().unwrap().push(notice.text))));
+    let page = nihongotracker::api::router(app, None);
+    let place = "/programs/screenshot";
+    assert_eq!(call(&page, "POST", place, json!({ "program": "vn:v1" })).await.0, 404);
+    assert!(told.lock().unwrap().is_empty());
+
+    let path = if cfg!(windows) { "C:/games/game.exe" } else { "/games/game.exe" };
+    let (_, program) = call(&page, "PUT", "/programs/vn/v1", json!({ "path": path })).await;
+    assert_eq!(call(&page, "POST", place, json!({ "program": program["_id"] })).await.0, 204);
+    assert_eq!(*told.lock().unwrap(), ["The window of the game is closed or minimized."]);
 }

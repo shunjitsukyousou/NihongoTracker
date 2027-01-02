@@ -254,7 +254,7 @@
     "notFound": "You did not add this title"
   },
   "pictures": {
-    "invalidKey": "Use a key from F1 to F11, or a letter or digit with Ctrl or Alt",
+    "invalidKey": "Use this key with Ctrl, Alt, or Shift",
     "notFound": "This picture is not on this computer"
   },
   "noteCopy": {

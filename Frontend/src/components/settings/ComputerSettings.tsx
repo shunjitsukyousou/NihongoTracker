@@ -18,7 +18,6 @@ import Field from '../ui/Field';
 import BrowserLinksCard from './BrowserLinksCard';
 import DataFolderCard from './DataFolderCard';
 import MeikipopCard from './MeikipopCard';
-import ScreenshotKeyCard from './ScreenshotKeyCard';
 import SmallWindowCard from './SmallWindowCard';
 
 interface Service {
@@ -232,7 +231,6 @@ export default function ComputerSettings({ settings, onEdit }: {
       <BrowserLinksCard />
       <MeikipopCard />
       <SmallWindowCard />
-      <ScreenshotKeyCard />
       <DataFolderCard folder={settings.dataFolder} onSaved={keep} />
     </div>
   );

@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { NotebookPen } from 'lucide-react';
+import { Camera, NotebookPen } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { takeScreenshotFn } from '../../api/gamePicturesApi';
 import { discardPlaySessionFn, type ICurrentPlaySession } from '../../api/programsApi';
+import { useScreenshotKey } from '../../hooks/useScreenshotKey';
 import { useShowsSpeed } from '../../hooks/useShowsSpeed';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { shortcutText } from '../../utils/keybindings';
 import { titleLang } from '../../utils/mediaTitle';
 import { numberText } from '../../utils/numberText';
 import { paceText } from '../../utils/pace';
@@ -17,7 +20,7 @@ import SmallBar from './SmallBar';
 
 /**
  * The time of a tracked program in the small window. It runs only while the program has the focus. The owner
- * wants no button here except Log. A press on the time resets it, with its characters, after a question.
+ * wants no button here except Screenshot and Log. A press on the time resets it, with its characters, after a question.
  */
 export default function SmallPlaySession({ session }: { session: ICurrentPlaySession }) {
   const { media, speed } = session;
@@ -55,6 +58,7 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
       source={playTargetSource(session)}
       aside={hasSpeed && speed !== null && <ReadingSpeed speed={speed} usual={session.usualSpeed} />}
     >
+      <ScreenshotButton program={session.program} />
       <Button
         variant="primary"
         size="xs"
@@ -68,6 +72,32 @@ export default function SmallPlaySession({ session }: { session: ICurrentPlaySes
         <NotebookPen className="h-4 w-4" />
       </Button>
     </SmallBar>
+  );
+}
+
+/** Its hint has the key that does the same. */
+function ScreenshotButton({ program }: { program: string }) {
+  const { data, refetch } = useScreenshotKey();
+  const take = useMutation({
+    mutationFn: takeScreenshotFn,
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+  return (
+    <Button
+      appearance="ghost"
+      size="xs"
+      shape="square"
+      className="size-7"
+      aria-label="Screenshot"
+      title={data?.key ? `Screenshot (${shortcutText(data.key)})` : 'Screenshot'}
+      loading={take.isPending}
+      loadingText={null}
+      // The main window can change the key while this one is open.
+      onPointerEnter={() => void refetch()}
+      onClick={() => take.mutate(program)}
+    >
+      <Camera className="h-4 w-4" />
+    </Button>
   );
 }
 

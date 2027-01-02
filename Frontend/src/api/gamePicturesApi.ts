@@ -34,6 +34,11 @@ export async function deleteGamePictureFn(type: string, id: string, name: string
   await api.delete(`${place(type, id)}/${name}`);
 }
 
+/** Takes a picture of a linked program that runs on this computer. The server tells the user when it fails. */
+export async function takeScreenshotFn(program: string) {
+  await api.post('programs/screenshot', { program });
+}
+
 export async function getScreenshotKeyFn() {
   const { data } = await api.get<IScreenshotKey>('programs/screenshot-key');
   return data;

@@ -6,6 +6,13 @@ const mounted = new Set<() => PageKey[]>();
 
 export const currentKeys = () => [...mounted].flatMap((read) => read());
 
+/** If a field, a list, a menu, or a dialog gets the plain keys now. */
+export const belongsToPart = (target: HTMLElement) =>
+  Boolean(
+    target.closest('input, textarea, select, [contenteditable="true"]') ||
+      document.querySelector('dialog[open], [role="menu"], [role="listbox"]'),
+  );
+
 /** Gives a page its keys, and puts them in the list. A key in a field, a list, a menu, or a dialog belongs to it. */
 export function useKeys(keys: PageKey[]) {
   const latest = useRef(keys);
@@ -18,12 +25,9 @@ export function useKeys(keys: PageKey[]) {
       const key = findKey(read(), event);
       if (!key) return;
       const target = event.target as HTMLElement;
-      const belongsToPart =
-        target.closest('input, textarea, select, [contenteditable="true"]') ||
-        document.querySelector('dialog[open], [role="menu"], [role="listbox"]') ||
-        // Space opens the list of a focused button.
-        (event.key === ' ' && target.closest('[aria-haspopup]'));
-      if (belongsToPart && !key.key.startsWith('mod+')) return;
+      // Space opens the list of a focused button.
+      const isTaken = belongsToPart(target) || (event.key === ' ' && target.closest('[aria-haspopup]'));
+      if (isTaken && !key.key.startsWith('mod+')) return;
       // Space also presses the button that has the focus.
       event.preventDefault();
       key.run();

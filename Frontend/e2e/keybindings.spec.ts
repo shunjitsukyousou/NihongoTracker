@@ -28,3 +28,17 @@ test('opens the log forms with shortcuts, and changes a shortcut', async ({ page
   await page.keyboard.press('Control+Shift+S');
   await expect(page).toHaveURL(/\/stem\/log$/);
 });
+
+test('takes a letter with Shift as a shortcut, which a field still types', async ({ page }) => {
+  await page.goto('/settings?tab=keybindings');
+  await page.getByRole('button', { name: 'Change the shortcut of Search' }).click();
+  await page.keyboard.press('x');
+  await expect(page.getByRole('alert')).toHaveText('Use this key with Ctrl, Alt, or Shift');
+  await page.keyboard.press('Shift+X');
+  await expect(page.getByRole('button', { name: 'Search, now Shift+X' })).toBeVisible();
+  await page.keyboard.press('Shift+X');
+  const field = page.getByRole('dialog').getByRole('textbox').or(page.getByRole('dialog').getByRole('combobox')).first();
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Shift+X');
+  await expect(field).toHaveValue('X');
+});

@@ -133,9 +133,9 @@ mod gamepads {
     }
 }
 
-/// The visible windows with a title, one for each program file. The user picks a program from them.
+/// The visible windows with a title and their handles, the top one first.
 #[cfg(windows)]
-pub fn windows() -> Vec<Focus> {
+pub fn open_windows() -> Vec<(isize, Focus)> {
     use windows_sys::core::BOOL;
     use windows_sys::Win32::Foundation::{HWND, LPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -143,7 +143,7 @@ pub fn windows() -> Vec<Focus> {
     };
 
     unsafe extern "system" fn add(window: HWND, list: LPARAM) -> BOOL {
-        // SAFETY: `list` is the vector that `windows` gives to `EnumWindows`, and it lives during the call.
+        // SAFETY: `list` is the vector that `open_windows` gives to `EnumWindows`, and it lives during the call.
         unsafe {
             let list = &mut *(list as *mut Vec<HWND>);
             let is_tool = GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0;
@@ -159,12 +159,40 @@ pub fn windows() -> Vec<Focus> {
     unsafe {
         EnumWindows(Some(add), &mut handles as *mut Vec<HWND> as LPARAM);
     }
+    handles.into_iter().filter_map(|window| Some((window as isize, describe(window)?))).collect()
+}
+
+/// The open windows, one for each program file. The user picks a program from them.
+pub fn windows() -> Vec<Focus> {
     let mut seen = std::collections::HashSet::new();
-    handles
-        .into_iter()
-        .filter_map(describe)
-        .filter(|window| seen.insert(window.path.to_lowercase()))
-        .collect()
+    open_windows().into_iter().map(|(_, window)| window).filter(|window| seen.insert(window.path.to_lowercase())).collect()
+}
+
+/// Gives the focus to a window and waits until it has it. Windows allows this only while a window of this program
+/// has the focus, such as after a click in it. A minimized window stays as it is.
+#[cfg(windows)]
+pub fn give_focus(window: isize) {
+    use std::time::Duration;
+
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, SetForegroundWindow};
+
+    const STEP: Duration = Duration::from_millis(20);
+    const STEPS: u32 = 25;
+
+    let window = window as HWND;
+    // SAFETY: The calls get no pointers. Windows refuses the handle of a window that is gone.
+    unsafe {
+        if GetForegroundWindow() == window || IsIconic(window) != 0 || SetForegroundWindow(window) == 0 {
+            return;
+        }
+        for _ in 0..STEPS {
+            if GetForegroundWindow() == window {
+                return;
+            }
+            std::thread::sleep(STEP);
+        }
+    }
 }
 
 /// Puts a window that stays on top above the others that do, such as a game without borders. It changes only the
@@ -252,9 +280,12 @@ pub fn is_running(_name: &str, _path: &str) -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn windows() -> Vec<Focus> {
+pub fn open_windows() -> Vec<(isize, Focus)> {
     Vec::new()
 }
+
+#[cfg(not(windows))]
+pub fn give_focus(_window: isize) {}
 
 #[cfg(not(windows))]
 pub fn current() -> Option<Focus> {

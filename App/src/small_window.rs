@@ -15,7 +15,7 @@ const PAGE: &str = "/small-window";
 /// On Windows, the page draws its own frame. `bare` tells it to.
 const PLACE: &str = if cfg!(windows) { "/small-window?bare" } else { PAGE };
 /// The size of the bar. The page asks for another one when it shows more.
-const SIZE: (f64, f64) = (270.0, 44.0);
+const SIZE: (f64, f64) = (302.0, 44.0);
 
 /// The window that is open now.
 #[derive(Default)]
