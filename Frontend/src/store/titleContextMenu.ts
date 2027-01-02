@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 import { create } from 'zustand';
 import type { IMediaDocument } from '../types';
 import { mediaSelectionKey } from '../utils/immersionList';
@@ -29,13 +29,17 @@ export const useTitleContextMenuStore = create<TitleContextMenuState>((set) => (
   close: () => set({ isOpen: false }),
 }));
 
-/** Opens the menu of a title with the right mouse button. Use `isOpen` to mark the card. */
-export function useTitleContextMenu(title: CardTitle) {
+/**
+ * Opens the menu of a title with the right mouse button. Use `isOpen` to mark the card.
+ * `focusAfter` gets the focus when the menu closes. The default is the card.
+ */
+export function useTitleContextMenu(title: CardTitle, focusAfter?: RefObject<HTMLElement | null>) {
   const key = mediaSelectionKey(title);
   const isOpen = useTitleContextMenuStore(({ place, isOpen }) => isOpen && !!place && mediaSelectionKey(place.title) === key);
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
-    useTitleContextMenuStore.getState().show({ title, x: event.clientX, y: event.clientY, card: event.currentTarget });
+    const card = focusAfter?.current ?? event.currentTarget;
+    useTitleContextMenuStore.getState().show({ title, x: event.clientX, y: event.clientY, card });
   };
   return { isOpen, onContextMenu };
 }
