@@ -23,8 +23,8 @@ test('celebrates new personal records and shows them in the statistics', async (
   await expect(card).toContainText('Fastest reading session in Japanese');
   await expect(card).toContainText('12,000 characters per hour');
   await expect(card).toContainText('新しい本');
-  // On some days, the log also unlocks an achievement, which adds a card at the end.
-  await card.getByRole('button', { name: /^Next \(1\// }).click();
+  // The day before can also unlock an achievement, such as the one for January 1st. The records come first.
+  await card.getByRole('button', { name: /^Next \(1\/\d+\)$/ }).click();
   await expect(card).toContainText('Longest day of study');
   await expect(card).toContainText('Before: 30 min');
   await card.getByRole('button', { name: /^(Close|Skip all)$/ }).click();
