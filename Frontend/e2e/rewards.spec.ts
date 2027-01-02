@@ -23,11 +23,12 @@ test('celebrates new personal records and shows them in the statistics', async (
   await expect(card).toContainText('Fastest reading session in Japanese');
   await expect(card).toContainText('12,000 characters per hour');
   await expect(card).toContainText('新しい本');
-  await card.getByRole('button', { name: 'Next (1/2)' }).click();
+  // On some days, the log also unlocks an achievement, which adds a card at the end.
+  await card.getByRole('button', { name: /^Next \(1\// }).click();
   await expect(card).toContainText('Longest day of study');
   await expect(card).toContainText('Before: 30 min');
-  await card.getByRole('button', { name: 'Close' }).click();
-  await expect(card).toHaveCount(0);
+  await card.getByRole('button', { name: /^(Close|Skip all)$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/user/learner/stats');
   const records = page.getByRole('region', { name: 'Records of all time' }).last();
