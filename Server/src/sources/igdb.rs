@@ -140,6 +140,11 @@ impl Sources {
         let Some(id) = id else { return Ok(None) };
         Ok(self.igdb(format!("where id = {id};\nlimit 1;"), &[]).await?.into_iter().next())
     }
+
+    /// Finds a game by the name in its address. The name can have only letters, digits, and hyphens.
+    pub async fn igdb_game_by_name(&self, name: &str) -> Result<Option<Value>> {
+        Ok(self.igdb(format!("where slug = \"{name}\";\nlimit 1;"), &[]).await?.into_iter().next())
+    }
 }
 
 #[cfg(test)]

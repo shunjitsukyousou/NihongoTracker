@@ -3,13 +3,12 @@ import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { multiSearchMediaFn } from '../../api/trackerApi';
 import { useDebounce } from '../../hooks/useDebounce';
-import { useUserDataStore } from '../../store/userData';
-import { hasAdultCover } from '../../utils/adultCover';
 import {
   buildMediaMention,
   isMentionableMediaType,
 } from '../../utils/markdown';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
+import MediaCover from '../home/MediaCover';
 import Modal from '../ui/Modal';
 import RowButton from '../ui/RowButton';
 import Spinner from '../ui/Spinner';
@@ -32,9 +31,6 @@ export default function MentionPickerModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const debouncedQuery = useDebounce(query.trim(), 300);
   const hasQuery = debouncedQuery.length >= MIN_QUERY_LENGTH;
-  const blurAdult = useUserDataStore(
-    (state) => state.user?.settings?.blurAdultContent ?? false
-  );
 
   useEffect(() => {
     if (!open) return;
@@ -98,7 +94,6 @@ export default function MentionPickerModal({
           {hasQuery &&
             mediaResults.map((media) => {
               const title = getMediaDisplayTitle(media);
-              const isAdultImage = hasAdultCover(media);
               return (
                 <RowButton
                   key={`${media.type}-${media.contentId}`}
@@ -109,18 +104,7 @@ export default function MentionPickerModal({
                     )
                   }
                 >
-                  {media.contentImage ? (
-                    <img
-                      src={media.contentImage}
-                      alt=""
-                      loading="lazy"
-                      className={`h-12 w-9 shrink-0 rounded-field object-cover ${
-                        isAdultImage && blurAdult ? 'blur-sm' : ''
-                      }`}
-                    />
-                  ) : (
-                    <span className="h-12 w-9 shrink-0 rounded-field bg-base-300" />
-                  )}
+                  <MediaCover type={media.type} media={media} className="h-12 w-9" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold" lang={titleLang(media)}>
                       {title}

@@ -50,6 +50,20 @@ async fn follows_a_plan_to_finish_a_title() {
 }
 
 #[tokio::test]
+async fn marks_the_cover_of_a_plan() {
+    let app = router(app_with(Store::in_memory().unwrap(), Config::default(), Catalogue::in_memory()), None);
+    for (id, is_adult) in [("7", true), ("8", false)] {
+        let media = json!({ "contentTitleNative": "猫", "episodes": 12, "isAdult": is_adult });
+        add(&app, json!({ "type": "anime", "episodes": 3, "mediaId": id, "mediaData": media })).await;
+        let body = json!({ "mediaId": id, "mediaType": "anime", "targetDate": day_after(10) });
+        let (status, plan) = call(&app, "POST", "/goals/forecasts", body).await;
+        assert_eq!((status, &plan["isAdult"]), (201, &json!(is_adult)), "{plan}");
+        let row = get(&app, &format!("/users/learner/gantt?titles=anime:{id}")).await;
+        assert_eq!(row[0]["isAdult"], is_adult, "the timeline");
+    }
+}
+
+#[tokio::test]
 async fn refuses_titles_without_a_total() {
     let app = router(app_with(Store::in_memory().unwrap(), Config::default(), Catalogue::in_memory()), None);
     add(&app, json!({ "type": "anime", "episodes": 1, "mediaId": "8", "mediaData": { "contentTitleNative": "犬" } })).await;

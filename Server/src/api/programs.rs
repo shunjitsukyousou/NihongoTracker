@@ -304,6 +304,7 @@ pub fn routes() -> Router<App> {
         .merge(super::game_saves::routes())
         .merge(super::game_pictures::key_routes())
         .merge(super::small_window::routes())
+        .merge(super::page_links::settings_routes())
         .route("/play-sessions", get(sessions))
         .route("/play-sessions/current", get(current))
         .route("/play-sessions/characters", post(add_characters))

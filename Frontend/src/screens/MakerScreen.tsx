@@ -10,13 +10,12 @@ import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel';
 import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
-import { useUserDataStore } from '../store/userData';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { joinWorks, makerRoles, makerSource, workNote } from '../utils/makers';
 
 /** The titles of a person or a studio, the most popular ones first. */
 export default function MakerScreen() {
   const { makerId = '' } = useParams();
-  const blurAdult = useUserDataStore((state) => state.user?.settings?.blurAdultContent ?? true);
   const query = useInfiniteQuery({
     queryKey: ['works', makerId],
     queryFn: ({ pageParam }) => getWorksFn(makerId, pageParam),
@@ -70,7 +69,10 @@ export default function MakerScreen() {
         <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6" aria-label="Titles">
           {works.map((work) => (
             <li key={`${work.type}:${work.contentId}`} className="min-w-0">
-              <TitleCard item={work} blurAdult={blurAdult} note={workNote(work)} year={work.year} />
+              <TitleCard item={work}>
+                {work.roles.length > 0 && <p>{workNote(work)}</p>}
+                <p>{[MEDIA_TYPE_LABELS[work.type], work.year].filter(Boolean).join(' · ')}</p>
+              </TitleCard>
             </li>
           ))}
         </ul>

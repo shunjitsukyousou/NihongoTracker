@@ -1003,6 +1003,8 @@ export interface IImmersionForecast {
   mediaTitle: string;
   originalLanguage?: string | null;
   mediaImage?: string;
+  isAdult?: boolean;
+  isAdultImage?: boolean;
   episodeDuration?: number;
   createdAt: string;
   updatedAt: string;
@@ -1084,11 +1086,13 @@ export type SearchResultType = OptionalExceptFor<
 
 export interface IGanttMediaItem {
   mediaId: string;
-  type: string;
+  type: IMediaDocument['type'];
   title: string; // contentTitleNative
   originalLanguage?: string | null;
   titleEnglish?: string; // contentTitleEnglish (optional)
   contentImage?: string; // cover thumbnail URL
+  isAdult: boolean;
+  isAdultImage: boolean;
   firstLogDate: string; // ISO 8601 datetime string
   lastLogDate: string; // ISO 8601 datetime string
   isCompleted: boolean;

@@ -270,9 +270,17 @@ fn with_progress(store: &Store, plan: &Value, now: DateTime<Utc>) -> Value {
     let title = plan["mediaType"].as_str().zip(plan["mediaId"].as_str());
     let language = title.and_then(|(kind, id)| languages::to_show(store, kind, id));
     let cover = title.map(|(kind, id)| covers::current(store, kind, id, &plan["mediaImage"]));
+    let marks = title
+        .and_then(|(kind, id)| store.known(id, kind))
+        .map(|media| (media["isAdult"] == true, media["isAdultImage"] == true));
     plan["originalLanguage"] = json!(language);
     if let Some(cover) = cover.filter(Value::is_string) {
         plan["mediaImage"] = cover;
+    }
+    // The plan keeps a copy of the marks for a computer that does not know the title.
+    if let Some((is_adult, is_adult_image)) = marks {
+        plan["isAdult"] = json!(is_adult);
+        plan["isAdultImage"] = json!(is_adult_image);
     }
     plan
 }
@@ -340,6 +348,8 @@ pub fn create(store: &mut Store, id: &str, kind: &str, media: &Value, target: Ta
         "planStartedAt": date_text(&now),
         "mediaTitle": crate::media::name(Some(media)).unwrap_or(id),
         "mediaImage": image,
+        "isAdult": media["isAdult"] == true,
+        "isAdultImage": media["isAdultImage"] == true,
         "episodeDuration": target.episode_duration.map(number),
         "createdAt": date_text(&now),
         "updatedAt": date_text(&now),

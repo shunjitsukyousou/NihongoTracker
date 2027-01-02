@@ -44,6 +44,7 @@ import { titleStart } from '../utils/logStart';
 import Button from '../components/ui/Button';
 import DropdownSelect from '../components/ui/DropdownSelect';
 import Spinner from '../components/ui/Spinner';
+import MediaCover from '../components/home/MediaCover';
 import ProgressBar from '../components/ProgressBar';
 import { useDateFormatting } from '../hooks/useDateFormatting';
 import { useTitleMatches } from '../hooks/useTitleMatches';
@@ -1488,22 +1489,7 @@ function MediaListItem({
             </label>
           )}
           <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
-            <div className="h-28 w-20 flex-shrink-0 overflow-hidden rounded-lg sm:h-20 sm:w-16">
-              {media.contentImage || media.coverImage ? (
-                <img
-                  src={media.contentImage || media.coverImage}
-                  alt={media.title.contentTitleNative}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div
-                  className={`flex h-full w-full items-center justify-center ${config.bgColor}`}
-                >
-                  <TypeIcon className={`h-6 w-6 ${config.color} opacity-50`} />
-                </div>
-              )}
-            </div>
+            <MediaCover type={media.type} media={media} className="h-28 w-20 sm:h-20 sm:w-16" />
 
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">

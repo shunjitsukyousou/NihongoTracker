@@ -32,6 +32,7 @@ mod move_logs;
 mod nicknames;
 mod note_pages;
 mod own_titles;
+mod page_links;
 mod programs;
 mod quiz_anki;
 mod quizzes;

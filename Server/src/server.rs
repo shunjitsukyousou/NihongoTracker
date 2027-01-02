@@ -13,6 +13,7 @@ use crate::kept_answers::KeptAnswers;
 use crate::known_words::KnownWords;
 use crate::notices::Notifier;
 use crate::settings_file::SettingsFile;
+use crate::page_links::BrowserLinks;
 use crate::small_window::SmallWindow;
 use crate::sources::Config;
 use crate::stem::Stem;
@@ -35,6 +36,8 @@ pub struct Options {
     pub notifier: Option<Notifier>,
     /// The small window of the timer.
     pub small_window: Option<Arc<dyn SmallWindow>>,
+    /// Shows the pages for the links of the browser.
+    pub browser_links: Option<BrowserLinks>,
     /// The file that the settings page changes. Without it, the settings come only from the environment.
     pub settings: Option<Arc<SettingsFile>>,
     /// Stops the program and starts it again.
@@ -53,6 +56,7 @@ impl Options {
             frontend: setting("FRONTEND_PATH").map(PathBuf::from),
             notifier: None,
             small_window: None,
+            browser_links: None,
             settings: None,
             restart: None,
         }
@@ -143,6 +147,7 @@ pub async fn start(options: Options) -> Result<Running, String> {
         .with_phone_port(phone_port)
         .with_notifier(options.notifier)
         .with_small_window(options.small_window)
+        .with_browser_links(options.browser_links)
         .with_settings_file(options.settings, options.restart)
         .with_frontend(options.frontend.clone());
     app.resume_phone_access().await;

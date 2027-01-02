@@ -66,6 +66,17 @@ fn playlist_page(name: &str, mut videos: Vec<Value>, next: Option<&str>) -> Valu
 
 fn answer(path: &str, query: &str, body: &Value) -> Value {
     match path {
+        // The type of one title.
+        "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("Media(id: $id) { type format }")) => {
+            let (kind, format) = match body["variables"]["id"].as_i64() {
+                Some(1) => ("ANIME", "TV"),
+                Some(30) => ("ANIME", "MOVIE"),
+                Some(20) => ("MANGA", "MANGA"),
+                Some(21) => ("MANGA", "NOVEL"),
+                _ => return Value::Null,
+            };
+            json!({ "data": { "Media": { "type": kind, "format": format } } })
+        }
         // The search of Browse. The server must take out what does not fit.
         "/anilist" if body["query"].as_str().is_some_and(|query| query.contains("page0: Page(") || query.contains("nodes { ...card")) => {
             let tag = |name: &str, rank: i64, spoils: bool| json!({ "name": name, "rank": rank, "isMediaSpoiler": spoils });
@@ -439,6 +450,10 @@ fn answer(path: &str, query: &str, body: &Value) -> Value {
         ] }),
         "/jiten/media-deck/get-media-decks" if query.contains("sortBy") => json!({ "data": [], "totalItems": 0 }),
         "/jiten/media-deck/by-link-id/4/1" | "/jiten/media-deck/by-link-id/2/v1" => json!([5]),
+        "/jiten/media-deck/6/detail" => json!({ "data": { "mainDeck": {
+            "deckId": 6, "mediaType": 7, "links": [{ "linkType": 2, "url": "https://vndb.org/v2" }],
+        } } }),
+        "/jiten/media-deck/7/detail" => json!({ "data": { "mainDeck": { "deckId": 7, "mediaType": 2, "originalTitle": "猫の店", "links": [] } } }),
         "/jiten/media-deck/5/detail" => {
             json!({ "data": { "mainDeck": { "deckId": 5, "mediaType": 1, "difficultyRaw": 5, "characterCount": 9000 } } })
         }

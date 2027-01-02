@@ -11,6 +11,7 @@ import { textLang } from '../utils/mediaTitle';
 import { dayText } from '../utils/period';
 import Button from './ui/Button';
 import ForecastModal from './ForecastModal';
+import MediaCover from './home/MediaCover';
 import Modal from './ui/Modal';
 import { FORECAST_UNIT_LABELS } from '../constants/labels';
 
@@ -95,13 +96,11 @@ export default function ImmersionPlanner() {
             <article key={forecast._id} className="card surface card-sm">
               <div className="card-body gap-4">
                 <div className="flex items-start gap-3">
-                  {forecast.mediaImage && (
-                    <img
-                      src={forecast.mediaImage}
-                      alt=""
-                      className="w-12 h-16 object-cover rounded-field"
-                    />
-                  )}
+                  <MediaCover
+                    type={forecast.mediaType}
+                    media={{ ...forecast, contentImage: forecast.mediaImage }}
+                    className="h-16 w-12"
+                  />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold truncate" lang={textLang(forecast.mediaTitle, forecast.originalLanguage)}>
                       {forecast.mediaTitle}

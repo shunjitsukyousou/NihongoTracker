@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "NihongoTracker links",
+  "description": "Opens the title pages of VNDB, AniList, and the other sources in the NihongoTracker app.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApjQPB3xZ7o3MtP9hqLrnQb8jjePd0++D6aZMF/ImpWQui3SjjWrpnokL83IVMKa/2c5PHvSKVcxTjX3ZIq3aYOc0bpOUpb9hLAO1WWbVDN/bHNBo1Cghg7X1dP6rA58IL5tSzGeXj0d28PrqK3coWuyoLSkb1JI/UofLsAfIkkPG8Pz4RRQTdT663sq7ju6EzAHb+/tjGhLSTZ/bO4oeknzgPWG54WFzcdd+PNB3R/w74h+o3w221qDZ20ezoFBkW/NveMoImNSDZsIobwt3WtYH+N2XLjIo1wdq/C+URdR1g+Ees8yBmx9yHBhVW/+jksTc5TLgyv4WRobEn3fhcwIDAQAB",
+  "icons": { "32": "icons/32x32.png", "128": "icons/128x128.png" },
+  "action": { "default_title": "NihongoTracker links: on" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["webNavigation", "storage"],
+  "host_permissions": ["http://127.0.0.1:3000/*"]
+}

@@ -3,6 +3,10 @@
     "version": "1.1.8",
     "changes": [
       "Right-click a title in the search (Ctrl+K) to set its status or to use the other actions of its menu, as in Browse.",
+      "Title pages of VNDB, AniList, IGDB, Jiten, TVmaze, Google Books, and Open Library can open here when you click a link in your browser. Add the extension in Settings, This computer.",
+      "78 new Math quizzes with 21 lessons fill topics that had too few: algebraic fractions and their equations, linear systems, changes of a graph, roots of complex numbers, counting in cases, variance, and harder integrals. Relations, equivalence relations, countable sets, and injective functions have their first ones.",
+      "Your setting to blur adult covers now works everywhere: also in your lists, the list view of your titles, the tracked time on Home, the Immersion Planner, the timeline, and the session timer.",
+      "The cards of titles look the same in Browse, For your level, For you, the related titles, and the works of a maker. A title without a cover shows the icon of its type.",
       "Add people and studios to the favorites of your profile: writers, directors, artists, composers, singers, voice actors, developers, and more. Each one shows covers of its titles beside the name, the ones with a log first.",
       "Point at a name on the page of a title to see a few of its titles and to add it to your favorites. On a phone, tap the name.",
       "The page of a visual novel shows its music, its vocals, and its voice actors, and the one of an anime shows its voice actors. The names are in their own language.",
@@ -39,7 +43,6 @@
       "Add your own moments to your story, such as a passed exam, with a day and a title.",
       "298 more topics on the Math map have quizzes now, such as the ones of number theory, calculus, linear algebra, differential equations, and numerical methods.",
       "Each Math quiz has a short lesson in Chinese now. It opens before the first quiz that needs it.",
-      "78 new Math quizzes with 21 lessons fill topics that had too few: algebraic fractions and their equations, linear systems, changes of a graph, roots of complex numbers, counting in cases, variance, and harder integrals. Relations, equivalence relations, countable sets, and injective functions have their first ones.",
       "Press anywhere on a quiz in the list to choose it, then start it. The switch Conquest beside Start makes it a conquest.",
       "Type !conquests in a quiz channel to see your active conquests and go on with one, and !help to see all commands.",
       "Delete all the time that waits for a log on Home with one button, beside Log all. Anki time has a delete button too.",
