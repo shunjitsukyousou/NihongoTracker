@@ -66,6 +66,7 @@ pub mod notebooks;
 pub mod notices;
 pub mod notifications;
 pub mod own_titles;
+pub mod parts;
 pub mod page_links;
 pub mod paths;
 pub mod problems;
