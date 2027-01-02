@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { IBrowseItem, IBrowseResponse } from '../../api/browseApi';
 import { plural } from '../../utils/plural';
+import { TitleCardSkeleton } from '../title/TitleCard';
 import InfiniteScrollSentinel from '../ui/InfiniteScrollSentinel';
 import QueryError from '../ui/QueryError';
 import BrowseCard from './BrowseCard';
@@ -22,10 +23,7 @@ export function SkeletonGrid({ count }: { count: number }) {
   return (
     <div className={GRID_CLASS} aria-busy="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index}>
-          <div className="skeleton aspect-[2/3] w-full" />
-          <div className="skeleton mt-2 h-4 w-3/4" />
-        </div>
+        <TitleCardSkeleton key={index} />
       ))}
     </div>
   );

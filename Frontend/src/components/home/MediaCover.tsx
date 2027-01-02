@@ -15,6 +15,8 @@ interface MediaCoverProps {
   media?: CoverMedia | null;
   /** The size. Other corners need the important form, such as `rounded-sm!`. */
   className: string;
+  /** A poster has a larger icon and a stronger blur. */
+  isLarge?: boolean;
   style?: CSSProperties;
 }
 
@@ -22,7 +24,7 @@ interface MediaCoverProps {
  * The cover of a title, or the icon of its type when there is no cover or it does not load.
  * The elements are spans, because a button or a paragraph can hold a cover.
  */
-export default function MediaCover({ type, media, className, style }: MediaCoverProps) {
+export default function MediaCover({ type, media, className, isLarge = false, style }: MediaCoverProps) {
   const needsBlur = useCoverBlur();
   const [failed, setFailed] = useState<string | null>(null);
   const image = media?.contentImage || media?.coverImage;
@@ -30,16 +32,17 @@ export default function MediaCover({ type, media, className, style }: MediaCover
   if (!image || failed === image)
     return (
       <span className={`flex shrink-0 items-center justify-center rounded-field ${bgColor} ${className}`} style={style}>
-        <Icon className={`h-5 max-h-3/5 w-5 max-w-3/5 ${color}`} aria-hidden="true" />
+        <Icon className={`${isLarge ? 'size-8' : 'size-5'} max-h-3/5 max-w-3/5 ${color}`} aria-hidden="true" />
       </span>
     );
+  const blur = isLarge ? 'scale-110 blur-md' : 'scale-110 blur-sm';
   return (
     <span className={`block shrink-0 overflow-hidden rounded-field bg-base-300 ${className}`} style={style}>
       <img
         src={image}
         alt=""
         loading="lazy"
-        className={needsBlur(media, type) ? 'h-full w-full scale-110 object-cover blur-sm' : 'h-full w-full object-cover'}
+        className={`h-full w-full object-cover ${needsBlur(media, type) ? blur : ''}`}
         onError={() => setFailed(image)}
       />
     </span>

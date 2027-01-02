@@ -77,7 +77,6 @@ Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the deci
 Parts of the app that draw the same thing with separate code (2027-01-02). The owner wants them in this order, one pull request for each.
 
 - [ ] Goals: the goals of the languages use the tile and the menu of the other goals (`GoalTile`). Show a preview to the owner first.
-- [ ] Title cards: one card for Browse, For your level, For you, and the related titles.
 - [ ] Results of a title search: one row for the search, the favorites, the mentions, the planner, and the programs. `TitleSearch` shows an empty name for a title without an original name.
 - [ ] Notifications: one row for the bell and the page. Its delete button must also work on a phone and with the keyboard.
 
