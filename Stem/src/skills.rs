@@ -416,7 +416,7 @@ mod tests {
         let store = Store::in_memory().unwrap();
         let tree = Tree::new(store.topics());
         let map = SkillMap::new(&store, &tree);
-        assert_eq!((map.needs.len(), map.loops), (388, 0));
+        assert_eq!((map.needs.len(), map.loops), (393, 0));
         for skill in all() {
             assert_eq!(map.needs(&skill.id).count(), skill.needs.len(), "{} names a need that is not on the map", skill.name);
             for need in map.needs(&skill.id) {
@@ -442,6 +442,6 @@ mod tests {
     fn the_ids_of_the_skills_never_change() {
         assert_eq!(id_of_key("Math", "chain-rule"), "3983d7808a07d60a30297a8f");
         let ids: String = all().map(|skill| skill.id.as_str()).collect::<BTreeSet<_>>().into_iter().collect();
-        assert_eq!(id_of(&ids), "03768d5ee636806b5c13955b");
+        assert_eq!(id_of(&ids), "895ee0f396a4cb7e712456be");
     }
 }

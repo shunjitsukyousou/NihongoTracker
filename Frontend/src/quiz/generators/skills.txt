@@ -36,6 +36,12 @@ partial-fraction-split | partial-fraction-decomposition
 
 # Sets
 sets | sets
+set-lists | set-operations
+intersection-interval | set-operations
+intersection-inside | set-operations
+union-interval | set-operations
+complement-interval | set-operations
+complement-ray | set-operations
 inclusion-exclusion | inclusion-exclusion
 
 # Inequalities

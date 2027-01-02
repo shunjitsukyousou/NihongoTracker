@@ -16,7 +16,7 @@ use crate::seeds;
 
 /// Raise this for each new kind of record, so the server makes a backup before the update. Raise it
 /// for new topics in `seeds.rs` too, or a database that exists does not get them.
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 const SCHEMA: &str = "
 CREATE TABLE documents (
   kind TEXT NOT NULL,
