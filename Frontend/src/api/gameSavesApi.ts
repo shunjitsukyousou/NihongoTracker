@@ -7,10 +7,13 @@ export interface ISaveCopy {
   bytes: number;
   /** Where the saves were at the time of the copy. */
   folder: string | null;
+  /** The single files that the owner chose then. */
+  chosen: string[];
 }
 
 export interface IGameSaves {
   folder: string | null;
+  chosen: string[];
   /** Why the last copy failed. */
   problem: string | null;
   /** Newest first. */

@@ -270,6 +270,12 @@
     "tooLong": "Use {{max}} characters or fewer",
     "tooManyNames": "A page can have {{max}} other names"
   },
+  "storyMoment": {
+    "notFound": "This moment is gone",
+    "textRequired": "Write what happened",
+    "tooLong": "Use {{max}} characters or fewer",
+    "dayInvalid": "Choose a day up to today"
+  },
   "savedLine": {
     "notFound": "This line is gone",
     "tooLong": "Use {{max}} characters or fewer",
@@ -278,17 +284,20 @@
   },
   "saves": {
     "failed": "The saves were not copied: {{error}}",
-    "tooLarge": "The folder has more than 500 MB or 5000 files. Choose the folder that has only the saves.",
-    "ownFolder": "Choose a folder without the data of this app",
+    "tooLarge": "The saves have more than 500 MB or 5000 files. Choose only the saves.",
+    "ownFolder": "Choose saves without the data of this app",
     "changing": "The game changed its saves during the copy. Try again.",
     "running": "Close the game first",
-    "noFolder": "Choose the folder of the saves first",
+    "noFolder": "Choose the folder or the files of the saves first",
     "notFound": "This copy is not there",
+    "noPlace": "The app does not know where {{path}} belongs now. Choose its place in Edit program first.",
     "notRestored": "Not all files came back: {{error}}. The saves of before are in the newest copy."
   },
   "programs": {
     "folderNotFound": "This folder does not exist",
     "invalidFolder": "Enter the full path of the folder",
+    "invalidSaveFile": "{{path}} is not the full path of a file",
+    "tooManySaveFiles": "Choose {{max}} files or fewer, or the folder of the saves",
     "meikipopPath": "Choose the program file of meikipop",
     "invalidPath": "Enter the full path of the program or a link.",
     "processRequired": "A link needs the file name of the program to track it, such as game.exe.",

@@ -39,12 +39,16 @@ mean-inequalities | AM-GM inequality; Inequality of means | Desigualdade das mé
 partial-fraction-decomposition | Partial fraction decomposition; Partial fractions | Decomposição em frações parciais; Frações parciais | 部分分式; 部分分式分解
 
 # Sets and logic | Set theory; Logic; Mathematical proof | Conjuntos; Lógica; Conjuntos e lógica | 集合; 逻辑; 集合与逻辑
-sets | Sets; Set operations; Intervals; Real numbers | Conjuntos; Operações com conjuntos; Intervalos; Conjuntos numéricos | 集合; 集合的运算; 区间; 交集; 并集
+sets | Sets; Subsets; Intervals; Real numbers | Conjuntos; Subconjuntos; Intervalos; Conjuntos numéricos | 集合; 集合的概念; 子集; 区间
+set-operations | Set operations; Operations on sets; Venn diagrams; Union and intersection | Operações com conjuntos; Operações entre conjuntos; União e interseção; Diagramas de Venn | 集合的运算; 集合的基本运算; 交集; 并集; 补集
 statements | Propositions; Logical connectives; Truth tables; Propositional logic | Proposições; Conectivos lógicos; Tabela-verdade | 命题; 逻辑联结词; 真值表
 necessary-sufficient | Conditional statements; If and only if | Condição necessária e suficiente; Condições necessárias e suficientes | 充分条件与必要条件; 充要条件; 充分必要条件
 quantifiers | Quantifiers | Quantificadores | 量词; 全称量词; 存在量词
 proofs | Direct proof; Proof by contradiction; Methods of proof; Proof by contrapositive | Demonstração direta; Demonstração por absurdo; Redução ao absurdo; Técnicas de demonstração | 反证法; 直接证明; 证明方法
+relations | Relations; Binary relations; Cartesian products; Ordered pairs | Relações; Relações binárias; Produto cartesiano; Pares ordenados | 关系; 二元关系; 笛卡尔积; 有序对
+equivalence-relations | Equivalence relations; Equivalence classes; Partitions of a set | Relações de equivalência; Classes de equivalência; Partições de um conjunto | 等价关系; 等价类; 集合的划分
 induction | Induction; Proof by induction; Principle of mathematical induction | Indução matemática; Indução finita; Princípio da indução | 数学归纳法; 归纳法
+cardinality | Cardinality; Cardinality of sets; Countable sets; Countable and uncountable sets; Infinite sets | Cardinalidade; Cardinalidade de conjuntos; Conjuntos enumeráveis; Conjuntos enumeráveis e não enumeráveis; Conjuntos infinitos | 基数; 可数集; 可数集与不可数集; 集合的势
 
 # Functions | Functions; Precalculus; Functions and graphs | Funções; Pré-cálculo | 函数; 初等函数
 coordinate-plane | Coordinate plane; Cartesian coordinates; Rectangular coordinates | Plano cartesiano; Coordenadas cartesianas | 平面直角坐标系; 直角坐标系
@@ -57,7 +61,8 @@ transformations | Transformations of functions; Transformations of graphs; Shift
 monotonicity | Monotonic functions | Funções crescentes e decrescentes; Monotonicidade | 函数的单调性; 单调性; 增函数
 parity | Even functions; Odd functions; Symmetry of functions | Funções pares e ímpares; Paridade de funções | 函数的奇偶性; 奇偶性; 奇函数; 偶函数
 composition | Composite functions; Combining functions | Função composta; Composição de funções; Funções compostas | 复合函数
-inverse-functions | Inverse functions; One-to-one functions | Função inversa; Funções inversas | 反函数
+injective-surjective | One-to-one functions; One-to-one and onto functions; Injections and surjections; Bijections | Funções injetoras; Funções sobrejetoras; Funções bijetoras; Função injetora, sobrejetora e bijetora; Funções injetivas e sobrejetivas | 单射; 满射; 双射; 单射与满射; 一一映射
+inverse-functions | Inverse functions | Função inversa; Funções inversas | 反函数
 power-functions | Power functions | Função potência; Funções potência | 幂函数
 exponential-functions | Exponential functions | Função exponencial; Funções exponenciais | 指数函数
 logarithms | Logarithms; Laws of logarithms; Properties of logarithms | Logaritmos; Propriedades dos logaritmos | 对数; 对数的运算; 对数运算

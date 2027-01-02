@@ -14,6 +14,9 @@ import Modal from '../ui/Modal';
 import QueryError from '../ui/QueryError';
 import Spinner from '../ui/Spinner';
 
+const placesOf = (saves?: { folder: string | null; chosen: string[] }) =>
+  saves ? [...(saves.folder ? [saves.folder] : []), ...saves.chosen] : [];
+
 /** The copies of the saves of a game. */
 export default function GameSavesModal({ program, onClose }: { program: IProgram; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -37,11 +40,12 @@ export default function GameSavesModal({ program, onClose }: { program: IProgram
     onError: (error) => toast.error(getApiErrorMessage(error)),
     onSettled: refresh,
   });
+  const places = placesOf(saves.data);
   const isBusy = copy.isPending || restore.isPending;
 
   const confirmRestore = async (item: ISaveCopy) => {
     const confirmed = await confirmDialog(
-      `The files of this copy replace the ones in ${saves.data?.folder}. The app copies the saves of now first. Files that are not in the copy stay.`,
+      `The files of this copy replace the saves of now. The app copies those first. Files that are not in the copy stay.`,
       { title: `Restore the saves of ${formatDateTime(item.at)}?`, confirmLabel: 'Restore' },
     );
     if (confirmed) restore.mutate(item);
@@ -67,7 +71,9 @@ export default function GameSavesModal({ program, onClose }: { program: IProgram
         <QueryError error={saves.error} onRetry={() => void saves.refetch()} />
       ) : (
         <div className="space-y-4">
-          <p className="font-mono text-xs wrap-anywhere text-base-content/70">{saves.data.folder}</p>
+          <ul className="max-h-32 overflow-y-auto font-mono text-xs wrap-anywhere text-base-content/70">
+            {places.map((place) => <li key={place}>{place}</li>)}
+          </ul>
           {saves.data.problem && <p role="alert" className="alert alert-error alert-soft text-sm">{saves.data.problem}</p>}
           {saves.data.copies.length === 0 ? (
             <p className="text-sm text-base-content/70">No copies yet. The app makes one when the game closes.</p>
@@ -78,9 +84,9 @@ export default function GameSavesModal({ program, onClose }: { program: IProgram
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{formatDateTime(item.at)}</p>
                     <p className="text-xs text-base-content/70">{`${item.files} ${plural(item.files, 'file', 'files')}, ${sizeText(item.bytes)}`}</p>
-                    {item.folder && item.folder !== saves.data.folder && (
-                      <p className="text-xs wrap-anywhere text-warning">{`From ${item.folder}`}</p>
-                    )}
+                    {placesOf(item).filter((place) => !places.includes(place)).map((place) => (
+                      <p key={place} className="text-xs wrap-anywhere text-warning">{`From ${place}`}</p>
+                    ))}
                   </div>
                   <Button
                     size="sm"

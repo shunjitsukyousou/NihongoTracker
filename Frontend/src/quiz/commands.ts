@@ -4,6 +4,14 @@
  */
 export type QuizMode = 'practice' | 'test' | 'conquest' | 'review' | 'learn';
 
+/** The page that started a quiz. The chat has a button for it after the quiz. */
+export interface QuizOrigin {
+  /** The address, with the place on the page. */
+  to: string;
+  /** The name of the skill. */
+  name: string;
+}
+
 export interface StartCommand {
   kind: 'start';
   /** More than one quiz for a mix, and none for a review and for new quizzes. The name `mistakes` is the quiz of the missed cards. */
@@ -17,6 +25,8 @@ export interface StartCommand {
   isHardcore?: boolean;
   /** The owner saw the lessons of the quiz, so it starts now. */
   isAfterLesson?: boolean;
+  /** Only for a quiz that starts from the STEM map. */
+  origin?: QuizOrigin;
 }
 
 export type Command =

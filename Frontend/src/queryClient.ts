@@ -2,6 +2,7 @@ import { QueryClient, QueryCache } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { toast } from 'react-toastify';
 import { getApiErrorMessage } from './utils/apiError';
+import { shouldRetry } from './utils/queryRetry';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -22,6 +23,7 @@ function isExpected(error: unknown) {
 }
 
 const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: shouldRetry } },
   queryCache: new QueryCache({
     onError: (error, query) => {
       if (query.meta?.silentError || isExpected(error)) return;

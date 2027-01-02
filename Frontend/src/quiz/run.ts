@@ -1,6 +1,6 @@
 import type { QuizAnswer, QuizCard, QuizReportInput } from '../api/quizApi';
 import { chosenOption, isCardRight, withLetter, type AnswerRule } from './answers';
-import type { QuizMode } from './commands';
+import type { QuizMode, QuizOrigin } from './commands';
 
 /** The time for one question of a card. A generated problem has a time of its own. */
 export const QUESTION_MS = 16_000;
@@ -54,6 +54,8 @@ export interface QuizRun {
   isHardcore?: boolean;
   /** The owner typed stop, so the quiz ends after the question on the screen. */
   isStopping?: boolean;
+  /** Only for a quiz that started from the STEM map. */
+  origin?: QuizOrigin;
 }
 
 /** Whether an answer was right at once. Only these count for a conquest and a review. */
@@ -85,7 +87,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards' | 'isUntimed' | 'isHardcore'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards' | 'isUntimed' | 'isHardcore' | 'origin'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 

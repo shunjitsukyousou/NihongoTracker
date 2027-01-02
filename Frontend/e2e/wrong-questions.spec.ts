@@ -15,6 +15,7 @@ const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Part 
 test('a wrong question does not count, and waits in the reports', async ({ page }) => {
   await page.goto(`/quiz?channel=${MATH}`);
   await send(page, '!quiz minus-square 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText('1 of 1')).toBeVisible();
   await send(page, 's');
   await expect(chat(page).getByRole('button', { name: 'Open reports' })).toBeVisible();
@@ -49,6 +50,7 @@ test('a quiz waits without the time limit, also after a reload', async ({ page }
   await page.reload();
   await expect(page.getByLabel('Time limit')).not.toBeChecked();
   await send(page, '!quiz minus-square 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText('1 of 1')).toBeVisible();
   await page.clock.runFor(120_000);
   await expect(chat(page).getByText("Time's up!")).toHaveCount(0);

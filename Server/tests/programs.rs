@@ -3,7 +3,7 @@
 use axum::body::Body;
 use axum::http::Request;
 use crate::common::{call, get, new_server, send};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[tokio::test]
 async fn links_launches_and_unlinks_a_program() {
@@ -220,5 +220,21 @@ async fn copies_the_saves_of_a_closed_game() {
     assert_eq!(call(&page, "POST", &format!("{place}/saves/{name}/restore"), json!({})).await.0, 204);
     assert_eq!(std::fs::read_to_string(saves.join("1.sav")).unwrap(), "first");
     assert_eq!(call(&page, "POST", &format!("{place}/saves/..%2F..%2Fx/restore"), json!({})).await.0, 404);
+
+    let system = root.join("system.dat").display().to_string();
+    std::fs::write(&system, "system").unwrap();
+    let with_files = |files: Value| json!({ "path": path.display().to_string(), "savesFolder": "", "savesFiles": files });
+    let (_, program) = call(&page, "PUT", &place, with_files(json!([system, "", format!("\"{system}\"")]))).await;
+    assert_eq!((&program["savesFolder"], &program["savesFiles"]), (&Value::Null, &json!([system])));
+    let (_, kept) = call(&page, "PUT", &place, json!({ "path": path.display().to_string() })).await;
+    assert_eq!(kept["savesFiles"], json!([system]), "a request without the field keeps the files");
+    app.watch_all_saves();
+    app.copy_closed_saves();
+    let list = get(&page, &format!("{place}/saves")).await;
+    assert_eq!((&list["folder"], &list["chosen"]), (&Value::Null, &json!([system])));
+    assert_eq!(list["copies"][0]["chosen"], json!([system]));
+    for wrong in ["save.dat".to_string(), saves.display().to_string()] {
+        assert_eq!(call(&page, "PUT", &place, with_files(json!([wrong]))).await.1["code"], "programs.invalidSaveFile");
+    }
     std::fs::remove_dir_all(&root).unwrap();
 }
