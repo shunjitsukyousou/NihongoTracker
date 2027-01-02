@@ -270,6 +270,12 @@
     "tooLong": "Use {{max}} characters or fewer",
     "tooManyNames": "A page can have {{max}} other names"
   },
+  "storyMoment": {
+    "notFound": "This moment is gone",
+    "textRequired": "Write what happened",
+    "tooLong": "Use {{max}} characters or fewer",
+    "dayInvalid": "Choose a day up to today"
+  },
   "savedLine": {
     "notFound": "This line is gone",
     "tooLong": "Use {{max}} characters or fewer",
