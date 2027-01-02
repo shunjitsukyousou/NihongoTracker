@@ -18,7 +18,9 @@
       "Hold Shift and click titles to select more than one, or hold Shift and drag a box over them. Right-click one of them to set the status of all, add them to a list, compare them, turn their story notes on or off, or remove them from your list. Esc clears the selection.",
       "A computer that joins the sync with an older copy of your data, such as a restored backup, no longer replaces newer changes of the other computer.",
       "Two computers that change the same title or log before a sync now keep both changes: a log on one no longer takes back a finish, a score, or a reread of the other. Update both computers first.",
-      "When two computers log the same Anki reviews, the log that stays now has the whole time of the day."
+      "When two computers log the same Anki reviews, the log that stays now has the whole time of the day.",
+      "A copy of the data folder on another computer now gets its own place in the sync, so both computers get each other's changes.",
+      "When GitHub refuses a file of the sync, your changes wait and go again, and the sync shows the error."
     ]
   },
   {
