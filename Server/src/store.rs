@@ -964,6 +964,39 @@ impl Store {
         Some((parts::join(key, &own, &entry["b"], |part| theirs.contains(&part)), stamps))
     }
 
+    /// Joins two logs of one operation, this computer's log `own` and the log `theirs` of `entry`. The one with the
+    /// lower ID stays, and it gets each part that is newer in the other one. For example, two computers can log
+    /// the same Anki reviews, and the later log has more of them. All computers compute the same stamps, so they
+    /// need no order. Gives nothing when the log that stays has the newest parts.
+    fn join_twins(&self, own: &str, theirs: &str, entry: &Value) -> Option<(Change, Vec<Stamp>)> {
+        let own_key = log_key(own);
+        let of_own = |part: &str| self.part_stamp(&own_key, part).unwrap_or_default();
+        let of_theirs = |part: &str| entry["f"][part].as_str().or(entry["s"].as_str()).unwrap_or_default().to_string();
+        let own_body = self.body_of(&own_key)?;
+        let is_own_kept = own < theirs;
+        let (kept, other) = if is_own_kept { (&own_body, &entry["b"]) } else { (&entry["b"], &own_body) };
+        let id = own.min(theirs);
+        let key = log_key(id);
+        let is_newer = |part: &str| if is_own_kept { of_theirs(part) > of_own(part) } else { of_own(part) > of_theirs(part) };
+        let mut joined = parts::join(&key, kept, other, is_newer);
+        joined["_id"] = id.into();
+        joined["createdAt"] = kept["createdAt"].clone();
+        if joined == *kept {
+            return None;
+        }
+        let log: Log = serde_json::from_value(joined).ok()?;
+        let change = Change::PutLog(Box::new(log));
+        let stamps: BTreeMap<&str, String> = parts::names(&key).into_iter().map(|part| (part, of_own(part).max(of_theirs(part)))).collect();
+        let newest = stamps.values().max()?.clone().max(self.stamp_of(&own_key)?).max(entry["s"].as_str()?.into());
+        let (_, mut sent) = self.entry(&change, &[])?;
+        sent["s"] = Value::String(newest.clone());
+        sent["f"] = serde_json::json!(stamps);
+        let mut found: Vec<Stamp> =
+            stamps.into_iter().map(|(part, stamp)| Stamp { key: parts::stamp_key(&key, part), stamp, entry: None }).collect();
+        found.push(Stamp { key, stamp: newest, entry: Some(sent.to_string()) });
+        Some((change, found))
+    }
+
     /// The stamps of all fields of a changed owner. A field that did not change keeps its stamp, so it
     /// does not replace a change of another computer.
     fn changed_fields(&self, key: &str, entry: &Value, stamp: &str, whole: bool) -> BTreeMap<String, String> {
@@ -1204,6 +1237,7 @@ impl Store {
             .collect();
         let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
         let mut duplicates = Vec::new();
+        let (mut twins, mut twin_stamps) = (Vec::new(), Vec::new());
         let (mut field_stamps, mut applied_fields) = (Vec::new(), 0);
         for (key, entry) in fresh {
             let stamp = entry["s"].as_str().unwrap_or_default().to_string();
@@ -1234,6 +1268,10 @@ impl Store {
                         })
                     });
                     if let Some(twin) = twin {
+                        if let Some((joined, parts)) = self.join_twins(&twin.id, &log.id, entry) {
+                            twins.push(joined);
+                            twin_stamps.extend(parts);
+                        }
                         if twin.id < log.id {
                             if let Some(journal) = self.journal.as_mut() {
                                 journal.see(&stamp);
@@ -1310,6 +1348,8 @@ impl Store {
             changes.into_iter().partition(|change| matches!(change, Change::DeleteLog(_)));
         ordered.extend(duplicates);
         ordered.extend(others);
+        ordered.extend(twins);
+        stamps.extend(twin_stamps);
         self.save(ordered, stamps)?;
         self.remove_unlogged(titles)?;
         Ok(applied)
