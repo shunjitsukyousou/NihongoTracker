@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  CalendarClock, Image as ImageIcon, Layers, ListPlus, MonitorPlay, NotebookText, Pencil, RefreshCw, Scale, Tag, Trash2,
+  CalendarClock, Image as ImageIcon, Layers, LibraryBig, ListPlus, NotebookText, Pencil, RefreshCw, Scale, Tag, Trash2,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { deleteOwnTitleFn } from '../api/trackerApi';
 import { useNotebook, useNotebookChange } from './useNotebook';
-import { useTitleProgram } from './useTitleProgram';
+import { useTitleEntry } from './useLibrary';
 import type { IMediaDocument } from '../types';
 import { getApiErrorMessage } from '../utils/apiError';
 import { confirmDialog } from '../utils/confirmDialog';
@@ -18,13 +18,13 @@ import { comparePath } from '../utils/titleKeys';
 import AddToListModal from '../components/AddToListModal';
 import ForecastModal from '../components/ForecastModal';
 import OwnTitleModal from '../components/OwnTitleModal';
-import ProgramModal from '../components/programs/ProgramModal';
+import LibraryEditorModal from '../components/programs/LibraryEditorModal';
 import TitleCover from '../components/TitleCover';
 import TitleNicknames from '../components/TitleNicknames';
 import TitleUpdate from '../components/TitleUpdate';
 import type { MenuAction } from '../components/ui/ActionMenu';
 
-type Dialog = 'plan' | 'list' | 'program' | 'nicknames' | 'cover' | 'update' | 'edit';
+type Dialog = 'plan' | 'list' | 'library' | 'nicknames' | 'cover' | 'update' | 'edit';
 
 interface TitleActionsOptions {
   title: Pick<IMediaDocument, 'type' | 'contentId' | 'title'>;
@@ -41,7 +41,7 @@ export function useTitleActions({ title, media, loadMedia, onRemove, onDeleted }
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const { status, program, isPending } = useTitleProgram(title);
+  const { status, entry, isPending } = useTitleEntry(title);
   const close = () => setDialog(null);
   const place = { type: title.type, mediaId: title.contentId };
   const notebook = useNotebook(place);
@@ -58,7 +58,7 @@ export function useTitleActions({ title, media, loadMedia, onRemove, onDeleted }
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
   const askToDelete = async () => {
-    const text = `Delete "${getMediaDisplayTitle(title)}"? Its cover, status, nicknames, plan, and program link go too.`;
+    const text = `Delete "${getMediaDisplayTitle(title)}"? Its cover, status, nicknames, plan, and library entry go too.`;
     if (await confirmDialog(text, { title: 'Delete title', confirmLabel: 'Delete', destructive: true })) remove.mutate();
   };
 
@@ -74,7 +74,7 @@ export function useTitleActions({ title, media, loadMedia, onRemove, onDeleted }
     { label: 'Add to list', icon: ListPlus, onSelect: open('list') },
     { label: 'Plan a finish date', icon: CalendarClock, onSelect: open('plan') },
   ];
-  if (status && !isPending && !program) actions.push({ label: 'Link program', icon: MonitorPlay, onSelect: open('program') });
+  if (status && !isPending && !entry) actions.push({ label: 'Add to library', icon: LibraryBig, onSelect: open('library') });
   if (title.type !== 'video') {
     const path = `/series/${encodeURIComponent(title.type)}/${encodeURIComponent(title.contentId)}`;
     actions.push({ label: 'Series', icon: Layers, onSelect: () => navigate(path) });
@@ -103,16 +103,7 @@ export function useTitleActions({ title, media, loadMedia, onRemove, onDeleted }
     <>
       <ForecastModal open={dialog === 'plan'} onClose={close} initialMedia={media} />
       <AddToListModal open={dialog === 'list'} mediaId={media.contentId} mediaType={media.type} onClose={close} />
-      {status && (
-        <ProgramModal
-          open={dialog === 'program'}
-          onClose={close}
-          media={media}
-          program={program}
-          canPick={status.canPick}
-          tracking={status.tracking}
-        />
-      )}
+      {status && dialog === 'library' && <LibraryEditorModal entry={null} title={media} status={status} onClose={close} />}
       {dialog === 'nicknames' && <TitleNicknames media={media} onClose={close} />}
       {dialog === 'cover' && <TitleCover media={media} onClose={close} />}
       {dialog === 'update' && <TitleUpdate media={media} onClose={close} />}

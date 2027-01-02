@@ -12,6 +12,7 @@ use crate::covers;
 use crate::error::Result;
 use crate::languages;
 use crate::library::Ref;
+use crate::library_entries;
 use crate::log::{date_text, parse_date, Log, ANKI};
 use crate::media;
 use crate::note_copies::{self, Replaced};
@@ -21,7 +22,7 @@ use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
 /// makes a backup before it opens a database with a lower version (`backup::before_update`).
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 const SCHEMA: &str = "
 CREATE TABLE logs (
   id TEXT PRIMARY KEY,
@@ -186,15 +187,20 @@ pub enum Kind {
     NoteCopy,
     /// A moment that the owner wrote into the story. See `story_moments.rs`.
     StoryMoment,
+    /// A game or another program in the library, without the data of one computer. Its ID is
+    /// `<type>:<contentId>`. See `library_entries.rs`.
+    LibraryEntry,
+    /// The name of a computer with the entries of the library that it has. Its ID is the one of the device.
+    LibraryComputer,
 }
 
 impl Kind {
-    const ALL: [Kind; 36] = [
+    const ALL: [Kind; 38] = [
         Kind::User, Kind::Tag, Kind::DailyGoal, Kind::LongTermGoal, Kind::StudyGoal, Kind::MediaStatus, Kind::MediaList,
         Kind::Nicknames, Kind::Cover, Kind::OwnTitle, Kind::HiddenRecommendation, Kind::TextSession, Kind::Phone, Kind::PhoneAccess, Kind::Program,
         Kind::PlaySession, Kind::DetectedGame, Kind::Forecast, Kind::Notification, Kind::VnRoute, Kind::VnEnding, Kind::AnkiDeck,
         Kind::DeletedLog, Kind::QuizDeck, Kind::QuizReport, Kind::QuizPaper, Kind::SavedLine, Kind::TitleMakers, Kind::SeriesTitle, Kind::ReleaseWatch,
-        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection, Kind::NoteCopy, Kind::StoryMoment,
+        Kind::NotePage, Kind::Notebook, Kind::NoteDraft, Kind::NoteConnection, Kind::NoteCopy, Kind::StoryMoment, Kind::LibraryEntry, Kind::LibraryComputer,
     ];
 
     /// Tells whether the sync sends this kind to the other computers. Phones, programs, play
@@ -258,6 +264,8 @@ impl Kind {
             Kind::NoteConnection => "noteConnection",
             Kind::NoteCopy => "noteCopy",
             Kind::StoryMoment => "storyMoment",
+            Kind::LibraryEntry => "libraryEntry",
+            Kind::LibraryComputer => "libraryComputer",
         }
     }
 }
@@ -305,6 +313,11 @@ fn stamp_time(stamp: &str) -> u64 {
 
 /// The mark of a stamp of a computer that joins a remote with data. See `Store::journal_joined`.
 const JOINED: char = '+';
+
+/// The stamp of a record that is older than each change, also than the ones of the other computers.
+fn first_stamp(device: &str) -> String {
+    format!("{}{JOINED}{device}", stamp_text(0, device))
+}
 
 /// The moment of the last change of a record: the one that it keeps, or else the newest moment in it.
 fn changed_at(body: &Value) -> Option<chrono::DateTime<chrono::Utc>> {
@@ -392,8 +405,9 @@ impl Store {
                 self.rename_owner(&local, &shared)?;
             }
         }
-        // The backup can be from before the Anki type.
+        // The backup can be from before the Anki type, and from before the library.
         self.convert_anki_logs()?;
+        self.convert_programs()?;
         // The other computers must get the data of the backup, and lose the records that it does not have.
         if self.journal.is_some() {
             self.journal_all(true)?;
@@ -415,6 +429,32 @@ impl Store {
             })
             .collect();
         self.apply(changes)
+    }
+
+    /// Tells that no other computer knows an entry of the library from here yet, as after the update that made it
+    /// for a program. Who deleted the entry there did not know this program.
+    fn is_first_entry(&self, key: &str, id: &str) -> bool {
+        let is_old = self.stamp_of(key).is_some_and(|stamp| stamp_time(&stamp) == 0);
+        let waits = || {
+            let text = "SELECT 1 FROM sync_out WHERE json_extract(entry, '$.kind') = 'libraryEntry' AND json_extract(entry, '$.id') = ?1";
+            self.db.query_row(text, [id], |_| Ok(())).is_ok()
+        };
+        is_old && library_entries::programs_of(self, id).next().is_some() && waits()
+    }
+
+    /// Gives the programs of an older version their entries in the library. Such an entry says nothing that the
+    /// owner did now, so its stamp is older than all others. An entry that another computer has changed wins.
+    pub(crate) fn convert_programs(&mut self) -> Result<()> {
+        let changes = library_entries::convert(self);
+        let Some(device) = self.journal.as_ref().map(|journal| journal.device.clone()) else { return self.save(changes, Vec::new()) };
+        let entries = changes.iter().filter_map(|change| self.entry(change, &[]));
+        let stamps = entries.map(|(key, mut entry)| {
+            let stamp = first_stamp(&device);
+            entry["s"] = Value::String(stamp.clone());
+            Stamp { key, stamp, entry: Some(entry.to_string()) }
+        });
+        let stamps = stamps.collect();
+        self.save(changes, stamps)
     }
 
     fn copy_tables(&mut self) -> Result<()> {
@@ -492,6 +532,9 @@ impl Store {
         }
         if version < 7 {
             store.convert_anki_logs()?;
+        }
+        if version < 12 {
+            store.convert_programs()?;
         }
         if version < SCHEMA_VERSION {
             store.db.pragma_update(None, "user_version", SCHEMA_VERSION)?;
@@ -1096,7 +1139,7 @@ impl Store {
         let changes = self.all_changes(false)?;
         let mut stamps = Vec::new();
         for (key, mut entry) in changes.iter().filter_map(|change| self.entry(change, &changes)) {
-            let stamp = self.stamp_of(&key).unwrap_or_else(|| format!("{}{JOINED}{device}", stamp_text(0, &device)));
+            let stamp = self.stamp_of(&key).unwrap_or_else(|| first_stamp(&device));
             entry["s"] = Value::String(stamp.clone());
             stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
         }
@@ -1236,7 +1279,7 @@ impl Store {
             .filter_map(|(_, entry)| entry["id"].as_str())
             .collect();
         let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
-        let mut duplicates = Vec::new();
+        let (mut duplicates, mut returning) = (Vec::new(), Vec::new());
         let (mut twins, mut twin_stamps) = (Vec::new(), Vec::new());
         let (mut field_stamps, mut applied_fields) = (Vec::new(), 0);
         for (key, entry) in fresh {
@@ -1306,7 +1349,10 @@ impl Store {
                         continue;
                     }
                     if body.is_null() {
-                        if self.document(kind, id).is_some() {
+                        // Only a restored backup without the entry does this, and it cannot know the program here.
+                        if kind == Kind::LibraryEntry && library_entries::programs_of(self, id).next().is_some() {
+                            returning.extend(self.document(kind, id).map(|own| Change::Put(kind, id.into(), own.clone())));
+                        } else if self.document(kind, id).is_some() {
                             changes.push(Change::Delete(kind, id.into()));
                         }
                     } else if kind == Kind::User && body.is_object() {
@@ -1321,7 +1367,14 @@ impl Store {
                             continue;
                         }
                     } else if body.is_object() {
-                        changes.push(Change::Put(kind, id.into(), body.clone()));
+                        if kind == Kind::LibraryEntry && !body["deletedAt"].is_null() && self.is_first_entry(&key, id) {
+                            returning.extend(self.document(kind, id).map(|own| Change::Put(kind, id.into(), own.clone())));
+                        } else {
+                            if kind == Kind::LibraryEntry {
+                                changes.extend(library_entries::after_remote(self, id, body));
+                            }
+                            changes.push(Change::Put(kind, id.into(), body.clone()));
+                        }
                     }
                 }
                 _ => continue,
@@ -1342,6 +1395,8 @@ impl Store {
         stamps.extend(copy_stamps);
         // The other computers must also lose the duplicates, so these deletions go to the journal.
         stamps.extend(self.journal_entries(&duplicates, false));
+        // The other computers must also get the entries back that stay here.
+        stamps.extend(self.journal_entries(&returning, true));
         // A deleted log can have the same operation ID as a new log. Delete first, because the
         // operation ID is unique.
         let (mut ordered, others): (Vec<Change>, Vec<Change>) =
@@ -1600,6 +1655,45 @@ mod tests {
         assert_eq!(found(&store, "d").0, "other", "the update runs once");
         store.replace_with(&backup).unwrap();
         assert_eq!(found(&store, "a"), ("anki".into(), 135), "a restore of an old backup converts too");
+        drop(store);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn gives_old_programs_their_entries_once() {
+        let folder = std::env::temp_dir().join(format!("nihongotracker-library-test-{}", crate::log::new_id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (path, backup) = (folder.join("nihongotracker.db"), folder.join("backup.db"));
+        let program = serde_json::json!({
+            "_id": "vn:v1", "mediaId": "v1", "type": "vn", "path": "C:\\a.exe", "media": { "title": {} }, "meikipop": false,
+        });
+        {
+            let mut store = Store::open(&path).unwrap();
+            store.start_journal("d").unwrap();
+            store.apply(vec![Change::Put(Kind::Program, "vn:v1".into(), program)]).unwrap();
+            store.db.pragma_update(None, "user_version", 11).unwrap();
+            store.copy_to(&backup).unwrap();
+        }
+        let mut store = Store::open(&path).unwrap();
+        let meikipop = |store: &Store| store.document(Kind::Program, "vn:v1").unwrap()["meikipop"] == true;
+        assert!(meikipop(&store), "the update turns it on");
+        assert_eq!(store.document(Kind::Program, "vn:v1").unwrap()["path"], "C:\\a.exe");
+        assert!(store.document(Kind::LibraryEntry, "vn:v1").is_some());
+        assert_eq!(store.sync_pending_count(), 1, "the other computers get the entry, and not the program");
+
+        let body = serde_json::json!({ "_id": "vn:v1", "mediaId": "v1", "type": "vn", "link": "https://a.b/", "media": { "title": {} } });
+        let stamp = stamp_text(1, "a");
+        let entry = serde_json::json!({ "t": "doc", "id": "vn:v1", "kind": "libraryEntry", "s": stamp, "b": body });
+        store.apply_remote(&[entry]).unwrap();
+        let link = |store: &Store| store.document(Kind::LibraryEntry, "vn:v1").unwrap()["link"].clone();
+        assert_eq!(link(&store), "https://a.b/", "each change on another computer wins over the update");
+
+        crate::programs::set_meikipop(&mut store, "vn", "v1", false).unwrap();
+        drop(store);
+        let mut store = Store::open(&path).unwrap();
+        assert!(!meikipop(&store), "the update runs once");
+        store.replace_with(&backup).unwrap();
+        assert!(store.document(Kind::LibraryEntry, "vn:v1").is_some(), "a restore of an old backup converts too");
         drop(store);
         let _ = std::fs::remove_dir_all(&folder);
     }

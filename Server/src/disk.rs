@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::game_folders::is_inside;
+use crate::library_entries;
 use crate::programs::{self, folder_of};
 use crate::status;
 use crate::store::{Kind, Store};
@@ -81,6 +82,8 @@ fn state(path: &str) -> &'static str {
 /// A linked program, as the check needs it.
 pub struct Item {
     id: String,
+    /// The key of its entry in the library.
+    pub entry: String,
     path: String,
     folder: Option<String>,
     is_finished: bool,
@@ -93,12 +96,18 @@ pub fn items(store: &Store) -> Vec<Item> {
         let status = store.document(Kind::MediaStatus, &status::key(&text("type"), &text("mediaId")));
         Item {
             id: text("_id"),
+            entry: library_entries::key_of(program).to_string(),
             path: text("path"),
             folder: folder_of(program),
             is_finished: status.is_some_and(|status| status::finished_track(store, status).is_some()),
         }
     };
     store.documents(Kind::Program).map(read).collect()
+}
+
+/// The state of one program. This reads the disk.
+pub fn state_of(program: &Value) -> &'static str {
+    state(program["path"].as_str().unwrap_or_default())
 }
 
 /// The state of each item. This reads the disk, and a network drive can be slow.
@@ -137,7 +146,7 @@ mod tests {
     use super::*;
 
     fn item(id: &str, folder: Option<&str>) -> Item {
-        Item { id: id.into(), path: String::new(), folder: folder.map(String::from), is_finished: false }
+        Item { id: id.into(), entry: id.into(), path: String::new(), folder: folder.map(String::from), is_finished: false }
     }
 
     #[test]

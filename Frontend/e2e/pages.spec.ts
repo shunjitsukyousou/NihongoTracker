@@ -17,7 +17,7 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ['/notifications', 'All notifications'],
   ['/recommendations', 'For your level'],
   ['/day', /day, /],
-  ['/programs', 'Programs'],
+  ['/library', 'Library'],
   ['/anki', 'Anki'],
   ['/log-check', 'Check your logs'],
   ['/deleted-logs', 'Deleted logs'],

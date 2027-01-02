@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { choose, expect, test } from './test';
+import { expect, test } from './test';
 
 test('shows the space of a game and finds a lost one', async ({ page, request }) => {
   const root = await mkdtemp(join(tmpdir(), 'nihongotracker-disk-'));
@@ -11,22 +11,31 @@ test('shows the space of a game and finds a lost one', async ({ page, request })
       const answer = await request.put(`/api/programs/vn/${id}`, { data: { path, media: { title: { contentTitleNative: name } } } });
       expect(answer.ok(), await answer.text()).toBe(true);
     }
-    await page.goto('/programs');
-    const row = (name: string) => page.getByRole('listitem').filter({ hasText: name });
-    await expect(row('空の詩').getByText('3 MB')).toBeVisible();
-    await expect(page.getByText('3 MB in total')).toBeVisible();
-    await expect(row('空の詩').getByRole('button', { name: 'Open folder' })).toBeVisible();
-    await expect(row('海の詩').getByText('Not found')).toBeVisible();
-    await expect(row('海の詩').getByRole('button', { name: 'Open folder' })).toHaveCount(0);
+    await page.goto('/library');
+    const card = (name: string) => page.getByRole('article', { name });
+    const openMenu = (name: string) => card(name).getByRole('button', { name: `Actions for ${name}` }).click();
+    await expect(card('空の詩').getByText('3 MB')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^On this computer\s*2, 3 MB$/ })).toBeVisible();
+    await openMenu('空の詩');
+    await expect(page.getByRole('menuitem', { name: 'Open folder' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card('海の詩').getByText('Program not found')).toBeVisible();
+    await expect(card('海の詩').getByRole('button', { name: 'Launch' })).toHaveCount(0);
+    await openMenu('海の詩');
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Open folder' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
-    await choose(page, 'Show', 'On this computer');
-    await expect(row('海の詩')).toHaveCount(0);
-    await expect(row('空の詩')).toBeVisible();
+    await page.getByRole('group', { name: 'Where' }).getByRole('button', { name: /^Not found/ }).click();
+    await expect(card('空の詩')).toHaveCount(0);
+    await expect(card('海の詩')).toBeVisible();
 
-    await row('空の詩').getByRole('button', { name: 'Edit program' }).click();
+    await openMenu('海の詩');
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
     const form = page.getByRole('dialog');
+    await expect(form.getByText('The program is not at this path now.')).toBeVisible();
     await form.getByLabel('Folder of the game').fill('games');
-    await form.getByRole('button', { name: 'Save' }).click();
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Enter the full path of the folder')).toBeVisible();
   } finally {
     await rm(root, { recursive: true, force: true });

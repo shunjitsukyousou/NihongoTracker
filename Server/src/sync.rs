@@ -19,6 +19,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 
 use crate::error::{ApiError, Result};
+use crate::library_entries;
 use crate::log::{date_text, new_id, parse_date};
 use crate::note_copies::{self, Replaced};
 use crate::notifications::{self, New};
@@ -332,7 +333,7 @@ pub async fn run<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Pa
 
 async fn run_both<R: Remote>(store: &Arc<Mutex<Store>>, stem: &Stem, uploads: &Path, remote: &R) -> Result<Report> {
     let files = list(remote).await?;
-    let languages = run_languages(store, uploads, remote, &files).await?;
+    let languages = run_languages(store, uploads, remote, &files, &library_entries::computer_name()).await?;
     let result = stem.sync(uploads, remote, &files).await;
     let replaced: Vec<Replaced> = stem.take_replaced().into_iter().map(Replaced::of_topic).collect();
     lock(store).keep_replaced(replaced)?;
@@ -357,6 +358,7 @@ async fn run_languages<R: Remote>(
     uploads: &Path,
     remote: &R,
     files: &HashMap<String, String>,
+    computer: &str,
 ) -> Result<Report> {
     let mut device = {
         let mut store = lock(store);
@@ -410,6 +412,15 @@ async fn run_languages<R: Remote>(
         let completed = crate::status::after_sync(&store);
         if !completed.is_empty() {
             store.apply(completed)?;
+        }
+    }
+    let items = crate::disk::items(&lock(store));
+    let entries = tokio::task::spawn_blocking(move || library_entries::installed(&items)).await.unwrap_or_default();
+    {
+        let mut store = lock(store);
+        let change = library_entries::computer_change(&store, &device, computer, entries);
+        if let Some(change) = change {
+            store.apply(vec![change])?;
         }
     }
     let pictures = pictures_of(&lock(store));
@@ -615,7 +626,8 @@ mod tests {
 
     async fn run(store: &Arc<Mutex<Store>>, uploads: &Path, remote: &Memory) -> Result<Report> {
         let files = list(remote).await?;
-        run_languages(store, uploads, remote, &files).await
+        // Each store of a test is a computer of its own.
+        run_languages(store, uploads, remote, &files, &format!("{:p}", Arc::as_ptr(store))).await
     }
 
     fn computer() -> Arc<Mutex<Store>> {
@@ -757,8 +769,8 @@ mod tests {
         write_page(&one, Some(&id), "from one");
         write_page(&two, Some(&id), "from two");
         let files = list(&remote).await.unwrap();
-        run_languages(&one, &folder(), &remote, &files).await.unwrap();
-        run_languages(&two, &folder(), &remote, &files).await.unwrap();
+        run_languages(&one, &folder(), &remote, &files, "One").await.unwrap();
+        run_languages(&two, &folder(), &remote, &files, "Two").await.unwrap();
         for store in [&one, &two, &one, &two] {
             run(store, &folder(), &remote).await.unwrap();
         }
@@ -1335,6 +1347,153 @@ mod tests {
         run(&one, &folder(), &remote).await.unwrap();
         run(&two, &folder(), &remote).await.unwrap();
         assert!(lock(&two).document(Kind::Program, "vn:1").is_none());
+    }
+
+    /// A program file that exists, so its computer has it.
+    fn program() -> Value {
+        json!({ "path": std::env::current_exe().unwrap().display().to_string() })
+    }
+
+    fn entry(store: &Arc<Mutex<Store>>, kind: &str, id: &str) -> Value {
+        library_entries::read(&lock(store), kind, id).unwrap_or(Value::Null)
+    }
+
+    async fn run_both(one: &Arc<Mutex<Store>>, two: &Arc<Mutex<Store>>, remote: &Memory) {
+        for store in [one, two, one] {
+            run(store, &folder(), remote).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn two_computers_share_an_entry_and_keep_their_programs() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        for (store, arguments) in [(&one, "-one"), (&two, "-two")] {
+            let mut program = program();
+            program["arguments"] = json!(arguments);
+            library_entries::add(&mut lock(store), &json!({ "type": "vn", "mediaId": "v1", "program": program })).unwrap();
+            library_entries::add(&mut lock(store), &json!({ "type": "custom", "name": "My Game", "logType": "vn", "program": program })).unwrap();
+        }
+        library_entries::add(&mut lock(&one), &json!({ "type": "vn", "mediaId": "v2", "link": "https://a.b/" })).unwrap();
+        run_both(&one, &two, &remote).await;
+        for (store, arguments) in [(&one, "-one"), (&two, "-two")] {
+            let list = library_entries::list(&lock(store));
+            assert_eq!(list.len(), 3, "the same title and the same name are one entry");
+            let own: Vec<&Value> = list.iter().filter(|entry| !entry["program"].is_null()).collect();
+            assert_eq!(own.len(), 2);
+            assert!(own.iter().all(|entry| entry["program"]["arguments"] == arguments));
+            assert!(own.iter().all(|entry| entry["computers"].as_array().unwrap().len() == 1), "{own:?}");
+        }
+        assert_eq!(entry(&two, "vn", "v2")["link"], "https://a.b/");
+        let sent: String = remote.files.lock().unwrap().values().map(|file| String::from_utf8_lossy(file).into_owned()).collect();
+        assert!(!sent.contains("-one") && !sent.contains("processName"), "the programs stay on their computers");
+    }
+
+    #[tokio::test]
+    async fn a_link_and_a_name_from_two_computers_both_stay() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let added = library_entries::add(&mut lock(&one), &json!({ "type": "custom", "name": "A", "logType": "vn" })).unwrap();
+        let id = added["mediaId"].as_str().unwrap().to_string();
+        run_both(&one, &two, &remote).await;
+        library_entries::change(&mut lock(&one), "custom", &id, &json!({ "link": "https://a.b/" })).unwrap();
+        library_entries::change(&mut lock(&two), "custom", &id, &json!({ "type": "custom", "name": "B", "logType": "vn" })).unwrap();
+        run_both(&one, &two, &remote).await;
+        let parts = |store| {
+            let entry = entry(store, "custom", &id);
+            (entry["link"].clone(), entry["media"]["title"]["contentTitleNative"].clone())
+        };
+        assert_eq!((parts(&one), parts(&two)), ((json!("https://a.b/"), json!("B")), (json!("https://a.b/"), json!("B"))));
+        library_entries::change(&mut lock(&two), "custom", &id, &json!({ "type": "custom", "name": "C", "logType": "vn" })).unwrap();
+        library_entries::change(&mut lock(&one), "custom", &id, &json!({ "link": "https://c.d/", "program": program() })).unwrap();
+        run_both(&one, &two, &remote).await;
+        assert_eq!((parts(&one), parts(&two)), ((json!("https://c.d/"), json!("C")), (json!("https://c.d/"), json!("C"))));
+        assert_eq!(entry(&one, "custom", &id)["program"]["media"]["title"]["contentTitleNative"], "C");
+    }
+
+    #[tokio::test]
+    async fn a_program_of_an_older_version_stays_when_another_computer_deleted_its_entry() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        run_both(&one, &two, &remote).await;
+        library_entries::add(&mut lock(&one), &json!({ "type": "vn", "mediaId": "v1" })).unwrap();
+        library_entries::delete(&mut lock(&one), "vn", "v1").unwrap();
+        run(&one, &folder(), &remote).await.unwrap();
+        let mut old = program();
+        for (field, value) in [("_id", "vn:v1"), ("mediaId", "v1"), ("type", "vn")] {
+            old[field] = json!(value);
+        }
+        add(&two, |_| vec![Change::Put(Kind::Program, "vn:v1".into(), old)]);
+        lock(&two).convert_programs().unwrap();
+        run_both(&two, &one, &remote).await;
+        for store in [&one, &two] {
+            assert!(entry(store, "vn", "v1").is_object());
+        }
+        assert!(!entry(&two, "vn", "v1")["program"].is_null());
+        library_entries::delete(&mut lock(&one), "vn", "v1").unwrap();
+        run_both(&one, &two, &remote).await;
+        assert_eq!(entry(&two, "vn", "v1"), json!(null), "now both computers know the entry");
+    }
+
+    #[tokio::test]
+    async fn a_deleted_entry_goes_away_on_both_computers() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        library_entries::add(&mut lock(&one), &json!({ "type": "vn", "mediaId": "v1", "program": program() })).unwrap();
+        run_both(&one, &two, &remote).await;
+        crate::programs::link(&mut lock(&two), "vn", "v1", &program()).unwrap();
+        run_both(&one, &two, &remote).await;
+        crate::programs::unlink(&mut lock(&one), "vn", "v1").unwrap();
+        run_both(&one, &two, &remote).await;
+        assert!(!entry(&two, "vn", "v1")["program"].is_null(), "the other computer keeps its program");
+        assert_eq!(entry(&one, "vn", "v1")["program"], json!(null));
+        library_entries::delete(&mut lock(&one), "vn", "v1").unwrap();
+        run_both(&one, &two, &remote).await;
+        for store in [&one, &two] {
+            assert_eq!(entry(store, "vn", "v1"), json!(null));
+            assert!(lock(store).document(Kind::Program, "vn:v1").is_none());
+        }
+        library_entries::add(&mut lock(&two), &json!({ "type": "vn", "mediaId": "v1" })).unwrap();
+        run_both(&one, &two, &remote).await;
+        assert!(entry(&one, "vn", "v1").is_object(), "a deleted entry can come back");
+    }
+
+    #[tokio::test]
+    async fn a_new_title_takes_the_programs_of_both_computers_with_it() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let body = json!({ "type": "custom", "name": "Air", "logType": "vn", "program": program() });
+        let id = library_entries::add(&mut lock(&one), &body).unwrap()["mediaId"].as_str().unwrap().to_string();
+        library_entries::add(&mut lock(&two), &body).unwrap();
+        run_both(&one, &two, &remote).await;
+        library_entries::change(&mut lock(&one), "custom", &id, &json!({ "type": "vn", "mediaId": "v36" })).unwrap();
+        run_both(&one, &two, &remote).await;
+        for store in [&one, &two] {
+            assert_eq!(entry(store, "custom", &id), json!(null));
+            assert!(!entry(store, "vn", "v36")["program"].is_null());
+            assert_eq!(lock(store).documents(Kind::Program).count(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_restored_backup_takes_no_program_of_another_computer() {
+        let remote = Memory::default();
+        let (one, two) = (computer(), computer());
+        let backup = folder();
+        std::fs::create_dir_all(&backup).unwrap();
+        let backup = backup.join("backup.db");
+        lock(&one).copy_to(&backup).unwrap();
+        library_entries::add(&mut lock(&one), &json!({ "type": "vn", "mediaId": "v1" })).unwrap();
+        run_both(&one, &two, &remote).await;
+        crate::programs::link(&mut lock(&two), "vn", "v1", &program()).unwrap();
+        run_both(&one, &two, &remote).await;
+        lock(&one).replace_with(&backup).unwrap();
+        run_both(&one, &two, &remote).await;
+        run_both(&one, &two, &remote).await;
+        for store in [&one, &two] {
+            assert!(entry(store, "vn", "v1").is_object());
+        }
+        assert!(!entry(&two, "vn", "v1")["program"].is_null());
     }
 
     #[tokio::test]

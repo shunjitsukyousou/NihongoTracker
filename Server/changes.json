@@ -13,7 +13,10 @@
       "A copy of the data folder on another computer now gets its own place in the sync, so both computers get each other's changes.",
       "When GitHub refuses a file of the sync, your changes wait and go again, and the sync shows the error.",
       "A mock exam counts all the time that you spend on one question, also more than 10 minutes.",
-      "A program that you link through a shortcut (.lnk) now counts its time. For a script, such as a .bat file, the app asks for the file name of the program."
+      "A program that you link through a shortcut (.lnk) now counts its time. For a script, such as a .bat file, the app asks for the file name of the program.",
+      "Programs is now the Library. It has the games of all your computers and shows which one has each game. The files, the saves, and the play time stay on their own computer. Update both computers first.",
+      "Give a game in the library its download link: the page opens in your browser, and a magnet in your torrent program. A game can be there before you install it.",
+      "Meikipop now starts with each of your programs. Turn it off for one in the menu of its card in the library."
     ]
   },
   {

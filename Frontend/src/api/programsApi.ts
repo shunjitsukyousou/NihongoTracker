@@ -26,7 +26,7 @@ export interface IProgram {
   arguments: string;
   processName: string;
   track: boolean;
-  /** Start meikipop together with this program. */
+  /** Start meikipop together with this program. It is on for a new one. */
   meikipop?: boolean;
   media: ProgramMedia;
   createdAt: string;
@@ -44,10 +44,6 @@ export interface IProgramInput {
   arguments: string;
   processName: string;
   track: boolean;
-  /** Without the field, the choice stays. */
-  meikipop?: boolean;
-  /** Sets the path of meikipop for all programs of this computer. */
-  meikipopPath?: string;
 }
 
 export interface IPlaySession {
@@ -84,6 +80,8 @@ export interface ICurrentPlaySession extends Omit<IPlaySession, '_id' | 'started
 export interface IProgramStatus {
   tracking: boolean;
   canPick: boolean;
+  /** The name of this computer. */
+  computer: string;
   /** The path of meikipop on this computer. */
   meikipop: string | null;
   /** The program file of Anki, and if the app opens it at the end of the day. */
@@ -115,11 +113,6 @@ export async function getProgramStatusFn(): Promise<IProgramStatus | null> {
 
 const programPath = (type: string, contentId: string) =>
   `programs/${encodeURIComponent(type)}/${encodeURIComponent(contentId)}`;
-
-export async function getProgramFn(type: string, contentId: string) {
-  const { data } = await api.get<IProgram | null>(programPath(type, contentId));
-  return data;
-}
 
 export interface IDetectedGame {
   /** The lowercase path of the program file. */
@@ -169,18 +162,9 @@ export async function saveProgramFn(media: ProgramTarget, input: IProgramInput, 
   return data;
 }
 
-/** Adds a custom program, or changes one when `id` is set. */
-export async function saveCustomProgramFn(input: ICustomProgramInput, id?: string, detected?: string) {
-  if (id) {
-    const { data } = await api.put<IProgram>(programPath(CUSTOM_PROGRAM, id), input);
-    return data;
-  }
+/** Adds a custom program. */
+export async function saveCustomProgramFn(input: ICustomProgramInput, detected?: string) {
   const { data } = await api.post<IProgram>('programs', { ...input, detected });
-  return data;
-}
-
-export async function getProgramsFn() {
-  const { data } = await api.get<IProgram[]>('programs');
   return data;
 }
 
@@ -191,6 +175,11 @@ export async function getOpenWindowsFn() {
 
 export async function removeProgramFn(type: string, contentId: string) {
   await api.delete(programPath(type, contentId));
+}
+
+/** Chooses if meikipop starts with a program of this computer. */
+export async function setProgramMeikipopFn({ type, mediaId }: IProgram, on: boolean) {
+  await api.put(`${programPath(type, mediaId)}/meikipop`, { on });
 }
 
 export async function launchProgramFn(type: string, contentId: string) {

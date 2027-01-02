@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { ArrowLeft, FolderOpen, FolderSearch } from 'lucide-react';
 import {
-  getGameFoldersFn, getProgramsFn, pickFolderFn, saveCustomProgramFn, saveProgramFn, setGamesFolderFn, type IGameFolder,
+  getGameFoldersFn, pickFolderFn, saveCustomProgramFn, saveProgramFn, setGamesFolderFn, type IGameFolder,
 } from '../api/programsApi';
 import GameFolderRow from '../components/programs/GameFolderRow';
 import Button from '../components/ui/Button';
@@ -13,8 +13,8 @@ import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { useGameMatches } from '../hooks/useGameMatches';
+import { useLibrary } from '../hooks/useLibrary';
 import { programFileName } from '../hooks/useProgramForm';
-import { useProgramStatus } from '../hooks/useProgramStatus';
 import { getApiErrorMessage } from '../utils/apiError';
 import { firstChoice, repeatedTitles, titleKey, type GameChoice } from '../utils/findGames';
 import { plural } from '../utils/plural';
@@ -24,16 +24,16 @@ const NO_GAMES: IGameFolder[] = [];
 /** Finds the games in one folder and links many of them at once. */
 export default function FindGamesScreen() {
   const queryClient = useQueryClient();
-  const status = useProgramStatus();
+  const { status, library } = useLibrary();
   const [changes, setChanges] = useState<Record<string, Partial<GameChoice>>>({});
 
   const found = useQuery({ queryKey: ['programs', 'games'], queryFn: getGameFoldersFn, enabled: Boolean(status), staleTime: Infinity });
-  const programs = useQuery({ queryKey: ['programs', 'list'], queryFn: getProgramsFn, enabled: Boolean(status) });
 
   const games = found.data?.games ?? NO_GAMES;
   const open = useMemo(() => games.filter((game) => !game.linked), [games]);
   const matches = useGameMatches(open);
-  const linked = useMemo(() => new Set((programs.data ?? []).map((program) => program._id)), [programs.data]);
+  const linked = useMemo(() => new Set((library.data ?? []).filter(({ program }) => program).map(({ _id }) => _id)), [library.data]);
+  const known = new Set(library.data?.map(({ _id }) => _id));
 
   const rows = open.map((game) => {
     const isWaiting = !(game.folder in matches);
@@ -51,7 +51,7 @@ export default function FindGamesScreen() {
         const input = { path: choice.program, arguments: '', processName: programFileName(choice.program), track: true };
         try {
           // The time of a game that the app detected before moves to its program.
-          if (choice.name !== null) await saveCustomProgramFn({ ...input, name: choice.name, logType: 'vn' }, undefined, choice.program);
+          if (choice.name !== null) await saveCustomProgramFn({ ...input, name: choice.name, logType: 'vn' }, choice.program);
           else await saveProgramFn(choice.title!, input, choice.program);
           count += 1;
         } catch (error) {
@@ -65,7 +65,7 @@ export default function FindGamesScreen() {
       failed.forEach((text) => toast.error(text));
     },
     onSettled: () =>
-      Promise.all(['games', 'list', 'detected'].map((key) => queryClient.invalidateQueries({ queryKey: ['programs', key] }))),
+      Promise.all(['games', 'library', 'detected'].map((key) => queryClient.invalidateQueries({ queryKey: ['programs', key] }))),
   });
 
   const submit = () => {
@@ -76,21 +76,21 @@ export default function FindGamesScreen() {
     else link.mutate();
   };
 
-  if (!status || found.isPending || programs.isPending) return <PageLoader />;
-  const error = found.error ?? programs.error;
+  if (!status || found.isPending || library.isPending) return <PageLoader />;
+  const error = found.error ?? library.error;
 
   return (
     <PageContainer width="lg" className="space-y-6">
-      <Link to="/programs" className="btn btn-ghost btn-sm">
+      <Link to="/library" className="btn btn-ghost btn-sm">
         <ArrowLeft className="size-4" />
-        Programs
+        Library
       </Link>
       <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
         <FolderSearch className="size-7 text-primary" />
         Find my games
       </h1>
       {error ? (
-        <QueryError error={error} onRetry={() => void Promise.all([found.refetch(), programs.refetch()])} />
+        <QueryError error={error} onRetry={() => void Promise.all([found.refetch(), library.refetch()])} />
       ) : (
         <>
           <FolderForm key={found.data?.folder} folder={found.data?.folder ?? ''} canPick={status.canPick} />
@@ -112,6 +112,7 @@ export default function FindGamesScreen() {
                     choice={choice}
                     isWaiting={isWaiting && choice.title === null}
                     hasProgram={choice.name === null && choice.title !== null && linked.has(titleKey(choice.title))}
+                    isInLibrary={choice.name === null && choice.title !== null && known.has(titleKey(choice.title))}
                     isRepeated={choice.isOn && choice.title !== null && repeated.has(titleKey(choice.title))}
                     onChange={(change) =>
                       setChanges((current) => ({ ...current, [game.folder]: { ...current[game.folder], ...change } }))

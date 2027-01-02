@@ -301,3 +301,44 @@ pub fn pick_folder() -> Option<String> {
 pub fn pick_files() -> Vec<String> {
     Vec::new()
 }
+
+/// Why an address did not open.
+#[derive(Debug)]
+pub enum OpenError {
+    /// No program of this computer opens this kind of address.
+    NoProgram,
+    Failed(std::io::Error),
+}
+
+/// Opens an address in the program that the system has for it. Explorer reads some characters of an address as its
+/// own options, so this does not use it.
+#[cfg(windows)]
+pub fn open_address(address: &str) -> Result<(), OpenError> {
+    use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
+    use windows_sys::Win32::UI::Shell::{ShellExecuteW, SE_ERR_NOASSOC};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
+    let (verb, address) = (wide("open"), wide(address));
+    // SAFETY: The texts end with a zero and live during the call. Each start of COM that worked has its end.
+    let code = unsafe {
+        let started = CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32);
+        let none = std::ptr::null();
+        let code = ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), address.as_ptr(), none, none, SW_SHOWNORMAL) as isize;
+        if started >= 0 {
+            CoUninitialize();
+        }
+        code
+    };
+    match code {
+        33.. => Ok(()),
+        code if code == SE_ERR_NOASSOC as isize => Err(OpenError::NoProgram),
+        code => Err(OpenError::Failed(std::io::Error::other(format!("Windows answered {code}")))),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn open_address(address: &str) -> Result<(), OpenError> {
+    let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(program).arg(address).spawn().map(drop).map_err(OpenError::Failed)
+}

@@ -15,7 +15,7 @@ use super::{is_from_app, App, Body};
 use crate::breaks::limit;
 use crate::error::{ApiError, Result};
 use crate::foreground::Focus;
-use crate::{anki_program, disk, foreground, game_folders, meikipop, programs};
+use crate::{anki_program, disk, foreground, game_folders, library_entries, meikipop, programs};
 
 const STEP: Duration = Duration::from_secs(1);
 /// A longer step means that the computer was asleep. That time does not count.
@@ -94,7 +94,7 @@ impl App {
 async fn status(State(app): State<App>) -> Json<Value> {
     let store = app.store();
     Json(json!({
-        "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK,
+        "tracking": foreground::SUPPORTED, "canPick": foreground::CAN_PICK, "computer": library_entries::computer_name(),
         "meikipop": meikipop::path(&store), "anki": anki_program::view(&store),
     }))
 }
@@ -303,6 +303,7 @@ pub fn routes() -> Router<App> {
         .route("/programs/disk", get(on_disk))
         .route("/programs/meikipop", put(set_meikipop))
         .route("/programs/anki", put(set_anki))
+        .merge(super::library_entries::routes())
         .merge(super::game_saves::routes())
         .merge(super::game_pictures::key_routes())
         .merge(super::small_window::routes())

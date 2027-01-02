@@ -35,7 +35,7 @@ test('ignores a detected game and shows it again', async ({ page }) => {
 
   await ignore.click();
   await expect(heading).toHaveCount(0);
-  await page.goto('/programs');
+  await page.goto('/library');
   await page.getByRole('button', { name: 'Stop ignoring 桜の詩' }).click();
   await expect(page.getByRole('heading', { name: 'Ignored games' })).toHaveCount(0);
   await page.goto('/');

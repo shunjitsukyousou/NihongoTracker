@@ -7,6 +7,7 @@ use crate::covers;
 use crate::error::{ApiError, Result};
 use crate::forecasts;
 use crate::languages;
+use crate::library_entries;
 use crate::log::{date_text, new_id};
 use crate::nicknames;
 use crate::note_pages;
@@ -143,6 +144,7 @@ pub fn delete(store: &mut Store, id: &str) -> Result<()> {
         changes.extend(of_title.filter_map(|record| Some(Change::Delete(kind, record["_id"].as_str()?.into()))));
     }
     changes.extend(notebooks::leave(store, &kind, id));
+    changes.extend(library_entries::delete_entry(store, &status::key(&kind, id)));
     changes.push(Change::Delete(Kind::OwnTitle, id.into()));
     store.apply(changes)
 }

@@ -1,7 +1,13 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { expect, test } from './test';
+
+async function fromMenu(page: Page, action: string) {
+  await page.getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
 
 test('copies the saves of a game and restores them', async ({ page, request }) => {
   const root = await mkdtemp(join(tmpdir(), 'nihongotracker-saves-'));
@@ -13,14 +19,15 @@ test('copies the saves of a game and restores them', async ({ page, request }) =
     await request.put('/api/programs/vn/v1', {
       data: { path: join(root, 'nihongotracker-no-game.exe'), media: { title: { contentTitleNative: '空の詩' } } },
     });
-    await page.goto('/programs');
-    await page.getByRole('button', { name: 'Edit program' }).click();
+    await page.goto('/library');
+    await fromMenu(page, 'Edit');
     const form = page.getByRole('dialog');
     await form.getByRole('button', { name: join(root, 'savedata') }).click();
     await expect(form.getByLabel('Folder of the saves')).toHaveValue(join(root, 'savedata'));
     await form.getByRole('button', { name: 'Save', exact: true }).click();
 
-    await page.getByRole('button', { name: 'Saves' }).click();
+    await expect(form).toBeHidden();
+    await fromMenu(page, 'Saves');
     const saves = page.getByRole('dialog').filter({ hasText: 'Saves of' });
     await saves.getByRole('button', { name: 'Copy now' }).click();
     await expect(saves.getByRole('button', { name: /^Restore/ })).toHaveCount(1);
@@ -47,15 +54,18 @@ test('copies single save files and restores them', async ({ page, request }) => 
     await request.put('/api/programs/vn/v2', {
       data: { path: join(root, 'nihongotracker-no-game.exe'), media: { title: { contentTitleNative: '星の詩' } } },
     });
-    await page.goto('/programs');
-    await expect(page.getByRole('button', { name: 'Edit program' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Saves' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Edit program' }).click();
+    await page.goto('/library');
+    await page.getByRole('button', { name: /^Actions for/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Saves' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await fromMenu(page, 'Edit');
     const form = page.getByRole('dialog');
     await form.getByLabel('Files of the saves').fill(files.join('\n'));
     await form.getByRole('button', { name: 'Save', exact: true }).click();
 
-    await page.getByRole('button', { name: 'Saves' }).click();
+    await expect(form).toBeHidden();
+    await fromMenu(page, 'Saves');
     const saves = page.getByRole('dialog').filter({ hasText: 'Saves of' });
     await expect(saves.getByText(files[1])).toBeVisible();
     await saves.getByRole('button', { name: 'Copy now' }).click();

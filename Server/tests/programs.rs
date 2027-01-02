@@ -154,15 +154,17 @@ async fn shows_what_is_on_the_disk() {
 async fn starts_a_game_without_meikipop() {
     let page = new_server();
     let program = if cfg!(windows) { "C:\\Windows\\System32\\whoami.exe" } else { "/bin/true" };
-    let with = |path: String| json!({ "path": program, "meikipop": true, "meikipopPath": path });
-    assert_eq!(call(&page, "PUT", "/programs/vn/v1", with(String::new())).await.1["code"], "programs.meikipopPath");
+    let (_, linked) = call(&page, "PUT", "/programs/vn/v1", json!({ "path": program })).await;
+    assert_eq!(linked["meikipop"], true, "it is on for a new program");
+    let (_, launched) = call(&page, "POST", "/programs/vn/v1/launch", json!({})).await;
+    assert_eq!(launched["meikipopError"], json!(null), "a computer without meikipop has no problem");
     let folder = std::env::temp_dir().join(format!("nihongotracker-meikipop-{}", nihongotracker::log::new_id()));
     std::fs::create_dir_all(&folder).unwrap();
     let meikipop = folder.join("meikipop-test.exe");
     let path = meikipop.display().to_string();
-    assert_eq!(call(&page, "PUT", "/programs/vn/v1", with(path.clone())).await.0, 404, "the file is not there");
+    assert_eq!(call(&page, "PUT", "/programs/meikipop", json!({ "path": path })).await.0, 404, "the file is not there");
     std::fs::write(&meikipop, "no program").unwrap();
-    assert_eq!(call(&page, "PUT", "/programs/vn/v1", with(path.clone())).await.0, 200);
+    assert_eq!(call(&page, "PUT", "/programs/meikipop", json!({ "path": path })).await.0, 204);
     assert_eq!(get(&page, "/programs/status").await["meikipop"], json!(path));
     std::fs::remove_dir_all(&folder).unwrap();
 
@@ -171,13 +173,43 @@ async fn starts_a_game_without_meikipop() {
     assert!(launched["meikipopError"].as_str().unwrap().contains("does not exist"), "{launched}");
     assert_eq!(get(&page, "/programs/vn/v1").await["meikipopError"], json!(null), "the problem is not saved");
 
+    assert_eq!(call(&page, "PUT", "/programs/vn/v1/meikipop", json!({ "on": false })).await.0, 200);
     let (_, kept) = call(&page, "PUT", "/programs/vn/v1", json!({ "path": program })).await;
-    assert_eq!(kept["meikipop"], true, "a request without the field keeps the choice");
-    call(&page, "PUT", "/programs/vn/v1", json!({ "path": program, "meikipop": false })).await;
+    assert_eq!(kept["meikipop"], false, "a request without the field keeps the choice");
     let (_, launched) = call(&page, "POST", "/programs/vn/v1/launch", json!({})).await;
     assert_eq!(launched["meikipopError"], json!(null));
     assert_eq!(call(&page, "PUT", "/programs/meikipop", json!({ "path": "" })).await.0, 204);
     assert_eq!(get(&page, "/programs/status").await["meikipop"], json!(null));
+}
+
+#[tokio::test]
+async fn the_library_has_entries_with_and_without_a_program() {
+    let page = new_server();
+    let program = if cfg!(windows) { "C:\\Windows\\System32\\whoami.exe" } else { "/bin/true" };
+    call(&page, "PUT", "/programs/vn/v1", json!({ "path": program })).await;
+    let planned = json!({ "type": "custom", "name": "Kanon", "logType": "vn", "link": "magnet:?xt=urn:btih:1" });
+    let (status, added) = call(&page, "POST", "/library", planned.clone()).await;
+    assert_eq!((status, &added["program"]), (201, &json!(null)), "{added}");
+    assert_eq!(call(&page, "POST", "/library", planned).await.0, 409);
+    assert_eq!(call(&page, "POST", "/library", json!({ "type": "vn", "mediaId": "v2", "link": "a.exe" })).await.1["code"], "library.invalidLink");
+    let all = get(&page, "/library").await;
+    assert_eq!(all.as_array().unwrap().len(), 2);
+    assert_eq!(get(&page, "/programs").await.as_array().unwrap().len(), 1, "only the linked program can start");
+
+    let place = format!("/library/custom/{}", added["mediaId"].as_str().unwrap());
+    let (_, changed) = call(&page, "PUT", &place, json!({ "program": { "path": program } })).await;
+    assert_eq!(changed["link"], "magnet:?xt=urn:btih:1");
+    assert_eq!(changed["program"]["path"], program);
+    assert_eq!(call(&page, "POST", "/library/vn/v1/open-link", json!({})).await.1["code"], "library.noLink");
+
+    assert_eq!(call(&page, "DELETE", "/programs/vn/v1", json!({})).await.0, 204);
+    assert_eq!(get(&page, "/library/vn/v1").await["program"], json!(null), "the entry stays");
+    assert_eq!(call(&page, "DELETE", "/library/vn/v1", json!({})).await.0, 204);
+    assert_eq!(get(&page, "/library/vn/v1").await, json!(null));
+    assert_eq!(call(&page, "DELETE", "/library/vn/v1", json!({})).await.0, 404);
+
+    let request = Request::get("/api/library").header("origin", "https://example.com");
+    assert_eq!(send(&page, request.body(Body::empty()).unwrap()).await.0, 403);
 }
 
 #[tokio::test]

@@ -244,7 +244,7 @@ function ThisPhone() {
           <Smartphone className="size-5 text-primary" />
           This phone
         </h2>
-        <p className="text-sm text-base-content/70">This phone uses the app of your computer. Backups, the sync, and programs are only on the computer.</p>
+        <p className="text-sm text-base-content/70">This phone uses the app of your computer. Backups, the sync, and the library are only on the computer.</p>
         <Button variant="error" appearance="outline" loading={leave.isPending} onClick={() => void confirmLeave()}>
           Disconnect this phone
         </Button>

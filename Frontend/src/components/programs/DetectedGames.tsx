@@ -37,7 +37,7 @@ function DetectedGame({ game }: { game: IDetectedGame }) {
 
   const saveCustom = useMutation({
     mutationFn: () =>
-      saveCustomProgramFn({ ...input, name, logType: game.engine === 'Emulator' ? 'game' : 'vn' }, undefined, game._id),
+      saveCustomProgramFn({ ...input, name, logType: game.engine === 'Emulator' ? 'game' : 'vn' }, game._id),
     onSuccess: linked,
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });

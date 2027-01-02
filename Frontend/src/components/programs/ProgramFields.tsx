@@ -1,22 +1,29 @@
+import type { Ref } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FolderOpen } from 'lucide-react';
 import { suggestSavesFn } from '../../api/gameSavesApi';
 import type { IProgramInput } from '../../api/programsApi';
 import { programFileName, type ProgramForm } from '../../hooks/useProgramForm';
 import Button from '../ui/Button';
-import { useProgramStatus } from '../../hooks/useProgramStatus';
 import Field from '../ui/Field';
 import FilesField from './FilesField';
 import FolderField from './FolderField';
-import ProgramFileInput from './ProgramFileInput';
 
-export function ProgramPathField({ program, canPick }: { program: ProgramForm; canPick: boolean }) {
+interface ProgramPathProps {
+  program: ProgramForm;
+  canPick: boolean;
+  hint?: string;
+  inputRef?: Ref<HTMLInputElement>;
+}
+
+export function ProgramPathField({ program, canPick, hint, inputRef }: ProgramPathProps) {
   return (
-    <Field label="Program or link" required>
+    <Field label="Program, or a link that starts it" hint={hint}>
       {(id) => (
         <div className="join w-full">
           <input
             id={id}
+            ref={inputRef}
             className="input join-item w-full focus:input-primary"
             value={program.form.path}
             placeholder={'C:\\Games\\Title\\game.exe'}
@@ -84,7 +91,6 @@ export function ProgramFolderFields({ program, canPick, title }: { program: Prog
 /** The arguments of a program and, on a computer that can track, how to track it. */
 export function ProgramOptionFields({ program, tracking }: { program: ProgramForm; tracking: boolean }) {
   const { form, setForm } = program;
-  const status = useProgramStatus();
   const change = (values: Partial<IProgramInput>) => setForm({ ...form, ...values });
 
   return (
@@ -100,28 +106,6 @@ export function ProgramOptionFields({ program, tracking }: { program: ProgramFor
           />
         )}
       </Field>
-      <label className="flex items-center gap-3 py-2">
-        <input
-          type="checkbox"
-          className="toggle toggle-primary"
-          checked={form.meikipop ?? false}
-          onChange={(event) => change({ meikipop: event.target.checked })}
-        />
-        <span className="text-sm">Start meikipop too</span>
-      </label>
-      {form.meikipop && status && !status.meikipop && (
-        <Field label="Path of meikipop" hint="For all programs. You can change it in the settings of this computer." required>
-          {(id) => (
-            <ProgramFileInput
-              id={id}
-              value={form.meikipopPath ?? ''}
-              placeholder={'C:\\Programs\\meikipop\\meikipop.exe'}
-              canPick={status.canPick}
-              onChange={(meikipopPath) => change({ meikipopPath })}
-            />
-          )}
-        </Field>
-      )}
       {tracking && (
         <>
           <label className="flex items-center gap-3 py-2">
