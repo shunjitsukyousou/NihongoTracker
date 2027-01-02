@@ -17,6 +17,7 @@ export type LibraryPlace = (typeof LIBRARY_PLACES)[number];
 
 const WHERES = [...LIBRARY_PLACES, 'finished', 'missing', 'all'] as const;
 export type LibraryWhere = (typeof WHERES)[number];
+const TYPES: ProgramType[] = [...LISTED_TYPES, CUSTOM_PROGRAM];
 
 export const LIBRARY_SORTS = [
   { value: 'launched', label: 'Last launched' },
@@ -129,7 +130,7 @@ export function readLibraryAddress(params: URLSearchParams): LibraryAddress {
   return {
     search: params.get('q') ?? '',
     where: WHERES.find((value) => value === params.get('where')) ?? 'all',
-    type: [...LISTED_TYPES, CUSTOM_PROGRAM].find((type) => type === params.get('type')) ?? 'all',
+    type: TYPES.find((type) => type === params.get('type')) ?? 'all',
     sort: LIBRARY_SORTS.find(({ value }) => value === params.get('order'))?.value ?? 'launched',
     isList: params.get('view') === 'list',
   };
