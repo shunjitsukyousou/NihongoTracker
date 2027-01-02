@@ -21,6 +21,7 @@ import { addDays } from '../stem/studyDays';
 import { getDayKeyInTimezone } from '../utils/timezone';
 import { useUserDataStore } from '../store/userData';
 import { getApiErrorMessage } from '../utils/apiError';
+import MediaCover from './home/MediaCover';
 import Modal from './ui/Modal';
 import Field from './ui/Field';
 import Button from './ui/Button';
@@ -32,7 +33,7 @@ import { MEDIA_TYPE_LABELS } from '../constants/labels';
 
 type InitialMedia = Pick<
   IMediaDocument,
-  'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'trackLanguage'
+  'contentId' | 'type' | 'title' | 'contentImage' | 'isAdult' | 'isAdultImage' | 'trackLanguage'
 >;
 
 const dayAfterToday = (timezone: string) => addDays(getDayKeyInTimezone(new Date(), timezone), 1);
@@ -308,15 +309,7 @@ export default function ForecastModal({
                       setPaceWarning(null);
                     }}
                   >
-                    {media.contentImage ? (
-                      <img
-                        src={media.contentImage}
-                        alt=""
-                        className="w-10 h-14 object-cover rounded-field"
-                      />
-                    ) : (
-                      <div className="w-10 h-14 bg-base-300 rounded-field" />
-                    )}
+                    <MediaCover type={media.type} media={media} className="h-14 w-10" />
                     <span className="min-w-0">
                       <span className="block font-medium truncate" lang={titleLang(media)}>
                         {getMediaDisplayTitle(media)}
@@ -341,13 +334,15 @@ export default function ForecastModal({
 
           {(selected || forecast) && (
             <div className="surface-muted flex items-center gap-3 p-3">
-              {selected?.contentImage || forecast?.mediaImage ? (
-                <img
-                  src={selected?.contentImage || forecast?.mediaImage}
-                  alt=""
-                  className="w-12 h-16 object-cover rounded-field"
+              {selected ? (
+                <MediaCover type={selected.type} media={selected} className="h-16 w-12" />
+              ) : forecast && (
+                <MediaCover
+                  type={forecast.mediaType}
+                  media={{ ...forecast, contentImage: forecast.mediaImage }}
+                  className="h-16 w-12"
                 />
-              ) : null}
+              )}
               <div className="min-w-0 flex-1">
                 <p
                   className="font-semibold truncate"

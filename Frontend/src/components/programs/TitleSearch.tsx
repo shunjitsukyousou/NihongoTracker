@@ -2,6 +2,7 @@ import FailedSources from '../FailedSources';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Plus, Search } from 'lucide-react';
+import MediaCover from '../home/MediaCover';
 import OwnTitleModal from '../OwnTitleModal';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
@@ -9,9 +10,7 @@ import DropdownSelect from '../ui/DropdownSelect';
 import type { ILog, IMediaDocument, SearchResultType } from '../../types';
 import { searchMediaFn, searchYouTubeVideoFn } from '../../api/trackerApi';
 import { normalizeYouTubeUrl } from '../../hooks/useSearch';
-import { hasAdultCover } from '../../utils/adultCover';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { useUserDataStore } from '../../store/userData';
 import { typeOptions } from '../../utils/logTypes';
 import { titleLang } from '../../utils/mediaTitle';
 
@@ -66,7 +65,6 @@ export default function TitleSearch({
   const [text, setText] = useState(query);
   const [search, setSearch] = useState(query.trim());
   const [adding, setAdding] = useState(false);
-  const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
 
   useEffect(() => {
     setText(query);
@@ -126,15 +124,7 @@ export default function TitleSearch({
                   disabled={disabled || isChosen}
                   onClick={() => onPick(media)}
                 >
-                  {media.contentImage ? (
-                    <img
-                      src={media.contentImage}
-                      alt=""
-                      className={`h-14 w-10 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(media) ? 'blur-sm' : ''}`}
-                    />
-                  ) : (
-                    <div className="h-14 w-10 shrink-0 rounded-box bg-base-300" />
-                  )}
+                  <MediaCover type={media.type} media={media} className="h-14 w-10" />
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-sm font-medium" lang={titleLang(media)}>{media.title.contentTitleNative}</span>
                     {media.title.contentTitleEnglish && (

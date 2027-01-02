@@ -1,5 +1,6 @@
 import { NotebookPen, Pause, Play } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import MediaCover from './home/MediaCover';
 import Button from './ui/Button';
 import useSessionElapsed, { formatSessionTime } from '../hooks/useSessionElapsed';
 import {
@@ -8,7 +9,6 @@ import {
   useSessionTimerStore,
 } from '../store/sessionTimer';
 import StemSessionBar from '../stem/components/StemSessionBar';
-import { hasAdultCover } from '../utils/adultCover';
 import { isProblemTimer, type ImmersionSession } from '../utils/sessionTimer';
 import { titleLang } from '../utils/mediaTitle';
 
@@ -27,8 +27,6 @@ function ImmersionBar({ state }: { state: ImmersionSession }) {
   const elapsed = useSessionElapsed(state);
 
   const running = Boolean(state.runningSince);
-  const cover = state.media.coverImage || state.media.contentImage;
-  const blurred = hasAdultCover(state.media);
 
   return (
     <div className={`${PLACE} surface-raised flex items-center gap-2 p-2 shadow-lg`}>
@@ -37,13 +35,7 @@ function ImmersionBar({ state }: { state: ImmersionSession }) {
         className="flex min-w-0 flex-1 items-center gap-3"
         aria-label="Open session"
       >
-        {cover && (
-          <img
-            src={cover}
-            alt=""
-            className={`h-10 w-7 shrink-0 rounded-box object-cover ${blurred ? 'blur-xs' : ''}`}
-          />
-        )}
+        <MediaCover type={state.media.type} media={state.media} className="h-10 w-7" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium" lang={titleLang(state.media)}>{state.title}</span>
           <span

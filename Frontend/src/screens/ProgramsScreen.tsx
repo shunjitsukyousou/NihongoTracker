@@ -7,6 +7,7 @@ import PageContainer from '../components/ui/PageContainer';
 import Button from '../components/ui/Button';
 import Spinner, { PageLoader } from '../components/ui/Spinner';
 import QueryError from '../components/ui/QueryError';
+import MediaCover from '../components/home/MediaCover';
 import ProgramEditorModal from '../components/programs/ProgramEditorModal';
 import IgnoredGames from '../components/programs/IgnoredGames';
 import GameSavesModal from '../components/programs/GameSavesModal';
@@ -14,7 +15,6 @@ import DropdownSelect from '../components/ui/DropdownSelect';
 import {
   CUSTOM_PROGRAM, getDiskFn, getProgramsFn, launchProgramFn, openProgramFolderFn, type IProgram,
 } from '../api/programsApi';
-import { hasAdultCover } from '../utils/adultCover';
 import {
   DISK_FILTERS, programsOnDisk, sizeText, STATE_LABELS, type DiskFilter, type DiskOrder,
 } from '../utils/gamesOnDisk';
@@ -23,14 +23,12 @@ import { useDateFormatting } from '../hooks/useDateFormatting';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getLogTypeLabel } from '../utils/logTypes';
 import { titleLang } from '../utils/mediaTitle';
-import { useUserDataStore } from '../store/userData';
 
 /** All programs of this computer: titles and programs with a custom name. */
 export default function ProgramsScreen() {
   const queryClient = useQueryClient();
   const { formatDateTime } = useDateFormatting();
   const status = useProgramStatus();
-  const blurAdult = useUserDataStore((store) => store.user?.settings?.blurAdultContent ?? true);
   const [editing, setEditing] = useState<IProgram | null | undefined>(undefined);
 
   const programs = useQuery({
@@ -135,14 +133,10 @@ export default function ProgramsScreen() {
               return (
                 <li key={program._id} className="card surface">
                   <div className="card-body flex-row items-center gap-3 p-4">
-                    {program.media.contentImage ? (
-                      <img
-                        src={program.media.contentImage}
-                        alt=""
-                        className={`h-20 w-14 shrink-0 rounded-box object-cover ${blurAdult && hasAdultCover(program.media) ? 'blur-sm' : ''}`}
-                      />
+                    {program.type !== CUSTOM_PROGRAM ? (
+                      <MediaCover type={program.type} media={program.media} className="h-20 w-14" />
                     ) : (
-                      <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded-box bg-base-300">
+                      <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded-field bg-base-300">
                         <AppWindow className="size-6 text-base-content/70" />
                       </div>
                     )}
