@@ -18,13 +18,25 @@ export const SIDE_WIDGETS: BlockMeta<ProfileWidgetId>[] = [
   { id: 'immersionGoals', label: 'Goals' },
   { id: 'favorites', label: 'Favorite media' },
   { id: 'favoriteCharacters', label: 'Favorite characters' },
+  { id: 'favoritePeople', label: 'Favorite people' },
+  { id: 'favoriteStudios', label: 'Favorite studios' },
   { id: 'achievements', label: 'Achievements' },
 ];
 
 export const PROFILE_WIDGETS = [...TOP_WIDGETS, ...SIDE_WIDGETS];
 
 export const resolveTopLayout = (saved?: ProfileWidgetLayout[] | null) => resolveLayout(TOP_WIDGETS, saved);
-export const resolveSideLayout = (saved?: ProfileWidgetLayout[] | null) => resolveLayout(SIDE_WIDGETS, saved);
+const FAVORITES: ProfileWidgetId[] = ['favorites', 'favoriteCharacters', 'favoritePeople', 'favoriteStudios'];
+
+/** An older layout has no people and studios. They then follow its other favorites, and not the last card. */
+export function resolveSideLayout(saved?: ProfileWidgetLayout[] | null): ProfileWidgetLayout[] {
+  const layout = resolveLayout(SIDE_WIDGETS, saved);
+  const known = new Set(saved?.map(({ id }) => id));
+  const isNew = ({ id }: ProfileWidgetLayout) => FAVORITES.includes(id) && !known.has(id);
+  const older = layout.filter((item) => !isNew(item));
+  const last = older.map(({ id }) => FAVORITES.includes(id)).lastIndexOf(true);
+  return last < 0 ? layout : [...older.slice(0, last + 1), ...layout.filter(isNew), ...older.slice(last + 1)];
+}
 
 const shownIds = (layout: ProfileWidgetLayout[]) => layout.filter(({ visible }) => visible).map(({ id }) => id);
 
@@ -36,9 +48,9 @@ export function topRows(saved?: ProfileWidgetLayout[] | null): ProfileWidgetId[]
   return (shown[0] === 'progressStats' ? [levels, pair] : [pair, levels]).filter((row) => row.length > 0);
 }
 
-/** The cards beside the activity. Favorite titles and characters that follow each other share one card. */
+/** The cards beside the activity. Favorites that follow each other share one card. */
 export function sideCards(saved?: ProfileWidgetLayout[] | null): ProfileWidgetId[][] {
-  const isFavorite = (id?: ProfileWidgetId) => id === 'favorites' || id === 'favoriteCharacters';
+  const isFavorite = (id?: ProfileWidgetId) => id !== undefined && FAVORITES.includes(id);
   const cards: ProfileWidgetId[][] = [];
   for (const id of shownIds(resolveSideLayout(saved))) {
     const last = cards[cards.length - 1];

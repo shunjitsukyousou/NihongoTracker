@@ -35,10 +35,12 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 - [ ] The automatic log of Anki with the real Anki (2026-12-31): the sync with AnkiWeb during a review, with reviews from the phone, and when Anki asks which side to keep. The start of a closed Anki on Windows and on NixOS: if the app finds it, how long it takes, and if it takes the focus. A day with the computer asleep at its end. The logs of both computers with the GitHub sync on.
 - [ ] A title in two languages with your own data (2026-12-29): the shows that already have logs in Japanese and Chinese, and the status that each language got. Update both computers first, because an older version shows only the active language.
 
+- [ ] The favorite people and studios with the real VNDB and AniList (2027-01-02): a voice actor with many titles on both sources, and the characters on the page of this person. The voice actors of an anime on its page, the roles below each name, and the new rows of a visual novel (music, vocals, and voice actors). The composers and singers of an anime are not in its details yet.
 - [ ] The search of visual novels in Browse with the real VNDB (2027-01-01): a tag that you include and one that you exclude, a developer, a writer, a trait, each voicing, and the levels some minutes after the update, when the app has read Jiten again. Type fast in the search, and see if VNDB refuses requests (it allows 200 in 5 minutes).
 - [ ] The search of anime in Browse with the real AniList (2027-01-01): two genres together, a tag that you exclude, a studio with many titles, a season, and a Chinese title. AniList allows 30 requests in a minute, so see if it refuses some after fast changes.
 - [ ] The search of manga and light novels in Browse with the real AniList (2027-01-01): an author with many titles, an author that you exclude, each status, a number of volumes, and the levels some minutes after the update, also for light novels.
 - [ ] The notes with your own data (2027-01-01): a mention in a log with a Japanese and a Chinese keyboard, the preview after a tap on a real phone, and a page on the second computer after a sync. Update both computers first, because an older version does not know the pages. Also the Notes tab: the note for the next log in a real session, a page from a character of VNDB and of AniList, and the titles of a real series as connected stories, which were not tried with the real sources. And a page that both computers change before a sync: the older text must show below the page.
+- [ ] The links of the browser on Windows (2027-01-02): the extension from the folder of the installed app, a link from Discord, the app in front of the browser, and the app in the tray. Each real site: VNDB, AniList, IGDB with your key, Jiten, TVmaze, Google Books, and Open Library. A link in the app to a source must stay on the site.
 
 ## Browse
 
@@ -71,6 +73,14 @@ Steps 1 to 6 are done, except Inferno. [quiz-plan.md](quiz-plan.md) has the deci
 
 - [ ] FSRS parameters from your own reviews
 - [ ] RWKV as a second scheduler, when a trained model with a license exists
+
+## Shared components
+
+Parts of the app that draw the same thing with separate code (2027-01-02). The owner wants them in this order, one pull request for each.
+
+- [ ] Goals: the goals of the languages use the tile and the menu of the other goals (`GoalTile`). Show a preview to the owner first.
+- [ ] Results of a title search: one row for the search, the favorites, the mentions, the planner, and the programs. `TitleSearch` shows an empty name for a title without an original name.
+- [ ] Notifications: one row for the bell and the page. Its delete button must also work on a phone and with the keyboard.
 
 ## Speed
 

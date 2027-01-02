@@ -1,15 +1,19 @@
 import { useState, type ReactNode } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ExternalLink, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getActorsFn } from '../../api/makersApi';
 import { jitenLevel } from '../../constants/jitenLevels';
 import { mediaTypeConfig } from '../../constants/mediaTypeConfig';
+import { useFavoriteMakers } from '../../hooks/useFavoriteMakers';
 import { useRelatedTitles } from '../../hooks/useRelatedTitles';
 import type { IMediaPage } from '../../types';
-import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
+import { getMediaDisplayTitle, textLang, titleLang } from '../../utils/mediaTitle';
 import { isBrowsed } from '../../api/browseApi';
 import { shortFact, sourceScore, titleFacts, type FactPart } from '../../utils/titleFacts';
 import { titleLinks } from '../../utils/titleLinks';
 import { numberWithCommas } from '../../utils/utils';
+import MakerLink from '../makers/MakerLink';
 import { buttonClass } from '../ui/buttons';
 import TitleTags from './TitleTags';
 import VnNextRoute from '../vn/VnNextRoute';
@@ -23,13 +27,29 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function FactParts({ parts }: { parts: FactPart[] }) {
+function MakerName({ makerId, name, language }: { makerId: string; name: string; language?: string | null }) {
+  const favorite = useFavoriteMakers().query.data?.find((maker) => maker.makerId === makerId);
+  return (
+    <MakerLink makerId={makerId} name={name} favorite={favorite} lang={textLang(name, language)} className="link-hover text-primary">
+      {name}
+      {favorite && <Heart className="ml-1 inline size-3 fill-secondary text-secondary" role="img" aria-label="Favorite" />}
+    </MakerLink>
+  );
+}
+
+function FactParts({ parts, language }: { parts: FactPart[]; language?: string | null }) {
   const [isOpen, setIsOpen] = useState(false);
   const { shown, hidden } = shortFact(parts);
   return (
     <>
-      {(isOpen ? parts : shown).map(({ text, to }, index) =>
-        to ? <Link key={index} to={to} className="link-hover text-primary">{text}</Link> : text
+      {(isOpen ? parts : shown).map(({ text, to, makerId }, index) =>
+        makerId ? (
+          <MakerName key={index} makerId={makerId} name={text} language={language} />
+        ) : to ? (
+          <Link key={index} to={to} className="link-hover text-primary">{text}</Link>
+        ) : (
+          text
+        )
       )}
       {hidden > 0 && (
         <button type="button" className="link-hover ml-1 text-base-content/70" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
@@ -43,6 +63,15 @@ function FactParts({ parts }: { parts: FactPart[] }) {
 /** The names, the genres, the facts, and the description of a title. */
 export default function TitleAbout({ media, children }: { media: IMediaPage; children: ReactNode }) {
   const { facts, relations } = useRelatedTitles(media.type, media.contentId).data ?? {};
+  // VNDB has the voice actors in the facts.
+  const actors = useQuery({
+    queryKey: ['actors', media.type, media.contentId],
+    queryFn: () => getActorsFn(media.type, media.contentId),
+    enabled: (media.type === 'anime' || media.type === 'movie') && /^\d+$/.test(media.contentId),
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    meta: { silentError: true },
+  }).data;
   const { label, icon: Icon } = mediaTypeConfig(media.type);
   const name = getMediaDisplayTitle(media);
   const { contentTitleRomaji, contentTitleEnglish } = media.title;
@@ -98,9 +127,9 @@ export default function TitleAbout({ media, children }: { media: IMediaPage; chi
             </span>
           </Fact>
         )}
-        {titleFacts(media, facts, relations).map(({ label: fact, parts }) => (
+        {titleFacts(media, facts, relations, actors).map(({ label: fact, parts }) => (
           <Fact key={`${media.type}:${media.contentId}:${fact}`} label={fact}>
-            <FactParts parts={parts} />
+            <FactParts parts={parts} language={media.originalLanguage} />
           </Fact>
         ))}
       </dl>

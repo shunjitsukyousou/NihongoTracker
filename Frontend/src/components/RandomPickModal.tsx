@@ -4,8 +4,6 @@ import { Dices } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getImmersionListStatsFn } from '../api/trackerApi';
 import { IMediaDocument } from '../types';
-import { useUserDataStore } from '../store/userData';
-import { hasAdultCover } from '../utils/adultCover';
 import {
   mediaSelectionKey,
   pickRandomMedia,
@@ -14,6 +12,7 @@ import {
 import { DEFAULT_READING_SPEED_CPH } from '../utils/immersionListStats';
 import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 import { planText, planTonight, readFreeMinutes, TIME_CHOICES } from '../utils/tonight';
+import MediaCover from './home/MediaCover';
 import Field from './ui/Field';
 import Modal from './ui/Modal';
 import Spinner from './ui/Spinner';
@@ -47,8 +46,6 @@ interface RandomPickModalProps {
 
 /** Picks a random title of the list, also one that fits in the free time. Mount it only while it is open. */
 function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
-  const { user } = useUserDataStore();
-  const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [scope, setScope] = useState<RandomPickScope>('planning');
   // The pick follows from this number, so it also changes with the scope and the time.
   const [draw, setDraw] = useState<{ value: number; previous: string | null }>(() => ({ value: Math.random(), previous: null }));
@@ -74,7 +71,6 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
   const fitting = media.filter((item) => (!hasTime || plan(item)) && (!leastKnown || (item.knownWords ?? -1) >= leastKnown));
   const pick = pickRandomMedia(fitting, scope, draw.previous, () => draw.value);
   const pickPlan = pick && plan(pick);
-  const image = pick ? pick.contentImage || pick.coverImage : null;
 
   return (
     <Modal
@@ -171,13 +167,7 @@ function RandomPickModal({ onClose, username, media }: RandomPickModalProps) {
             className="flex items-center gap-4 rounded-box surface-muted p-3 hover:bg-base-200"
             onClick={onClose}
           >
-            {image ? (
-              <img
-                src={image}
-                alt=""
-                className={`h-28 w-20 shrink-0 rounded-field object-cover ${blurAdult && hasAdultCover(pick) ? 'blur-sm' : ''}`}
-              />
-            ) : null}
+            <MediaCover type={pick.type} media={pick} className="h-28 w-20" />
             <span className="min-w-0">
               <span className="block text-lg font-semibold line-clamp-3" lang={titleLang(pick)}>
                 {getMediaDisplayTitle(pick)}

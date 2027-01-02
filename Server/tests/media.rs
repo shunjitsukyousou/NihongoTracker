@@ -244,6 +244,8 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
         "makers": [{ "id": "p1", "name": "Neko Soft" }],
         "directors": [], "writers": people(&["s11", "s12", "s13", "s14"]),
         "characterDesigners": people(&["s15"]), "artists": people(&["s15", "s16"]),
+        "musicians": people(&["s17"]), "singers": people(&["s18"]),
+        "voices": [{ "id": "s19", "name": "Main", "original": "声" }, { "id": "s20", "name": "Side" }],
     }));
 
     let nothing = json!({ "relations": [], "recommendations": [], "facts": null });
@@ -266,14 +268,20 @@ async fn shows_the_works_of_a_maker() {
     assert_eq!((&writer["titles"][0]["contentId"], &writer["titles"][0]["year"]), (&json!("v1"), &json!(2004)));
     assert_eq!(get(&app, "/makers/p1").await["name"], "Neko Soft");
 
+    let voice = get(&app, "/makers/s1").await;
+    assert_eq!((&voice["original"], &voice["roles"], roles_of(&voice)), (&json!("声"), &json!(["Voice actor"]), vec![json!(["Voice actor"])]));
+    assert_eq!(voice["titles"][0]["characters"], json!(["猫c1"]), "a spoiler does not show");
+
     let person = get(&app, "/makers/as6").await;
     assert_eq!((&person["name"], &person["original"], &person["hasMore"]), (&json!("Taro Neko"), &json!("猫太郎"), &json!(true)));
-    assert_eq!(roles_of(&person), [json!(["Director"]), json!(["Script (eps 1-3)"]), json!(["Director"])]);
-    assert_eq!(ids(&person["titles"], "contentId"), ["1", "1", "60"], "a music video is no title of the app");
+    assert_eq!(roles_of(&person), [json!(["Voice actor"]), json!(["Director"]), json!(["Script (eps 1-3)"]), json!(["Director"])]);
+    assert_eq!(person["titles"][0]["characters"], json!(["猫 11"]));
+    assert_eq!(person["roles"], json!(["Director", "Voice actor"]));
+    assert_eq!(ids(&person["titles"], "contentId"), ["2", "1", "1", "60"], "a music video is no title of the app");
     let form = "--x\r\ncontent-disposition: form-data; name=\"hideAdultFromSearch\"\r\n\r\ntrue\r\n--x--\r\n";
     let request = Request::put("/api/users").header("content-type", "multipart/form-data; boundary=x");
     crate::common::send(&app, request.body(form.into()).unwrap()).await;
-    assert_eq!(ids(&get(&app, "/makers/as6").await["titles"], "contentId"), ["1", "1"], "the settings hide adult titles");
+    assert_eq!(ids(&get(&app, "/makers/as6").await["titles"], "contentId"), ["2", "1", "1"], "the settings hide adult titles");
     assert_eq!((&person["titles"][0]["type"], &person["titles"][0]["year"]), (&json!("anime"), &json!(2020)));
     let second = get(&app, "/makers/as6?page=2").await;
     assert_eq!((ids(&second["titles"], "type"), &second["hasMore"]), (vec!["movie".to_string()], &json!(false)));

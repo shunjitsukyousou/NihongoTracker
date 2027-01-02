@@ -13,6 +13,7 @@ pub mod vn_search;
 pub mod vndb;
 pub mod youtube;
 
+use std::collections::HashMap;
 use std::env;
 use std::future::Future;
 use std::time::Duration;
@@ -171,13 +172,28 @@ fn facts(features: Features, more: Value) -> Value {
     facts
 }
 
+/// Adds the names in their own language to the makers of the facts. `people` has each maker as its source gives it.
+fn with_originals<'a>(mut facts: Value, people: impl Iterator<Item = (String, Option<&'a str>)>) -> Value {
+    let originals: HashMap<String, Option<&str>> = people.collect();
+    for list in facts.as_object_mut().into_iter().flat_map(|facts| facts.values_mut()).filter_map(Value::as_array_mut) {
+        for maker in list.iter_mut().filter(|maker| maker["id"].is_string()) {
+            let original = originals.get(maker["id"].as_str().unwrap_or_default()).copied().flatten();
+            if let Some(original) = original.filter(|original| !original.is_empty() && maker["name"] != **original) {
+                maker["original"] = json!(original);
+            }
+        }
+    }
+    facts
+}
+
 /// One page of the titles of a person or a studio. The most popular ones come first.
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Works {
     pub name: String,
     pub original: Option<String>,
-    /// Cards with `year` and `roles`. AniList gives a title again for each role of a person.
+    /// Cards with `year` and `roles`, and with `characters` for a voice actor. AniList gives a title again for
+    /// each role of a person.
     pub titles: Vec<Value>,
     pub has_more: bool,
 }

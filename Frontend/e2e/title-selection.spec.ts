@@ -138,7 +138,7 @@ test('scrolls the page while the box is at the edge', async ({ page }) => {
   await expect(card(page, 0)).toHaveAttribute('data-marked', 'true');
 });
 
-test('shares the choice with "Select items" in the list', async ({ page, request }) => {
+test('shares the choice with "Select titles" in the list', async ({ page, request }) => {
   for (const place of [0, 1, 2]) await logTitle(request, place);
   await page.goto('/user/learner/list');
   const title = (place: number) => page.getByRole('heading', { name: NAMES[place] });
@@ -146,12 +146,33 @@ test('shares the choice with "Select items" in the list', async ({ page, request
   await title(1).click(SHIFT);
   await expect(page).toHaveURL(/\/list/);
   await expect(page.getByText('2 titles selected')).toBeVisible();
-  await page.getByRole('button', { name: 'Select items' }).click();
-  await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Select titles' }).click();
+  const bar = page.getByRole('region', { name: 'Selected titles' });
+  await expect(bar).toContainText('2 selected');
+  // The bar of the list takes the place of the other one.
+  await expect(page.getByText('2 titles selected')).toHaveCount(0);
   await title(2).click();
   await title(2).click({ button: 'right' });
   await page.getByRole('menu', { name: 'Actions for 3 titles' }).getByRole('menuitemradio', { name: 'Completed' }).click();
   await expect(page.getByText('Updated 3 items.')).toBeVisible();
   const list = await (await request.get('/api/users/learner/immersionlist')).json();
   expect(list.vn.map((item: { mediaStatus: string }) => item.mediaStatus)).toEqual(['completed', 'completed', 'completed']);
+});
+
+test('draws the box over the list, also while "Select titles" is on', async ({ page, request }) => {
+  for (const place of [0, 1, 2]) await logTitle(request, place);
+  await page.goto('/user/learner/list');
+  const title = (place: number) => page.getByRole('heading', { name: NAMES[place] });
+  await expect(title(0)).toBeVisible();
+  // The last log comes first.
+  await draw(page, title(2), title(1));
+  await expect(page.getByText('2 titles selected')).toBeVisible();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Select titles' }).click();
+  await draw(page, title(1), title(0));
+  const bar = page.getByRole('region', { name: 'Selected titles' });
+  await expect(bar).toContainText('3 selected');
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await expect(marked(page)).toHaveCount(0);
 });

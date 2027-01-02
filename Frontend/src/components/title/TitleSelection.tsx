@@ -20,7 +20,9 @@ function startsBox(event: PointerEvent): boolean {
   if (event.button !== 0 || event.pointerType === 'touch' || useTitleSelection.getState().isBusy) return false;
   const target = event.target as Element;
   const isOnCard = [...titleCards.keys()].some((card) => card.contains(target));
-  if (titleCards.size === 0 || target.closest(CONTROLS)) return false;
+  const control = target.closest<HTMLElement>(CONTROLS);
+  // While the owner selects titles in the list, a card is a label itself.
+  if (titleCards.size === 0 || (control && !titleCards.has(control))) return false;
   // Shift and a press extend a selected text, and open another link in a new window.
   return isOnCard || (!target.closest('a') && (window.getSelection()?.isCollapsed ?? true));
 }
@@ -144,7 +146,7 @@ function skipNextClick() {
 
 /** Says how many titles are chosen, because they can be outside of the window or on another page of results. */
 function SelectionBar() {
-  const { titles, isBusy, clear } = useTitleSelection();
+  const { titles, isBusy, hasOwnBar, clear } = useTitleSelection();
   const hasSession = useSessionTimerStore(({ state }) => state !== null);
   const count = titles.size;
   const hasTitles = count > 0;
@@ -162,7 +164,7 @@ function SelectionBar() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hasTitles, clear]);
 
-  if (!hasTitles) return null;
+  if (!hasTitles || hasOwnBar) return null;
   const text = `${count} ${plural(count, 'title', 'titles')}`;
   return (
     <div

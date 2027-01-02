@@ -1,4 +1,4 @@
-import { useCallback, type MouseEvent } from 'react';
+import { useCallback, type MouseEvent, type RefObject } from 'react';
 import { create } from 'zustand';
 import { mediaSelectionKey } from '../utils/immersionList';
 import { titleCards, useTitleSelection, type CardTitle } from './titleSelection';
@@ -30,11 +30,18 @@ export const useTitleContextMenuStore = create<TitleContextMenuState>((set) => (
   close: () => set({ isOpen: false }),
 }));
 
+/** True when the owner chose this title and at least one more. */
+export function isChosenWithOthers(title: CardTitle): boolean {
+  const { titles } = useTitleSelection.getState();
+  return titles.size > 1 && titles.has(mediaSelectionKey(title));
+}
+
 /**
  * Opens the menu of a title with the right mouse button, and chooses the title with Shift and a click.
  * Use `isMarked` to mark the card. `ref` lets the box of `TitleSelection` find the card.
+ * `focusAfter` gets the focus when the menu closes. The default is the card.
  */
-export function useTitleContextMenu(title: CardTitle) {
+export function useTitleContextMenu(title: CardTitle, focusAfter?: RefObject<HTMLElement | null>) {
   const key = mediaSelectionKey(title);
   const isOpen = useTitleContextMenuStore(({ place, isOpen }) => isOpen && !!place && mediaSelectionKey(place.title) === key);
   const isChosen = useTitleSelection(({ titles }) => titles.has(key));
@@ -48,13 +55,13 @@ export function useTitleContextMenu(title: CardTitle) {
   );
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
-    const { titles } = useTitleSelection.getState();
     useTitleContextMenuStore.getState().show({
       title,
-      isForSelection: titles.size > 1 && titles.has(key),
+      // A row without `ref`, such as one of the search, does not show the choice.
+      isForSelection: titleCards.has(event.currentTarget) && isChosenWithOthers(title),
       x: event.clientX,
       y: event.clientY,
-      card: event.currentTarget,
+      card: focusAfter?.current ?? event.currentTarget,
     });
   };
   const onClick = (event: MouseEvent<HTMLElement>) => {
@@ -63,5 +70,5 @@ export function useTitleContextMenu(title: CardTitle) {
     event.preventDefault();
     useTitleSelection.getState().toggle(title);
   };
-  return { isMarked: isOpen || isChosen, ref, onContextMenu, onClick };
+  return { isOpen, isMarked: isOpen || isChosen, ref, onContextMenu, onClick };
 }

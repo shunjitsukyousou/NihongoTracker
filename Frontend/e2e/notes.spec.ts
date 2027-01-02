@@ -73,6 +73,38 @@ test('suggests, previews, and edits pages', async ({ page, request }) => {
   await expect(page.getByRole('article').getByRole('link', { name: '汐見 凪' })).toHaveCount(0);
 });
 
+test('keeps fast letters after a mention in their place', async ({ page, request }) => {
+  const title = await addTitle(request, '潮待ちの灯台');
+  const nagi = await addPage(request, { type: 'vn', mediaId: title, category: 'character', name: '汐見 凪' });
+  const tower = await addPage(request, { type: 'vn', mediaId: title, category: 'place', name: '灯台' });
+  // A slow frame and a slow answer leave time for the next letters.
+  await page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => frame(callback), 300);
+  });
+  await page.route('**/api/notes/pages', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.goto(`/notes/${tower}`);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const text = page.getByLabel('What you know');
+
+  await text.pressSequentially('By @汐見');
+  await expect(page.getByRole('option', { name: /汐見 凪/ })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('and ');
+  await page.waitForTimeout(600);
+  await page.keyboard.type('@真帆');
+  await expect(text).toHaveValue(`By [[note:${nagi}|汐見 凪]] and @真帆`);
+
+  await page.getByRole('option', { name: 'Characters', exact: true }).click();
+  await page.keyboard.type(' too');
+  await expect(text).toHaveValue(/ and \[\[note:[0-9a-f]{24}\|真帆\]\] too$/);
+  await page.keyboard.type('!');
+  await expect(text).toHaveValue(/ too!$/);
+});
+
 test('joins the notes of STEM, and keeps a review open', async ({ page, request }) => {
   const topics = await (await request.get('/api/stem/topics')).json();
   const topic = (name: string) => topics.find((other: { name: string }) => other.name === name)._id as string;

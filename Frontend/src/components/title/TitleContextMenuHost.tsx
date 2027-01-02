@@ -87,7 +87,7 @@ function MenuFrame({ place: { x, y, card }, isOpen, label, actions, close, top }
       role="menu"
       tabIndex={-1}
       aria-label={label}
-      className="menu surface-raised z-50 max-h-[calc(100dvh-1rem)] flex-nowrap overflow-y-auto p-2 outline-none"
+      className="menu surface-raised z-[1000] max-h-[calc(100dvh-1rem)] flex-nowrap overflow-y-auto p-2 outline-none"
       style={{
         position: 'fixed',
         width: MENU_WIDTH,
@@ -104,11 +104,17 @@ function MenuFrame({ place: { x, y, card }, isOpen, label, actions, close, top }
   );
 }
 
-function StatusPart({ status, onChoose }: { status: StatusFilter | null; onChoose: (status: MediaStatus) => void }) {
+interface StatusPartProps {
+  status: StatusFilter | null;
+  isForMany?: boolean;
+  onChoose: (status: MediaStatus) => void;
+}
+
+function StatusPart({ status, isForMany, onChoose }: StatusPartProps) {
   return (
     <li role="none" className="mb-2 border-b border-base-content/10 pb-2">
       <div className="block cursor-auto p-0 hover:bg-transparent active:bg-transparent active:text-base-content">
-        <StatusRow isMenu heading="Set status" status={status} onChoose={onChoose} />
+        <StatusRow isMenu isForMany={isForMany} heading="Set status" status={status} onChoose={onChoose} />
       </div>
     </li>
   );
@@ -121,7 +127,7 @@ interface ContextMenuProps {
 }
 
 function TitleContextMenu({ place, isOpen, close }: ContextMenuProps) {
-  const { title } = place;
+  const { title, card } = place;
   const { type, contentId } = title;
   const queryClient = useQueryClient();
   const username = useUserDataStore((state) => state.user?.username);
@@ -134,7 +140,7 @@ function TitleContextMenu({ place, isOpen, close }: ContextMenuProps) {
     meta: { silentError: true },
   });
   const { data: media } = useQuery({ ...query, enabled: isOpen });
-  const status = useListedStatus(title);
+  const status = useListedStatus(title) ?? null;
   const { setStatus, remove } = useTitleListChange(title);
   const stats = useQuery({
     queryKey: ['mediaStats', contentId, type],
@@ -147,6 +153,10 @@ function TitleContextMenu({ place, isOpen, close }: ContextMenuProps) {
     loadMedia: () => queryClient.ensureQueryData(query),
     onRemove: status ? () => setIsRemoving(true) : undefined,
   });
+  const closeQuestion = () => {
+    setIsRemoving(false);
+    card.focus({ preventScroll: true });
+  };
 
   return (
     <>
@@ -171,13 +181,14 @@ function TitleContextMenu({ place, isOpen, close }: ContextMenuProps) {
       {dialogs}
       {isRemoving && (
         <RemoveFromListDialog
+          takesFocus
           media={title}
           logCount={stats.data?.total.logs ?? 0}
           xp={stats.data?.total.xp ?? 0}
           isCounting={stats.isLoading}
           isRemoving={remove.isPending}
-          onRemove={(deleteLogs) => remove.mutate(deleteLogs, { onSuccess: () => setIsRemoving(false) })}
-          onClose={() => setIsRemoving(false)}
+          onRemove={(deleteLogs) => remove.mutate(deleteLogs, { onSuccess: closeQuestion })}
+          onClose={closeQuestion}
         />
       )}
     </>
@@ -231,6 +242,7 @@ function SelectionContextMenu({ place, isOpen, close }: ContextMenuProps) {
             <li role="none" className="menu-title px-2 pb-2 pt-1">{`${name} selected`}</li>
             {withStatus.length > 0 && (
               <StatusPart
+                isForMany
                 status={common}
                 onChoose={(status) => {
                   closeMenu();

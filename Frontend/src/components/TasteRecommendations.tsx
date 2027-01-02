@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BookOpen, Star } from 'lucide-react';
 import { getTasteRecommendationsFn } from '../api/mediaSocialApi';
-import { useUserDataStore } from '../store/userData';
 import {
   ITasteRecommendationItem,
   TasteRecommendationFilters,
@@ -12,15 +11,12 @@ import {
 import DropdownSelect from './ui/DropdownSelect';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import { BTN } from './ui/buttons';
-import StatusBadge from './title/StatusBadge';
-import TitleLink from './title/TitleLink';
+import TitleCard from './title/TitleCard';
 import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
-import { hasAdultCover } from '../utils/adultCover';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const REASON_LABELS = {
   tag: 'Tag',
@@ -49,8 +45,6 @@ const EMPTY_FILTERS: TasteRecommendationFilters = {
 
 /** "For you": titles that match the taste of the titles the user logged. */
 function TasteRecommendations({ limit }: { limit: number }) {
-  const { user } = useUserDataStore();
-  const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [type, setType] = useState<TasteRecommendationType>('vn');
   const [filters, setFilters] = useState<TasteRecommendationFilters>(EMPTY_FILTERS);
   const language = useStatsLanguage();
@@ -100,7 +94,7 @@ function TasteRecommendations({ limit }: { limit: number }) {
       </div>
     );
   } else {
-    content = <TasteGrid data={query.data.items} blurAdult={blurAdult} basedOn={query.data.basedOn} isVn={isVn} />;
+    content = <TasteGrid data={query.data.items} basedOn={query.data.basedOn} isVn={isVn} />;
   }
 
   return (
@@ -190,12 +184,10 @@ function TasteRecommendations({ limit }: { limit: number }) {
 function TasteGrid({
   data,
   basedOn,
-  blurAdult,
   isVn,
 }: {
   data: ITasteRecommendationItem[];
   basedOn: number;
-  blurAdult: boolean;
   isVn: boolean;
 }) {
   return (
@@ -206,44 +198,23 @@ function TasteGrid({
           : `Based on ${basedOn} anime, manga, ${plural(basedOn, 'or light novel', 'and light novels')} you logged.`}
       </p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
-        {data.map((item) => {
-          const image = item.contentImage || item.coverImage;
-          const shouldBlur = blurAdult && hasAdultCover(item);
-          return (
-            <TitleLink key={item.contentId} title={item} className="group block min-w-0">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
-                {image ? (
-                  <img
-                    src={image}
-                    alt=""
-                    loading="lazy"
-                    className={`h-full w-full object-cover transition-transform group-hover:scale-105 ${shouldBlur ? 'blur-sm' : ''}`}
-                  />
-                ) : null}
-                <span className="badge badge-primary badge-sm absolute left-1 top-1">
-                  {`${item.match}% match`}
-                </span>
-                <StatusBadge title={item} />
-              </div>
-              <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline" lang={titleLang(item)}>
-                {getMediaDisplayTitle(item)}
+        {data.map((item) => (
+          <TitleCard key={item.contentId} item={item} badge={`${item.match}% match`} badgeClass="badge-primary">
+            {item.rating ? (
+              <p className="inline-flex items-center gap-0.5">
+                <Star className="h-3 w-3 fill-warning text-warning" />
+                {(item.rating / 10).toFixed(1)}
               </p>
-              {item.rating ? (
-                <p className="inline-flex items-center gap-1 text-xs text-base-content/70">
-                  <Star className="h-3 w-3" />
-                  {(item.rating / 10).toFixed(1)}
-                </p>
-              ) : null}
-              <ul className="mt-1 space-y-0.5 text-xs text-base-content/70">
-                {item.reasons.map((reason) => (
-                  <li key={`${reason.kind}:${reason.name}`} className="truncate" title={reason.name}>
-                    {`${REASON_LABELS[reason.kind]}: ${reason.name}`}
-                  </li>
-                ))}
-              </ul>
-            </TitleLink>
-          );
-        })}
+            ) : null}
+            <ul className="space-y-0.5">
+              {item.reasons.map((reason) => (
+                <li key={`${reason.kind}:${reason.name}`} className="truncate" title={reason.name}>
+                  {`${REASON_LABELS[reason.kind]}: ${reason.name}`}
+                </li>
+              ))}
+            </ul>
+          </TitleCard>
+        ))}
       </div>
     </div>
   );

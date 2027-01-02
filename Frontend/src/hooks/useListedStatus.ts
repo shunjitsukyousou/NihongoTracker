@@ -4,8 +4,8 @@ import { useUserDataStore } from '../store/userData';
 import type { IImmersionList, IMediaDocument } from '../types';
 import { getMediaStatus, mediaSelectionKey, type StatusFilter } from '../utils/immersionList';
 
-/** The status of a title in the list of the owner, or null for a title that is not in the list. */
-export function useListedStatus({ type, contentId }: Pick<IMediaDocument, 'type' | 'contentId'>): StatusFilter | null {
+/** The status of a title in the list of the owner. It is null for a title outside the list, and undefined before the list loads. */
+export function useListedStatus({ type, contentId }: Pick<IMediaDocument, 'type' | 'contentId'>): StatusFilter | null | undefined {
   const username = useUserDataStore((state) => state.user?.username);
   const { data } = useQuery({
     queryKey: ['ImmersionList', username],
@@ -18,7 +18,7 @@ export function useListedStatus({ type, contentId }: Pick<IMediaDocument, 'type'
       return title ? getMediaStatus(title) : null;
     },
   });
-  return data ?? null;
+  return data;
 }
 
 /** The status of each title that is in the list of the owner, by `mediaSelectionKey`. */

@@ -28,6 +28,7 @@ mod saved_lines;
 mod story_moments;
 mod settings;
 mod settings_file;
+mod page_links;
 mod small_window;
 mod statistics;
 mod sync;
@@ -72,6 +73,7 @@ use crate::programs::Tracker;
 use crate::rooms::Rooms;
 use crate::server::Restart;
 use crate::settings_file::SettingsFile;
+use crate::page_links::BrowserLinks;
 use crate::small_window::{Games, SmallWindow};
 use crate::sources::Config;
 use crate::stem::{FromStem, Stem};
@@ -138,6 +140,8 @@ pub struct App {
     picture_key: Arc<game_pictures::PictureKey>,
     /// The small window of the timer. Only the desktop app has one.
     small_window: Option<Arc<dyn SmallWindow>>,
+    /// Shows the pages for the links of the browser. Only the desktop app can do this.
+    browser_links: Option<BrowserLinks>,
     /// The linked games that run.
     games: Arc<Mutex<Games>>,
     #[cfg_attr(not(windows), allow(dead_code))]
@@ -199,6 +203,7 @@ impl App {
             saves: Arc::default(),
             picture_key: Arc::default(),
             small_window: None,
+            browser_links: None,
             games: Arc::default(),
             see_through_key: Arc::default(),
             notifier: None,
@@ -527,7 +532,8 @@ fn is_local(name: &str) -> bool {
 /// The app has no sign-in, so a web page on another site must not use the account. The check of
 /// the host also stops a site that points its own name at this computer.
 async fn only_local_pages(request: Request, next: Next) -> Response {
-    if is_from_app(request.headers()) {
+    let is_from_extension = page_links::is_from_extension(request.method(), request.uri().path(), request.headers());
+    if is_from_extension || is_from_app(request.headers()) {
         next.run(request).await
     } else {
         ApiError::new("auth.forbidden", 403, "This address cannot use the app").into_response()
@@ -749,6 +755,7 @@ fn api() -> Router<App> {
         .route("/users/settings/hidden-media", get(settings::hidden_media).patch(settings::hide_media))
         .route("/users/favorites", patch(settings::favorites))
         .route("/users/favorite-characters", get(media::favorite_characters).patch(media::arrange_favorite_characters))
+        .route("/users/favorite-makers", get(media::favorite_makers).patch(media::arrange_favorite_makers))
         .route("/users/favorite-characters/{id}", delete(media::unpin_character))
         .route("/users/export/csv", get(transfer::export_csv))
         .route("/users/export/titles", get(transfer::export_titles))
@@ -850,7 +857,10 @@ fn api() -> Router<App> {
         .route("/own-titles/{id}", put(media::change_own_title).delete(media::delete_own_title))
         .route("/media/{type}/{id}/related", get(media::related))
         .route("/makers/{id}", get(media::works))
+        .route("/makers/{id}/preview", get(media::maker_preview))
+        .route("/makers/{id}/favorite", put(media::add_favorite_maker).delete(media::remove_favorite_maker))
         .route("/media/{type}/{id}/voices", get(media::voices))
+        .route("/media/{type}/{id}/actors", get(media::actors))
         .route("/media/{type}/{id}/characters", get(media::characters))
         .route("/media/{type}/{id}/characters/{character}/favorite", put(media::pin_character))
         .route("/media/{type}/{id}/nicknames", put(media::set_nicknames))
@@ -891,6 +901,7 @@ fn api() -> Router<App> {
         .route("/phone/{id}", delete(devices::remove_phone))
         .route("/phone/session", post(devices::pair).delete(devices::leave))
         .route("/problems", get(problems::read).post(problems::add))
+        .merge(page_links::routes())
         .route("/anki", get(anki::overview))
         .route("/anki/auto-log", put(anki_log::switch))
         .route("/anki/decks", post(anki::attach))

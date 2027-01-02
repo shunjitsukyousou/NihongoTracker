@@ -4,7 +4,6 @@ import {
   BookOpen,
   EyeOff,
   Headphones,
-  Play,
   Target,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -17,15 +16,12 @@ import {
   type LevelRecommendationSort,
 } from '../api/mediaSocialApi';
 
-import { useUserDataStore } from '../store/userData';
 import {
   ILevelRecommendationItem,
   LevelRecommendationCategory,
 } from '../types';
-import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
-import StatusBadge from './title/StatusBadge';
-import TitleLink from './title/TitleLink';
+import TitleCard, { TitleCardSkeleton } from './title/TitleCard';
 import Button from './ui/Button';
 import DropdownSelect from './ui/DropdownSelect';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
@@ -33,7 +29,6 @@ import { BTN } from './ui/buttons';
 import { useStatsLanguage } from '../store/statsLanguage';
 import { plural } from '../utils/plural';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
 
 const SORT_LABELS = {
   popular: 'Most popular',
@@ -98,8 +93,6 @@ interface LevelRecommendationsProps {
 
 function LevelRecommendations({ limit }: LevelRecommendationsProps) {
   const queryClient = useQueryClient();
-  const { user } = useUserDataStore();
-  const blurAdult = user?.settings?.blurAdultContent ?? true;
   const [category, setCategory] = useState<LevelRecommendationCategory>('reading');
   const [activeFilters, setFilters] = useState<LevelRecommendationFilters>(EMPTY_FILTERS);
   const hasActiveFilters =
@@ -323,7 +316,7 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
   const content = query.isLoading ? (
     <div className={gridClass} aria-busy="true">
       {Array.from({ length: 12 }, (_, index) => (
-        <div key={index} className="skeleton aspect-[2/3] w-full" />
+        <TitleCardSkeleton key={index} />
       ))}
     </div>
   ) : query.isError ? (
@@ -335,65 +328,29 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
     </div>
   ) : data && data.items.length ? (
     <div className={gridClass}>
-      {data.items.map((item) => {
-        const image = item.contentImage || item.coverImage;
-        const shouldBlur = blurAdult && hasAdultCover(item);
-        return (
-          <div
-            key={`${item.type}:${item.contentId}`}
-            className="group relative min-w-0"
-          >
-            <TitleLink title={item} className="block">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
-                {image ? (
-                  <img
-                    src={image}
-                    alt=""
-                    loading="lazy"
-                    className={`h-full w-full object-cover transition-transform group-hover:scale-105 ${shouldBlur ? 'blur-sm' : ''}`}
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center">
-                    <Play className="h-8 w-8 text-base-content/40" />
-                  </div>
-                )}
-                <span className="badge badge-neutral badge-sm absolute left-1 top-1">
-                  Jiten {item.jitenDifficulty.toFixed(1)}
-                </span>
-                <StatusBadge title={item} place="bottom" />
-              </div>
-              <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline" lang={titleLang(item)}>
-                {getMediaDisplayTitle(item)}
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-base-content/65">
-                <span className={FIT_CLASS[item.fit]}>
-                  {FIT_LABELS[item.fit]}
-                </span>
-                {item.bonusPercent > 0 && (
-                  <span className="font-medium text-warning">
-                    {`+${item.bonusPercent}% XP`}
-                  </span>
-                )}
-                <span>
-                  {MEDIA_TYPE_LABELS[item.type]}
-                </span>
-              </div>
-            </TitleLink>
-            {canFilter && (
-              <button
-                type="button"
-                className="btn btn-neutral btn-xs btn-square absolute right-1 top-1"
-                title="Hide this title"
-                aria-label="Hide this title"
-                disabled={dismissMutation.isPending}
-                onClick={() => dismissMutation.mutate(item)}
-              >
-                <EyeOff className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-        );
-      })}
+      {data.items.map((item) => (
+        <div key={`${item.type}:${item.contentId}`} className="relative min-w-0">
+          <TitleCard item={item} badge={`Jiten ${item.jitenDifficulty.toFixed(1)}`} statusPlace={canFilter ? 'bottom' : 'top'}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className={FIT_CLASS[item.fit]}>{FIT_LABELS[item.fit]}</span>
+              {item.bonusPercent > 0 && <span className="font-medium text-warning">{`+${item.bonusPercent}% XP`}</span>}
+              <span>{MEDIA_TYPE_LABELS[item.type]}</span>
+            </div>
+          </TitleCard>
+          {canFilter && (
+            <button
+              type="button"
+              className="btn btn-neutral btn-xs btn-square absolute right-1.5 top-1.5"
+              title="Hide this title"
+              aria-label="Hide this title"
+              disabled={dismissMutation.isPending}
+              onClick={() => dismissMutation.mutate(item)}
+            >
+              <EyeOff className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   ) : (
     <p className="surface-muted p-4 text-sm text-base-content/65">

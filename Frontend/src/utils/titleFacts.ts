@@ -7,6 +7,8 @@ import type { IMakerRef, IMediaPage, IRelatedTitlesResponse, ITitleFacts } from 
 export interface FactPart {
   text: string;
   to?: string;
+  /** The person or the studio that the link opens. */
+  makerId?: string;
 }
 
 export interface FactRow {
@@ -51,7 +53,7 @@ const joined = (names: FactPart[]) => names.flatMap((name, index) => (index > 0 
 /** An answer that the computer kept from an older version has only the names. */
 function makers(list: (IMakerRef | string)[] | undefined): FactPart[] {
   return joined((list ?? []).map((maker) =>
-    typeof maker === 'string' ? { text: maker } : { text: maker.name, to: makerPath(maker.id) },
+    typeof maker === 'string' ? { text: maker } : { text: maker.original ?? maker.name, to: makerPath(maker.id), makerId: maker.id },
   ));
 }
 
@@ -114,6 +116,8 @@ export function titleFacts(
   media: IMediaPage,
   facts: ITitleFacts | null | undefined,
   relations: IRelatedTitlesResponse['relations'] = [],
+  /** AniList gives the voice actors in an answer of their own. */
+  actors?: IMakerRef[],
 ): FactRow[] {
   const { type } = media;
   const isWatched = type === 'anime' || type === 'movie' || type === 'tv show';
@@ -136,6 +140,9 @@ export function titleFacts(
     [isWatched || type === 'vn' ? 'Writer' : 'Author', authors(media, facts)],
     ['Character design', makers(facts?.characterDesigners)],
     ['Artist', makers(facts?.artists)],
+    ['Music', makers(facts?.musicians)],
+    ['Vocals', makers(facts?.singers)],
+    ['Voice actors', makers(actors ?? facts?.voices)],
     ['Based on', isWatched ? basedOn(facts, relations) : ''],
     ['Platforms', (media.platforms ?? []).slice(0, 5).join(', ')],
     ['Language', media.originalLanguage ? languageName(media.originalLanguage) : ''],

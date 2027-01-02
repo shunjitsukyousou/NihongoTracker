@@ -1,6 +1,5 @@
 import Spinner from './ui/Spinner';
 import FailedSources from './FailedSources';
-import { hasAdultCover } from '../utils/adultCover';
 import { getApiErrorMessage } from '../utils/apiError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -10,7 +9,6 @@ import {
 import { multiSearchMediaFn } from '../api/trackerApi';
 import { SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
-import { useUserDataStore } from '../store/userData';
 import SearchResultParts from './SearchResultParts';
 import { useEscape } from '../hooks/useEscape';
 
@@ -31,8 +29,6 @@ function FavoritePickerModal({
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const { user } = useUserDataStore();
-  const blurAdult = user?.settings?.blurAdultContent ?? false;
 
   const debouncedQuery = useDebounce(query, 300);
 
@@ -141,7 +137,6 @@ function FavoritePickerModal({
           {visibleResults.length > 0 && (
             <div className="divide-y divide-base-content/5">
               {visibleResults.map((media) => {
-                const shouldBlur = hasAdultCover(media) && blurAdult;
                 return (
                   <button
                     key={`${media.type}-${media.contentId}`}
@@ -151,7 +146,7 @@ function FavoritePickerModal({
                       onClose();
                     }}
                   >
-                    <SearchResultParts media={media} isBlurred={shouldBlur} />
+                    <SearchResultParts media={media} />
                   </button>
                 );
               })}

@@ -147,7 +147,7 @@ test('finds a title in all forms of its characters', async ({ page, request }) =
   await page.goto('/user/learner/list');
   await expect(chinese).toBeVisible();
   await expect(japanese).toBeVisible();
-  const filter = page.getByPlaceholder('Search by title, romaji, or english...');
+  const filter = page.getByPlaceholder('Search your list');
   await filter.fill('赐福');
   await expect(japanese).toHaveCount(0);
   await expect(chinese).toBeVisible();
@@ -180,7 +180,7 @@ test('finds a title by its nickname', async ({ page, request }) => {
 
   // The page and the lists keep the real name.
   await page.goto('/user/learner/list');
-  await page.getByPlaceholder('Search by title, romaji, or english...').fill('wagacat');
+  await page.getByPlaceholder('Search your list').fill('wagacat');
   await expect(page.getByRole('heading', { name: 'ひぐらし' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '吾輩は猫である' })).toBeVisible();
   const search = page.getByPlaceholder('Search media...');

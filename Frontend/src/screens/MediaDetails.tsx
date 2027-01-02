@@ -573,7 +573,6 @@ function MediaDetails() {
               key={`${mediaDocument.type}:${mediaDocument.contentId}`}
               type={mediaDocument.type}
               contentId={mediaDocument.contentId}
-              blurAdult={currentUser?.settings?.blurAdultContent ?? true}
             />
           )}
         </div>
