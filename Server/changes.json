@@ -10,7 +10,11 @@
       "Add people and studios to the favorites of your profile: writers, directors, artists, composers, singers, voice actors, developers, and more. Each one shows covers of its titles beside the name, the ones with a log first.",
       "Point at a name on the page of a title to see a few of its titles and to add it to your favorites. On a phone, tap the name.",
       "The page of a visual novel shows its music, its vocals, and its voice actors, and the one of an anime shows its voice actors. The names are in their own language.",
-      "The page of a voice actor shows the titles with their characters."
+      "The page of a voice actor shows the titles with their characters.",
+      "The Immersion List has a new look: it opens with the titles in progress, the last log first. Choose a status, a type, or a language with one press beside the titles, each with its count.",
+      "The search of the Immersion List also says how many titles match outside of the chosen filters, and shows them with one press.",
+      "The banner of the profile shows only on the Overview, so the other tabs start at the top.",
+      "Letters that you type right after you insert a mention stay in their place."
     ]
   },
   {

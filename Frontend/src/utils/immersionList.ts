@@ -24,20 +24,6 @@ export function getMediaStatus(
   return media.mediaStatus ?? (media.isCompleted ? 'completed' : 'unset');
 }
 
-export function parseStatusFilters(value: string | null): StatusFilter[] {
-  if (value === null || value === 'all') return [...STATUS_FILTERS];
-  const filters = [
-    ...new Set(
-      value
-        .split(',')
-        .filter((status): status is StatusFilter =>
-          STATUS_FILTERS.includes(status as StatusFilter),
-        ),
-    ),
-  ];
-  return value && filters.length === 0 ? [...STATUS_FILTERS] : filters;
-}
-
 export async function runMediaBatch(
   items: IMediaDocument[],
   action: (media: IMediaDocument) => Promise<unknown>,

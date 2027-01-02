@@ -2,7 +2,7 @@ import ProfileNavbar from './ProfileNavbar';
 import { getApiErrorMessage } from '../utils/apiError';
 import ShareStatsModal from './ShareStatsModal';
 import { useEffect, useState } from 'react';
-import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Link, Outlet, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { Inbox, Share2 } from 'lucide-react';
 import { getUserFn } from '../api/trackerApi';
 import { AxiosError } from 'axios';
@@ -21,6 +21,8 @@ import { useStatsLanguage } from '../store/statsLanguage';
 export default function ProfileHeader() {
   const { username = '' } = useParams<{ username: string }>();
   const navigate = useNavigate();
+  // The other pages of the profile start with their own content.
+  const isOverview = useMatch('/user/:username') !== null;
   const [shareOpen, setShareOpen] = useState(false);
 
   const statsLanguage = useStatsLanguage();
@@ -58,90 +60,92 @@ export default function ProfileHeader() {
   return (
     // The profile accent stays scoped here.
     <div
-      className="flex flex-col justify-center bg-base-200 text-base-content"
+      className={`flex flex-col justify-center bg-base-200 text-base-content ${isOverview ? '' : 'pt-20'}`}
       style={getProfileAccentStyle(customization)}
     >
-      <div
-        className={`relative h-96 w-full bg-cover bg-center bg-no-repeat ${
-          isLoadingUser ? 'skeleton' : ''
-        }`}
-        style={{
-          backgroundImage: `url(${!isLoadingUser ? banner ?? '' : ''})`,
-        }}
-      >
-        {!isLoadingUser && (
-          <BannerEffectOverlay
-            effect={customization?.bannerEffect}
-            seed={user?.username ?? 'banner'}
-          />
-        )}
-        {/* z-[1] ties with the particle overlay, and later siblings win: the
-            avatar and name stay above the ambient effect. */}
-        <div className="relative z-[1] flex flex-col justify-end size-full bg-linear-to-t from-shadow/[0.6] to-40% bg-cover">
+      {isOverview && (
+        <>
           <div
-            className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2"
+            className={`relative h-96 w-full bg-cover bg-center bg-no-repeat ${
+              isLoadingUser ? 'skeleton' : ''
+            }`}
+            style={{
+              backgroundImage: `url(${!isLoadingUser ? banner ?? '' : ''})`,
+            }}
           >
-            <div>
-              {isLoadingUser ? (
-                <div className="skeleton h-24 w-24 shrink-0 rounded-full"></div>
-              ) : (
-                <UserAvatar
-                  username={user?.username}
-                  avatar={user?.avatar}
-                  alt={`${user?.username ?? ''} avatar`}
-                  frame={customization?.avatarFrame}
-                  customization={customization}
-                  containerClassName="w-24 h-24 rounded-full"
-                  textClassName="text-xl font-semibold"
-                />
-              )}
-            </div>
-            <div className="py-2 sm:py-0 px-25px w-full sm:w-auto text-center sm:text-left">
-              <div className="flex flex-col items-center gap-2 flex-wrap sm:flex-row sm:items-center sm:gap-3">
-                <h1 className="text-xl font-bold inline-block text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                  {user?.username}
-                </h1>
-                {equippedTitle && (
-                  <span className="badge badge-outline badge-sm border-white/40 bg-black/30 text-white backdrop-blur-sm">
-                    {equippedTitle}
-                  </span>
-                )}
+            {!isLoadingUser && (
+              <BannerEffectOverlay
+                effect={customization?.bannerEffect}
+                seed={user?.username ?? 'banner'}
+              />
+            )}
+            {/* z-[1] ties with the particle overlay, and later siblings win: the
+                avatar and name stay above the ambient effect. */}
+            <div className="relative z-[1] flex flex-col justify-end size-full bg-linear-to-t from-shadow/[0.6] to-40% bg-cover">
+              <div
+                className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4 min-w-80 px-5 2xl:max-w-(--breakpoint-2xl) 2xl:px-24 mx-auto w-full mb-2"
+              >
+                <div>
+                  {isLoadingUser ? (
+                    <div className="skeleton h-24 w-24 shrink-0 rounded-full"></div>
+                  ) : (
+                    <UserAvatar
+                      username={user?.username}
+                      avatar={user?.avatar}
+                      alt={`${user?.username ?? ''} avatar`}
+                      frame={customization?.avatarFrame}
+                      customization={customization}
+                      containerClassName="w-24 h-24 rounded-full"
+                      textClassName="text-xl font-semibold"
+                    />
+                  )}
+                </div>
+                <div className="py-2 sm:py-0 px-25px w-full sm:w-auto text-center sm:text-left">
+                  <div className="flex flex-col items-center gap-2 flex-wrap sm:flex-row sm:items-center sm:gap-3">
+                    <h1 className="text-xl font-bold inline-block text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
+                      {user?.username}
+                    </h1>
+                    {equippedTitle && (
+                      <span className="badge badge-outline badge-sm border-white/40 bg-black/30 text-white backdrop-blur-sm">
+                        {equippedTitle}
+                      </span>
+                    )}
+                  </div>
+                  {signatureStat && (
+                    <p className="mt-1 text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
+                      {signatureStat}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 sm:ml-auto">
+                  <Link
+                    to="/recommendations"
+                    className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
+                  >
+                    <Inbox className="h-4 w-4" />
+                    Recommendations
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShareOpen(true)}
+                    className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
+                    title="Share stats as an image"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Share stats
+                  </button>
+                </div>
               </div>
-              {signatureStat && (
-                <p className="mt-1 text-sm text-white/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
-                  {signatureStat}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2 sm:ml-auto">
-              <Link
-                to="/recommendations"
-                className="btn btn-sm gap-2 bg-base-100/95 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
-              >
-                <Inbox className="h-4 w-4" />
-                Recommendations
-              </Link>
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="btn btn-sm gap-2 bg-black/30 hover:bg-black/50 border-white/20 text-white backdrop-blur-sm"
-                title="Share stats as an image"
-              >
-                <Share2 className="h-4 w-4" />
-                Share stats
-              </button>
             </div>
           </div>
-        </div>
-      </div>
-      {username && (
-        <ShareStatsModal
-          username={username}
-          open={shareOpen}
-          onClose={() => setShareOpen(false)}
-        />
+          <ShareStatsModal
+            username={username}
+            open={shareOpen}
+            onClose={() => setShareOpen(false)}
+          />
+        </>
       )}
-      <ProfileNavbar username={user?.username} />
+      <ProfileNavbar username={username} />
       <Outlet context={{ user, username } satisfies OutletProfileContextType} />
     </div>
   );

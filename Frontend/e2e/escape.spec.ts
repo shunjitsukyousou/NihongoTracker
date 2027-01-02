@@ -31,8 +31,8 @@ test('closes the question of a menu with one press', async ({ page, request }) =
   await addLog(request, { type: 'vn', mediaId: 'v1', mediaData, chars: 3000, time: 20 });
   await page.goto('/user/learner/list');
   const status = page.getByRole('button', { name: 'Set status' });
-  const remove = page.getByRole('button', { name: /^Remove/ });
-  await status.focus();
+  const remove = page.getByRole('menuitem', { name: 'Remove from list' });
+  await status.click();
   await remove.click();
   const question = page.getByRole('heading', { name: 'Remove from your list?' });
   await expect(question).toBeVisible();
@@ -46,8 +46,8 @@ test('closes the question before a title leaves the list, below the search', asy
   const mediaData = { contentTitleNative: '長い話' };
   await addLog(request, { type: 'vn', mediaId: 'v1', mediaData, chars: 3000, time: 20 });
   await page.goto('/user/learner/list');
-  await page.getByRole('button', { name: 'Set status' }).focus();
-  await page.getByRole('button', { name: /^Remove/ }).click();
+  await page.getByRole('button', { name: 'Set status' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from list' }).click();
   const question = page.getByRole('heading', { name: 'Remove from your list?' });
   const search = page.getByPlaceholder('Search media...');
   await expect(question).toBeVisible();

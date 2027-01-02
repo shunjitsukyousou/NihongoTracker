@@ -50,7 +50,7 @@ export function shownColumns(media: IMediaDocument[], sorted: ListColumn): ListC
   return LIST_COLUMN_IDS.filter((column) => column !== 'known' || hasKnown);
 }
 
-export const DEFAULT_LIST_SORT: ListSort = { column: 'title', descending: false };
+export const DEFAULT_LIST_SORT: ListSort = { column: 'last', descending: true };
 
 const columnOf = (id: ListColumn): Column => LIST_COLUMNS[id];
 
