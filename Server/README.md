@@ -65,7 +65,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - The page asks for `GET /api/media/utils/kept-cover?url=` when a cover does not load. The phone port has this route too. The exported pictures and the color of the header read the kept cover first.
 - `cache_file.rs` opens the files in `cache/`, except the ones of covers and pictures. A damaged file starts empty, and the problem report says so.
 - `kept_answers.rs` keeps the Jiten details and the relations, recommendations, and facts of the titles with a log or a status in `cache/details.db`, so their pages open at once and without internet. You can delete this file.
-  - `api/kept_answers.rs` gives the kept answer to the page, also an old one. It reads an answer older than a day again in the background, and the next visit shows the new one. A title without a log or a status still waits for its sources.
+  - `api/kept_answers.rs` gives the kept answer to the page, also an old one. It reads an answer that is older than a day, or that has no artists, again in the background, and the next visit shows the new one. A title without a log or a status still waits for its sources.
   - Each 30 minutes, `App::keep_answers` reads the missing answers, with 4 seconds between two titles, and removes the ones of titles that are gone.
   - `GET /api/media/{type}/{id}` also reads the missing details of a logged title, such as the episodes of a running anime, in the background.
   - The app removes a file when no title needs it. The backups and the sync skip these files, because each computer can load them again.
@@ -75,7 +75,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   3. The YouTube Data API, only when `YOUTUBE_API_KEY` is set.
   - An error comes only when no way answers. When a way answers that the item does not exist, the result is "not found".
   - A playlist from InnerTube reads at most 10 pages, 200 videos, and 20 channels. The other videos keep only the name of their channel.
-- `GET /api/media/{type}/{id}/related` gives the relations and the recommendations that the users of the sources added. AniList has both, with the votes of each recommendation. VNDB has only relations. Other sources have none, so the lists are empty. The same request gives `facts`: the score, the status, the year, the makers, the genres, and the tags of the title, or null when the source has none. The app does not save them, and it leaves out tags that are spoilers. The makers have an ID and a name. The server keeps an answer in memory for a day.
+- `GET /api/media/{type}/{id}/related` gives the relations and the recommendations that the users of the sources added. AniList has both, with the votes of each recommendation. VNDB has only relations. Other sources have none, so the lists are empty. The same request gives `facts`: the score, the status, the year, the makers (with the character designers and the artists), the genres, and the tags of the title, or null when the source has none. The app does not save them, and it leaves out tags that are spoilers. The makers have an ID and a name. The server keeps an answer in memory for a day.
 - `GET /api/makers/{id}` gives the titles of a person or a studio with the roles, the most popular ones first, in pages (`page`). The ID says the source (`makers::Id`): `as9` is a person of AniList, `ast5` a studio of AniList, `s2` a person of VNDB, `p24` a developer of VNDB, and `author:<name>` the author of a book, whose books come from Google Books or Open Library in the languages of the owner. AniList gives a title again for each role, so the page joins them.
 - `catalogue.rs` keeps popular Japanese and Chinese titles of AniList, VNDB, and Jiten in `cache/catalogue.db` for Browse and the recommendations. The server reads them again each week in the background. The first time takes about 10 minutes. You can delete this file.
 - `browse.rs`, `level_picks.rs`, and `taste.rs` only compute. They get the store and a snapshot of the catalogue, and they send no requests.
@@ -260,7 +260,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - An answer of GitHub that is cut or not valid is an error, so the file is read again. When the repository has none of the files that this computer knows, the owner made it again. Then the computer sends all data with the old stamps (`Store::resend_all`).
   - A failed sync makes a notification: at once when only the owner can solve the problem (a refused token or a missing repository), else after one day of failures. The next good sync removes it.
   - Two computers can have the same log with different IDs, for example after the same import on both. The operation ID shows this. All computers keep the log with the lower ID and delete the other.
-  - Logs, titles, the owner, tags, goals, statuses, lists, nicknames, own covers, own titles, saved lines, the notes with their replaced texts, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, texthooker sessions, and notifications stay on one computer.
+  - Logs, titles, the owner, tags, goals, statuses, lists, nicknames, own covers, own titles, saved lines, own moments of the story, the notes with their replaced texts, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, texthooker sessions, and notifications stay on one computer.
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar, the banner, the photos of the STEM exercises, and the own covers sync in `nihongotracker/uploads/` (`sync_pictures`). A sync gets the missing files after the records, and sends its own files before the records that name them. So a computer never gets a photo whose file is not there. A file that is missing on a computer comes back with the next sync.
@@ -334,9 +334,12 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 ### Story
 
-- `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log, the first finished title of each type, and each new level. It has no STEM moments.
-- Nothing is saved, because a changed log can move a moment.
-- A log without a date has no place in the order, but its XP counts before the first day. So the last level is the one of now. A finished title with only such logs is left out, because an older version saved the day of the save as its finish date.
+- `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log and the first finished title of each type, of all and of each year (`year`), round totals, streaks, and round levels. It has no STEM moments.
+- The answer has `moments` and `years`, both from the oldest. A year has the minutes of each month, the characters, the finished titles, and the level at its start and its end. The levels count the shared study, and the minutes do not.
+- The steps of the levels and the totals are at the top of `story.rs`. They are wider than the ones of the rewards, so the story stays short. A day that passes more than one step of a total shows only the highest one.
+- The app does not save these moments, because a changed log can move a moment.
+- `story_moments.rs` keeps the moments that the owner writes (`/api/story-moments`), with a day, and optionally a language and a title. They sync. One without a language is in the story of each language.
+- A log without a date has no place in the order, but its XP and its amounts count before the first day. So a step that they reach has no moment. A finished title with only such logs is left out, because an older version saved the day of the save as its finish date.
 
 ### Differences from the old TypeScript server
 

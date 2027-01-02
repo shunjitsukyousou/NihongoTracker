@@ -340,11 +340,11 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await page.goto('/quiz');
   const list = chat(page).getByRole('listitem').first();
   await expect(list.getByText('3 cards in 2 quizzes')).toBeVisible();
-  await list.getByRole('checkbox', { name: 'Mix Weather' }).check();
+  await list.getByRole('checkbox', { name: 'Choose Weather' }).check();
   await list.getByRole('button', { name: 'Open Words' }).click();
   await list.getByRole('button', { name: 'Open Travel' }).click();
   await expect(list.getByRole('navigation', { name: 'Place' })).toContainText('AllWordsTravel');
-  await list.getByRole('checkbox', { name: 'Mix Trains' }).check();
+  await list.getByRole('checkbox', { name: 'Choose Trains' }).check();
   await list.getByRole('button', { name: 'Start mix' }).click();
   await expect(chat(page).getByText('!quiz weather+trains')).toBeVisible();
   await expect(chat(page).getByText('Weather + Trains')).toBeVisible();
@@ -364,10 +364,10 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await send(page, 's');
 
   await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Mix Words' }).check();
+  await page.getByRole('checkbox', { name: 'Choose Words' }).check();
   await page.getByRole('button', { name: 'Open Words' }).click();
-  await expect(page.getByRole('checkbox', { name: 'Mix Travel' })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Mix Travel' })).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: 'Choose Travel' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Choose Travel' })).toBeDisabled();
   await page.getByRole('button', { name: 'Actions for Travel' }).click();
   await page.getByRole('menuitem', { name: 'Add a quiz inside' }).click();
   const form = page.getByRole('dialog').filter({ hasText: 'New quiz in #japanese' });
@@ -384,8 +384,8 @@ test('puts quizzes inside others and mixes them', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Actions for Travel' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'Mix Hotel' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Mix Trains' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Choose Hotel' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Choose Trains' })).toBeVisible();
 });
 
 test('shows thousands of quizzes in pages, and finds one', async ({ page }) => {
@@ -397,7 +397,8 @@ test('shows thousands of quizzes in pages, and finds one', async ({ page }) => {
   await page.goto('/quiz?tab=quizzes');
   await expect(page.getByRole('checkbox')).toHaveCount(20);
   await page.getByRole('button', { name: 'Open Word 7', exact: true }).click();
-  await expect(page.getByRole('checkbox')).toHaveCount(25);
+  // The open quiz has one too.
+  await expect(page.getByRole('checkbox')).toHaveCount(26);
   await expect(page.getByText('1 to 25 of 149')).toBeVisible();
   await page.getByRole('button', { name: 'Next quizzes' }).click();
   await expect(page.getByText('26 to 50 of 149')).toBeVisible();
@@ -650,6 +651,28 @@ test('gives one try in a test, and keeps its scores', async ({ page, request }) 
   await expect(page.getByText('Test passed')).toBeVisible();
 });
 
+test('ends a question after a wrong answer in hardcore', async ({ page, request }) => {
+  await addDeck(request, ['駅', '後', '前'].map((question) => card(question, 'えき')));
+  await page.goto('/quiz');
+  await page.getByLabel('Hardcore').check();
+  await send(page, '!quiz station');
+  await expect(lastNumber(page, 3)).toContainText('1 of 3');
+  await send(page, 'えぎ');
+  await expect(chat(page).getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(lastNumber(page, 3)).toContainText('2 of 3');
+
+  // The switch also changes the quiz that runs.
+  await page.getByLabel('Hardcore').uncheck();
+  await send(page, 'えぎ');
+  await expect(page.getByText('Not that one.')).toBeVisible();
+  await expect(lastNumber(page, 3)).toContainText('2 of 3');
+  await page.getByLabel('Hardcore').check();
+  await send(page, 'えぎ');
+  await expect(lastNumber(page, 3)).toContainText('3 of 3');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('1 of 3 (33%)')).toBeVisible();
+});
+
 test('leaves the first right answers out of a conquest, and shows the numbers', async ({ page, request }) => {
   await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
   await page.goto('/quiz');
@@ -661,6 +684,10 @@ test('leaves the first right answers out of a conquest, and shows the numbers', 
   await expect(lastNumber(page, 2)).toContainText('2 of 2');
   await send(page, 'eki');
   await expect(chat(page).getByText('1 of 2 cards')).toBeVisible();
+  await send(page, '!conquests');
+  const active = chat(page).getByRole('listitem').filter({ hasText: 'Active conquests in #japanese' }).first();
+  await expect(active.getByRole('progressbar', { name: 'Conquest of Station words' })).toHaveAttribute('value', '1');
+  await expect(active.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await chat(page).getByRole('button', { name: 'Continue the conquest' }).click();
   await expect(lastNumber(page, 1)).toContainText('1 of 1');
   await send(page, 'eki');
@@ -668,6 +695,7 @@ test('leaves the first right answers out of a conquest, and shows the numbers', 
   await expect(chat(page).getByRole('button', { name: 'Open reports' })).toHaveCount(2);
   await send(page, '!quiz station conquest');
   await expect(chat(page).getByText('You got every card of Station words right at the first try.')).toBeVisible();
+  await expect(active.getByText('No active conquests.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Stats', exact: true }).click();
   await expect(page.getByRole('progressbar', { name: 'Conquest of Station words' })).toHaveAttribute('value', '2');
@@ -676,6 +704,23 @@ test('leaves the first right answers out of a conquest, and shows the numbers', 
   await expect(page.getByRole('img', { name: 'Right by day' })).toBeVisible();
   await page.getByRole('button', { name: 'Start again' }).click();
   await expect(lastNumber(page, 2)).toContainText('1 of 2');
+});
+
+test('starts a conquest from the list, and shows the commands', async ({ page, request }) => {
+  await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
+  await page.goto('/quiz');
+  await send(page, '!help');
+  await expect(chat(page).getByText('!quiz name conquest restart')).toBeVisible();
+  await page.getByRole('button', { name: 'Quizzes', exact: true }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'Station words' });
+  const box = (await row.locator('label').boundingBox())!;
+  await page.mouse.click(box.x + box.width - 5, box.y + box.height / 2);
+  await expect(page.getByRole('checkbox', { name: 'Choose Station words' })).toBeChecked();
+  const chosen = page.getByRole('region', { name: 'Chosen quizzes' });
+  await chosen.getByRole('checkbox', { name: 'Conquest' }).check();
+  await chosen.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(chat(page).getByText('!quiz station conquest', { exact: true })).toBeVisible();
+  await expect(chat(page).getByText('Conquest: Station words')).toBeVisible();
 });
 
 test('runs a quiz of the app that makes its problems', async ({ page }) => {
@@ -696,6 +741,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('!quiz linear equations');
   await expect(chat(page).getByText('I do not know equations')).toBeVisible();
   await say('!quiz linear-add 2');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await say(String((await solution('1 of 2')) + 1));
   await expect(page.getByText('Not that one.')).toBeVisible();
   await say(`x = ${await solution('1 of 2')}`);
@@ -738,12 +784,14 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say(`公差d=${step}，首项a1=${first - (m - 1) * step}`);
   await expect(chat(page).getByText('Report: 由两项求首项与公差')).toBeVisible();
   await say('!quiz linear-add+minus-square 2');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
   await say('s');
 
   // A general solution can start at each of its angles.
   await say('!quiz sin-equation-all 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^输入所有解，用 k 表示整数/)).toBeVisible();
   const equation = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
   const value = equation!.split('=')[1].replace(/\\frac\{(.*)\}\{2\}/, '($1)/2').replace(/\\sqrt\{(\d)\}/, 'sqrt($1)');

@@ -13,6 +13,7 @@ export function Cover({
   rank,
   className = 'w-16',
   showsTitle = false,
+  isFlush = false,
 }: {
   media: TitleCard;
   blurAdult: boolean;
@@ -21,6 +22,8 @@ export function Cover({
   className?: string;
   /** Show the title in place of a missing picture. */
   showsTitle?: boolean;
+  /** Without corners of its own, for a cover at the edge of a card. */
+  isFlush?: boolean;
 }) {
   const src = media.contentImage;
   const blur = blurAdult && hasAdultCover(media);
@@ -29,7 +32,7 @@ export function Cover({
     <Link
       to={`/${media.type}/${media.mediaId}`}
       title={title}
-      className={`relative block shrink-0 overflow-hidden rounded-box bg-base-300 aspect-[3/4] ${className}`}
+      className={`relative block shrink-0 overflow-hidden bg-base-300 aspect-[3/4] ${isFlush ? '' : 'rounded-box'} ${className}`}
     >
       {src ? (
         <img

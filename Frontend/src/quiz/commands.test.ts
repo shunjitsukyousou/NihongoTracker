@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readCommand } from './commands';
+import { HELP, readCommand, readOrder } from './commands';
 
 it('reads the correction of a typo', () => {
   for (const typed of ['!right', '!R', '！ｒｉｇｈｔ ']) expect(readCommand(typed)).toEqual({ kind: 'right' });
@@ -35,6 +35,13 @@ it('reads a conquest, which can start again', () => {
   expect(readCommand('!quiz square test conquest')).toEqual({ kind: 'unknown', text: 'conquest' });
 });
 
+it('reads hardcore with each kind of quiz', () => {
+  const hardcore = { kind: 'start', names: ['square'], count: null, mode: 'practice', isHardcore: true };
+  expect(readCommand('!quiz square hardcore')).toEqual(hardcore);
+  expect(readCommand('!quiz square 10 hardcore')).toEqual({ ...hardcore, count: 10 });
+  expect(readCommand('!quiz square hardcore conquest')).toEqual({ ...hardcore, mode: 'conquest' });
+});
+
 it('reads a review, with 20 questions as the default', () => {
   const review = { kind: 'start', names: [], count: 20, mode: 'review' };
   expect(readCommand('!review')).toEqual(review);
@@ -49,4 +56,15 @@ it('reads the wish for new quizzes', () => {
   expect(readCommand('!new 5')).toEqual({ ...learn, count: 5 });
   expect(readCommand('!new 500')).toEqual({ ...learn, count: 20 });
   for (const wrong of ['0', 'x', '2.5']) expect(readCommand(`!new ${wrong}`)).toEqual({ kind: 'unknown', text: wrong });
+});
+
+it('reads the help and the list of conquests', () => {
+  expect(readCommand('！help')).toEqual({ kind: 'help' });
+  for (const typed of ['!conquests', '!conquest']) expect(readCommand(typed)).toEqual({ kind: 'conquests' });
+  expect(readCommand('!help quiz')).toEqual({ kind: 'unknown', text: '!help' });
+});
+
+it('knows each command of the help', () => {
+  const unknown = HELP.filter(([command]) => !readOrder(command) && readCommand(command)?.kind === 'unknown');
+  expect(unknown).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { NotebookPen } from 'lucide-react';
+import { NotebookPen, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getAnkiOverviewFn, updateAnkiDeckFn } from '../../api/ankiApi';
 import { discardPlaySessionFn, getPlaySessionsFn } from '../../api/programsApi';
@@ -12,9 +12,10 @@ import QuizTimes from '../../quiz/components/QuizTimes';
 import { invalidateStem } from '../../stem/queryKeys';
 import { useUserDataStore } from '../../store/userData';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { confirmDialog } from '../../utils/confirmDialog';
 import { invalidateChangedLogs, invalidateLogScreenQueries } from '../../utils/logQueryInvalidation';
 import { confirmOddLogs, oddReasons, oddText } from '../../utils/oddLog';
-import { formatPlayTime } from '../../utils/playTime';
+import { formatPlayTime, measuredMinutes } from '../../utils/playTime';
 import { plural } from '../../utils/plural';
 import {
   deckToLog,
@@ -41,12 +42,17 @@ const minutesOf = (item: Item) => ('stemLog' in item ? item.stemLog.minutes : (i
 
 const totalTime = (items: Item[]) => formatPlayTime(items.reduce((total, item) => total + minutesOf(item), 0) * 60);
 
+/** The minutes of each row, also of the ones that "Log all" leaves out. */
+const rowMinutes = ({ sessions, decks, quizzes }: Unlogged) =>
+  [...sessions.map(({ seconds }) => seconds), ...decks.map(({ pending }) => pending.time / 1000), ...quizzes.map(({ seconds }) => seconds)]
+    .map(measuredMinutes);
+
 /** The measured time without a log: the play time of the programs, the reviews of Anki, and the quizzes. */
 export default function UnloggedTime() {
   const unlogged = useUnloggedTime();
   return (
     <>
-      <LogAll unlogged={unlogged} />
+      <AllTime unlogged={unlogged} />
       <PlaySessions sessions={unlogged.sessions} />
       <AnkiTime decks={unlogged.decks} />
       <QuizTimes times={unlogged.quizzes} />
@@ -85,11 +91,28 @@ async function saveTime(item: Item) {
   return undefined;
 }
 
-function LogAll({ unlogged }: { unlogged: Unlogged }) {
+/** Takes the shown time off the list without a log. Time that came after it stays. */
+const deleteTimes = ({ sessions, decks, quizzes }: Unlogged) =>
+  Promise.allSettled([
+    ...sessions.map(({ _id }) => discardPlaySessionFn(_id)),
+    ...decks.map(({ _id, pending }) => updateAnkiDeckFn(_id, { loggedUntil: pending.until })),
+    ...(quizzes.length ? [markQuizTimeFn(quizzes.flatMap(({ reports }) => reports))] : []),
+  ]);
+
+/** The buttons that log or delete all rows at once. */
+function AllTime({ unlogged }: { unlogged: Unlogged }) {
   const queryClient = useQueryClient();
   const username = useUserDataStore((state) => state.user?.username);
   const day = useToday();
   const items = toLogs(unlogged, day);
+  const rows = rowMinutes(unlogged);
+  const total = formatPlayTime(rows.reduce((sum, minutes) => sum + minutes, 0) * 60);
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] }),
+      queryClient.invalidateQueries({ queryKey: ['anki'] }),
+      queryClient.invalidateQueries({ queryKey: quizKeys.time }),
+    ]);
 
   const logAll = useMutation({
     mutationFn: async () => {
@@ -117,25 +140,42 @@ function LogAll({ unlogged }: { unlogged: Unlogged }) {
       else if (done) toast.success(`${done} ${plural(done, 'log', 'logs')} saved, ${totalTime(now)}`);
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] }),
-        queryClient.invalidateQueries({ queryKey: ['anki'] }),
-        queryClient.invalidateQueries({ queryKey: quizKeys.time }),
-      ]),
+    onSettled: refresh,
   });
 
-  // One row has its own button.
-  if (items.length < 2 && !logAll.isPending) return null;
+  const deleteAll = useMutation({
+    mutationFn: async (shown: Unlogged) => {
+      const failed = (await deleteTimes(shown)).find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSettled: refresh,
+  });
+  const confirmDelete = async () => {
+    const stays = [unlogged.decks.length && 'Anki reviews', unlogged.quizzes.length && 'quiz reports'].filter(Boolean).join(' and ');
+    const message = `Delete all ${rows.length} times (${total}) without a log?${stays && ` The ${stays} stay.`}`;
+    if (await confirmDialog(message, { destructive: true, confirmLabel: 'Delete all' })) deleteAll.mutate(unlogged);
+  };
+
+  // One row has its own buttons.
+  if (rows.length < 2 && !logAll.isPending && !deleteAll.isPending) return null;
   return (
     <section className="surface flex items-center justify-between gap-3 px-4 py-3" aria-label="Time to log">
       <h2 className="font-semibold tabular-nums">
-        {items.length} not logged, {totalTime(items)}
+        {rows.length} not logged, {total}
       </h2>
-      <Button size="sm" variant="primary" loading={logAll.isPending} onClick={() => logAll.mutate()}>
-        <NotebookPen className="size-4" />
-        Log all
-      </Button>
+      <div className="flex shrink-0 gap-3">
+        {(items.length > 0 || logAll.isPending) && (
+          <Button size="sm" variant="primary" loading={logAll.isPending} disabled={deleteAll.isPending} onClick={() => logAll.mutate()}>
+            <NotebookPen className="size-4" />
+            Log all
+          </Button>
+        )}
+        <Button size="sm" appearance="ghost" loading={deleteAll.isPending} disabled={logAll.isPending} onClick={() => void confirmDelete()}>
+          <Trash2 className="size-4" />
+          Delete all
+        </Button>
+      </div>
     </section>
   );
 }

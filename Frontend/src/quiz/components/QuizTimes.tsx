@@ -59,12 +59,12 @@ export default function QuizTimes({ times }: { times: QuizTime[] }) {
             {day !== today && ` · ${day}`}
           </p>
         </div>
-        <Button size="sm" appearance="ghost" shape="square" aria-label="Skip" title="Skip" disabled={skip.isPending} onClick={() => void confirmSkip(time)}>
-          <Trash2 className="size-4" />
-        </Button>
         <Button size="sm" variant="primary" onClick={() => log(time)}>
           <NotebookPen className="size-4" />
           Log
+        </Button>
+        <Button size="sm" appearance="ghost" shape="square" aria-label="Skip" title="Skip" disabled={skip.isPending} onClick={() => void confirmSkip(time)}>
+          <Trash2 className="size-4" />
         </Button>
       </section>
     );

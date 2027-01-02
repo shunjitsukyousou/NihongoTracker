@@ -9,6 +9,7 @@ import { currentCard, limitMs, QUESTION_MS, questionMs, type QuizRun } from '../
 import { setRunVisible, type QuizMessage } from '../store';
 import type { useQuizChat } from '../useQuizChat';
 import { completed, suggestDecks, type DeckIndex } from '../deckTree';
+import { setHardcore, useHardcore } from '../hardcore';
 import { setTimeLimit, useTimeLimit } from '../timeLimit';
 import { useSuggestions } from '../useSuggestions';
 import { quizLang } from '../language';
@@ -79,9 +80,26 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   if (run?.mode === 'review') return 'A missed quiz comes again until it is right 3 times in a row. Type s to skip, or stop to end the review.';
   if (run?.mode === 'conquest') return 'A right answer at the first try takes the card out. Type s to skip, or stop to end it.';
   if (run?.mode === 'test') return 'This is a test: one try for each question. Type s to skip, or stop to end it.';
+  if (run?.isHardcore) return 'Hardcore: one try for each question. Type s to skip, or stop to end the quiz.';
   // A test can start again only after a day.
   if (!run && last?.kind === 'report' && last.report.kind !== 'test') return 'Type !again for the same quiz again, or !quiz for the list.';
-  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
+  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes, or !help for all commands.';
+}
+
+function Switch({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="toggle toggle-sm checked:toggle-primary"
+        checked={isOn}
+        // The focus stays in the field of the answer.
+        onMouseDown={(event) => event.preventDefault()}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      {label}
+    </label>
+  );
 }
 
 interface QuizChatProps {
@@ -96,6 +114,7 @@ interface QuizChatProps {
 export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReports, onOpenStats }: QuizChatProps) {
   const { messages, run, isLoading, send, reportProblem, retry } = chat;
   const hasLimit = useTimeLimit((state) => state.hasLimit);
+  const isHardcoreNext = useHardcore((state) => state.isHardcore);
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -191,28 +210,21 @@ export default function QuizChat({ channel, index, chat, onAddDeck, onOpenReport
           <SendHorizontal className="h-5 w-5" />
         </Button>
       </form>
-      <div className="flex items-center gap-3 px-4 pt-1 pb-3">
+      <div className="flex flex-col gap-x-3 gap-y-2 px-4 pt-1 pb-3 sm:flex-row sm:items-center">
         <p id="quiz-hint" className={`text-sm ${isWrong ? 'text-error' : 'text-base-content/70'}`}>
           {hintOf(run, messages)}
         </p>
         {isPaused && (
-          <Button size="sm" onClick={() => setRunVisible(true)}>
+          <Button size="sm" className="self-start" onClick={() => setRunVisible(true)}>
             <Play className="h-4 w-4" />
             Continue
           </Button>
         )}
         {run?.mode !== 'test' && (
-          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="toggle toggle-sm checked:toggle-primary"
-              checked={hasLimit}
-              // The focus stays in the field of the answer.
-              onMouseDown={(event) => event.preventDefault()}
-              onChange={(event) => setTimeLimit(event.target.checked)}
-            />
-            Time limit
-          </label>
+          <div className="flex shrink-0 gap-4 sm:ml-auto">
+            <Switch label="Hardcore" isOn={run ? Boolean(run.isHardcore) : isHardcoreNext} onChange={setHardcore} />
+            <Switch label="Time limit" isOn={hasLimit} onChange={setTimeLimit} />
+          </div>
         )}
       </div>
     </>
