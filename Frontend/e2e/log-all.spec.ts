@@ -23,7 +23,10 @@ test('logs the play time and the Anki time with one press', async ({ page, reque
   await page.route('**/api/play-sessions', (route) => route.fulfill({ json: sessions }));
   let isBroken = true;
   await page.route('**/api/play-sessions/*', (route) => {
-    const id = route.request().url().split('/').pop();
+    const address = new URL(route.request().url());
+    const id = address.pathname.split('/').pop();
+    // The time after this part would stay in the list.
+    expect(address.searchParams.get('seconds')).toBe(String(sessions.find((item) => item._id === id)?.seconds));
     if (id === 'two' && isBroken) return route.fulfill({ status: 500, json: { message: 'The disk is full' } });
     sessions = sessions.filter((item) => item._id !== id);
     return route.fulfill({ status: 204 });
