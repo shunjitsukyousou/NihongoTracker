@@ -24,6 +24,9 @@ export type QuizMessage = { id: string } & (
   | { kind: 'user'; text: string }
   | { kind: 'note'; text: string }
   | { kind: 'list' }
+  | { kind: 'help' }
+  /** The conquests that are not finished. */
+  | { kind: 'conquests' }
   | { kind: 'question'; deckId: string; title: string; instructions: string; question: string; options?: string[]; passage?: string; number: number; total: number }
   /** `showsQuiz` names the quiz, which a review hides in the question. */
   | { kind: 'result'; deckId: string; outcome: Outcome; answer: string; note: string; right: number; done: number; isCorrected?: boolean; showsQuiz?: boolean; isReported?: boolean }

@@ -11,7 +11,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Topic | Decision |
 | --- | --- |
 | Channels | One for each language and one for each STEM subject, not one for each deck |
-| Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, with all its cards. A number after it asks fewer questions |
+| Commands | `!quiz` lists the quizzes of the channel. `!quiz <name>` starts one, with all its cards. A number after it asks fewer questions. `!conquests` lists the active conquests, and `!help` lists all commands |
 | Small quizzes | The owner learns one concept or formula at a time. So a quiz can hold other quizzes, on any number of levels, and asks its own cards and all of theirs. `!quiz a+b` mixes quizzes. The mistakes stay with the quiz of each card |
 | Thousands of quizzes | A list shows one level and one page at a time, with a search on all levels. The field of the chat completes the names after `!quiz` |
 | Feedback | Right or missed after each question, also in a test, and a report at the end |
@@ -31,7 +31,7 @@ Quizzes like the ones of the Kotoba bot, on a page that looks like a Discord ser
 | Kinds of quiz | Practice, test, and conquest. A test gives one try for each question, and it can be taken again after a day |
 | XP | A quiz of a language gives XP for its time, as Anki does. A STEM quiz gives none, because study time in STEM gives no XP |
 | Achievements | Quiz achievements come first, also for STEM. The other achievements can use the same rules later |
-| Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. The session of each quiz or mix stays until all cards are right or the owner types `!quiz <name> conquest restart` |
+| Conquest | `!quiz <name> conquest` leaves out the cards that the owner got right at the first try. The session of each quiz or mix stays until all cards are right or the owner types `!quiz <name> conquest restart`. In the list, a press on a quiz chooses it, and a switch beside Start makes it a conquest (2027-01-01) |
 | Review | The quizzes of the app come back, as in the CSCA app (2026-12-31). 3 right in a row end the practice, a review checks the quiz 2 times on a later day without its name, and then it returns when the owner is about to forget it. A miss needs 3 right ones in a row again. `!review` asks about 20 questions, `!review 50` or `!review all` more |
 | Mock exam | The tab Mock exam, as in the CSCA app (2026-12-31). 48 questions in 60 minutes for Math and Physics, and 80 in 90 minutes for STEM Chinese, for 100 points. The topics come as often as in the real papers. The last 8 questions of Math and Physics are the longest ones and give 2.5 points. The owner types the answers of Math and Physics, or switches to A to D as in the real exam (2027-01-01). Typed answers stay the default |
 | Lessons | The 180 short lessons of `pack-csca` in Chinese, which can be public (2026-12-31). A lesson opens before the first quiz that needs it, and later with a button, after a miss, or with `!lesson <name>`. The app adds lessons for the other topics of Math, so each quiz of Math has one (2027-01-01) |

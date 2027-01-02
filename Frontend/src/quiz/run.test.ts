@@ -120,7 +120,7 @@ it('reads commands', () => {
   expect(readCommand('!quiz n5 0')).toEqual({ kind: 'unknown', text: '0' });
   expect(readCommand('!quiz n5 inferno')).toEqual({ kind: 'unknown', text: 'inferno' });
   expect(readCommand('!reports')).toEqual({ kind: 'reports' });
-  expect(readCommand('!help')).toEqual({ kind: 'unknown', text: '!help' });
+  expect(readCommand('!helpp')).toEqual({ kind: 'unknown', text: '!helpp' });
   expect([readOrder('S'), readOrder('stop'), readOrder('sa')]).toEqual(['skip', 'stop', null]);
 });
 

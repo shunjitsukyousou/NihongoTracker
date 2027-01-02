@@ -83,7 +83,7 @@ function hintOf(run: QuizRun | null, messages: QuizMessage[]) {
   if (run?.isHardcore) return 'Hardcore: one try for each question. Type s to skip, or stop to end the quiz.';
   // A test can start again only after a day.
   if (!run && last?.kind === 'report' && last.report.kind !== 'test') return 'Type !again for the same quiz again, or !quiz for the list.';
-  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes.';
+  return run ? 'Type s to skip, or stop to end the quiz.' : 'Type !quiz for the list of quizzes, or !help for all commands.';
 }
 
 function Switch({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
