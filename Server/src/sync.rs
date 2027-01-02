@@ -332,12 +332,16 @@ async fn run_languages<R: Remote>(
                 store.start_journal(&device)?;
             }
             // A computer that joins a remote with data takes the profile and the settings of the remote.
-            let joined = store.sync_info("joined").is_some();
-            store.journal_all(!joined)?;
+            if store.sync_info("joined").is_some() {
+                store.journal_joined()?;
+            } else {
+                store.journal_all(true)?;
+            }
             store.set_sync_info(&[("seeded", Some("yes"))])?;
         }
     }
     let received = receive(store, remote, files, &device).await?;
+    lock(store).end_join()?;
     if received > 0 {
         // This comes after all files, because a later one can have a status that the owner chose.
         let mut store = lock(store);
@@ -942,6 +946,94 @@ mod tests {
         run(&two, &folder(), &remote).await.unwrap();
         run(&one, &folder(), &remote).await.unwrap();
         assert_eq!((status(&one), status(&two)), (json!("completed"), json!("completed")));
+    }
+
+    /// A second computer with a backup of the first one, which went on since then.
+    async fn backup_and_changes(remote: &Memory) -> (Arc<Mutex<Store>>, Vec<u8>) {
+        let one = computer();
+        let status = |status: &str, at: &str| {
+            let status = json!({ "type": "anime", "mediaId": "m1", "status": status, "completedAt": at, "createdAt": "2026-01-01T00:00:00Z" });
+            Change::Put(Kind::MediaStatus, "anime:m1".into(), status)
+        };
+        add(&one, |store| {
+            vec![log(store, "a", 60.0, Some("m1")), Change::PutMedia(title("m1")), log(store, "b", 30.0, None), status("in_progress", "")]
+        });
+        let backup = crate::backup::create(&lock(&one), &Stem::in_memory(), &folder()).unwrap();
+        std::thread::sleep(Duration::from_millis(3));
+        run(&one, &folder(), remote).await.unwrap();
+        add(&one, |store| {
+            vec![log(store, "a", 90.0, Some("m1")), Change::DeleteLog("b".into()), status("completed", "2026-02-01T00:00:00Z")]
+        });
+        run(&one, &folder(), remote).await.unwrap();
+        (one, backup)
+    }
+
+    fn restored(backup: &[u8]) -> Arc<Mutex<Store>> {
+        let (two, data) = (computer(), folder());
+        std::fs::create_dir_all(&data).unwrap();
+        crate::backup::restore(&mut lock(&two), &Stem::in_memory(), backup, &data, &folder()).unwrap();
+        two
+    }
+
+    fn time_of(store: &Arc<Mutex<Store>>, id: &str) -> Option<f64> {
+        lock(store).log(id).and_then(|log| log.time)
+    }
+
+    #[tokio::test]
+    async fn an_older_copy_replaces_nothing_newer() {
+        let remote = Memory::default();
+        let (one, backup) = backup_and_changes(&remote).await;
+        let two = restored(&backup);
+        add(&two, |store| vec![log(store, "c", 5.0, None)]);
+        for store in [&two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two, &{
+            let new = computer();
+            run(&new, &folder(), &remote).await.unwrap();
+            new
+        }] {
+            assert_eq!((time_of(store, "a"), time_of(store, "b"), time_of(store, "c")), (Some(90.0), None, Some(5.0)));
+            assert_eq!(lock(store).document(Kind::MediaStatus, "anime:m1").unwrap()["status"], "completed");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_joining_computer_keeps_its_own_newer_changes() {
+        let remote = Memory::default();
+        let (one, backup) = backup_and_changes(&remote).await;
+        let two = restored(&backup);
+        std::thread::sleep(Duration::from_millis(3));
+        add(&two, |store| vec![log(store, "a", 120.0, Some("m1")), log(store, "b", 35.0, None)]);
+        for store in [&two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two] {
+            assert_eq!((time_of(store, "a"), time_of(store, "b")), (Some(120.0), Some(35.0)));
+        }
+        // After the join, the newest change wins again, whatever its moments say.
+        add(&one, |_| vec![Change::Put(Kind::MediaStatus, "anime:m1".into(), json!({ "type": "anime", "mediaId": "m1", "status": "dropped" }))]);
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        assert_eq!(lock(&two).document(Kind::MediaStatus, "anime:m1").unwrap()["status"], "dropped");
+    }
+
+    #[tokio::test]
+    async fn a_joining_computer_keeps_both_texts_of_a_note() {
+        let remote = Memory::default();
+        let one = computer();
+        let id = write_page(&one, None, "start");
+        let backup = crate::backup::create(&lock(&one), &Stem::in_memory(), &folder()).unwrap();
+        let two = restored(&backup);
+        write_page(&one, Some(&id), "from one");
+        write_page(&two, Some(&id), "from two");
+        for store in [&one, &two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two] {
+            assert_eq!((page_text(store, &id).unwrap(), copies(store)), ("from two".into(), vec!["from one".to_string()]));
+        }
     }
 
     fn imported(store: &Store, id: &str, key: &str) -> Change {

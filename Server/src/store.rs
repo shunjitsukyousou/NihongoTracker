@@ -12,7 +12,7 @@ use crate::covers;
 use crate::error::Result;
 use crate::languages;
 use crate::library::Ref;
-use crate::log::{date_text, Log, ANKI};
+use crate::log::{date_text, parse_date, Log, ANKI};
 use crate::media;
 use crate::note_copies::{self, Replaced};
 use crate::own_titles;
@@ -73,6 +73,9 @@ const SKIPPED: &str = "skipped";
 
 /// The key in `sync_info` of the path of the last file that this computer sent.
 pub const LAST_SENT: &str = "lastSent";
+
+/// The key in `sync_info` that exists while a joining computer reads the files of the remote.
+const JOINING: &str = "joining";
 
 /// The parts of the owner that the sync joins field by field. The other fields are at the top.
 const OWNER_PARTS: [&str; 2] = ["/settings", "/settings/insightsDigest"];
@@ -297,6 +300,27 @@ fn stamp_text(time: u64, device: &str) -> String {
 
 fn stamp_time(stamp: &str) -> u64 {
     stamp.split('-').next().and_then(|time| time.parse().ok()).unwrap_or_default()
+}
+
+/// The mark of a stamp of a computer that joins a remote with data. See `Store::journal_joined`.
+const JOINED: char = '+';
+
+/// The moment of the last change of a record: the one that it keeps, or else the newest moment in it.
+fn changed_at(body: &Value) -> Option<chrono::DateTime<chrono::Utc>> {
+    fn newest(body: &Value) -> Option<chrono::DateTime<chrono::Utc>> {
+        match body {
+            Value::Object(fields) => fields
+                .iter()
+                .filter_map(|(name, value)| match value {
+                    Value::String(text) if name.ends_with("At") => parse_date(text),
+                    value => newest(value),
+                })
+                .max(),
+            Value::Array(items) => items.iter().filter_map(newest).max(),
+            _ => None,
+        }
+    }
+    body["updatedAt"].as_str().and_then(parse_date).or_else(|| newest(body))
 }
 
 /// A row of `sync_stamps`, and the entry for `sync_out` when the change is one of this computer.
@@ -970,6 +994,27 @@ impl Store {
         Ok(count)
     }
 
+    /// Records all data of a computer that joins a remote with data, except the owner. Its data can be an
+    /// older copy of that data, for example from a backup. So a record without a stamp gets one that is older
+    /// than all others, and `apply_remote` compares the moments in both versions until `end_join`.
+    pub fn journal_joined(&mut self) -> Result<()> {
+        let Some(device) = self.journal.as_ref().map(|journal| journal.device.clone()) else { return Ok(()) };
+        let changes = self.all_changes(false)?;
+        let mut stamps = Vec::new();
+        for (key, mut entry) in changes.iter().filter_map(|change| self.entry(change, &changes)) {
+            let stamp = self.stamp_of(&key).unwrap_or_else(|| format!("{}{JOINED}{device}", stamp_text(0, &device)));
+            entry["s"] = Value::String(stamp.clone());
+            stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
+        }
+        self.save(Vec::new(), stamps)?;
+        self.set_sync_info(&[(JOINING, Some("yes"))])
+    }
+
+    /// The joining computer has read all files of the remote.
+    pub fn end_join(&mut self) -> Result<()> {
+        self.set_sync_info(&[(JOINING, None)])
+    }
+
     /// Prepares all records for a remote that lost its files. Each record keeps its stamp, so old data
     /// of this computer does not replace newer data of another one.
     pub fn resend_all(&mut self) -> Result<()> {
@@ -1067,8 +1112,12 @@ impl Store {
                 newest.insert(key, entry);
             }
         }
-        let replaced: Vec<Replaced> = newest.iter().filter_map(|(key, entry)| self.replaced_by(key, entry)).collect();
-        let (copies, copy_stamps) = self.copies(replaced, |key| newest.contains_key(key));
+        let kept = self.newer_than_remote(&newest, entries);
+        let replaced: Vec<Replaced> =
+            newest.iter().filter_map(|(key, entry)| self.replaced_by(key, entry, kept.iter().any(|stamp| stamp.key == *key))).collect();
+        newest.retain(|key, _| !kept.iter().any(|stamp| stamp.key == *key));
+        let (copies, mut copy_stamps) = self.copies(replaced, |key| newest.contains_key(key));
+        copy_stamps.extend(kept);
         let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
         let mut fresh: Vec<(String, &Value)> = newest
             .into_iter()
@@ -1190,19 +1239,76 @@ impl Store {
         Ok(applied)
     }
 
+    /// The record of a key as an entry has it.
+    fn body_of(&self, key: &str) -> Option<Value> {
+        if let Some(id) = key.strip_prefix("log/") {
+            return serde_json::to_value(self.logs.get(id)?).ok();
+        }
+        let (kind, id) = key.strip_prefix("doc/")?.split_once('/')?;
+        self.document(Kind::from_name(kind)?, id).cloned()
+    }
+
+    /// The stamp of this computer when its record is still the one from before it joined the remote.
+    fn joined_stamp(&self, key: &str) -> Option<String> {
+        let device = &self.journal.as_ref()?.device;
+        self.stamp_of(key).filter(|stamp| stamp.strip_suffix(device.as_str()).is_some_and(|rest| rest.ends_with(JOINED)))
+    }
+
+    /// The records of a joining computer that changed after the version of the remote. Each one gets a stamp
+    /// between this version and the next one, because a later file can have a still newer version.
+    fn newer_than_remote(&self, newest: &HashMap<String, &Value>, entries: &[Value]) -> Vec<Stamp> {
+        let device = match &self.journal {
+            Some(journal) if self.sync_info(JOINING).is_some() => &journal.device,
+            _ => return Vec::new(),
+        };
+        let is_newer = |key: &str, entry: &Value, own: &Value| {
+            let theirs = &entry["b"];
+            if theirs.is_null() {
+                let deleted = entry["s"].as_str().map_or(0, stamp_time);
+                return changed_at(own).is_some_and(|own| own.timestamp_millis() > deleted as i64);
+            }
+            // The remote has this version too, and then changed it.
+            let is_known = entries.iter().any(|entry| entry["b"] == *own && remote_key(entry).as_deref() == Some(key));
+            !is_known && changed_at(own) > changed_at(theirs)
+        };
+        let keep = |(key, entry): (&String, &&Value)| {
+            self.joined_stamp(key)?;
+            let own = self.body_of(key)?;
+            if !is_newer(key, entry, &own) {
+                return None;
+            }
+            let stamp = format!("{}{JOINED}{device}", entry["s"].as_str()?);
+            let change = match key.strip_prefix("log/") {
+                Some(id) => Change::PutLog(Box::new(self.logs.get(id)?.clone())),
+                None => {
+                    let (kind, id) = key.strip_prefix("doc/")?.split_once('/')?;
+                    Change::Put(Kind::from_name(kind)?, id.into(), own)
+                }
+            };
+            let (_, mut sent) = self.entry(&change, &[])?;
+            sent["s"] = Value::String(stamp.clone());
+            Some(Stamp { key: key.clone(), stamp, entry: Some(sent.to_string()) })
+        };
+        newest.iter().filter_map(keep).collect()
+    }
+
     /// The older one of two versions of a note: the one of this computer, or the one of `entry`. Gives
-    /// nothing when the newer one knew it.
-    fn replaced_by(&self, key: &str, entry: &Value) -> Option<Replaced> {
+    /// nothing when the newer one knew it. `is_own_newer` is for the note of a joining computer.
+    fn replaced_by(&self, key: &str, entry: &Value, is_own_newer: bool) -> Option<Replaced> {
         let kind = entry["kind"].as_str().and_then(Kind::from_name).filter(|kind| note_copies::keeps_text(*kind))?;
         let (id, stamp, theirs) = (entry["id"].as_str()?, entry["s"].as_str()?, &entry["b"]);
         let own = self.document(kind, id)?;
         let own_stamp = self.stamp_of(key).unwrap_or_default();
-        if stamp > own_stamp.as_str() {
-            let edits = if theirs.is_null() { &entry["v"] } else { &theirs["edits"] };
-            Replaced::new(kind, id, own, &own_stamp, theirs, edits)
+        let (older, older_stamp, newer, known) = if !is_own_newer && stamp > own_stamp.as_str() {
+            (own, own_stamp.as_str(), theirs, if theirs.is_null() { &entry["v"] } else { &theirs["edits"] })
         } else {
-            Replaced::new(kind, id, theirs, stamp, own, &own["edits"])
+            (theirs, stamp, own, &own["edits"])
+        };
+        // Without the sync, an edit left no mark, so nothing tells if the newer text knew it.
+        if older["edits"].is_null() && self.sync_info(JOINING).is_some() && self.joined_stamp(key).is_some() {
+            return Replaced::of_join(kind, id, older, older_stamp, newer);
         }
+        Replaced::new(kind, id, older, older_stamp, newer, known)
     }
 
     /// The changes that keep replaced texts. A copy has the ID and the stamp of its text, so all computers

@@ -68,8 +68,14 @@ fn text(note: &Value) -> &str {
 impl Replaced {
     /// Gives nothing when the newer version knew the older one or still has its text.
     pub fn new(kind: Kind, id: &str, older: &Value, stamp: &str, newer: &Value, known: &Value) -> Option<Self> {
+        if covers(known, &older["edits"]) { None } else { Self::of_join(kind, id, older, stamp, newer) }
+    }
+
+    /// The older text of a computer that joins, where nothing tells if the newer version knew it. Gives
+    /// nothing when the newer one still has it.
+    pub fn of_join(kind: Kind, id: &str, older: &Value, stamp: &str, newer: &Value) -> Option<Self> {
         let old = text(older);
-        if old.is_empty() || text(newer).contains(old) || covers(known, &older["edits"]) {
+        if old.is_empty() || text(newer).contains(old) {
             return None;
         }
         let source = if kind == Kind::NoteDraft { DRAFT } else { PAGE };
