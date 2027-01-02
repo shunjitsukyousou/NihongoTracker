@@ -10,8 +10,8 @@ use crate::model::{self, Origin, Outcome, Pages, Place};
 
 /// The names that a field can have. The records keep a text, because a newer version on another
 /// computer can use a name that this version does not know.
-pub const RESOURCE_KINDS: [&str; 8] =
-    ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "other"];
+pub const RESOURCE_KINDS: [&str; 9] =
+    ["textbook", "course", "lecture-series", "problem-set", "past-exam", "video", "paper", "quiz", "other"];
 pub const LENGTH_UNITS: [&str; 4] = ["pages", "lectures", "videos", "problems"];
 pub const RESOURCE_STATUSES: [&str; 5] = ["planned", "active", "paused", "finished", "dropped"];
 pub const GOAL_METRICS: [&str; 2] = ["minutes", "exercises"];

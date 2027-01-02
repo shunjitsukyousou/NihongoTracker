@@ -217,7 +217,7 @@ All records are JSON documents in `stem.db`. Logs and attempts get their own tab
 }
 ```
 
-- `kind` is one of `textbook`, `course`, `lecture-series`, `problem-set`, `past-exam`, `video`, `paper`, `other`.
+- `kind` is one of `textbook`, `course`, `lecture-series`, `problem-set`, `past-exam`, `video`, `paper`, `quiz`, `other`. An older version of the app cannot show the kind `quiz`, so update all computers before the first one.
 - `length.unit` is `pages`, `lectures`, `videos`, `problems`, or none.
 - `status` is `planned`, `active`, `paused`, `finished`, or `dropped`.
 - `level` is the level of the resource as a whole, from 1 to 5. It has no fixed meaning: you decide it when you add the resource, by comparing it with your other resources. It multiplies the XP of its exercises (part 5). The difficulty of an exercise stays relative to the other problems of the same resource.

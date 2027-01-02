@@ -60,6 +60,13 @@ fn id_of(subject: usize, field: usize) -> String {
     format!("57e0{subject:010}{field:010}")
 }
 
+/// The ID of a field of the app, for a host that knows only its name.
+pub fn field_id(subject: &str, field: &str) -> Option<String> {
+    let place = SUBJECTS.iter().position(|(name, ..)| *name == subject)?;
+    let field = SUBJECTS[place].2.iter().position(|name| *name == field)?;
+    Some(id_of(place + 1, field + 1))
+}
+
 pub fn topics() -> Vec<Topic> {
     let mut topics = Vec::new();
     for (subject, (name, color, fields)) in (1..).zip(SUBJECTS) {

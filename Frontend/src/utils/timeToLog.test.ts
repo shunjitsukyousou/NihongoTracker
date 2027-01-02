@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IAnkiDeck } from '../api/ankiApi';
 import type { IPlaySession } from '../api/programsApi';
+import { QUIZZES_ID } from '../stem/types';
 import { deckToLog, newestDecks, quizToLog, sessionToLog, type WaitingDeck } from './timeToLog';
 
 const session = (change: Partial<IPlaySession> = {}): IPlaySession => ({
@@ -111,10 +112,15 @@ describe('quizToLog', () => {
     expect('log' in single && single.log).toMatchObject({ date: new Date(moments.startedAt), ...moments });
   });
 
-  it('makes a STEM log for a subject', () => {
-    const item = quizToLog({ ...time, channel: '57e000000000000000000000' }, '2026-12-28', zone);
+  it('makes a STEM log with the topics of the quizzes', () => {
+    const stem = { ...time, channel: '57e000000000000000000000' };
+    const item = quizToLog({ ...stem, topics: ['roots', 'powers'] }, '2026-12-28', zone);
     expect('stemLog' in item && item.stemLog).toEqual({
-      date: '2026-12-26T15:00:00.000Z', dayOnly: true, topics: ['57e000000000000000000000'], minutes: 12, note: 'Quiz: Words, Tones',
+      date: '2026-12-26T15:00:00.000Z', dayOnly: true, resourceId: QUIZZES_ID, topics: ['roots', 'powers'], minutes: 12,
+      note: 'Quiz: Words, Tones',
     });
+    // Without a topic that is left, the subject is better than no log.
+    const bare = quizToLog({ ...stem, topics: [] }, '2026-12-28', zone);
+    expect('stemLog' in bare && bare.stemLog.topics).toEqual([stem.channel]);
   });
 });

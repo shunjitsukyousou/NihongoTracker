@@ -159,3 +159,26 @@ async fn archives_and_sorts() {
     let math: Vec<_> = topics.as_array().unwrap().iter().filter(|topic| topic["parents"] == changed["parents"]).collect();
     assert_eq!(math.last().unwrap()["_id"], last.as_str(), "a new topic comes last");
 }
+
+#[tokio::test]
+async fn a_log_of_quizzes_has_the_lowest_topics() {
+    let app = computer();
+    let (math, algebra, calculus) = (app.topic("Math").await, app.topic("Math/Algebra").await, app.topic("Math/Calculus").await);
+    let (roots, powers) = (app.topic("Math/Algebra/Roots and rational exponents").await, app.topic("Math/Algebra/Integer powers").await);
+    let of = |ids: &[&String]| app.stem.quiz_topics(&ids.iter().map(|id| id.to_string()).collect::<Vec<_>>());
+    assert_eq!(of(&[&math, &roots, &algebra, &powers, &roots]), [roots.clone(), powers.clone()]);
+    assert_eq!(of(&[&math]), [math.clone()]);
+    assert_eq!(of(&[&"gone".to_string()]), [""; 0]);
+
+    // The field takes the place of a deleted skill.
+    app.call("DELETE", &format!("/topics/{powers}"), json!({})).await;
+    assert_eq!(of(&[&powers]), [algebra.clone()]);
+
+    // With more than 10 topics, the fields say enough.
+    let topics = app.get("/topics").await;
+    let skills = topics.as_array().unwrap().iter().filter(|topic| topic["parents"] == json!([algebra])).map(id);
+    let mut skills: Vec<String> = skills.take(10).collect();
+    assert_eq!(of(&skills.iter().collect::<Vec<_>>()).len(), 10);
+    skills.extend([calculus.clone(), math]);
+    assert_eq!(of(&skills.iter().collect::<Vec<_>>()), [algebra, calculus]);
+}

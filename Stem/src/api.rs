@@ -223,6 +223,11 @@ impl Stem {
         mentions::texts(&self.store(), is_wanted)
     }
 
+    /// The topics for a log of the quizzes of the host, from the topics of these quizzes.
+    pub fn quiz_topics(&self, ids: &[String]) -> Vec<String> {
+        topics::of_quizzes(&self.store(), ids)
+    }
+
     /// The title of a resource. A deleted one keeps it.
     pub fn resource_title(&self, id: &str) -> Option<String> {
         self.store().resources().get(id).map(|resource| resource.title.clone())

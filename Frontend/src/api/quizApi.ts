@@ -136,6 +136,8 @@ export interface QuizTime {
   /** The IDs of the reports, the oldest one first. */
   reports: string[];
   titles: string[];
+  /** The topics of the quizzes, for a log of STEM. A language has none. */
+  topics?: string[];
   seconds: number;
   /** The real moments, only for a day with one quiz. */
   startedAt?: string;

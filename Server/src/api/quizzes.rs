@@ -172,7 +172,8 @@ pub async fn times(State(app): State<App>, RawQuery(query): RawQuery) -> Result<
 /// The time of the quizzes that no log has yet.
 pub async fn time(State(app): State<App>) -> Json<Value> {
     let store = app.store();
-    Json(quizzes::time_to_log(&store, user::day_rule(&store)))
+    let topics = |channel: &str, quizzes: &[&str]| app.stem.quiz_topics(&quiz_skills::topics(&store, channel, quizzes));
+    Json(quizzes::time_to_log(&store, user::day_rule(&store), topics))
 }
 
 pub async fn mark_logged(State(app): State<App>, Body(body): Body) -> Result<StatusCode> {

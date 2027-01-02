@@ -63,7 +63,7 @@ Defaults that were not discussed:
 
 1. **Built:** decks with an import, the commands, practice, reports, and mistakes.
 2. **Built, Anki:** add missed cards to Anki. The owner chooses a deck and a note type once for each channel. A card that Anki has already is left out.
-3. **Built, time:** the log type `quiz` for languages, a STEM log for a STEM quiz, and the time that waits on Home. Nothing is logged without a press of the owner. A quiz must also count for the breaks.
+3. **Built, time:** the log type `quiz` for languages, a STEM log for a STEM quiz with the topics of its quizzes and the resource "Quizzes", and the time that waits on Home. Nothing is logged without a press of the owner. A quiz must also count for the breaks.
 4. **Built, tests:** `!quiz <name> test`, with a pass mark, the wait of a day, and the history of the scores.
 5. **Built, achievements:** the quiz achievements, on the same page as the others. `Server/src/quiz_achievements.rs` counts the reports, and `Server/src/achievements.rs` has all achievements.
 6. **Conquest and more:** built are the conquest, with a session for each quiz and each mix, and the quiz statistics. Inferno (less time after each miss) is not built.

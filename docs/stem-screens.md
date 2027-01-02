@@ -209,7 +209,7 @@ A `Modal` (size `lg`), opened from the list, the resource page, and the log form
 | --- | --- | --- |
 | Find a book | Search box, optional, only for new resources | Fills title, authors, cover, and pages. All stay editable |
 | Title | Text | Required, 300 characters |
-| Kind | `DropdownSelect` | Required, eight kinds, starts on Textbook |
+| Kind | `DropdownSelect` | Required, nine kinds, starts on Textbook |
 | Level | Five buttons: ×0.5, ×0.75, ×1, ×1.5, ×2 | Required, no default and no labels (decided). Under each button: your resources at that level |
 | Topics | [Topic picker](#28-log-form) | Optional. All logs of the resource count for them |
 | Authors | Text, separated by commas | Optional |
@@ -606,7 +606,7 @@ interface ExerciseCounts {
 
 interface StemResource {
   _id: string;
-  kind: 'textbook' | 'course' | 'lecture-series' | 'problem-set' | 'past-exam' | 'video' | 'paper' | 'other';
+  kind: 'textbook' | 'course' | 'lecture-series' | 'problem-set' | 'past-exam' | 'video' | 'paper' | 'quiz' | 'other';
   title: string; authors: string[]; link: string | null; image: string | null;
   length: { unit: 'pages' | 'lectures' | 'videos' | 'problems'; total: number } | null;
   topics: string[]; level: Level;

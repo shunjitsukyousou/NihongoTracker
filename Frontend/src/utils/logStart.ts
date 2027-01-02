@@ -2,10 +2,11 @@ import type { ILog, IMediaDocument } from '../types';
 import type { IAnkiDeck } from '../api/ankiApi';
 import type { QuizTime } from '../api/quizApi';
 import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
+import { QUIZZES_ID } from '../stem/types';
 import type { LogTimes } from './logTimes';
 import { measuredMinutes } from './playTime';
 import { isLanguageChannel } from './quizChannel';
-import { ankiLogKey, playSessionKey, quizLogKey, quizNames, sessionValues } from './timeToLog';
+import { ankiLogKey, playSessionKey, quizLogKey, quizNames, quizTopics, sessionValues } from './timeToLog';
 
 /** The measured values that the log form starts with. */
 export interface LogValues extends LogTimes {
@@ -24,8 +25,10 @@ export interface LogValues extends LogTimes {
   keptMinutes?: number;
   /** The day of the study (YYYY-MM-DD), when it was not today. */
   day?: string;
-  /** The STEM topic of the time. */
-  topic?: string;
+  /** The STEM topics of the time. */
+  topics?: string[];
+  /** The STEM resource of the time. */
+  resourceId?: string;
 }
 
 const TITLE_FIELDS = [
@@ -96,7 +99,7 @@ export function quizStart(time: QuizTime, today: string): LogStart {
       minutes: total % 60,
       startedAt: time.startedAt,
       endedAt: time.endedAt,
-      ...(isStem ? { topic: time.channel } : { language: time.channel }),
+      ...(isStem ? { topics: quizTopics(time), resourceId: QUIZZES_ID } : { language: time.channel }),
       ...(time.day === today ? {} : { day: time.day }),
     },
     measuredBy: { kind: 'quiz', reports: time.reports },

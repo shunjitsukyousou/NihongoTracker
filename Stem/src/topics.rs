@@ -16,6 +16,8 @@ type Topics = BTreeMap<String, Topic>;
 
 pub const MAX_LEVEL: usize = 3;
 const MAX_NAME: usize = 120;
+/// More topics than this say little about one log.
+const MAX_QUIZ_TOPICS: usize = 10;
 
 /// Whether a topic is deleted. Two computers can merge two topics into each other at the same time.
 /// Then the one with the lowest ID stays.
@@ -234,6 +236,19 @@ pub fn read(store: &Store, value: &Value) -> Result<Vec<String>> {
         return Err(not_found());
     }
     Ok(Tree::new(store.topics()).ids_of_record(&ids))
+}
+
+/// The topics for a log of quizzes with these topics: the lowest ones. Time does not split between topics, so
+/// a log of many skills, such as a mock exam, has their fields instead.
+pub fn of_quizzes(store: &Store, ids: &[String]) -> Vec<String> {
+    let tree = Tree::new(store.topics());
+    let mut found = tree.lowest(ids);
+    if found.len() > MAX_QUIZ_TOPICS {
+        let all = tree.with_above(ids);
+        let fields: Vec<&str> = all.into_iter().filter(|id| tree.level(id) <= 2).collect();
+        found = tree.without_ancestors(&fields);
+    }
+    found.into_iter().map(String::from).collect()
 }
 
 /// The numbers of the topics.

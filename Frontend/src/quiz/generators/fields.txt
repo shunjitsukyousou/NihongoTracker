@@ -1,0 +1,23 @@
+The fields of STEM that the quizzes of the app train, for the subjects without a map of skills.
+
+Each line has the name of a quiz or of a group, and a field of its subject in `Stem/src/seeds.rs`. A quiz
+takes the field of its own line, or the one of the nearest group above it. Each quiz needs one. A log of
+quizzes has these fields as its topics.
+
+After a change here or of the quizzes, run `UPDATE_QUIZ_SKILLS=1 npx vitest run src/quiz/generators/fields.test.ts`.
+
+# Physics
+kinematics | Kinematics
+circular-motion | Kinematics
+centripetal | Dynamics
+forces | Dynamics
+newton-laws | Dynamics
+work-energy | Energy and momentum
+momentum-impulse | Energy and momentum
+waves | Waves and sound
+optics | Optics
+gases | Thermodynamics
+electrostatics | Electricity
+circuits | Electricity
+magnetic-field | Magnetism
+induction | Magnetism

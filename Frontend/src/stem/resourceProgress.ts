@@ -1,11 +1,14 @@
 import { plural } from '../utils/plural';
-import type { ExerciseCounts, StemResource, StemResourceDetail, StemSection } from './types';
+import { QUIZZES_ID, type ExerciseCounts, type StemResource, type StemResourceDetail, type StemSection } from './types';
 
-/** The active resources, the one with the newest log first. A new one without a log counts from its start. */
+/**
+ * The active resources, the one with the newest log first. A new one without a log counts from its start.
+ * The one of the quizzes is left out, because the quizzes go on in their own page.
+ */
 export function activeResources(resources: StemResource[], count: number): StemResource[] {
   const newest = ({ lastLogAt, createdAt }: StemResource) => lastLogAt ?? createdAt;
   return resources
-    .filter((resource) => resource.status === 'active')
+    .filter((resource) => resource.status === 'active' && resource._id !== QUIZZES_ID)
     .sort((a, b) => newest(b).localeCompare(newest(a)))
     .slice(0, count);
 }
