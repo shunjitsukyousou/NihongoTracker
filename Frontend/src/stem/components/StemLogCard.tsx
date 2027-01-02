@@ -25,7 +25,7 @@ function unitsText({ units, resource }: StemLog) {
     : `${units} ${plural(units, 'lecture', 'lectures')}`;
 }
 
-/** `isRow` gives the short form of the activity on the profile. */
+/** `isRow` gives the short form of the activity on Home and on the profile. */
 export default function StemLogCard({ log, tree, isRow = false }: { log: StemLog; tree: TopicTree; isRow?: boolean }) {
   const navigate = useNavigate();
   const { formatDateOnly } = useDateFormatting();
