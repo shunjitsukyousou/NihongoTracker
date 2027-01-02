@@ -24,6 +24,17 @@ pub fn skill_id(subject: &str, key: &str) -> Option<&'static str> {
     }
 }
 
+/// The ID of a field that the app brings.
+pub fn field_id(subject: &str, field: &str) -> Option<String> {
+    #[cfg(feature = "stem")]
+    return nihongotracker_stem::field_id(subject, field);
+    #[cfg(not(feature = "stem"))]
+    {
+        let _ = (subject, field);
+        None
+    }
+}
+
 /// The STEM study of one day.
 #[derive(Default)]
 pub struct StudyDay {
@@ -302,6 +313,11 @@ mod on {
             found.map(|noted| Noted { source: source(noted.source), id: noted.id, name: noted.name, date: noted.date, text: noted.text }).collect()
         }
 
+        /// The topics for a log of quizzes, from the topics of these quizzes.
+        pub fn quiz_topics(&self, ids: &[String]) -> Vec<String> {
+            self.0.quiz_topics(ids)
+        }
+
         pub fn resource_title(&self, id: &str) -> Option<String> {
             self.0.resource_title(id)
         }
@@ -530,6 +546,10 @@ mod off {
         }
 
         pub fn texts(&self, _is_wanted: impl Fn(&str) -> bool) -> Vec<Noted> {
+            Vec::new()
+        }
+
+        pub fn quiz_topics(&self, _ids: &[String]) -> Vec<String> {
             Vec::new()
         }
 

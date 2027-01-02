@@ -58,6 +58,7 @@ cargo clippy --all-targets
 - A topic with no parents is a subject. The level is 1 for a subject, 2 for a field, and 3 for a topic. When the parents have different levels, the longest path gives the level.
 - `topics::Tree` reads the tree. Always use it, and never read `parents` of a record directly.
 - A deleted topic stays as a record. The tree reads it as its parents, or as the topic that it was merged into. So its children and its records move up, and no other record changes. A record with only a deleted field still counts for the subject.
+- `topics::of_quizzes` gives the topics for a log of the quizzes of the host (`Stem::quiz_topics`): the lowest ones, and only their fields when there are more than 10. Time does not split between topics, so each topic of the log shows all of its time, and the field and the subject count it once.
 - A subject that has fields of its own cannot be deleted. Its fields would become subjects.
 - A note on a topic (`topicNote`) is a record of its own, so a change of the topic on another computer never removes it. A merge changes no note: the target shows its own one and the ones of the merged topics. The next save writes one text and removes the others. The note of a deleted topic stays in the database and does not show.
 - Two computers can change the tree at the same time and make a loop, a fourth level, or two siblings with one name. The tree shows all topics in the same way on all computers, and the user can repair it. Only a new problem stops a change.
@@ -209,7 +210,7 @@ All routes are under `/api/stem`. In a `PATCH`, a missing field stays as it is, 
 | `/resources/{id}/sections/bulk` | `POST` with `text`, one section on each line. An indented line is a section of the chapter above it |
 | `/resources/{id}/sections/order` | `PUT` with `sections`, all IDs in the new order |
 | `/sections/{id}` | `PATCH`, `DELETE` |
-| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `search`, `page`, and `limit`. `POST` with an optional `Idempotency-Key` |
+| `/logs` | `GET` with `resource`, `section`, `topic`, `from`, `to`, `search`, `page`, and `limit`. `POST` with an optional `Idempotency-Key`. The resource `57e100000000000000000001` (`QUIZZES_ID`) is the one of the quizzes: a new log with it makes it, or brings it back after a delete |
 | `/logs/bulk` | `PATCH` with `ids` and `updates` (`date`, `addTopics`), `DELETE` with `ids`. A missing log stops the request |
 | `/logs/deleted` | `GET`: the logs that this computer deleted in the last 30 days |
 | `/logs/deleted/restore` | `POST` with `ids`. The logs come back with their tries and the status of their sections |

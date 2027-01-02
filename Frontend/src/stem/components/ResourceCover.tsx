@@ -6,6 +6,7 @@ import {
   GraduationCap,
   Library,
   ListChecks,
+  MessageCircleQuestionMark,
   Presentation,
   ScrollText,
   type LucideIcon,
@@ -20,6 +21,7 @@ const KIND_ICONS: Record<ResourceKind, LucideIcon> = {
   'past-exam': ScrollText,
   video: CirclePlay,
   paper: FileText,
+  quiz: MessageCircleQuestionMark,
   other: Library,
 };
 

@@ -113,7 +113,7 @@ export default function StemLogCard({ log, tree, isRow = false }: { log: StemLog
           <h3 className="font-semibold break-words">
             {resource && !resource.deleted ? (
               <Link to={`/stem/resources/${resource._id}`} className="hover:underline">
-                {title}
+                {resource.title}
               </Link>
             ) : (
               title

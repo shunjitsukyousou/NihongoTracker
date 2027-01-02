@@ -1,7 +1,8 @@
 //! The skills of STEM that the quizzes train. An own quiz names its skill, or takes the one of the quiz
 //! that holds it. The quizzes of the app are not in the database, so `data/quiz-skills.json` has theirs.
-//! `Frontend/src/quiz/generators/skills.test.ts` writes this file.
-use std::collections::BTreeMap;
+//! `Frontend/src/quiz/generators/skills.test.ts` writes this file. A quiz of a subject without a map has a
+//! field in `data/quiz-fields.json`, which `fields.test.ts` writes.
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use chrono::{DateTime, Utc};
@@ -24,6 +25,31 @@ static OF_APP: LazyLock<BTreeMap<String, &'static str>> = LazyLock::new(|| {
     }
     found
 });
+
+/// The quizzes of the app without a skill, with the IDs of their fields, such as the ones of Physics. Only a
+/// log uses a field, because a field has no state.
+static FIELDS: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
+    let subjects: SubjectSkills = serde_json::from_str(include_str!("data/quiz-fields.json")).expect("a test reads quiz-fields.json");
+    let mut found = BTreeMap::new();
+    for (subject, fields) in subjects {
+        for (name, quizzes) in fields {
+            let Some(field) = stem::field_id(&subject, &name) else { continue };
+            found.extend(quizzes.into_iter().map(|quiz| (quiz, field.clone())));
+        }
+    }
+    found
+});
+
+/// The topics of some quizzes, without repeats: the skill of each one, its field, or the subject of the
+/// channel. A deleted quiz has only the subject.
+pub fn topics(store: &Store, channel: &str, quizzes: &[&str]) -> Vec<String> {
+    let topic = |quiz: &str| {
+        let own = store.document(Kind::QuizDeck, quiz).and_then(|deck| nearest(store, deck, "skill"));
+        own.or_else(|| OF_APP.get(quiz).copied()).or_else(|| FIELDS.get(quiz).map(String::as_str)).unwrap_or(channel).to_string()
+    };
+    let mut seen = BTreeSet::new();
+    quizzes.iter().copied().map(topic).filter(|topic| seen.insert(topic.clone())).collect()
+}
 
 /// The ID of the skill of each quiz that has one.
 pub fn all(store: &Store) -> BTreeMap<&str, &str> {
@@ -66,5 +92,16 @@ mod tests {
             }
         }
         assert!(OF_APP.len() > 700);
+    }
+
+    #[test]
+    fn each_field_of_the_file_is_in_the_subject() {
+        let subjects: SubjectSkills = serde_json::from_str(include_str!("data/quiz-fields.json")).unwrap();
+        for (subject, fields) in &subjects {
+            for name in fields.keys() {
+                assert!(stem::field_id(subject, name).is_some(), "{subject} has no field {name}");
+            }
+        }
+        assert!(FIELDS.len() > 200);
     }
 }

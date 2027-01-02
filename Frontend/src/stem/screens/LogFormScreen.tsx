@@ -60,7 +60,7 @@ import { formOfTimer, timesOfTimer, type ProblemTimer } from '../problemTimer';
 import { stemKeys } from '../queryKeys';
 import { useStemChange, useStemResource, useStemResources, useStemTopics } from '../queries';
 import type { TopicTree } from '../topicTree';
-import type { StemLog } from '../types';
+import { QUIZZES_ID, type StemLog, type StemResource } from '../types';
 import { usePhotoPreviews } from '../usePhotoPreviews';
 
 const SECTION_BADGE = 'badge badge-soft h-auto min-w-0 max-w-full py-1 break-words whitespace-normal';
@@ -150,7 +150,8 @@ function withMeasured(form: LogForm, { values = {} }: LogStart, tree: TopicTree)
     hours: String(values.hours || ''),
     minutes: String(values.minutes || ''),
     date: values.day ?? form.date,
-    topics: values.topic && tree.get(values.topic) ? [values.topic] : form.topics,
+    resourceId: values.resourceId ?? form.resourceId,
+    topics: values.topics?.filter((id) => tree.get(id)) ?? form.topics,
     note: values.description ? `Quiz: ${values.description}` : form.note,
   };
 }
@@ -203,19 +204,25 @@ function LogFormFields({
   const dirty = JSON.stringify(ownForm) !== JSON.stringify(start);
 
   const { tree } = useStemTopics();
-  const { data: resources = [] } = useStemResources();
+  const { data: saved = [] } = useStemResources();
   const { resourceId } = ownForm;
-  const resourceQuery = useStemResource(resourceId ?? '', Boolean(resourceId));
+  // The save of the first log of quizzes makes their resource, so the list does not have it before.
+  const lacksQuizzes = !log && start.resourceId === QUIZZES_ID && !saved.some((other) => other._id === QUIZZES_ID);
+  const resources: Pick<StemResource, '_id' | 'title' | 'lastSections'>[] = lacksQuizzes
+    ? [{ _id: QUIZZES_ID, title: 'Quizzes', lastSections: null }, ...saved]
+    : saved;
+  const isUnmade = lacksQuizzes && resourceId === QUIZZES_ID;
+  const resourceQuery = useStemResource(resourceId ?? '', Boolean(resourceId) && !isUnmade);
   const exerciseQuery = useQuery({
     queryKey: stemKeys.exercises({ resource: resourceId ?? '' }),
     queryFn: () => getStemExercisesFn({ resource: resourceId! }),
-    enabled: Boolean(resourceId),
+    enabled: Boolean(resourceId) && !isUnmade,
   });
   // The page of a deleted resource is gone, but its logs stay.
   const isDeleted = Boolean(log?.resource?.deleted) && resourceId === log?.resourceId;
   const resource = (resourceId && resourceQuery.data) || null;
   const form = adoptTopic(ownForm, resource);
-  const isReady = !resourceId || isDeleted || Boolean(resource && exerciseQuery.data);
+  const isReady = !resourceId || isDeleted || isUnmade || Boolean(resource && exerciseQuery.data);
   const loadError = !isReady && (resourceQuery.error ?? exerciseQuery.error);
   const data = { resource, exercises: (resourceId && exerciseQuery.data) || [], tree, log };
   const views = readRows(form, data);
@@ -351,7 +358,7 @@ function LogFormFields({
             !log && (
               <StartTimerButton
                 className={BTN.action}
-                start={{ resourceId, sectionId: form.sections[0], topicId: form.topics[0] }}
+                start={{ resourceId: isUnmade ? null : resourceId, sectionId: form.sections[0], topicId: form.topics[0] }}
               />
             )
           )}

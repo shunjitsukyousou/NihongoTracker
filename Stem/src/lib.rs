@@ -41,6 +41,7 @@ pub use goals::TimedStudy;
 pub use mentions::{Noted, Source, TopicCard};
 pub use error::{report_errors_to, Error, Result};
 pub use reviews::{ClockOf, DayOf, QuizAnswer};
+pub use seeds::field_id;
 pub use skills::id_of_app as skill_id;
 pub use stats::{LanguageStudy, StudyDay};
 pub use store::{ReplacedNote, Store, SCHEMA_VERSION};

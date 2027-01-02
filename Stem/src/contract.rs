@@ -17,7 +17,7 @@ use ts_rs::{Config, TS};
 
 use crate::model::{Origin, Outcome, Pages, Place};
 use crate::views::*;
-use crate::{mastery, router, Stem, Store};
+use crate::{mastery, resources, router, Stem, Store};
 
 /// The TypeScript names for fields that are numbers and texts in Rust.
 macro_rules! names {
@@ -341,6 +341,12 @@ fn typescript() -> String {
         out,
         "\n/** What a solid skill needs. The score is in percent. */\nexport const SOLID = {{ exercises: {}, rightDays: {}, score: {} }} as const;\n",
         mastery::EXERCISES, mastery::RIGHT_DAYS, mastery::SCORE,
+    )
+    .unwrap();
+    write!(
+        out,
+        "\n/** The resource of the logs from quizzes. The first such log makes it. */\nexport const QUIZZES_ID = '{}';\n",
+        resources::QUIZZES_ID,
     )
     .unwrap();
     // JSON has no large integers, and all numbers here are small.

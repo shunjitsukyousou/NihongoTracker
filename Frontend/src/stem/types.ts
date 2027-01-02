@@ -12,6 +12,7 @@ export const RESOURCE_KINDS = [
   'past-exam',
   'video',
   'paper',
+  'quiz',
   'other',
 ] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
@@ -74,6 +75,9 @@ export type GoalPeriod = (typeof GOAL_PERIODS)[number];
 
 /** What a solid skill needs. The score is in percent. */
 export const SOLID = { exercises: 5, rightDays: 2, score: 80 } as const;
+
+/** The resource of the logs from quizzes. The first such log makes it. */
+export const QUIZZES_ID = '57e100000000000000000001';
 
 export type Pages = {
   from: number;

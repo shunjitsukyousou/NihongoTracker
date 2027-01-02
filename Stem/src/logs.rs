@@ -232,6 +232,7 @@ fn save(store: &mut Store, mut log: Log, body: &Value, operation: Option<&str>) 
         return Err(Error::invalid("doneSections"));
     }
     let mut changes = resources::save_log(store, &mut log, done.as_deref());
+    changes.extend(resources::quizzes_for(store, &log).map(Change::put));
     changes.push(Change::put(log));
     changes.extend(rows.changes);
     store.apply(changes)

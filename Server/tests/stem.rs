@@ -597,6 +597,47 @@ async fn the_answers_of_the_quizzes_reach_the_skills() {
 }
 
 #[tokio::test]
+async fn the_time_of_the_quizzes_has_their_topics() {
+    let app = router(new_app(), None);
+    let topics = get(&app, "/stem/topics").await;
+    let topic = |name: &str| topics.as_array().unwrap().iter().find(|topic| topic["name"] == name).unwrap()["_id"].clone();
+    let (math, physics, vieta, optics) = (topic("Math"), topic("Physics"), topic("Sums and products of roots (Vieta)"), topic("Optics"));
+    let fractions = topic("Fractions, decimals, and ratios");
+    let of_app = get(&app, "/quiz/skills").await;
+    let of_app = of_app.as_object().unwrap().iter().find(|(_, skill)| **skill == fractions).unwrap().0.clone();
+    let fields: Value = serde_json::from_str(include_str!("../src/data/quiz-fields.json")).unwrap();
+    let light = &fields["Physics"]["Optics"][0];
+    let deck = json!({ "channel": math, "name": "sums", "title": "Sums", "instructions": "", "skill": vieta, "cards": [{ "question": "1", "answers": ["1"] }] });
+    let own = call(&app, "POST", "/quiz/decks", deck).await.1["_id"].clone();
+
+    let gone = json!("aaaaaaaaaaaaaaaaaaaaaaaa");
+    let finish = async |channel: &Value, quizzes: &[&Value], more: Value| {
+        let answer = |quiz: &&Value| json!({ "deckId": quiz, "question": "1", "answer": "1", "note": "", "typed": "", "right": true, "tries": 1, "seconds": 20 });
+        let answers: Vec<Value> = quizzes.iter().map(answer).collect();
+        let mut body = json!({ "channel": channel, "title": "Mix", "startedAt": "2026-12-26T10:00:00Z", "endedAt": "2026-12-26T10:05:00Z", "answers": answers });
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        assert_eq!(call(&app, "POST", "/quiz/reports", body).await.0, 201);
+    };
+    // A deleted quiz has only the subject, which the other topics name already.
+    finish(&math, &[&own, &gone], json!({})).await;
+    // The time of the questions without an answer counts, so their topics do too.
+    let blank = json!({ "deckId": of_app, "question": "1", "answer": "1", "note": "", "typed": "", "right": false, "tries": 0, "seconds": 5, "place": 2, "points": 5, "flagged": false });
+    finish(&math, &[&own], json!({ "kind": "mock", "minutes": 60, "blanks": [blank] })).await;
+    finish(&physics, &[light, light], json!({})).await;
+    finish(&json!("ja"), &[&gone, &gone], json!({})).await;
+
+    let waiting = get(&app, "/quiz/time").await;
+    let of = |channel: &Value| waiting.as_array().unwrap().iter().find(|time| time["channel"] == *channel).unwrap()["topics"].clone();
+    assert_eq!(of(&math), json!([vieta, fractions]));
+    assert_eq!(of(&physics), json!([optics]));
+    assert_eq!(of(&json!("ja")), Value::Null);
+
+    // Without its quiz, the time keeps the subject.
+    assert_eq!(call(&app, "DELETE", &format!("/quiz/decks/{}", own.as_str().unwrap()), json!({})).await.0, 204);
+    assert_eq!(get(&app, "/quiz/time").await.as_array().unwrap().iter().find(|time| time["channel"] == math).unwrap()["topics"], json!([fractions]));
+}
+
+#[tokio::test]
 async fn stem_study_in_a_language_counts_for_the_language() {
     let app = router(new_app(), None);
     let user = get(&app, "/users/me").await["username"].as_str().unwrap().to_string();

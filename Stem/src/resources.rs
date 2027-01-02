@@ -22,6 +22,10 @@ const ACTIVE: &str = RESOURCE_STATUSES[1];
 pub const FINISHED: &str = RESOURCE_STATUSES[3];
 const DROPPED: &str = RESOURCE_STATUSES[4];
 
+/// The resource of the logs from the quizzes of the host. The first such log makes it. Never change the
+/// ID, because all computers must make the same one.
+pub const QUIZZES_ID: &str = "57e100000000000000000001";
+
 const MAX_TITLE: usize = 300;
 const MAX_LINK: usize = 2000;
 const MAX_AUTHORS: usize = 50;
@@ -51,13 +55,28 @@ pub fn read_for_goal(store: &Store, value: &Value) -> Result<Option<String>> {
 }
 
 /// Reads the resource of a log. A deleted resource is allowed, because another window can
-/// have an older copy of the form, and an old log keeps its resource.
+/// have an older copy of the form, and an old log keeps its resource. The one of the quizzes does not
+/// need to exist, because `quizzes_for` makes it.
 pub fn read_for_log(store: &Store, value: &Value) -> Result<Option<String>> {
     if value.is_null() {
         return Ok(None);
     }
-    let id = value.as_str().filter(|id| store.resources().contains_key(*id));
+    let id = value.as_str().filter(|id| *id == QUIZZES_ID || store.resources().contains_key(*id));
     id.map(|id| Some(id.into())).ok_or_else(not_found)
+}
+
+/// The resource of the quizzes, when a log newly takes it and the user has none. A deleted one comes back.
+/// It has no topics, because each log has the ones of its quizzes.
+pub fn quizzes_for(store: &Store, log: &Log) -> Option<Resource> {
+    let is = |log: &Log| log.resource_id.as_deref() == Some(QUIZZES_ID);
+    if !is(log) || store.logs().get(&log.id).is_some_and(is) {
+        return None;
+    }
+    match store.resources().get(QUIZZES_ID) {
+        Some(resource) if !resource.deleted => None,
+        Some(resource) => Some(Resource { deleted: false, updated_at: Utc::now(), ..resource.clone() }),
+        None => Some(new_resource(QUIZZES_ID.into(), "quiz".into(), "Quizzes".into(), 3)),
+    }
 }
 
 /// Checks that a section belongs to a resource.
@@ -381,26 +400,31 @@ fn change(store: &Store, resource: &mut Resource, body: &Value) -> Result<()> {
     Ok(())
 }
 
-pub fn create(store: &mut Store, body: &Value) -> Result<String> {
+fn new_resource(id: String, kind: String, title: String, level: i64) -> Resource {
     let now = Utc::now();
-    let mut resource = Resource {
-        id: new_id(),
-        kind: input::choice(&body["kind"], "kind", &RESOURCE_KINDS)?,
-        title: read_title(&body["title"])?,
+    Resource {
+        id,
+        kind,
+        title,
         authors: Vec::new(),
         link: None,
         image: None,
         length: None,
         language: None,
         topics: Vec::new(),
-        level: read_level(&body["level"])?,
-        status: "active".into(),
+        level,
+        status: ACTIVE.into(),
         finished_at: None,
         deleted: false,
         created_at: now,
         updated_at: now,
         other: Default::default(),
-    };
+    }
+}
+
+pub fn create(store: &mut Store, body: &Value) -> Result<String> {
+    let kind = input::choice(&body["kind"], "kind", &RESOURCE_KINDS)?;
+    let mut resource = new_resource(new_id(), kind, read_title(&body["title"])?, read_level(&body["level"])?);
     change(store, &mut resource, body)?;
     // The user can add a book of the past, so this moment is not the one when it was finished.
     resource.finished_at = None;

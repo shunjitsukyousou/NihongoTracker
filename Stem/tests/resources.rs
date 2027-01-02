@@ -265,3 +265,40 @@ async fn a_restored_log_brings_its_tries_and_status_back() {
     let again = app.fails("POST", "/logs/deleted/restore", json!({ "ids": [id] })).await;
     assert_eq!(again, (404, "stem.deletedLogNotFound".into()));
 }
+
+#[tokio::test]
+async fn the_first_log_of_quizzes_makes_their_resource() {
+    let app = computer();
+    let (roots, powers) = (app.topic("Math/Algebra/Roots and rational exponents").await, app.topic("Math/Algebra/Integer powers").await);
+    let (math, algebra) = (app.topic("Math").await, app.topic("Math/Algebra").await);
+    let quizzes = "57e100000000000000000001";
+    assert_eq!(app.fails("GET", &format!("/resources/{quizzes}"), json!({})).await.0, 404);
+    // A log without study saves nothing, and so makes no resource.
+    assert_eq!(app.fails("POST", "/logs", json!({ "resourceId": quizzes, "topics": [roots] })).await.1, "stem.logEmpty");
+    assert_eq!(app.get("/resources").await, json!([]));
+
+    let study = json!({ "resourceId": quizzes, "topics": [roots, powers], "minutes": 20 });
+    let log = app.call("POST", "/logs", study.clone()).await;
+    assert_eq!((&log["resource"]["kind"], &log["resource"]["title"]), (&json!("quiz"), &json!("Quizzes")));
+    let resource = app.get("/resources").await[0].clone();
+    assert_eq!((&resource["_id"], &resource["minutes"], &resource["topics"]), (&json!(quizzes), &json!(20), &json!([])));
+
+    // The time counts once for the subject and the field, and each topic shows all of it.
+    let stats = app.get("/stats?kind=quiz").await;
+    assert_eq!((&stats["totals"]["minutes"], &stats["days"][0]["subjects"]), (&json!(20), &json!({ math.clone(): 20.0 })));
+    for topic in [&math, &algebra, &roots, &powers] {
+        let found = stats["topics"].as_array().unwrap().iter().find(|found| found["_id"] == **topic).unwrap();
+        assert_eq!(found["minutes"], 20);
+    }
+
+    // The next log keeps the changes of the user, and a deleted resource comes back only for a new log.
+    let path = format!("/resources/{quizzes}");
+    app.call("PATCH", &path, json!({ "title": "My quizzes" })).await;
+    app.call("POST", "/logs", study.clone()).await;
+    assert_eq!(names(&app.get("/resources").await, "title"), ["My quizzes"]);
+    app.call("DELETE", &path, json!({})).await;
+    app.call("PATCH", &format!("/logs/{}", id(&log)), json!({ "resourceId": quizzes, "minutes": 25, "topics": [powers] })).await;
+    assert_eq!(app.get("/resources").await, json!([]));
+    app.call("POST", "/logs", study).await;
+    assert_eq!(names(&app.get("/resources").await, "title"), ["My quizzes"]);
+}

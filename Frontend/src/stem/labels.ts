@@ -17,6 +17,7 @@ export const KIND_LABELS: Record<ResourceKind, string> = {
   'past-exam': 'Past exam',
   video: 'Video',
   paper: 'Paper',
+  quiz: 'Quiz',
   other: 'Other',
 };
 

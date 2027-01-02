@@ -575,8 +575,9 @@ pub fn delete_report(store: &mut Store, id: &str) -> Result<()> {
 }
 
 /// The time of the quizzes that no log has yet, for each channel and each day, the oldest day first. Only
-/// a day with one quiz has its real moments, because the others have pauses between them.
-pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
+/// a day with one quiz has its real moments, because the others have pauses between them. A STEM channel has
+/// the topics for its log, which `topics` gives for the channel and the quizzes of the answers.
+pub fn time_to_log(store: &Store, rule: DayRule, topics: impl Fn(&str, &[&str]) -> Vec<String>) -> Value {
     let mut days: BTreeMap<(NaiveDate, &str), Vec<&Value>> = BTreeMap::new();
     for report in store.documents(Kind::QuizReport).filter(|report| report["isLogged"] != true) {
         let (Some(ended), Some(channel)) = (read_moment(&report["endedAt"]), report["channel"].as_str()) else { continue };
@@ -585,7 +586,11 @@ pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
     let view = |((day, channel), mut reports): ((NaiveDate, &str), Vec<&Value>)| {
         reports.sort_by_key(|report| (report["endedAt"].as_str(), report["_id"].as_str()));
         let answers = reports.iter().flat_map(|report| [&report["answers"], &report["blanks"]].into_iter().filter_map(Value::as_array).flatten());
-        let seconds: f64 = answers.filter_map(|answer| answer["seconds"].as_f64()).sum();
+        let answers: Vec<&Value> = answers.collect();
+        let seconds: f64 = answers.iter().filter_map(|answer| answer["seconds"].as_f64()).sum();
+        if seconds < MIN_LOG_SECONDS {
+            return None;
+        }
         let mut titles: Vec<&Value> = Vec::new();
         for report in &reports {
             if !titles.contains(&&report["title"]) {
@@ -598,7 +603,12 @@ pub fn time_to_log(store: &Store, rule: DayRule) -> Value {
             view["startedAt"] = report["startedAt"].clone();
             view["endedAt"] = report["endedAt"].clone();
         }
-        (seconds >= MIN_LOG_SECONDS).then_some(view)
+        if is_id(channel) {
+            let mut seen = HashSet::new();
+            let quizzes: Vec<&str> = answers.iter().filter_map(|answer| answer["deckId"].as_str()).filter(|quiz| seen.insert(*quiz)).collect();
+            view["topics"] = json!(topics(channel, &quizzes));
+        }
+        Some(view)
     };
     days.into_iter().filter_map(view).collect()
 }

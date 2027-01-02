@@ -536,9 +536,9 @@ test('makes a quiz from an Anki deck, with its files', async ({ page, request })
 });
 
 /** Adds the report of a quiz that ended this many minutes ago. */
-async function addReport(request: APIRequestContext, channel: string, title: string, seconds: number, minutesAgo = 1) {
+async function addReport(request: APIRequestContext, channel: string, title: string, seconds: number, minutesAgo = 1, deckId = '57e000000000000000000001') {
   const ended = Date.now() - minutesAgo * 60_000;
-  const answer = { deckId: '57e000000000000000000001', question: '駅', answer: 'えき', note: '', typed: '', right: true, tries: 1, seconds: 15 };
+  const answer = { deckId, question: '駅', answer: 'えき', note: '', typed: '', right: true, tries: 1, seconds: 15 };
   const data = {
     channel, title, startedAt: new Date(ended - seconds * 1000).toISOString(), endedAt: new Date(ended).toISOString(),
     answers: Array.from({ length: seconds / 15 }, () => answer),
@@ -548,10 +548,14 @@ async function addReport(request: APIRequestContext, channel: string, title: str
 }
 
 test('logs the time of the quizzes from Home', async ({ page, request }) => {
-  const subjects: { _id: string; name: string }[] = await (await request.get('/api/stem/topics')).json();
-  const math = subjects.find(({ name }) => name === 'Math')!._id;
+  const topics: { _id: string; name: string }[] = await (await request.get('/api/stem/topics')).json();
+  const topic = (wanted: string) => topics.find(({ name }) => name === wanted)!._id;
+  const [math, powers, roots] = ['Math', 'Integer powers', 'Roots and rational exponents'].map(topic);
+  const skills: Record<string, string> = await (await request.get('/api/quiz/skills')).json();
+  const quizOf = (skill: string) => Object.keys(skills).find((quiz) => skills[quiz] === skill);
   await addReport(request, 'ja', 'Station words', 600);
-  await addReport(request, math, 'Triangles', 300);
+  await addReport(request, math, 'Powers', 150, 2, quizOf(powers));
+  await addReport(request, math, 'Roots', 150, 1, quizOf(roots));
   // The animation after a log covers the page, and a new level adds a second part to it.
   await page.addLocatorHandler(page.getByRole('button', { name: 'Mute sounds' }), async (mute) => {
     await expect(async () => {
@@ -577,11 +581,12 @@ test('logs the time of the quizzes from Home', async ({ page, request }) => {
   await page.getByRole('region', { name: 'Quiz time in Math' }).getByRole('button', { name: 'Log' }).click();
   await expect(page).toHaveURL(/\/stem\/log$/);
   await expect(page.getByRole('textbox', { name: 'Minutes' })).toHaveValue('5');
+  await expect(page.getByRole('button', { name: 'Resource', exact: true })).toHaveText('Quizzes');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('region', { name: 'Quiz time in Math' })).toHaveCount(0);
   const { logs } = await (await request.get('/api/stem/logs')).json();
-  expect(logs[0]).toMatchObject({ minutes: 5, topics: [math], note: 'Quiz: Triangles' });
+  expect(logs[0]).toMatchObject({ minutes: 5, topics: [powers, roots], note: 'Quiz: Powers, Roots', resource: { title: 'Quizzes', kind: 'quiz' } });
 
   // "Log all" saves both kinds. A skip only takes the time off the list.
   await addReport(request, 'ja', 'Numbers', 120);
@@ -589,6 +594,9 @@ test('logs the time of the quizzes from Home', async ({ page, request }) => {
   await page.reload();
   await page.getByRole('region', { name: 'Time to log' }).getByRole('button', { name: 'Log all' }).click();
   await expect(page.getByText('2 logs saved, 5 min')).toBeVisible();
+  // A quiz that is gone leaves only the subject.
+  const all: { note: string }[] = (await (await request.get('/api/stem/logs')).json()).logs;
+  expect(all.find(({ note }) => note === 'Quiz: Circles')).toMatchObject({ minutes: 3, topics: [math], resource: { kind: 'quiz' } });
   await addReport(request, 'ja', 'Colors', 60);
   await page.goto('/quiz?tab=reports');
   await page.getByRole('region', { name: 'Quiz time in Japanese' }).getByRole('button', { name: 'Skip' }).click();

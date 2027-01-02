@@ -1,7 +1,7 @@
 import type { IAnkiDeck, IAnkiPending } from '../api/ankiApi';
 import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
 import type { QuizTime } from '../api/quizApi';
-import type { LogChange } from '../stem/types';
+import { QUIZZES_ID, type LogChange } from '../stem/types';
 import type { ICreateLog } from '../types';
 import { parseDateValue } from './dateInput';
 import type { LogValues } from './logStart';
@@ -134,6 +134,9 @@ export function quizNames({ titles }: QuizTime) {
   return names.length > MAX_NAMES ? `${names.slice(0, MAX_NAMES - 3)}...` : names;
 }
 
+/** The topics of the quizzes. When the server finds none, the log has the subject. */
+export const quizTopics = ({ topics, channel }: QuizTime) => (topics?.length ? topics : [channel]);
+
 /** The moment of a log for a day of quizzes. */
 const quizMoment = (time: QuizTime, today: string, zone: Zone): LogMoment =>
   momentOfLog(time.day === today ? undefined : parseDateValue(time.day), zone, time);
@@ -146,7 +149,8 @@ export function quizToLog(time: QuizTime, today: string, zone: Zone): TimeToLog 
   const minutes = measuredMinutes(time.seconds);
   if (!isLanguageChannel(time.channel)) {
     const { date = new Date(), dayOnly = false, ...times } = moment;
-    return { ...item, stemLog: { ...times, date: date.toISOString(), dayOnly, topics: [time.channel], minutes, note: quizNote(time) } };
+    const study = { resourceId: QUIZZES_ID, topics: quizTopics(time), minutes, note: quizNote(time) };
+    return { ...item, stemLog: { ...times, date: date.toISOString(), dayOnly, ...study } };
   }
   const log: ICreateLog = {
     type: 'quiz', description: item.name, mediaTitle: item.name, time: minutes, language: time.channel, isAdult: false,
