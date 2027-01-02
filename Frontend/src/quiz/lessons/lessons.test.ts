@@ -8,7 +8,7 @@ import { LESSONS_OF, lessonsOf, newLessons } from '.';
 import { hasExample, loadLessons, readLines } from './text';
 
 const [MATH, PHYSICS] = ['57e000000000010000000000', '57e000000000020000000000'];
-const SUBJECTS = [[MATH, 'math', 489], [PHYSICS, 'physics', 76], ['zh', 'chinese', 32]] as const;
+const SUBJECTS = [[MATH, 'math', 510], [PHYSICS, 'physics', 76], ['zh', 'chinese', 32]] as const;
 const indexOf = (channel: string) => buildDeckIndex(GENERATED_DECKS.filter((deck) => deck.channel === channel));
 
 it('knows each name of the list', () => {

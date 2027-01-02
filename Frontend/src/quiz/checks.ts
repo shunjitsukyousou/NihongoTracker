@@ -7,6 +7,7 @@ import { factorCount, isExpanded, readExpression, termCount, valueOf, variablesO
  * can ask for one of two equal forms.
  * - `value`: an equal value or an equal equation, in any form.
  * - `expanded` and `factored`: an equal value in this form.
+ * - `reduced`: an equal value as one fraction without a common factor, as "(x+2)/(x-3)".
  * - `list`: the same values in any order, as "2, 5", "x=5 or x=2", or "±3".
  * - `tuple`: the same values in this order, as a point.
  * - `set`: the same real numbers, as an interval or as an inequality.
@@ -18,7 +19,7 @@ import { factorCount, isExpanded, readExpression, termCount, valueOf, variablesO
  * - `periodic`: the same numbers or intervals for all whole k, as "5pi/6+2kpi" with each other start.
  * - `letters`: the same letters in any order, as the names of points.
  */
-export type Check = 'value' | 'expanded' | 'factored' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'quantity' | 'ratio' | 'letters' | 'periodic';
+export type Check = 'value' | 'expanded' | 'factored' | 'reduced' | 'list' | 'tuple' | 'set' | 'parts' | 'condition' | 'vector' | 'quantity' | 'ratio' | 'letters' | 'periodic';
 
 const POWERS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
@@ -446,6 +447,8 @@ export function passes(check: Check, typed: string, answer: string): boolean {
   // More terms than the answer has are terms that can still be added.
   if (check === 'expanded') return hasForm(a, b, (left, right) => isExpanded(left) && termCount(left) <= termCount(right));
   if (check === 'factored') return hasForm(a, b, (left, right) => factorCount(left) >= factorCount(right));
+  // A factor that is still in both parts, and a sum of fractions, have more letters or more terms.
+  if (check === 'reduced') return hasForm(a, b, (left, right) => termCount(left) <= termCount(right) && variablesOf(left).length <= variablesOf(right).length);
   if (check === 'list') return isSameList(a, b);
   if (check === 'set') return isSameSet(a, b);
   if (check === 'parts') return answer.includes('\\mathrm') ? hasSameQuantities(typed, answer) : hasSameParts(a, b);

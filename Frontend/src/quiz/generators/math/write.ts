@@ -1,5 +1,5 @@
 import { facts } from '../quiz';
-import { fr, type Dice, type Real } from '../tools';
+import { fr, sum, type Dice, type Real } from '../tools';
 
 /** What the quizzes of higher mathematics use to write their questions. */
 
@@ -15,6 +15,8 @@ export const claims = (name: string, title: string, rows: [string, boolean, stri
 
 type Cell = Real | string;
 export const matrix = (rows: Cell[][], kind = 'pmatrix') => `\\begin{${kind}}${rows.map((row) => row.join('&')).join('\\\\')}\\end{${kind}}`;
+/** A system of linear equations for x, y, and z from its numbers. */
+export const system = (rows: number[][], right: number[]) => `\\begin{cases}${rows.map((row, place) => `${sum(...row.map((value, at): [number, string] => [value, 'xyz'[at]]))}=${right[place]}`).join('\\\\')}\\end{cases}`;
 export const determinant = (rows: Cell[][]) => matrix(rows, 'vmatrix');
 export const column = (...values: Cell[]) => matrix(values.map((value) => [value]));
 /** A matrix as an answer, with its rows one after another. */

@@ -209,7 +209,7 @@ function isSame(kind: Quiz['kind'], a: string, b: string): boolean {
     const [left, right] = [splitParts(a), splitParts(b)];
     return left.length === right.length && left.every((part, place) => isSamePart(part, right[place]));
   }
-  return passes(kind === 'expanded' || kind === 'factored' ? 'value' : kind, math(a), math(b));
+  return passes(kind === 'expanded' || kind === 'factored' || kind === 'reduced' ? 'value' : kind, math(a), math(b));
 }
 
 const isSamePart = (a: string, b: string) =>

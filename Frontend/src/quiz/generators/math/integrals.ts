@@ -1,5 +1,5 @@
 import { group, NUMBER, quiz, VALUE, yes, YES_NO } from '../quiz';
-import { fr, INF, piTimes, poly, sum, surd, term, type Real } from '../tools';
+import { fr, INF, piTimes, poly, signed, sum, surd, term, type Fraction, type Real } from '../tools';
 import { claims, exp, factorial, IN_X, integral, power } from './write';
 
 const PI = '输入精确值，可以含 pi。';
@@ -155,6 +155,30 @@ export const integrals = group('integrals', '积分', [
       const [a, b, size] = [d.int(1, 5), d.other(-5, 5), d.int(1, 4)];
       return { q: find(0, size, `\\frac{${sum([1, 'x'], [a + b, ''])}}{x+${a}}`), a: `${size}${b < 0 ? '-' : '+'}${logarithm(Math.abs(b), fr(size + a, a))}`, note: '$\\frac{x+c}{x+a}=1+\\frac{c-a}{x+a}$' };
     }, 75),
+    quiz('integrate-double-factor', '重复的一次因式', '输入精确值，例如 2ln(3/2)-1/6。', 'value', (d) => {
+      const [a, low, size] = [d.int(1, 5), d.int(0, 2), d.int(1, 3)];
+      const high = low + size;
+      const gap = fr(1, low + a).minus(fr(1, high + a));
+      if (d.is()) {
+        const [A, B] = [d.other(-4, 4), d.other(-6, 6)];
+        return { q: find(low, high, `\\frac{${sum([A, 'x'], [A * a + B, ''])}}{(x+${a})^2}`), a: sum([1, logarithm(A, fr(high + a, low + a))], [gap.times(B), '']), note: `分子写成 $${A === 1 ? '' : A === -1 ? '-' : A}(x+${a})${signed(B)}$，即 $\\frac{${A}}{x+${a}}${B < 0 ? '-' : '+'}\\frac{${Math.abs(B)}}{(x+${a})^2}$` };
+      }
+      // 1/((x+b)(x+a)^2) for b = a+s is 1/(x+b) - 1/(x+a) + s/(x+a)^2, because s is 1 or -1.
+      const s = a > 1 ? d.sign() : 1;
+      const b = a + s;
+      return { q: find(low, high, `\\frac{1}{(x+${b})(x+${a})^2}`), a: sum([1, logarithm(1, fr((high + b) * (low + a), (low + b) * (high + a)))], [gap.times(s), '']), note: `$\\frac{1}{(x+${b})(x+${a})^2}=\\frac{1}{x+${b}}-\\frac{1}{x+${a}}${s > 0 ? '+' : '-'}\\frac{1}{(x+${a})^2}$` };
+    }, 120),
+    quiz('integrate-quadratic', '不能分解的二次因式', '输入精确值，例如 ln(2)/2+pi/4。', 'value', (d) => {
+      const [c, a, p, r] = [d.int(1, 4), d.int(1, 4), d.int(1, 6), d.int(1, 6)];
+      if (d.is()) return { q: find(0, c, `\\frac{${sum([p, 'x'], [r, ''])}}{x^2+${c * c}}`), a: `${logarithm(fr(p, 2), 2)}+${piTimes(r, 4 * c)}`, note: '拆成两项：$\\int\\frac{x}{x^2+c^2}\\,\\mathrm{d}x=\\frac{1}{2}\\ln(x^2+c^2)+C$，$\\int\\frac{\\mathrm{d}x}{x^2+c^2}=\\frac{1}{c}\\arctan\\frac{x}{c}+C$' };
+      // With a²+c² above, the parts are 1/(x+a) and (a-x)/(x²+c²).
+      const size = a * a + c * c;
+      return { q: find(0, c, `\\frac{${size}}{(x+${a})(x^2+${c * c})}`), a: `${a === c ? logarithm(fr(1, 2), 2) : `${logarithm(1, fr(a + c, a))}-${logarithm(fr(1, 2), 2)}`}+${piTimes(a, 4 * c)}`, note: `$\\frac{${size}}{(x+${a})(x^2+${c * c})}=\\frac{1}{x+${a}}+\\frac{${a}-x}{x^2+${c * c}}$` };
+    }, 120),
+    quiz('integrate-complete-square', '先配方再积分', PI, 'value', (d) => {
+      const [h, c, isWhole] = [d.other(-5, 5), d.int(1, 5), d.is()];
+      return { q: find(isWhole ? -h - c : -h, c - h, `\\frac{1}{${poly([1, 2 * h, h * h + c * c])}}`), a: piTimes(1, (isWhole ? 2 : 4) * c), note: `分母 $=(x${signed(h)})^2+${c * c}$，$\\int\\frac{\\mathrm{d}u}{u^2+c^2}=\\frac{1}{c}\\arctan\\frac{u}{c}+C$` };
+    }, 75),
   ]),
   group('improper-integrals', '反常积分', [
     quiz('improper-value', '反常积分的值', NUMBER, 'number', (d) => {
@@ -210,6 +234,18 @@ export const integrals = group('integrals', '积分', [
       if (kind === 1) return { q: find(0, a, `\\frac{1}{(x^2+${a * a})\\sqrt{x^2+${a * a}}}`), a: surd(fr(1, 2 * a * a), 2), note: '设 $x=a\\tan\\theta$，得 $\\frac{1}{a^2}\\sin\\theta$' };
       return { q: find(0, a, `\\frac{1}{(x^2+${a * a})^2}`), a: `${piTimes(1, 8 * a ** 3)}+${fr(1, 4 * a ** 3)}`, note: '设 $x=a\\tan\\theta$，得 $\\frac{1}{a^3}\\cos^2\\theta$' };
     }, 90),
+    quiz('substitute-secant', '含 x²-a²', '输入精确值，可以含 pi 与 ln。', 'value', (d) => {
+      const [a, kind] = [d.int(1, 6), d.int(0, 3)];
+      const root = `\\sqrt{x^2-${a * a}}`;
+      if (kind === 0) return { q: find(a, 2 * a, `\\frac{${root}}{x}`), a: `${surd(a, 3)}-${piTimes(a, 3)}`, note: '设 $x=\\frac{a}{\\cos\\theta}$，得 $a\\int\\tan^2\\theta\\,\\mathrm{d}\\theta=a(\\tan\\theta-\\theta)$，$\\theta$ 从 0 到 $\\frac{\\pi}{3}$' };
+      if (kind === 1) return { q: find(surd(a, 2), 2 * a, `\\frac{1}{x${root}}`), a: piTimes(1, 12 * a), note: '设 $x=\\frac{a}{\\cos\\theta}$，得 $\\frac{1}{a}\\int\\mathrm{d}\\theta$，$\\theta$ 从 $\\frac{\\pi}{4}$ 到 $\\frac{\\pi}{3}$' };
+      if (kind === 2) return { q: find(a, 2 * a, `\\frac{1}{x^2${root}}`), a: surd(fr(1, 2 * a * a), 3), note: '设 $x=\\frac{a}{\\cos\\theta}$，得 $\\frac{1}{a^2}\\int\\cos\\theta\\,\\mathrm{d}\\theta$，$\\theta$ 从 0 到 $\\frac{\\pi}{3}$' };
+      // At these x, both x and the root are in the ratio of a right triangle, so the logarithm has a fraction inside.
+      const [[low, one], [high, other]] = d.pick<[[Fraction, Fraction], [Fraction, Fraction]]>([
+        [[fr(5, 4), fr(2)], [fr(5, 3), fr(3)]], [[fr(5, 4), fr(2)], [fr(13, 5), fr(5)]], [[fr(5, 3), fr(3)], [fr(13, 5), fr(5)]], [[fr(1), fr(1)], [fr(5, 4), fr(2)]], [[fr(1), fr(1)], [fr(5, 3), fr(3)]],
+      ]);
+      return { q: find(low.times(a), high.times(a), `\\frac{1}{${root}}`), a: logarithm(1, other.over(one)), note: '$\\int\\frac{\\mathrm{d}x}{\\sqrt{x^2-a^2}}=\\ln\\left(x+\\sqrt{x^2-a^2}\\right)+C$' };
+    }, 120),
   ]),
   group('reduction-formulas', '递推公式', [
     quiz('sine-power-integral', '正弦的 n 次幂', PI, 'value', (d) => {

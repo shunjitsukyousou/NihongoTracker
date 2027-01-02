@@ -401,13 +401,13 @@ export const spaceVectors = group('vectors-in-space', '空间向量', [
 export const complexText = (a: Parameters<typeof sum>[0][0], b: Parameters<typeof sum>[0][0]) => sum([a, ''], [b, 'i']);
 const COMPLEX = '输入 a+bi 的形式。';
 /** The cosine and the sine of some angles, as factors of a root: cos 30° is [1/2, 3]. */
-const ANGLES: [number, number, [number, number], [number, number]][] = [
+export const ANGLES: [number, number, [number, number], [number, number]][] = [
   [0, 1, [2, 1], [0, 1]], [1, 6, [1, 3], [1, 1]], [1, 4, [1, 2], [1, 2]], [1, 3, [1, 1], [1, 3]], [1, 2, [0, 1], [2, 1]],
   [2, 3, [-1, 1], [1, 3]], [3, 4, [-1, 2], [1, 2]], [5, 6, [-1, 3], [1, 1]], [1, 1, [-2, 1], [0, 1]],
   [-1, 2, [0, 1], [-2, 1]], [-1, 3, [1, 1], [-1, 3]], [-1, 4, [1, 2], [-1, 2]], [-1, 6, [1, 3], [-1, 1]], [-2, 3, [-1, 1], [-1, 3]],
 ];
 /** r times the cosine and the sine, as a+bi. */
-const cartesian = (r: number, [, , [c, cs], [s, ss]]: (typeof ANGLES)[number]) => {
+export const cartesian = (r: number, [, , [c, cs], [s, ss]]: (typeof ANGLES)[number]) => {
   const [re, im] = [surd(fr(r * c, 2), cs), surd(fr(r * s, 2), ss)];
   const imaginary = im === '0' ? '' : im === '1' ? 'i' : im === '-1' ? '-i' : `${im}i`;
   if (!imaginary) return re;
@@ -420,7 +420,7 @@ const principal = (n: number, m: number): [number, number] => {
 };
 const GAUSS = [[1, 1, 2, 1, 4], [-1, 1, 2, 3, 4], [-1, -1, 2, -3, 4], [1, -1, 2, -1, 4]];
 /** Powers of a+bi with whole numbers. */
-const complexPower = (a: number, b: number, n: number) => Array.from({ length: n }).reduce<[number, number]>(([x, y]) => [x * a - y * b, x * b + y * a], [1, 0]);
+export const complexPower = (a: number, b: number, n: number) => Array.from({ length: n }).reduce<[number, number]>(([x, y]) => [x * a - y * b, x * b + y * a], [1, 0]);
 
 export const moreComplex = group('more-complex', '复数（进阶）', [
   group('complex-polar', '复数的三角形式', [

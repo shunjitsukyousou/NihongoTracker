@@ -10,7 +10,15 @@
   ],
   "algebraic-fractions": [
    "554e5463f31680f76edb92ca",
-   "25ca3d3884b01fe3e754d13e"
+   "25ca3d3884b01fe3e754d13e",
+   "754abbf4e5aae36a6a0ad725",
+   "e4cab45a82c8b6b73524d30e",
+   "c33c3c27acbde6e430f4edde",
+   "8b8da9db23aa5eea5366596f",
+   "c1733a79a4545351ebd8deb4",
+   "490c44461937e9f5a01d893d",
+   "433d7d82287c2fc7fcf0fa59",
+   "0f1c40f9b0f1b1d7110c2efb"
   ],
   "alternating-series": [
    "404e68dfe296ff6c5243f69e",
@@ -138,6 +146,13 @@
    "a0cc771c15edadc86e6deb72",
    "c7628759dba8a7d54ebdb38c",
    "e379aca5aed72d8de22ba9da"
+  ],
+  "cardinality": [
+   "d7bafe155b88bd209b425048",
+   "411dde84150b4cf00e305d7b",
+   "91f2afbaa6187aafd1fa3792",
+   "7052055325397912bf51b68a",
+   "9c2b32ffb5e02d1a97d9e932"
   ],
   "central-limit": [
    "d3d61b08adf9af2aa14791ea",
@@ -277,7 +292,16 @@
    "79ddb2f606d90263b7c6847a"
   ],
   "complex-roots": [
-   "ccc7c58fdaf09cd66843fe6c"
+   "ccc7c58fdaf09cd66843fe6c",
+   "1269b6b4e15c1268d29010a7",
+   "e213633037bda22876c66e79",
+   "1a766a7185f27fe4d43ff6cb",
+   "dab34dc1449e58ece26f2b1f",
+   "e532c9030255e35f98b4f17a",
+   "680040b83e65f7d4ce0ad416",
+   "13f0ca4aa2fa2f243a67c08d",
+   "b305d5c5ed3ca6db61b8c615",
+   "797f54131dcf5fc189e68d74"
   ],
   "complex-trig": [
    "3c52d8987c2958d9ab004722",
@@ -373,7 +397,15 @@
    "00f755b51ba62be41137a479"
   ],
   "counting-principles": [
-   "437f6042231bf92249734eac"
+   "437f6042231bf92249734eac",
+   "f0db8c87086b99d5ac0f2505",
+   "98d7cad25c2efc7abd4c4066",
+   "0399b8e95626c3ccfe0d4ef0",
+   "b20c3e0566289cab89fdc13f",
+   "1d15dbef5532e935880a7770",
+   "490abba360dec51cf38e313a",
+   "7c39674bfb082a7bcddcc649",
+   "690997a29f12deef12c90128"
   ],
   "covariance": [
    "fc0581609ebd781b4bfde56b",
@@ -594,6 +626,15 @@
    "00082c7586e2c913ff025cc4",
    "cbc889c7696feadfdd46585f"
   ],
+  "equivalence-relations": [
+   "90c021adc395e728e68ef6d4",
+   "7d8fb849c073af0e8c29fb2f",
+   "494ebadf8fa41c5e64b3be40",
+   "eac20bf09ebf79f632f6911e",
+   "f46466b296e248198fb6d607",
+   "daf37357aa5365cbfd95f683",
+   "f5d33af64d833a8c2fee2777"
+  ],
   "error-analysis": [
    "67f090ee9a9b2feb65cd691e",
    "36387e537f9ea66c8d4a27ac",
@@ -642,7 +683,12 @@
    "23063136778011ccb69bdb68"
   ],
   "expected-value": [
-   "24a809b65e5eda4a3460b5b9"
+   "24a809b65e5eda4a3460b5b9",
+   "155d2a19ea38ea15d0589218",
+   "e4be95c148fc79ea8b5ab8ed",
+   "c550726adcbad70fde2779c1",
+   "3c7e15436638070b0968d8b5",
+   "f8507c77423bf82d3e3b744a"
   ],
   "exponential-distribution": [
    "39f682594a2cf263d4aa2868",
@@ -990,6 +1036,14 @@
   "infinite-series": [
    "0d1a5a9cadd1f0ab7e3e3d96"
   ],
+  "injective-surjective": [
+   "9297b1909ad5056336c7a629",
+   "38db920b4af461672284ce08",
+   "cb736afc606c9dfe39778b4f",
+   "63a7a1fbee405c9704c25f12",
+   "7b0c81ab5bd60e9ce59c9d68",
+   "6f8e93da7f7e03b4e8513e34"
+  ],
   "inner-products": [
    "17422688196b130045e3ba5a",
    "12408f93801ef39a8b081e65",
@@ -1267,7 +1321,11 @@
    "38ccec7251ccb07c20c90712"
   ],
   "linear-systems": [
-   "10ecd0a2a0bef8c89b7ae5f6"
+   "10ecd0a2a0bef8c89b7ae5f6",
+   "3adb50d7c3d899f84a6c4024",
+   "50c90704c74558974a1db825",
+   "5b21038471f7f0395e3debf5",
+   "4fb8aec896aed7f1e38e66ce"
   ],
   "logarithmic-differentiation": [
    "22041344eecab584bc5deb2c"
@@ -1590,7 +1648,10 @@
   ],
   "partial-fractions": [
    "299476cadb4a496830fe6370",
-   "2e3ef8c1be00ca24e486ec52"
+   "2e3ef8c1be00ca24e486ec52",
+   "4fcb4fd77e1a07030749d258",
+   "fd8c0910c4b0f9b9d483defc",
+   "34089ce9c308d47d9144d697"
   ],
   "pde-concept": [
    "7215408cc804a71a6b7f30bb",
@@ -1837,7 +1898,14 @@
    "fd83fae7aadcb0b3c9e751d7"
   ],
   "rational-equations": [
-   "d6b250d78af266288ead940b"
+   "d6b250d78af266288ead940b",
+   "aa22d2c648b6e2866a31a9b3",
+   "ca6014cd034b81e55da8ec11",
+   "38a0878a51928fb978212f6a",
+   "30f6955d3a0de4865a0feb94",
+   "e8b7d58cda49205cc424efcc",
+   "b2ce7efadc817940761cc93c",
+   "d8e926e5fe26e770d30559ac"
   ],
   "rational-functions": [
    "14a6a8aaeab833ccba066ef4",
@@ -1883,6 +1951,14 @@
    "a2fd6d487d3e1503b7a2a4fe",
    "f7149c9620791a660101327b",
    "ecb1b0f8bfaa95bc78f0e032"
+  ],
+  "relations": [
+   "f18d9f57f44cd38b38320312",
+   "4b86906bd46dfb61a4542ac6",
+   "4c15ce9bc5ba70b49dceb8ad",
+   "80c18492aa88615d6cdbce6e",
+   "d9cec28af7400723b5a111ac",
+   "474e3d3d40699285c11ee5b3"
   ],
   "restricted-counting": [
    "98a67ececdad5205f48ac6c4",
@@ -2188,7 +2264,16 @@
    "2a0d7bd01c56c3dc483f868a"
   ],
   "transformations": [
-   "fe694d81025dffcfc72996a4"
+   "fe694d81025dffcfc72996a4",
+   "78eccc99cd7b4a39d1f53330",
+   "6c7612ecbf39a2815d6eed3b",
+   "6b761e83c0395ef25c6eee88",
+   "944b64ba09037df4097e004c",
+   "71e2cca6165ee23a9221088d",
+   "a6e13eb687f3dbe683b11c3a",
+   "37797f89ad6cbed969575161",
+   "e7efb51f8c087482eeaa9066",
+   "fcc7b8e54579c00caa052604"
   ],
   "transformed-variables": [
    "4e71369ee7b9a08d01afcd2f",
@@ -2337,7 +2422,8 @@
   ],
   "trig-substitution": [
    "8eb1454e2323d8fc3b0ac00e",
-   "0645b7b273530c6780e46ba0"
+   "0645b7b273530c6780e46ba0",
+   "2dbb8533890442ec1263b55b"
   ],
   "triple-integrals": [
    "857099bbcdbb46f74e39def4",
