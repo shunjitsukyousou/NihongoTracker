@@ -54,6 +54,30 @@ async fn searches_own_titles_and_live_sources() {
 }
 
 #[tokio::test]
+async fn shows_the_status_of_the_titles_that_it_finds() {
+    let (_sources, app) = online().await;
+    let paths = ["/media/search?type=anime&search=%E7%8C%AB%E3%81%AE", "/media/multi-search?search=%E7%8C%AB%E3%81%AE"];
+    let statuses = || async {
+        let mut all = Vec::new();
+        for path in paths {
+            let found = get(&app, path).await;
+            let anime = found.as_array().unwrap().iter().filter(|media| media["type"] == "anime");
+            all.push(anime.map(|media| (media["contentId"].clone(), media["mediaStatus"].clone())).collect::<Vec<_>>());
+        }
+        assert_eq!(all[0], all[1]);
+        all.remove(0)
+    };
+    assert_eq!(statuses().await, [(json!("1"), Value::Null), (json!("2"), Value::Null)]);
+
+    // A planned title has no log.
+    for (id, status) in [("1", "paused"), ("2", "planning")] {
+        let body = json!({ "type": "anime", "mediaId": id, "status": status });
+        assert_eq!(call(&app, "POST", "/users/media/status", body).await.0, 200);
+    }
+    assert_eq!(statuses().await, [(json!("1"), json!("paused")), (json!("2"), json!("planning"))]);
+}
+
+#[tokio::test]
 async fn names_the_sources_that_do_not_answer() {
     async fn failed(app: &Router, path: &str) -> (u16, Option<String>) {
         let request = Request::get(format!("/api{path}")).body(Body::empty()).unwrap();
@@ -199,6 +223,7 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
         "score": 82.0, "votes": null, "format": "tv", "status": "finished", "season": "summer", "year": 2020,
         "source": "light_novel", "minutes": null, "genres": ["Drama"], "tags": ["Cats"],
         "makers": [{ "id": "ast5", "name": "Neko Studio" }], "directors": [{ "id": "as6", "name": "Taro Neko" }], "writers": [],
+        "characterDesigners": [{ "id": "as7", "name": "Jiro Inu" }], "artists": [],
     }), "a spoiler does not show");
     // The user has the movie as an anime.
     let movie = json!({ "type": "anime", "episodes": 1, "mediaId": "30", "mediaData": { "contentTitleNative": "猫の映画" } });
@@ -212,11 +237,13 @@ async fn shows_the_relations_and_recommendations_of_a_title() {
     let first = &found["relations"][0];
     assert_eq!((&first["contentId"], &first["isUnofficial"], &first["isAdultImage"]), (&json!("v2"), &json!(true), &json!(true)));
     assert_eq!(found["recommendations"], json!([]));
+    let people = |ids: &[&str]| ids.iter().map(|id| json!({ "id": id, "name": format!("Person {id}") })).collect::<Value>();
     assert_eq!(found["facts"], json!({
         "score": 75.5, "votes": 100, "format": null, "status": "finished", "season": null, "year": 2004,
         "source": null, "minutes": 3000, "genres": ["Drama"], "tags": ["Cats"],
         "makers": [{ "id": "p1", "name": "Neko Soft" }],
-        "directors": [], "writers": [],
+        "directors": [], "writers": people(&["s11", "s12", "s13", "s14"]),
+        "characterDesigners": people(&["s15"]), "artists": people(&["s15", "s16"]),
     }));
 
     let nothing = json!({ "relations": [], "recommendations": [], "facts": null });

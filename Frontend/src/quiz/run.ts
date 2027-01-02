@@ -50,6 +50,8 @@ export interface QuizRun {
   typed: string;
   /** The questions have no time limit. */
   isUntimed?: boolean;
+  /** A wrong answer ends its question as missed. */
+  isHardcore?: boolean;
   /** The owner typed stop, so the quiz ends after the question on the screen. */
   isStopping?: boolean;
   /** Only for a quiz that started from the STEM map. */
@@ -59,7 +61,7 @@ export interface QuizRun {
 /** Whether an answer was right at once. Only these count for a conquest and a review. */
 export const isFirstTry = ({ right, tries }: Pick<QuizAnswer, 'right' | 'tries'>) => right && tries === 1;
 
-/** Only a test or a card with choices ends a question with a wrong answer. */
+/** Only a test, a hardcore quiz, or a card with choices ends a question with a wrong answer. */
 export type Outcome = 'right' | 'wrong' | 'timeout' | 'skipped';
 
 /** The cards with the same text are one group, in their order. Each other card is alone. */
@@ -85,7 +87,7 @@ export function pickCards<T>(cards: T[], count: number | null, random = Math.ran
 }
 
 export const startRun = (
-  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards' | 'isUntimed' | 'origin'>,
+  quiz: Pick<QuizRun, 'id' | 'channel' | 'title' | 'rule' | 'mode' | 'decks' | 'conquest' | 'cards' | 'isUntimed' | 'isHardcore' | 'origin'>,
   now: number,
 ): QuizRun => ({ ...quiz, answers: [], startedAt: now, spentMs: 0, since: now, tries: 0, typed: '' });
 
@@ -132,8 +134,8 @@ export function settled(run: QuizRun, outcome: Outcome, now: number): QuizRun {
 }
 
 /**
- * Reads one answer. A wrong one leaves the question on the screen until its time ends. A test gives one
- * try, and so does a card with choices, because the owner could try all of them.
+ * Reads one answer. A wrong one leaves the question on the screen until its time ends. A test and a
+ * hardcore quiz give one try, and so does a card with choices, because the owner could try all of them.
  */
 export function answered(run: QuizRun, typed: string, now: number): { run: QuizRun; isRight: boolean } {
   const card = currentCard(run);
@@ -143,7 +145,7 @@ export function answered(run: QuizRun, typed: string, now: number): { run: QuizR
   if (card.options && place === null) return { run: { ...run, typed }, isRight: false };
   const tried = { ...run, typed: place === null ? typed : card.options![place], tries: run.tries + 1 };
   if (!isCardRight(typed, card, run.rule)) {
-    return { run: card.options || run.mode === 'test' ? settled(tried, 'wrong', now) : tried, isRight: false };
+    return { run: card.options || run.mode === 'test' || run.isHardcore ? settled(tried, 'wrong', now) : tried, isRight: false };
   }
   return { run: settled(tried, 'right', now), isRight: true };
 }

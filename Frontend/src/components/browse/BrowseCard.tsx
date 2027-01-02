@@ -1,5 +1,4 @@
 import { ImageOff, Star, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import type { IBrowseItem } from '../../api/browseApi';
 import { MEDIA_TYPE_LABELS } from '../../constants/labels';
 import { useUserDataStore } from '../../store/userData';
@@ -9,6 +8,8 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import { volumesText } from '../../utils/mangaFilters';
 import { plural } from '../../utils/plural';
 import { vnLength } from '../../utils/vnFilters';
+import StatusBadge from '../title/StatusBadge';
+import TitleLink from '../title/TitleLink';
 
 export default function BrowseCard({ item }: { item: IBrowseItem }) {
   const blurAdult = useUserDataStore(
@@ -16,7 +17,6 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
   );
   const image = item.contentImage || item.coverImage;
   const shouldBlur = blurAdult && hasAdultCover(item);
-  const path = `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.contentId)}`;
   const title = getMediaDisplayTitle(item);
   const meta = [
     MEDIA_TYPE_LABELS[item.type],
@@ -27,8 +27,8 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
     .join(' · ');
 
   return (
-    <Link to={path} className="group block min-w-0" title={title}>
-      <div className="relative aspect-[2/3] overflow-hidden rounded-box bg-base-300 shadow-sm">
+    <TitleLink title={item} className="group block min-w-0" tooltip={title}>
+      <div className="relative aspect-[2/3] overflow-hidden rounded-box bg-base-300 shadow-sm group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
         {image ? (
           <img
             src={image}
@@ -46,6 +46,7 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
             {`Jiten ${item.jitenDifficulty.toFixed(1)}`}
           </span>
         )}
+        <StatusBadge title={item} />
       </div>
       <p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug group-hover:text-primary" lang={titleLang(item)}>
         {title}
@@ -68,6 +69,6 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
           </span>
         )}
       </div>
-    </Link>
+    </TitleLink>
   );
 }

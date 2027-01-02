@@ -5,7 +5,7 @@ use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
 use reqwest::{header, StatusCode};
 use serde_json::{json, Value};
 
-use super::{description, facts, items, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources, Works};
+use super::{description, facts, items, named, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources, Works};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
@@ -165,6 +165,9 @@ const MIN_TAG_RANK: f64 = 60.0;
 const GENRE_WEIGHT: f64 = 0.6;
 const WRITERS: [&str; 6] = ["Original Creator", "Original Story", "Story", "Story & Art", "Series Composition", "Script"];
 const DIRECTORS: [&str; 2] = ["Director", "Chief Director"];
+const CHARACTER_DESIGNERS: [&str; 2] = ["Original Character Design", "Character Design"];
+/// "Story & Art" is not here, because the page already shows this person as the author.
+const ARTISTS: [&str; 2] = ["Art", "Illustration"];
 
 fn start_of(year: i32, month: Option<u32>, day: Option<u32>) -> Option<DateTime<Utc>> {
     Some(NaiveDate::from_ymd_opt(year, month.unwrap_or(1), day.unwrap_or(1))?.and_hms_opt(0, 0, 0)?.and_utc())
@@ -281,6 +284,8 @@ fn facts_of(media: &Value) -> Value {
         "year": media["seasonYear"].as_i64().or(media["startDate"]["year"].as_i64()),
         "source": code("source"),
         "minutes": null,
+        "characterDesigners": named(people(media, &CHARACTER_DESIGNERS)),
+        "artists": named(people(media, &ARTISTS)),
     }))
 }
 
@@ -440,22 +445,24 @@ pub fn makers(media: &Value) -> Vec<Value> {
     found
 }
 
+/// The people with one of the roles in a title.
+fn people(media: &Value, roles: &[&str]) -> Vec<Feature> {
+    let mut found: Vec<Feature> = Vec::new();
+    for edge in items(&media["staff"]["edges"]) {
+        let Some(full) = text(&edge["node"]["name"], "full") else { continue };
+        let id = staff_id(&edge["node"]);
+        let has_role = edge["role"].as_str().is_some_and(|role| roles.contains(&plain_role(role).as_str()));
+        if has_role && !found.iter().any(|person| person.id == id) {
+            found.push(Feature { id, name: full.into(), w: 1.0 });
+        }
+    }
+    found
+}
+
 /// The features of a title for the recommendations. Spoiler tags are not in it, because the app
 /// shows features as reasons. AniList gives no voice actors in lists.
 pub fn features(media: &Value) -> Features {
     let name = |value: &Value| value["name"].as_str().unwrap_or_default().to_string();
-    let people = |roles: &[&str]| {
-        let mut found: Vec<Feature> = Vec::new();
-        for edge in items(&media["staff"]["edges"]) {
-            let Some(full) = text(&edge["node"]["name"], "full") else { continue };
-            let id = staff_id(&edge["node"]);
-            let has_role = edge["role"].as_str().is_some_and(|role| roles.contains(&plain_role(role).as_str()));
-            if has_role && !found.iter().any(|person| person.id == id) {
-                found.push(Feature { id, name: full.into(), w: 1.0 });
-            }
-        }
-        found
-    };
     let is_taste = |tag: &&Value| {
         tag["rank"].as_f64().unwrap_or(0.0) >= MIN_TAG_RANK
             && ["isMediaSpoiler", "isGeneralSpoiler", "isAdult"].iter().all(|field| tag[*field] != true)
@@ -473,8 +480,8 @@ pub fn features(media: &Value) -> Features {
     let studios = items(&media["studios"]["nodes"]).filter(|studio| studio["isAnimationStudio"] == true);
     Features {
         tags,
-        writers: people(&WRITERS),
-        directors: people(&DIRECTORS),
+        writers: people(media, &WRITERS),
+        directors: people(media, &DIRECTORS),
         seiyuu: Vec::new(),
         developers: studios.map(|studio| Feature { id: studio_id(studio), name: name(studio), w: 1.0 }).collect(),
     }

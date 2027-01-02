@@ -9,7 +9,7 @@ test('watches a finished title again', async ({ page, request }) => {
   const repeats = page.getByRole('region', { name: 'Repeats' });
   await expect(repeats).toContainText('Rewatched 0 times');
   await repeats.getByRole('button', { name: 'Start again' }).click();
-  await expect(page.getByRole('button', { name: 'Rewatching' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rewatching', pressed: true })).toBeVisible();
   await expect(page.getByText('0 / 12 episodes')).toBeVisible();
 
   await repeats.getByRole('button', { name: 'Cancel rewatch' }).click();

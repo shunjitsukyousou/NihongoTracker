@@ -21,8 +21,28 @@ interface ActionMenuProps {
   trigger?: { className: string; label?: string; content: ReactNode };
 }
 
-const MENU_WIDTH = 224;
-const EDGE = 8;
+export const MENU_WIDTH = 224;
+export const MENU_EDGE = 8;
+
+export function MenuItems({ actions, onSelect }: { actions: MenuAction[]; onSelect: (action: MenuAction) => void }) {
+  return actions.map((action) => {
+    const Icon = action.icon;
+    return (
+      <li key={action.label} role="none" className={action.disabled ? 'menu-disabled' : undefined}>
+        <button
+          type="button"
+          role="menuitem"
+          disabled={action.disabled}
+          className={action.destructive ? 'gap-3 text-error' : 'gap-3'}
+          onClick={() => onSelect(action)}
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {action.label}
+        </button>
+      </li>
+    );
+  });
+}
 
 /** The menu of a row or a page. */
 function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
@@ -47,10 +67,10 @@ function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
       const height = menuRef.current?.offsetHeight ?? 0;
       if (!trigger) return;
       const below = trigger.bottom + 4;
-      const fits = below + height <= window.innerHeight - EDGE;
+      const fits = below + height <= window.innerHeight - MENU_EDGE;
       setPosition({
-        top: fits ? below : Math.max(EDGE, trigger.top - height - 4),
-        left: Math.max(EDGE, trigger.right - MENU_WIDTH),
+        top: fits ? below : Math.max(MENU_EDGE, trigger.top - height - 4),
+        left: Math.max(MENU_EDGE, trigger.right - MENU_WIDTH),
       });
     };
     place();
@@ -80,24 +100,6 @@ function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
     }
     moveInMenu(event, menuRef.current);
   };
-
-  const items = actions.map((action) => {
-    const Icon = action.icon;
-    return (
-      <li key={action.label} role="none" className={action.disabled ? 'menu-disabled' : undefined}>
-        <button
-          type="button"
-          role="menuitem"
-          disabled={action.disabled}
-          className={action.destructive ? 'gap-3 text-error' : 'gap-3'}
-          onClick={() => select(action)}
-        >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {action.label}
-        </button>
-      </li>
-    );
-  });
 
   return (
     <>
@@ -131,7 +133,7 @@ function ActionMenu({ label, actions, size = 'sm', trigger }: ActionMenuProps) {
             }}
             onKeyDown={onKeyDown}
           >
-            {items}
+            <MenuItems actions={actions} onSelect={select} />
           </ul>,
           triggerRef.current?.closest('dialog[open]') ?? document.body,
         )}

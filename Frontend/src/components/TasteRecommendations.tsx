@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BookOpen, Star } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { getTasteRecommendationsFn } from '../api/mediaSocialApi';
 import { useUserDataStore } from '../store/userData';
 import {
@@ -13,6 +12,8 @@ import {
 import DropdownSelect from './ui/DropdownSelect';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
 import { BTN } from './ui/buttons';
+import StatusBadge from './title/StatusBadge';
+import TitleLink from './title/TitleLink';
 import QueryError from './ui/QueryError';
 import Spinner from './ui/Spinner';
 import { useStatsLanguage } from '../store/statsLanguage';
@@ -209,12 +210,8 @@ function TasteGrid({
           const image = item.contentImage || item.coverImage;
           const shouldBlur = blurAdult && hasAdultCover(item);
           return (
-            <Link
-              key={item.contentId}
-              to={`/${item.type}/${encodeURIComponent(item.contentId)}`}
-              className="group block min-w-0"
-            >
-              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300">
+            <TitleLink key={item.contentId} title={item} className="group block min-w-0">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
                 {image ? (
                   <img
                     src={image}
@@ -226,6 +223,7 @@ function TasteGrid({
                 <span className="badge badge-primary badge-sm absolute left-1 top-1">
                   {`${item.match}% match`}
                 </span>
+                <StatusBadge title={item} />
               </div>
               <p className="mt-1 line-clamp-2 text-sm font-medium group-hover:underline" lang={titleLang(item)}>
                 {getMediaDisplayTitle(item)}
@@ -243,7 +241,7 @@ function TasteGrid({
                   </li>
                 ))}
               </ul>
-            </Link>
+            </TitleLink>
           );
         })}
       </div>

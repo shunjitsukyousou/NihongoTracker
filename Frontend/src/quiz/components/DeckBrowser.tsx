@@ -11,7 +11,7 @@ interface DeckBrowserProps {
   index: DeckIndex;
   /** The quizzes on one page. */
   pageSize: number;
-  /** Starts one quiz, or a mix such as "square+circle". */
+  /** Starts one quiz, or a mix such as "square+circle". The option "conquest" can follow the names. */
   onStart: (names: string) => void;
   /** The menu of a quiz. */
   renderMenu?: (node: DeckNode) => ReactNode;
@@ -27,6 +27,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [mixIds, setMixIds] = useState<string[]>([]);
+  const [isConquest, setIsConquest] = useState(false);
 
   // A quiz can be deleted or moved while the list is open.
   const place = placeId ? index.byId.get(placeId) : undefined;
@@ -45,12 +46,28 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
     setQuery('');
     setPage(0);
   };
+  /** Whether a quiz above this one is in the mix. */
+  const isInMixed = (node: DeckNode) => mix.some(({ deck }) => deck._id !== node.deck._id && isWithin(node, deck._id));
   const toggle = (node: DeckNode) => setMixIds(toggleInMix(mix, node).map(({ deck }) => deck._id));
-  const startButton = ({ deck }: DeckNode) => (
-    <Button size="sm" shape="square" aria-label={`Start ${deck.title}`} title={`!quiz ${deck.name}`} onClick={() => onStart(deck.name)}>
-      <Play className="h-4 w-4" />
-    </Button>
-  );
+  const checkbox = (node: DeckNode) => {
+    const isOwn = mix.some((other) => other.deck._id === node.deck._id);
+    const isCovered = isInMixed(node);
+    return (
+      <input
+        type="checkbox"
+        className="checkbox checkbox-primary checkbox-sm shrink-0"
+        aria-label={`Choose ${node.deck.title}`}
+        checked={isOwn || isCovered}
+        disabled={isCovered}
+        onChange={() => toggle(node)}
+      />
+    );
+  };
+  const start = () => {
+    setMixIds([]);
+    setIsConquest(false);
+    onStart(`${mix.map(({ deck }) => deck.name).join('+')}${isConquest ? ' conquest' : ''}`);
+  };
 
   return (
     <div>
@@ -72,6 +89,7 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
       )}
       {place && !isSearch && (
         <div className="flex items-center gap-2 border-b border-base-content/10 pb-2">
+          <label className="flex cursor-pointer items-center self-stretch pr-1">{checkbox(place)}</label>
           <nav aria-label="Place" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-sm">
             <button type="button" className="link link-hover" onClick={() => open(null)}>
               All
@@ -90,7 +108,6 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
             </span>
           </nav>
           <span className="shrink-0 text-xs text-base-content/70">{sizeText(place)}</span>
-          {startButton(place)}
           {renderMenu?.(place)}
         </div>
       )}
@@ -100,8 +117,6 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
       <ul className="divide-y divide-base-content/10">
         {shown.map((node) => {
           const { deck, children } = node;
-          const isOwn = mix.some((other) => other.deck._id === deck._id);
-          const isCovered = !isOwn && mix.some((other) => isWithin(node, other.deck._id));
           const path = isSearch ? pathText(nodesAbove(node)) : '';
           const text = (
             <span className="min-w-0 flex-1">
@@ -113,32 +128,29 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
             </span>
           );
           return (
-            <li key={deck._id} className="flex min-h-12 items-center gap-3 py-1">
-              {index.byId.size > 1 && (
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-primary checkbox-sm shrink-0"
-                  aria-label={`Mix ${deck.title}`}
-                  checked={isOwn || isCovered}
-                  disabled={isCovered}
-                  onChange={() => toggle(node)}
-                />
-              )}
+            <li key={deck._id} className="flex min-h-12 items-center py-1">
               {children.length ? (
-                <button
-                  type="button"
-                  aria-label={`Open ${deck.title}`}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-field py-0.5 text-left hover:bg-base-content/5"
-                  onClick={() => open(node)}
-                >
-                  {text}
-                  <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
-                </button>
+                <>
+                  <label className="flex cursor-pointer items-center self-stretch pr-3">{checkbox(node)}</label>
+                  <button
+                    type="button"
+                    aria-label={`Open ${deck.title}`}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch rounded-field text-left hover:bg-base-content/5"
+                    onClick={() => open(node)}
+                  >
+                    {text}
+                    <ChevronRight className="mr-2 h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+                  </button>
+                </>
               ) : (
-                text
+                <label
+                  className={`flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-field ${isInMixed(node) ? '' : 'cursor-pointer hover:bg-base-content/5'}`}
+                >
+                  {checkbox(node)}
+                  {text}
+                </label>
               )}
               <LessonButton deckId={deck._id} title={deck.title} />
-              {startButton(node)}
               {renderMenu?.(node)}
             </li>
           );
@@ -172,14 +184,14 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
         </div>
       )}
       {mix.length > 0 && (
-        <section aria-label="Mix" className="sticky bottom-2 z-10 mt-2 rounded-box border border-primary bg-base-200 p-3">
+        <section aria-label="Chosen quizzes" className="sticky bottom-2 z-10 mt-2 rounded-box border border-primary bg-base-200 p-3">
           <ul className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
             {mix.map((node) => (
               <li key={node.deck._id}>
                 <button
                   type="button"
                   className="badge h-auto min-h-6 cursor-pointer gap-1 badge-soft badge-primary"
-                  aria-label={`Take ${node.deck.title} out of the mix`}
+                  aria-label={`Remove ${node.deck.title}`}
                   title={pathText([...nodesAbove(node), node])}
                   onClick={() => toggle(node)}
                 >
@@ -193,18 +205,24 @@ export default function DeckBrowser({ index, pageSize, onStart, renderMenu }: De
             <Button
               size="sm"
               variant="primary"
-              onClick={() => {
-                setMixIds([]);
-                onStart(mix.map(({ deck }) => deck.name).join('+'));
-              }}
+              onClick={start}
             >
               <Play className="h-4 w-4" />
-              Start mix
+              {mix.length > 1 ? 'Start mix' : 'Start'}
             </Button>
             <Button size="sm" appearance="ghost" onClick={() => setMixIds([])}>
               Clear
             </Button>
             <span className="text-sm text-base-content/70">{mixText(mix)}</span>
+            <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="toggle toggle-primary toggle-sm"
+                checked={isConquest}
+                onChange={(event) => setIsConquest(event.target.checked)}
+              />
+              Conquest
+            </label>
           </div>
         </section>
       )}

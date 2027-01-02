@@ -7,7 +7,6 @@ test('shows a card with the numbers of a finished title', async ({ page, request
   await watch(2, '2026-03-04T12:00:00Z');
 
   await page.goto('/anime/7');
-  await page.getByRole('button', { name: 'In progress' }).click();
   await page.getByRole('button', { name: 'Completed' }).click();
   const card = page.getByRole('dialog', { name: 'Finished' });
   await expect(card).toContainText('猫の話');

@@ -1272,6 +1272,9 @@ export interface ITitleFacts {
   makers: IMakerRef[];
   writers: IMakerRef[];
   directors: IMakerRef[];
+  /** An answer that the computer kept from an older version has no designers and no artists. */
+  characterDesigners?: IMakerRef[];
+  artists?: IMakerRef[];
 }
 
 /** A person or a studio. The ID opens `/makers/<id>`. */

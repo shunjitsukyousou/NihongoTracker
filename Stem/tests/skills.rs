@@ -41,7 +41,7 @@ async fn starts_with_the_map_of_math() {
     let app = computer();
     let (chain, rules, composition) = (app.topic(CHAIN).await, app.topic(RULES).await, app.topic(COMPOSITION).await);
     assert_eq!(needs(&app, &chain).await, sorted(&[&rules, &composition]), "a need can be in another field");
-    assert_eq!(app.get("/skills").await.as_array().unwrap().len(), 388);
+    assert_eq!(app.get("/skills").await.as_array().unwrap().len(), 393);
     let field = app.topic("Math/Calculus").await;
     assert_eq!(skill(&app, &field).await, Value::Null, "a field is no skill");
     let body = json!({ "known": true });
@@ -157,14 +157,14 @@ async fn an_update_adds_the_skills_and_keeps_the_changes_of_the_user() {
     let db = rusqlite::Connection::open(&path).unwrap();
     let old = "id LIKE '57e0%' AND (id NOT LIKE '57e00000000001%' OR substr(id, -10) < '0000000010')";
     let deleted = db.execute(&format!("DELETE FROM documents WHERE kind = 'topic' AND NOT ({old}) AND id <> ?1"), [&vectors]).unwrap();
-    assert_eq!(deleted, 388 + 9);
+    assert_eq!(deleted, 393 + 9);
     db.execute_batch("DELETE FROM sync_stamps WHERE substr(key, 7) NOT IN (SELECT id FROM documents); PRAGMA user_version = 6;").unwrap();
     drop(db);
 
     let app = with(Store::open(&path).unwrap());
     let topics = app.get("/topics").await;
     let name = |id: &str| topics.as_array().unwrap().iter().find(|topic| topic["_id"] == id).unwrap()["name"].clone();
-    assert_eq!(topics.as_array().unwrap().len(), 4 + 50 + 388);
+    assert_eq!(topics.as_array().unwrap().len(), 4 + 50 + 393);
     assert_eq!((name(&algebra), name(&vectors), name(&chain)), (json!("My algebra"), json!("My vectors"), json!("Chain rule")));
     assert_eq!(needs(&app, &chain).await.len(), 2);
     drop(app);

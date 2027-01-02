@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, EyeOff, Images } from 'lucide-react';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
+import { useArrowSteps } from '../hooks/useArrowSteps';
 import { IMediaScreenshot } from '../types';
 
 interface VnScreenshotGalleryProps {
@@ -18,16 +19,18 @@ export default function VnScreenshotGallery({
   blurAdult,
 }: VnScreenshotGalleryProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const viewer = useRef<HTMLDivElement>(null);
 
-  if (screenshots.length === 0) return null;
-
-  const current = openIndex !== null ? screenshots[openIndex] : null;
   const step = (delta: number) =>
     setOpenIndex((index) =>
       index === null
         ? null
         : (index + delta + screenshots.length) % screenshots.length
     );
+  const current = openIndex !== null ? screenshots[openIndex] : null;
+  useArrowSteps(step, Boolean(current) && screenshots.length > 1, viewer);
+
+  if (screenshots.length === 0) return null;
 
   return (
     <div className="card surface">
@@ -78,7 +81,7 @@ export default function VnScreenshotGallery({
         }
       >
         {current && (
-          <div className="flex flex-col gap-3">
+          <div ref={viewer} className="flex flex-col gap-3">
             <img
               src={current.url}
               alt=""

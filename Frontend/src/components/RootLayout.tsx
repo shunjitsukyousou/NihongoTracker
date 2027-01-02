@@ -4,6 +4,7 @@ import LogCelebrationHost from './LogCelebrationHost';
 import { ConfirmDialogHost } from './ui/ConfirmDialog';
 import RewardRevealHost from './rewards/RewardRevealHost';
 import SessionTimerSync from './SessionTimerSync';
+import TitleContextMenuHost from './title/TitleContextMenuHost';
 
 /**
  * Outermost layout: sits above the main <App> shell, so the log celebration and
@@ -17,6 +18,7 @@ export default function RootLayout() {
       <RewardRevealHost />
       <SessionTimerSync />
       <Outlet />
+      <TitleContextMenuHost />
       <ConfirmDialogHost />
     </>
   );

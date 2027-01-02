@@ -83,6 +83,7 @@ export default function QuizScreen() {
         allDecks={decksQuery.data}
         tab={tab}
         skill={params.get('skill')}
+        isHardcore={params.has('hardcore')}
         wantsNew={params.has('new')}
         onOpen={(next) => open(channel.id, next)}
       />
@@ -143,12 +144,14 @@ interface ChannelViewProps {
   tab: Tab;
   /** The STEM skill whose quizzes must start. */
   skill: string | null;
+  /** The quizzes of the skill start in hardcore. */
+  isHardcore: boolean;
   /** The next new quizzes for the exam must start. */
   wantsNew: boolean;
   onOpen: (tab: Tab) => void;
 }
 
-function ChannelView({ channel, allDecks, tab, skill, wantsNew, onOpen }: ChannelViewProps) {
+function ChannelView({ channel, allDecks, tab, skill, isHardcore, wantsNew, onOpen }: ChannelViewProps) {
   const decks = useMemo(() => allDecks.filter((deck) => deck.channel === channel.id), [allDecks, channel.id]);
   const index = useMemo(() => buildDeckIndex([...decks, ...generatedDecks(channel.id, decks)]), [channel.id, decks]);
   /** A quiz of the owner cannot go inside one of the app. */
@@ -197,7 +200,7 @@ function ChannelView({ channel, allDecks, tab, skill, wantsNew, onOpen }: Channe
   const startSkill = (wanted: string, skillOf: Record<string, string>) => {
     const names = namesFor(index, new Set(Object.keys(skillOf).filter((id) => skillOf[id] === wanted)));
     // This also takes the skill out of the address, so a reload does not start the quiz again.
-    if (names.length) send(`!quiz ${names.join('+')} ${SKILL_QUESTIONS}`, origin);
+    if (names.length) send(`!quiz ${names.join('+')} ${SKILL_QUESTIONS}${isHardcore ? ' hardcore' : ''}`, origin);
     else onOpen('chat');
   };
   const latest = useRef({ startSkill, startNew: () => send('!new') });

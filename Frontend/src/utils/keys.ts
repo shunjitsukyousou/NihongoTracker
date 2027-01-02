@@ -28,6 +28,7 @@ const NAMES: Record<string, string> = {
   ' ': 'Space',
   alt: 'Alt',
   ctrl: 'Ctrl',
+  backspace: 'Backspace',
   enter: 'Enter',
   escape: 'Esc',
   shift: 'Shift',
