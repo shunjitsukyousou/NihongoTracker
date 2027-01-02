@@ -326,6 +326,47 @@ async fn another_repository_gets_everything_again() {
     assert_eq!(shown(&one).await, shown(&two).await);
 }
 
+/// A new computer starts with a backup, and the first one went on since then.
+#[tokio::test]
+async fn an_older_copy_replaces_nothing_newer() {
+    let mut files = Repository::default();
+    let (one, two) = (computer(), computer());
+    let algebra = one.topic("Math/Algebra").await;
+    let log = |minutes: i64| json!({ "topics": [algebra], "minutes": minutes });
+    let mut logs = Vec::new();
+    for minutes in [60, 30, 20] {
+        logs.push(id(&one.call("POST", "/logs", log(minutes)).await));
+    }
+    let folder = std::env::temp_dir().join(format!("stem-older-copy-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("copy.db");
+    let _ = std::fs::remove_file(&file);
+    one.stem.store().copy_to(&file).unwrap();
+    later().await;
+    one.call("PATCH", &format!("/logs/{}", logs[0]), json!({ "minutes": 90 })).await;
+    one.call("DELETE", &format!("/logs/{}", logs[1]), json!({})).await;
+    one.call("PATCH", &format!("/topics/{algebra}"), json!({ "name": "My algebra" })).await;
+    files.sync(&one);
+
+    later().await;
+    let copy = Store::open(&file).unwrap();
+    two.stem.store().replace_with(&copy).unwrap();
+    two.call("PATCH", &format!("/logs/{}", logs[2]), json!({ "minutes": 25 })).await;
+    files.sync(&two);
+    files.sync(&one);
+    let new = with(copy);
+    files.sync(&new);
+    for computer in [&one, &two, &new] {
+        let list = computer.get("/logs").await;
+        let mut minutes: Vec<i64> = list["logs"].as_array().unwrap().iter().map(|log| log["minutes"].as_i64().unwrap()).collect();
+        minutes.sort();
+        assert_eq!(minutes, [25, 90]);
+        let topics = computer.get("/topics").await;
+        assert!(names(&topics, "name").contains(&"My algebra".to_string()));
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[tokio::test]
 async fn keeps_fields_of_a_newer_version_and_skips_broken_entries() {
     let app = computer();
