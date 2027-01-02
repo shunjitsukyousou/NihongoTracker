@@ -32,7 +32,8 @@
       "Delete all the time that waits for a log on Home with one button, beside Log all. Anki time has a delete button too.",
       "The page of a title shows its character designers and artists, and all of its writers. Before, it showed only the first three names.",
       "Right-click a title in Browse, your list, the recommendations, or the related titles to set its status with one press, or to use the other actions of its menu. The covers outside your list show the status too.",
-      "The page of a title shows its statuses as icons, so a change takes one press. Remove from list is in the menu beside Log."
+      "The page of a title shows its statuses as icons, so a change takes one press. Remove from list is in the menu beside Log.",
+      "The search (Ctrl+K) shows the status of each title. When you choose one type, it finds up to 10 titles instead of 3."
     ]
   },
   {
