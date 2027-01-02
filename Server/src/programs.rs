@@ -17,6 +17,7 @@ use crate::languages;
 use crate::log::{date_text, new_id, parse_date, Log, LOG_TYPES};
 use crate::media;
 use crate::meikipop;
+use crate::shortcut;
 use crate::store::{Change, Kind, Store};
 use crate::xp;
 
@@ -196,12 +197,17 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         return Err(ApiError::new("programs.invalidPath", 400, "Enter the full path of the program or a link"));
     }
     let mut process = file_name(&text(&body["processName"])).to_lowercase();
-    if process.is_empty() && !link {
-        process = file_name(&path).to_lowercase();
+    // A shortcut and a script start another program, and only that program gets the focus.
+    if process.is_empty() || shortcut::is_starter(&process) {
+        process = match file_name(&path) {
+            _ if link => String::new(),
+            name if shortcut::is_starter(name) => shortcut::program_of(&path).unwrap_or_default().to_lowercase(),
+            name => name.to_lowercase(),
+        };
     }
     let track = body["track"].as_bool().unwrap_or(true);
     if track && process.is_empty() {
-        let message = "A link needs the file name of the program to track it, such as game.exe";
+        let message = "Enter the file name of the program to track it, such as game.exe";
         return Err(ApiError::new("programs.processRequired", 400, message));
     }
     let program_key = key(kind, id);
@@ -1196,6 +1202,20 @@ mod tests {
         tracker.adopt(&mut store, &full("/games/sakura.exe"), &program, now).unwrap();
         let session = &tracker.sessions(&store)[0];
         assert_eq!((&session["characters"], &session["lookups"]), (&json!(50), &json!(2)));
+    }
+
+    #[test]
+    fn a_script_needs_the_name_of_its_program() {
+        let mut store = store_with_program("game.exe");
+        for name in ["start.bat", "gone.lnk"] {
+            let mut body = json!({ "path": full(&format!("/games/{name}")), "processName": name });
+            assert_eq!(link(&mut store, "vn", "v3", &body).unwrap_err().code, "programs.processRequired");
+            body["processName"] = json!("Sakura.exe");
+            assert_eq!(link(&mut store, "vn", "v3", &body).unwrap()["processName"], "sakura.exe");
+            body["processName"] = json!("");
+            body["track"] = json!(false);
+            assert_eq!(link(&mut store, "vn", "v3", &body).unwrap()["processName"], "", "only to launch it");
+        }
     }
 
     /// The game runs while the log form is open.

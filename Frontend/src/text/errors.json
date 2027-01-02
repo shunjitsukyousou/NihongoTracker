@@ -300,7 +300,7 @@
     "tooManySaveFiles": "Choose {{max}} files or fewer, or the folder of the saves",
     "meikipopPath": "Choose the program file of meikipop",
     "invalidPath": "Enter the full path of the program or a link.",
-    "processRequired": "A link needs the file name of the program to track it, such as game.exe.",
+    "processRequired": "Enter the file name of the program to track it, such as game.exe.",
     "notFound": "No program is linked to this title.",
     "launchFailed": "The program did not start: {{error}}",
     "missing": "{{path}} does not exist.",

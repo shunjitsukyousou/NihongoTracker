@@ -95,6 +95,7 @@ pub mod rooms;
 pub mod series;
 pub mod settings;
 pub mod settings_file;
+pub mod shortcut;
 pub mod slow_down;
 pub mod small_window;
 pub mod sources;
