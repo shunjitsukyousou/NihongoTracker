@@ -33,6 +33,8 @@ const MAX_PASSAGE: usize = 5000;
 const MAX_PASSAGES: usize = 1000;
 /// Longer than any question can last.
 const MAX_SECONDS: f64 = 600.0;
+/// The longest mock exam. The owner can use all of it for one question.
+const MAX_MINUTES: u64 = 600;
 /// A mix can have more cards than one quiz.
 const MAX_TOTAL: usize = 1_000_000;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
@@ -379,7 +381,9 @@ pub fn delete_deck(store: &mut Store, id: &str) -> Result<()> {
 fn read_answer(answer: &Value) -> Option<Value> {
     let deck = answer["deckId"].as_str().filter(|id| is_id(id))?;
     let question = read_text(&answer["question"], MAX_TEXT).filter(|text| !text.is_empty())?;
-    let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=MAX_SECONDS).contains(seconds))?;
+    // Only a question of a mock exam has a place.
+    let most = if answer["place"].is_null() { MAX_SECONDS } else { (MAX_MINUTES * 60) as f64 };
+    let seconds = answer["seconds"].as_f64().filter(|seconds| (0.0..=most).contains(seconds))?;
     let mut saved = json!({
         "deckId": deck, "question": question, "answer": read_text(&answer["answer"], MAX_CHOICE)?,
         "note": read_text(&answer["note"], MAX_NOTE)?, "typed": read_text(&answer["typed"], MAX_CHOICE)?,
@@ -418,7 +422,7 @@ fn read_kind(body: &Value, answers: usize) -> Option<Value> {
     if body["kind"] == MOCK {
         let blanks: Option<Vec<Value>> = body["blanks"].as_array()?.iter().map(read_answer).collect();
         let blanks = blanks.filter(|blanks| blanks.len() + answers <= MAX_CARDS)?;
-        let minutes = body["minutes"].as_u64().filter(|minutes| (1..=600).contains(minutes))?;
+        let minutes = body["minutes"].as_u64().filter(|minutes| (1..=MAX_MINUTES).contains(minutes))?;
         let mut view = json!({ "kind": MOCK, "total": blanks.len() + answers, "blanks": blanks, "minutes": minutes });
         if !body["paper"].is_null() {
             view["paper"] = json!(body["paper"].as_str().filter(|id| is_id(id))?);

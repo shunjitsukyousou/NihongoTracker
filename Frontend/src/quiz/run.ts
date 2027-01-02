@@ -7,7 +7,7 @@ export const QUESTION_MS = 16_000;
 /** The quiz ends after this many questions in a row without any answer, because nobody is there. */
 export const MAX_SILENT = 5;
 /** The server takes no longer time for one question. */
-export const MAX_SECONDS = 600;
+const MAX_SECONDS = 600;
 /** The part of the questions that a test needs, in percent. Server/src/quizzes.rs has the same one. */
 export const PASS_MARK = 80;
 

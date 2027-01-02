@@ -94,6 +94,11 @@ describe('an exam', () => {
     expect(report.answers[0].seconds).toBe(60);
   });
 
+  it('keeps a long time for one question', () => {
+    const report = mockReport(typedIn({ ...start(), minutes: 60 }, '2'), 1_500_000)!;
+    expect(report.answers[0].seconds).toBe(1500);
+  });
+
   it('has no report without an answer, and takes a choice back', () => {
     const run = movedTo(start(), 1, 0);
     expect(mockReport(chosenIn(chosenIn(run, 'up'), 'up'), 1000)).toBeNull();
