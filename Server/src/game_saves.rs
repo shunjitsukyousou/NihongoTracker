@@ -291,14 +291,16 @@ fn not_restored(error: io::Error) -> ApiError {
     ApiError::new("saves.notRestored", 500, message).params(json!({ "error": error }))
 }
 
-/// Puts the copies that the other drive does not have there, and removes the ones that this computer
-/// removed. A program without copies here changes nothing there.
+/// Puts the copies that the other drive does not have there. Each program keeps the newest `COPIES` there,
+/// counting the ones that this computer does not have, because its folder can be new or empty.
 pub fn copy_to_drive(data: &Path, drive: &Path) -> io::Result<()> {
     let own = data.join(FOLDER);
     for program in fs::read_dir(&own).into_iter().flatten().flatten().filter(|entry| entry.path().is_dir()) {
         let there = drive.join(FOLDER).join(program.file_name());
         let (here, old) = (names(&program.path()), names(&there));
-        for name in here.difference(&old) {
+        let all: Vec<&String> = here.union(&old).collect();
+        let (gone, kept) = all.split_at(all.len().saturating_sub(COPIES));
+        for name in kept.iter().copied().filter(|name| !old.contains(*name)) {
             let part = there.join(PART);
             if part.exists() {
                 fs::remove_dir_all(&part)?;
@@ -313,7 +315,7 @@ pub fn copy_to_drive(data: &Path, drive: &Path) -> io::Result<()> {
             fs::rename(&part, there.join(name))?;
         }
         if !here.is_empty() {
-            old.difference(&here).try_for_each(|name| fs::remove_dir_all(there.join(name)))?;
+            gone.iter().filter(|name| old.contains(**name)).try_for_each(|name| fs::remove_dir_all(there.join(name)))?;
         }
     }
     Ok(())
@@ -530,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn copies_to_another_drive_and_follows_the_removals() {
+    fn copies_to_another_drive_and_keeps_the_newest_ones_there() {
         let (root, data, saves) = Folders::new();
         let drive = root.0.join("drive");
         let places = in_folder(&saves);
@@ -544,6 +546,13 @@ mod tests {
         fs::remove_dir_all(data.join(FOLDER)).unwrap();
         copy_to_drive(&data, &drive).unwrap();
         assert_eq!(names(&there).len(), COPIES, "lost data here does not delete the copies there");
+        // The computer starts again with one copy, and the older ones on the drive stay beside it.
+        let before = names(&there);
+        save(saves.join("a.sav"), "after the loss");
+        copy(&data, "vn:v1", &places, at(20)).unwrap();
+        copy_to_drive(&data, &drive).unwrap();
+        let after = names(&there);
+        assert_eq!((after.len(), after.intersection(&before).count()), (COPIES, COPIES - 1));
     }
 
     #[test]
