@@ -250,7 +250,7 @@ function LogFormFields({
     async (): Promise<StemLog> => {
       const day = parseDateValue(form.date)!;
       if (log) {
-        const moment = form.date === start.date ? undefined : momentOfMove(day, zone.timezone);
+        const moment = form.date === start.date ? undefined : momentOfMove(day, zone);
         return addPhotos(await updateStemLogFn(log._id, changedParts(log, logOfForm(form, views, data, moment))));
       }
       const moment = momentOfLog(day, zone, timer ? timesOfTimer(timer, Date.now()) : (measured?.values ?? {}));

@@ -25,18 +25,18 @@ export function momentOfLog(
   times: LogTimes = {},
 ): LogMoment {
   if (!picked) return { date: new Date(), ...measured(times) };
-  const date = pickedDayToUtc(picked, timezone);
-  const day = getDayKeyInTimezone(date, timezone);
-  if (day === getDayKeyInTimezone(new Date(), timezone)) return { date, ...measured(times) };
+  const dayOf = (moment: Date | string) => getDayKeyInTimezone(shiftByDayStart(moment, dayStartHour), timezone);
+  const date = pickedDayToUtc(picked, timezone, dayStartHour);
+  if (dayOf(date) === dayOf(new Date())) return { date, ...measured(times) };
   const { startedAt } = times;
-  return startedAt && getDayKeyInTimezone(shiftByDayStart(startedAt, dayStartHour), timezone) === day
+  return startedAt && dayOf(startedAt) === dayOf(date)
     ? { date: new Date(startedAt), ...measured(times) }
     : { date, dayOnly: true };
 }
 
 /** The new day of a saved log. The user gives no time, also when the day is today. */
-export const momentOfMove = (picked: Date, timezone: string): LogMoment & { date: Date } => ({
-  date: pickedDayToUtc(picked, timezone),
+export const momentOfMove = (picked: Date, { timezone, dayStartHour } = NO_DAY): LogMoment & { date: Date } => ({
+  date: pickedDayToUtc(picked, timezone, dayStartHour),
   dayOnly: true,
 });
 

@@ -464,13 +464,16 @@ export const zonedDayTimeToUtc = (
  * and the streak hole it was meant to fill. Anchor the day in the user's own
  * timezone instead: at the current time when they picked today, otherwise at
  * midday, which no timezone or DST shift can push onto an adjacent day.
+ *
+ * Before the hour that starts the day, today is still the day before. The
+ * current time would then count for that day, also when they picked the next one.
  */
-export const pickedDayToUtc = (picked: Date, timezone?: string): Date => {
+export const pickedDayToUtc = (picked: Date, timezone?: string, dayStartHour = 0): Date => {
   const dayKey = `${picked.getFullYear()}-${String(picked.getMonth() + 1).padStart(2, '0')}-${String(picked.getDate()).padStart(2, '0')}`;
   const zone = timezone || FALLBACK_TIMEZONE;
   const now = new Date();
 
-  if (getDayKeyInTimezone(now, zone) === dayKey) return now;
+  if (getDayKeyInTimezone(shiftByDayStart(now, dayStartHour), zone) === dayKey) return now;
   return zonedDayTimeToUtc(dayKey, '12:00', zone);
 };
 

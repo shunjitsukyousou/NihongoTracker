@@ -31,7 +31,18 @@ test('the day of the session keeps its times', () => {
 });
 
 test('a saved log that moves to today gets no real time', () => {
-  expect(momentOfMove(new Date(2026, 2, 10), zone.timezone)).toEqual({ date: now, dayOnly: true });
+  expect(momentOfMove(new Date(2026, 2, 10), zone)).toEqual({ date: now, dayOnly: true });
+});
+
+test('a day picked after midnight is the day that the log counts for', () => {
+  // 01:00 on March 10, and the day starts at 04:00.
+  const atNight = new Date('2026-03-10T04:00:00.000Z');
+  vi.setSystemTime(atNight);
+  const noon = new Date('2026-03-10T15:00:00.000Z');
+  expect(momentOfLog(new Date(2026, 2, 10), zone)).toEqual({ date: noon, dayOnly: true });
+  expect(momentOfMove(new Date(2026, 2, 10), zone)).toEqual({ date: noon, dayOnly: true });
+  expect(momentOfLog(new Date(2026, 2, 9), zone, night)).toEqual({ date: atNight, ...night });
+  expect(momentOfLog(new Date(2026, 2, 8), zone)).toEqual({ date: new Date('2026-03-08T15:00:00.000Z'), dayOnly: true });
 });
 
 test('a timer of an older version has no end', () => {
