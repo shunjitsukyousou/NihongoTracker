@@ -1,52 +1,29 @@
-import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getStemLogsFn } from '../../api/stemApi';
 import { getUserLogsFn } from '../../api/trackerApi';
-import { MEDIA_TYPE_LABELS } from '../../constants/labels';
-import { useDateFormatting } from '../../hooks/useDateFormatting';
-import { useStudy } from '../../hooks/useStudy';
-import { useTimezone } from '../../hooks/useTimezone';
-import ResourceCover from '../../stem/components/ResourceCover';
-import { minutesText } from '../../stem/labels';
-import { logTitle } from '../../stem/logText';
+import StemLogCard from '../../stem/components/StemLogCard';
 import { useStemTopics } from '../../stem/queries';
 import { stemKeys } from '../../stem/queryKeys';
-import { addDays, dayOf } from '../../stem/studyDays';
-import type { TopicTree } from '../../stem/topicTree';
-import type { StemLog } from '../../stem/types';
 import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
-import type { ILog } from '../../types';
-import { parseDateValue } from '../../utils/dateInput';
-import { logLanguage } from '../../utils/immersionLanguages';
-import { dayAmounts, exerciseAmounts, logAmounts } from '../../utils/logAmounts';
-import { getMediaDisplayTitle, textLang } from '../../utils/mediaTitle';
-import { mixLogs, type Mixed } from '../../utils/mixLogs';
-import { numberText } from '../../utils/numberText';
-import { sideMinutes } from '../../utils/period';
-import { getLocale } from '../../utils/timezone';
+import { groupLogs, type LogGroup } from '../../utils/logGroups';
+import { mixLogs } from '../../utils/mixLogs';
+import ActivityDays, { ActivitySurface, type ActivityEntry } from '../ActivityDays';
+import ActivityLog from '../ActivityLog';
 import QueryError from '../ui/QueryError';
 import HomeSection from './HomeSection';
-import MediaCover from './MediaCover';
 
 const LIMIT = 10;
-const COVER = 'h-16 w-11';
-
-type Entry = Mixed<ILog, StemLog>;
 
 /** The list has only logs with a date. */
-const dateOfLog = (log: ILog) => log.date!;
-const dateOf = ({ side, item }: Entry) => (side === 'first' ? dateOfLog(item) : item.date);
+const dateOfGroup = ({ logs }: LogGroup) => logs[0].date!;
 
-/** The newest logs, one line for each, with the time and the amounts of each day. */
+/** The newest logs by day, in the same form as on the profile. */
 export default function ActivityList() {
   const username = useUserDataStore((state) => state.user?.username);
   const scope = useStudyScope();
-  const { timezone, dayStartHour } = useTimezone();
-  const { formatDateOnly } = useDateFormatting();
   const [hasLanguages, hasStem] = [scope !== 'stem', scope !== 'languages'];
-  const { data: study } = useStudy();
   const { tree } = useStemTopics(hasStem);
   const languages = useQuery({
     queryKey: ['logs', username, 'newest'],
@@ -63,61 +40,23 @@ export default function ActivityList() {
   const used = [...(hasLanguages ? [languages] : []), ...(hasStem ? [stem] : [])];
   const failed = used.find((query) => query.isError && !query.data);
 
-  const rule = { timezone, dayStartHour, weekStartsOn: 1 as const };
-  const today = dayOf(new Date(), rule);
-  const dayTitle = (day: string) => {
-    if (day === today) return 'Today';
-    if (day === addDays(today, -1)) return 'Yesterday';
-    if (day > addDays(today, -7) && day < today) return parseDateValue(day)!.toLocaleDateString(getLocale(), { weekday: 'long' });
-    return formatDateOnly(parseDateValue(day)!);
-  };
-  const byDay = new Map(study?.days.map((entry) => [entry.day, entry]));
-  const minutesOf = (day: string) => {
-    const sides = sideMinutes(study?.days ?? [], { from: day, to: day });
-    return sides[scope];
-  };
-
   const content = () => {
     if (failed) return <QueryError error={failed.error} onRetry={() => void failed.refetch()} retrying={failed.isFetching} />;
     if (used.some((query) => !query.data)) return <div className="skeleton h-96 rounded-box" />;
     const { items } = mixLogs(
-      { items: hasLanguages ? (languages.data ?? []) : [], dateOf: dateOfLog, hasMore: false },
+      { items: hasLanguages ? groupLogs(languages.data ?? []) : [], dateOf: dateOfGroup, hasMore: false },
       { items: hasStem ? (stem.data?.logs ?? []) : [], dateOf: (log) => log.date, hasMore: false }
     );
     if (!items.length) return <p className="surface px-4 py-8 text-center text-base-content/70">Nothing logged yet</p>;
-    const days = new Map<string, Entry[]>();
-    for (const entry of items.slice(0, LIMIT)) {
-      const day = dayOf(dateOf(entry), rule);
-      days.set(day, [...(days.get(day) ?? []), entry]);
-    }
+    const entries = items.slice(0, LIMIT).map((entry): ActivityEntry =>
+      entry.side === 'first'
+        ? { key: entry.item.key, date: dateOfGroup(entry.item), node: <ActivityLog group={entry.item} /> }
+        : { key: entry.item._id, date: entry.item.date, node: <StemLogCard log={entry.item} tree={tree} isRow /> }
+    );
     return (
-      <div className="surface px-4 pb-2 sm:px-5">
-        {[...days].map(([day, entries]) => {
-          const minutes = minutesOf(day);
-          const totals = [...dayAmounts(byDay.get(day), scope), ...(minutes > 0 ? [minutesText(minutes)] : [])];
-          return (
-            <section key={day}>
-              <h3 className="flex justify-between gap-3 pt-4 pb-2 text-sm font-semibold text-base-content/70 tabular-nums">
-                <Link to={day < today ? `/day?day=${day}` : '/day'} className="link-hover">
-                  {dayTitle(day)}
-                </Link>
-                {totals.length > 0 && <span className="text-right">{totals.join(', ')}</span>}
-              </h3>
-              <ul className="divide-y divide-base-300 border-t border-base-300">
-                {entries.map((entry) => (
-                  <li key={`${entry.side}:${entry.item._id}`}>
-                    {entry.side === 'second' ? (
-                      <StemRow log={entry.item} tree={tree} />
-                    ) : (
-                      <LogRow log={entry.item} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+      <ActivitySurface>
+        <ActivityDays entries={entries} scope={scope} />
+      </ActivitySurface>
     );
   };
 
@@ -132,76 +71,5 @@ export default function ActivityList() {
     >
       {content()}
     </HomeSection>
-  );
-}
-
-interface RowProps {
-  cover: ReactNode;
-  title: string;
-  lang?: string;
-  to?: string;
-  note: string;
-  minutes?: number | null;
-  xp?: number;
-}
-
-function Row({ cover, title, lang, to, note, minutes, xp }: RowProps) {
-  return (
-    <article className="relative flex items-center gap-3 py-2.5" aria-label={title}>
-      {cover}
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium" lang={lang}>
-          {to ? (
-            // The link covers the row, so the cover opens the page too.
-            <Link to={to} className="after:absolute after:inset-0 hover:underline">
-              {title}
-            </Link>
-          ) : (
-            title
-          )}
-        </p>
-        {note && <p className="truncate text-sm text-base-content/70 tabular-nums">{note}</p>}
-      </div>
-      <div className="shrink-0 text-right tabular-nums">
-        {Boolean(minutes) && <p className="font-semibold">{minutesText(minutes!)}</p>}
-        {Boolean(xp) && <p className="text-sm text-base-content/70">{numberText(xp!)} XP</p>}
-      </div>
-    </article>
-  );
-}
-
-export function LogRow({ log }: { log: ILog }) {
-  const { media, type, description } = log;
-  const label = MEDIA_TYPE_LABELS[type];
-  const title = getMediaDisplayTitle(media, log.mediaTitle || description || label);
-  const note = [
-    title === label ? null : label,
-    ...logAmounts(log),
-  ];
-  return (
-    <Row
-      cover={<MediaCover type={type} media={media} className={COVER} />}
-      title={title}
-      lang={textLang(title, media?.originalLanguage || logLanguage(log))}
-      to={media?.contentId ? `/${encodeURIComponent(media.type ?? type)}/${encodeURIComponent(media.contentId)}` : undefined}
-      note={note.filter(Boolean).join(', ')}
-      minutes={log.time}
-      xp={log.xp}
-    />
-  );
-}
-
-export function StemRow({ log, tree }: { log: StemLog; tree: TopicTree }) {
-  const { resource } = log;
-  const note = [...log.sectionNames, ...exerciseAmounts(log)];
-  return (
-    <Row
-      cover={<ResourceCover kind={resource?.kind ?? 'other'} image={resource?.image ?? null} className={COVER} />}
-      title={logTitle(log, tree)}
-      to={resource && !resource.deleted ? `/stem/resources/${resource._id}` : undefined}
-      note={note.join(', ')}
-      minutes={log.minutes}
-      xp={log.xp}
-    />
   );
 }

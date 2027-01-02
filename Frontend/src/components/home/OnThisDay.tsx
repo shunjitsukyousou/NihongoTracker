@@ -4,19 +4,22 @@ import { getStemLogsFn } from '../../api/stemApi';
 import { getUserLogsFn } from '../../api/trackerApi';
 import { useLanguageStudy } from '../../hooks/useStudy';
 import { useTimezone } from '../../hooks/useTimezone';
+import StemLogCard from '../../stem/components/StemLogCard';
 import { useStemTopics } from '../../stem/queries';
 import { dayMoments } from '../../stem/studyDays';
+import type { TopicTree } from '../../stem/topicTree';
 import type { StemLog } from '../../stem/types';
 import { useStatsLanguage } from '../../store/statsLanguage';
 import { useStudyScope } from '../../store/studyScope';
 import { useUserDataStore } from '../../store/userData';
-import type { ILog } from '../../types';
 import { logLanguage } from '../../utils/immersionLanguages';
+import { groupLogs, type LogGroup } from '../../utils/logGroups';
 import { mixLogs, type Mixed } from '../../utils/mixLogs';
 import { pastYears, yearsAgo } from '../../utils/onThisDay';
+import { ActivityDay, ActivitySurface } from '../ActivityDays';
+import ActivityLog from '../ActivityLog';
 import Button from '../ui/Button';
 import QueryError from '../ui/QueryError';
-import { LogRow, StemRow } from './ActivityList';
 import HomeSection from './HomeSection';
 
 /** The logs of a year that show before the user asks for all. */
@@ -61,7 +64,7 @@ export default function OnThisDay() {
     .map(({ day, logs, stemLogs }) => {
       const own = logs.filter((log) => !log.unknownDate && (!language || logLanguage(log) === language));
       const { items } = mixLogs(
-        { items: own, dateOf: (log) => log.date, hasMore: false },
+        { items: groupLogs(own), dateOf: (group) => group.logs[0].date, hasMore: false },
         { items: stemLogs, dateOf: (log) => log.date, hasMore: false }
       );
       return { day, items };
@@ -70,11 +73,11 @@ export default function OnThisDay() {
   if (!years.length) return null;
   return (
     <HomeSection title="On this day">
-      <div className="surface px-4 pb-2 sm:px-5">
+      <ActivitySurface>
         {years.map(({ day, items }) => (
           <Year key={day} title={yearsAgo(day, study.today)} year={day.slice(0, 4)} items={items} tree={tree} />
         ))}
-      </div>
+      </ActivitySurface>
     </HomeSection>
   );
 }
@@ -82,30 +85,26 @@ export default function OnThisDay() {
 interface YearProps {
   title: string;
   year: string;
-  items: Mixed<ILog, StemLog>[];
-  tree: Parameters<typeof StemRow>[0]['tree'];
+  items: Mixed<LogGroup, StemLog>[];
+  tree: TopicTree;
 }
 
 function Year({ title, year, items, tree }: YearProps) {
   const [showsAll, setShowsAll] = useState(false);
   return (
-    <section>
-      <h3 className="flex justify-between gap-3 pt-4 pb-2 text-sm font-semibold text-base-content/70 tabular-nums">
-        <span>{title}</span>
-        <span>{year}</span>
-      </h3>
-      <ul className="divide-y divide-base-300 border-t border-base-300">
-        {(showsAll ? items : items.slice(0, SHORT)).map((entry) => (
-          <li key={`${entry.side}:${entry.item._id}`}>
-            {entry.side === 'first' ? <LogRow log={entry.item} /> : <StemRow log={entry.item} tree={tree} />}
-          </li>
-        ))}
-      </ul>
+    <ActivityDay label={title} heading={title} aside={year}>
+      {(showsAll ? items : items.slice(0, SHORT)).map((entry) =>
+        entry.side === 'first' ? (
+          <ActivityLog key={entry.item.key} group={entry.item} />
+        ) : (
+          <StemLogCard key={entry.item._id} log={entry.item} tree={tree} isRow />
+        )
+      )}
       {items.length > SHORT && !showsAll && (
-        <Button size="sm" appearance="ghost" className="mb-1" onClick={() => setShowsAll(true)}>
+        <Button size="sm" appearance="ghost" className="mt-1" onClick={() => setShowsAll(true)}>
           Show {items.length - SHORT} more
         </Button>
       )}
-    </section>
+    </ActivityDay>
   );
 }
