@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { browseMediaFn, type BrowseMediaType, type BrowseParams, type BrowseSort, type BrowseVoiced } from '../../api/browseApi';
+import { getPopularTitlesFn, type BrowseParams, type BrowseSort, type BrowseType, type BrowseVoiced } from '../../api/browseApi';
 import { DIFFICULTIES, type Difficulty } from '../../constants/browse';
 import { useStatsLanguage } from '../../store/statsLanguage';
 import QueryError from '../ui/QueryError';
-import { BrowseGrid, SkeletonGrid, type GridWidth } from './BrowseGrid';
+import { BrowseGrid, SkeletonGrid } from './BrowseGrid';
 
 interface Section {
   title: string;
@@ -18,33 +18,31 @@ const SECTIONS: Section[] = [
   { title: 'Beginner friendly', sort: 'popular', difficulty: 'beginner' },
 ];
 /** The titles of one row. */
-const SIZES: Record<GridWidth, number> = { full: 6, beside: 5 };
+const SIZE = 5;
 
 interface SectionsProps {
-  types: BrowseMediaType[];
+  type: BrowseType;
   voiced?: BrowseVoiced;
-  width?: GridWidth;
   onViewAll: (sort: BrowseSort, difficulty?: Difficulty) => void;
 }
 
-function BrowseSection({ section, types, voiced, width = 'full', onViewAll }: SectionsProps & { section: Section }) {
+function BrowseSection({ section, type, voiced, onViewAll }: SectionsProps & { section: Section }) {
   const language = useStatsLanguage();
-  const limit = SIZES[width];
   const params: BrowseParams = {
-    types,
+    type,
     language,
     voiced,
     sort: section.sort,
-    limit,
+    limit: SIZE,
     ...(section.difficulty ? DIFFICULTIES[section.difficulty] : {}),
   };
   const query = useQuery({
     queryKey: ['browse', 'section', params],
-    queryFn: () => browseMediaFn(params),
+    queryFn: () => getPopularTitlesFn(params),
     staleTime: 10 * 60 * 1000,
   });
 
-  if (query.isSuccess && query.data.items.length === 0) return null;
+  if (query.isSuccess && query.data.length === 0) return null;
 
   return (
     <section className="space-y-4">
@@ -58,9 +56,9 @@ function BrowseSection({ section, types, voiced, width = 'full', onViewAll }: Se
           View all
         </button>
       </div>
-      {query.isPending && <SkeletonGrid count={limit} width={width} />}
+      {query.isPending && <SkeletonGrid count={SIZE} />}
       {query.isError && <QueryError error={query.error} onRetry={() => void query.refetch()} />}
-      {query.isSuccess && <BrowseGrid items={query.data.items} width={width} />}
+      {query.isSuccess && <BrowseGrid items={query.data} />}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { isBrowsed } from '../api/browseApi';
 import { languageName } from './immersionLanguages';
 import { authorId, makerPath } from './makers';
 import type { IMakerRef, IMediaPage, IRelatedTitlesResponse, ITitleFacts } from '../types';
@@ -13,9 +14,6 @@ export interface FactRow {
   /** The parts make one text. */
   parts: FactPart[];
 }
-
-/** The types that Browse can filter by genre, by tag, and by year. */
-export const BROWSED = ['anime', 'manga', 'light-novel', 'vn', 'movie'];
 
 /** The type of the title for a source of AniList. The app cannot find the other sources there. */
 const SOURCE_TYPES: Record<string, IMediaPage['type']> = {
@@ -91,7 +89,7 @@ function released(media: IMediaPage, facts: ITitleFacts | null | undefined): Fac
   const year = facts?.year ?? (start ? new Date(start).getUTCFullYear() : media.releaseYear);
   if (!year) return [];
   const { type } = media;
-  const to = BROWSED.includes(type) ? `/browse?${new URLSearchParams({ types: type, year: String(year) })}` : undefined;
+  const to = isBrowsed(type) ? `/browse?${new URLSearchParams({ types: type, year: String(year) })}` : undefined;
   // The link finds the whole year, so the season is not in it.
   return [...plain(facts?.season ? `${words(facts.season)} ` : ''), { text: String(year), to }];
 }

@@ -88,15 +88,12 @@ export default function MangaBrowse({ type }: { type: MangaType }) {
           <BrowseResults
             queryKey={['browse', type, request]}
             load={(page) => browseAnilistFn(type, request, page)}
-            width="beside"
-            showsCount
           />
         </section>
       ) : (
         <div className="space-y-10">
           <BrowseSections
-            types={[type]}
-            width="beside"
+            type={type}
             onViewAll={(sort, level) => change({ ...filters, sort, levels: level ? [level] : [] })}
           />
         </div>

@@ -86,16 +86,13 @@ export default function VnBrowse() {
           <BrowseResults
             queryKey={['browse', 'vns', request]}
             load={(page) => browseVnsFn(request, page)}
-            width="beside"
-            showsCount
           />
         </section>
       ) : (
         <div className="space-y-10">
           <BrowseSections
-            types={['vn']}
+            type="vn"
             voiced={shown.voiced[0] ?? 'any'}
-            width="beside"
             onViewAll={(sort, level) => change({ ...filters, sort, levels: level ? [level] : [] })}
           />
         </div>

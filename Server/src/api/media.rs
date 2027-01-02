@@ -16,7 +16,7 @@ use super::{logs, App, Body};
 use crate::error::{ApiError, Result};
 use crate::filled_lists::Lengths;
 use crate::languages;
-use crate::library::{BookSource, Limits, Results, SEARCHABLE};
+use crate::library::{BookSource, Results, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{names, parse_type, pick};
 use crate::reading_titles::{self, READING};
@@ -43,7 +43,7 @@ fn not_found() -> ApiError {
 /// The titles that match a text, with their score. The best match comes first.
 /// Searches the titles of the user and the sources. A search without a language looks for
 /// titles in all languages of the user.
-pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>, limits: Limits) -> Results {
+pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Option<String>, books: Option<BookSource>) -> Results {
     let text = Wanted::new(query);
     let lost = nicknames::lost(&app.store(), kinds, &text);
     app.keep(lost).await;
@@ -63,7 +63,7 @@ pub(super) async fn find(app: &App, kinds: &[&str], query: &str, language: Optio
         };
         (own.map(found).collect(), wanted)
     };
-    let mut results = app.library.search(own, kinds, query, &wanted, limits).await;
+    let mut results = app.library.search(own, kinds, query, &wanted, books).await;
     let store = app.store();
     results.titles.iter_mut().for_each(|(_, media)| covers::apply_to_card(&store, media));
     results
@@ -148,7 +148,7 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
         None | Some("auto") => None,
         Some(text) => Some(BookSource::parse(text).ok_or_else(|| ApiError::invalid("Invalid source"))?),
     };
-    let found = find(&app, &[kind], text, read_language(&params)?, Limits { books: source, ..Limits::default() }).await;
+    let found = find(&app, &[kind], text, read_language(&params)?, source).await;
     if found.incomplete && source == Some(BookSource::GoogleBooks) && !app.library.sources.has_google_books_key() {
         return Err(ApiError::new("media.googleBooksKey", 502, "Google Books needs a key"));
     }
@@ -170,7 +170,7 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
     let limit = params.count("perPage", 3);
     let kinds = [&SEARCHABLE[..], &[READING]].concat();
     let mut counts = vec![0; kinds.len()];
-    let mut found = find(&app, &kinds, text, read_language(&params)?, Limits::default()).await;
+    let mut found = find(&app, &kinds, text, read_language(&params)?, None).await;
     if found.incomplete && found.titles.is_empty() {
         return Err(no_answer());
     }

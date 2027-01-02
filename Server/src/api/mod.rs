@@ -831,7 +831,6 @@ fn api() -> Router<App> {
         .route("/media/matches", get(media::matches))
         .route("/media/sources/check", get(media::check_sources))
         .route("/media/browse", get(discover::browse))
-        .route("/media/browse/genres", get(discover::genres))
         .route("/media/browse/anilist/{type}", get(anilist_browse::browse))
         .route("/media/browse/anilist/{type}/options", get(anilist_browse::list_options))
         .route("/media/browse/vns", get(vn_browse::browse))

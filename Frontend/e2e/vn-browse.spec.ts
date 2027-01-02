@@ -28,8 +28,9 @@ test('searches visual novels by their tags', async ({ page }) => {
   const last = () => Object.fromEntries(asked[asked.length - 1]);
 
   await page.goto('/browse');
-  await page.getByRole('button', { name: 'Visual Novels' }).click();
-  await expect(page).toHaveURL(/\/browse\?types=vn$/);
+  await expect(page.getByRole('group', { name: 'Type' }).getByRole('button')).toHaveText([
+    'Visual Novels', 'Anime', 'Manga', 'Light Novels',
+  ]);
   const filters = page.getByRole('list', { name: 'Filters', exact: true });
   await expect(filters.getByRole('listitem')).toHaveText(['Fully voiced']);
   expect(asked, 'the page first shows the popular titles of the catalogue').toEqual([]);

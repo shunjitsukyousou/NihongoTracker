@@ -1,21 +1,14 @@
 import api from './axiosConfig';
 import { IMediaDocument } from '../types';
 
-export type BrowseMediaType = Exclude<IMediaDocument['type'], 'video'>;
+/** The types with a page in Browse, in the order of its tabs. */
+export const BROWSE_TYPES = ['vn', 'anime', 'manga', 'light-novel'] as const;
+export type BrowseType = (typeof BROWSE_TYPES)[number];
 
-export const BROWSE_MEDIA_TYPES: BrowseMediaType[] = [
-  'anime',
-  'manga',
-  'light-novel',
-  'vn',
-  'game',
-  'movie',
-  'tv show',
-  'book',
-];
+/** Whether Browse can filter a type by genre, by tag, and by year. */
+export const isBrowsed = (type: string): type is BrowseType => (BROWSE_TYPES as readonly string[]).includes(type);
 
 export type BrowseSort =
-  | 'relevance'
   | 'trending'
   | 'popular'
   | 'rated'
@@ -28,29 +21,22 @@ export type BrowseVoiced = 'any' | 'full' | 'partial' | 'ero' | 'none';
 /** A name of a tag can have a comma. */
 export const TAG_SEPARATOR = '|';
 
+/** A row of popular titles. */
 export interface BrowseParams {
-  q?: string;
-  types?: BrowseMediaType[];
-  genres?: string[];
-  /** Each tag must match. */
-  tags?: string[];
-  year?: number;
+  type: BrowseType;
   minJiten?: number;
   maxJiten?: number;
-  sort?: BrowseSort;
+  sort: BrowseSort;
   /** Filters only VNs. */
   voiced?: BrowseVoiced;
-  /** Shows only adult titles. */
-  adult?: boolean;
-  page?: number;
-  limit?: number;
+  limit: number;
   /** One language, or undefined for all languages of the user. */
   language?: string;
 }
 
 export interface IBrowseItem {
   contentId: string;
-  type: BrowseMediaType;
+  type: BrowseType;
   title: IMediaDocument['title'];
   originalLanguage?: string | null;
   contentImage: string | null;
@@ -79,38 +65,10 @@ export interface IBrowseResponse {
   hasMore: boolean;
 }
 
-export async function browseMediaFn(
-  params: BrowseParams
-): Promise<IBrowseResponse> {
-  const { data } = await api.get<IBrowseResponse>('/media/browse', {
-    params: {
-      q: params.q || undefined,
-      types: params.types?.length ? params.types.join(',') : undefined,
-      genres: params.genres?.length ? params.genres.join(',') : undefined,
-      tags: params.tags?.length ? params.tags.join(TAG_SEPARATOR) : undefined,
-      year: params.year,
-      minJiten: params.minJiten,
-      maxJiten: params.maxJiten,
-      sort: params.sort,
-      voiced: params.voiced,
-      adult: params.adult || undefined,
-      page: params.page,
-      limit: params.limit,
-      language: params.language,
-    },
-  });
-  return data;
-}
-
-export async function getBrowseGenresFn(
-  types: BrowseMediaType[],
-  language?: string,
-  adult?: boolean
-): Promise<string[]> {
-  const { data } = await api.get<{ genres: string[] }>('/media/browse/genres', {
-    params: { types: types.length ? types.join(',') : undefined, language, adult: adult || undefined },
-  });
-  return data.genres;
+/** The popular titles come from the catalogue on the computer, so they need no internet. */
+export async function getPopularTitlesFn({ type, ...params }: BrowseParams): Promise<IBrowseItem[]> {
+  const { data } = await api.get<IBrowseResponse>('/media/browse', { params: { types: type, ...params } });
+  return data.items;
 }
 
 /** The values of a VN that the owner searches by name. */

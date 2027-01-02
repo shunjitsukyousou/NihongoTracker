@@ -42,10 +42,13 @@ Nobody has tried this outside the automatic tests yet. The owner did the other c
 
 ## Browse
 
-Visual novels, anime, manga, and light novels have a search of their own (2027-01-01). The owner approved the same for the other types, one pull request after another:
+Browse has only visual novels, anime, manga, and light novels, each with a search of its own (2027-01-01). The owner postponed the other types on 2027-01-01, and wants them later. The old search for them is gone, so build each one as a new tab, from the parts that the four pages share. Until then, Ctrl+K finds these titles. Ask before you start one.
 
-- [ ] Movies, TV shows, video games, and books: their sources can filter less, so most filters read the catalogue
-- [ ] Everything: one text for all types, with a row for each type
+- [ ] Movies: genres, animated or live action, runtime, director, difficulty, and years. AniList has the anime movies (`format: MOVIE`), and only Jiten has the live-action ones.
+- [ ] TV shows: genres, episodes, difficulty, and years. TVmaze can only search by text, so the other filters read the catalogue.
+- [ ] Video games: genres, platform, voices or text in the language, difficulty, and years, from IGDB. It needs the keys of the owner, and without them only Jiten has games.
+- [ ] Books: author, difficulty, kind (novel, non-fiction, web novel), pages, years, and genres. Google Books and Open Library can search by author, and the other filters read the catalogue.
+- [ ] Everything: one text for all types, with a row for each type and a link to its tab.
 
 ## Notes
 

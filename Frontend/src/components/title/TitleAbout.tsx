@@ -6,7 +6,8 @@ import { mediaTypeConfig } from '../../constants/mediaTypeConfig';
 import { useRelatedTitles } from '../../hooks/useRelatedTitles';
 import type { IMediaPage } from '../../types';
 import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
-import { BROWSED, shortFact, sourceScore, titleFacts, type FactPart } from '../../utils/titleFacts';
+import { isBrowsed } from '../../api/browseApi';
+import { shortFact, sourceScore, titleFacts, type FactPart } from '../../utils/titleFacts';
 import { titleLinks } from '../../utils/titleLinks';
 import { numberWithCommas } from '../../utils/utils';
 import { buttonClass } from '../ui/buttons';
@@ -67,7 +68,7 @@ export default function TitleAbout({ media, children }: { media: IMediaPage; chi
         <ul className="flex flex-wrap gap-2" aria-label="Genres">
           {genres.map((genre) => (
             <li key={genre}>
-              {BROWSED.includes(media.type) ? (
+              {isBrowsed(media.type) ? (
                 <Link
                   to={`/browse?${new URLSearchParams({ types: media.type, genres: genre })}`}
                   className="badge badge-primary hover:underline"
@@ -108,7 +109,7 @@ export default function TitleAbout({ media, children }: { media: IMediaPage; chi
 
       <div className="text-sm sm:text-base">{children}</div>
 
-      {tags.length > 0 && <TitleTags key={`${media.type}:${media.contentId}`} tags={tags} type={BROWSED.includes(media.type) ? media.type : undefined} />}
+      {tags.length > 0 && <TitleTags key={`${media.type}:${media.contentId}`} tags={tags} type={isBrowsed(media.type) ? media.type : undefined} />}
 
       {links.length > 0 && (
         <nav className="flex flex-wrap gap-2" aria-label="External links">
