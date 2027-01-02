@@ -17,17 +17,18 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  Filter,
   Plus,
   ChevronDown,
   X,
 } from 'lucide-react';
-import { multiSearchMediaFn } from '../api/trackerApi';
+import { multiSearchMediaFn, searchMediaFn } from '../api/trackerApi';
 import { IMediaDocument, SearchResultType } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
 import { useSearchType } from '../hooks/useSearchType';
 import { useUserDataStore } from '../store/userData';
 import SearchResultParts from './SearchResultParts';
+import StatusMark from './StatusMark';
+import { mediaTypeConfig } from '../constants/mediaTypeConfig';
 import { SEARCH_KEYS } from '../utils/keys';
 import { KeyCaps } from './ui/KeyCaps';
 import { MEDIA_TYPE_OPTIONS } from '../utils/logTypes';
@@ -35,15 +36,20 @@ import { limitResults } from '../utils/searchResults';
 import { getMediaDisplayTitle } from '../utils/mediaTitle';
 import { useEscape } from '../hooks/useEscape';
 
-const MEDIA_TYPE_FILTERS: { value: string; label: string }[] = [
-  { value: 'all', label: 'All types' },
-  ...MEDIA_TYPE_OPTIONS,
+const MEDIA_TYPE_FILTERS = [
+  { value: 'all', label: 'All types', icon: Search, color: '' },
+  ...MEDIA_TYPE_OPTIONS.map(({ value, label }) => {
+    const { icon, color } = mediaTypeConfig(value);
+    return { value: value as string, label, icon, color };
+  }),
 ];
 
 const MAX_RESULTS = 15;
+const RESULTS_OF_ONE_TYPE = 10;
 
 function MediaResultRow({
   media,
+  showsType,
   isSelected,
   isHovered,
   onSelect,
@@ -53,6 +59,7 @@ function MediaResultRow({
   onMouseLeave,
 }: {
   media: SearchResultType;
+  showsType: boolean;
   isSelected: boolean;
   isHovered: boolean;
   onSelect: () => void;
@@ -100,7 +107,11 @@ function MediaResultRow({
         className="relative z-10 flex items-center gap-3 flex-1 min-w-0 py-3 cursor-pointer"
         onClick={onSelect}
       >
-        <SearchResultParts media={media} isBlurred={shouldBlur} isActive={isActive} />
+        <SearchResultParts media={media} isBlurred={shouldBlur} isActive={isActive} showsType={showsType} />
+        {/* The same width in each row keeps the types in one column. */}
+        <span className={`flex flex-shrink-0 justify-end ${showsType ? 'sm:w-26' : ''}`}>
+          <StatusMark media={media} />
+        </span>
       </button>
       <button
         type="button"
@@ -160,6 +171,7 @@ function SearchModal({
   useEffect(() => {
     if (!debouncedQuery || debouncedQuery.trim().length < 2) {
       setMediaResults([]);
+      setIsSearching(false);
       return;
     }
 
@@ -169,10 +181,9 @@ function SearchModal({
       setIsSearching(true);
       setSearchError('');
       try {
-        const allMedia = await multiSearchMediaFn({
-          search: debouncedQuery,
-          perPage: 3,
-        });
+        const allMedia = await (mediaTypeFilter === 'all'
+          ? multiSearchMediaFn({ search: debouncedQuery, perPage: 3 })
+          : searchMediaFn({ type: mediaTypeFilter, search: debouncedQuery, perPage: RESULTS_OF_ONE_TYPE }));
         if (!controller.signal.aborted) {
           setMediaResults(
             hideAdultFromSearch
@@ -191,9 +202,9 @@ function SearchModal({
 
     performSearch();
     return () => controller.abort();
-  }, [debouncedQuery, hideAdultFromSearch]);
+  }, [debouncedQuery, hideAdultFromSearch, mediaTypeFilter]);
 
-  // Build combined results list for keyboard navigation
+  // After a change of the type, the results of the last search stay until the new ones arrive.
   const allResults = useMemo<SearchResultType[]>(
     () =>
       mediaTypeFilter === 'all'
@@ -231,7 +242,7 @@ function SearchModal({
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [typeMenuPosition, setTypeMenuPosition] = useState<{
     top: number;
-    right: number;
+    left: number;
     maxHeight: number;
   } | null>(null);
   const typeTriggerRef = useRef<HTMLButtonElement>(null);
@@ -257,7 +268,7 @@ function SearchModal({
       const viewportPadding = 8;
       setTypeMenuPosition({
         top: rect.bottom + 4,
-        right: Math.max(viewportPadding, window.innerWidth - rect.right),
+        left: Math.max(viewportPadding, rect.left),
         maxHeight: Math.max(
           120,
           window.innerHeight - rect.bottom - 4 - viewportPadding
@@ -364,6 +375,9 @@ function SearchModal({
 
   const hasResults = allResults.length > 0;
   const hasQuery = debouncedQuery.trim().length >= 2;
+  const isAllTypes = mediaTypeFilter === 'all';
+  const chosenType = MEDIA_TYPE_FILTERS.find(({ value }) => value === mediaTypeFilter) ?? MEDIA_TYPE_FILTERS[0];
+  const TypeIcon = chosenType.icon;
 
   return (
     <>
@@ -378,34 +392,19 @@ function SearchModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-base-content/10">
-          <Search className="w-5 h-5 text-base-content/70 flex-shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            className="min-w-0 flex-1 bg-transparent outline-none text-base placeholder:text-base-content/30"
-            placeholder="Search media..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {isSearching && (
-            <Spinner size="sm" className="text-primary" />
-          )}
           <div className="flex-shrink-0">
             <button
               ref={typeTriggerRef}
               type="button"
-              className="btn btn-ghost btn-sm gap-1.5 font-normal"
+              className="btn btn-sm gap-2 px-2.5 font-medium"
               title="Filter by media type"
-              aria-label="Filter by media type"
+              aria-label={`Filter by media type: ${chosenType.label}`}
               aria-haspopup="menu"
               aria-expanded={typeMenuOpen}
               onClick={() => setTypeMenuOpen((open) => !open)}
             >
-              <Filter className="w-3.5 h-3.5 opacity-60" />
-              <span className="text-sm">
-                {MEDIA_TYPE_FILTERS.find((o) => o.value === mediaTypeFilter)
-                    ?.label ?? 'All types'}
-              </span>
+              <TypeIcon className={`w-4 h-4 ${chosenType.color}`} />
+              <span className="sr-only sm:not-sr-only">{chosenType.label}</span>
               <ChevronDown className="w-3.5 h-3.5 opacity-60" />
             </button>
             {typeMenuOpen && typeMenuPosition && createPortal(
@@ -416,7 +415,7 @@ function SearchModal({
                 style={{
                   position: 'fixed',
                   top: typeMenuPosition.top,
-                  right: typeMenuPosition.right,
+                  left: typeMenuPosition.left,
                   maxHeight: typeMenuPosition.maxHeight,
                 }}
               >
@@ -432,6 +431,7 @@ function SearchModal({
                         inputRef.current?.focus();
                       }}
                     >
+                      <opt.icon className={`w-4 h-4 ${opt.color}`} />
                       {opt.label}
                     </button>
                   </li>
@@ -440,6 +440,21 @@ function SearchModal({
               typeTriggerRef.current?.closest('dialog') ?? document.body,
             )}
           </div>
+          <input
+            ref={inputRef}
+            type="text"
+            className="min-w-0 flex-1 bg-transparent outline-none text-base placeholder:text-base-content/30"
+            placeholder="Search media..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // A held key that deletes the text must not also change the type.
+              if (e.key === 'Backspace' && !e.repeat && query === '') setMediaTypeFilter('all');
+            }}
+          />
+          {isSearching && (
+            <Spinner size="sm" className="text-primary" />
+          )}
           <button className="btn btn-ghost btn-sm btn-circle" onClick={onClose}>
             <X className="w-4 h-4" />
           </button>
@@ -483,6 +498,7 @@ function SearchModal({
                   <MediaResultRow
                     key={`${media.type}-${media.contentId}`}
                     media={media}
+                    showsType={isAllTypes}
                     isSelected={isKeyboardSelected}
                     isHovered={index === hoveredIndex}
                     blurAdult={blurAdult}
@@ -497,18 +513,22 @@ function SearchModal({
           )}
 
           {hasQuery && !isSearching && (
-            <div className="border-t border-base-content/5 p-2 text-center">
+            <div className="border-t border-base-content/5">
               <button
                 type="button"
                 data-own-action
-                className="btn btn-ghost btn-sm"
+                className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm cursor-pointer hover:bg-base-content/5"
                 onClick={() => {
                   setAdding(query);
                   onClose();
                 }}
               >
-                <Plus className="w-4 h-4" />
-                Add a title by hand
+                <span className="flex w-9 h-9 flex-shrink-0 items-center justify-center rounded-md border border-dashed border-base-content/30">
+                  <Plus className="w-4 h-4" />
+                </span>
+                <span className="truncate text-base-content/70">
+                  Add <span className="font-semibold text-base-content">{query.trim()}</span> by hand
+                </span>
               </button>
             </div>
           )}
@@ -523,7 +543,12 @@ function SearchModal({
               </span>
             ))}
           </div>
-          <KeyCaps of="mod+k" />
+          {!isAllTypes && query === '' && (
+            <span className="flex items-center gap-1">
+              <KeyCaps of="backspace" />
+              All types
+            </span>
+          )}
         </div>
       </div>
       <form method="dialog" className="modal-backdrop">

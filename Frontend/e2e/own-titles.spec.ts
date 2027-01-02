@@ -5,7 +5,7 @@ test('adds a title by hand, logs it, changes it, and deletes it', async ({ page,
   await expect(page.getByRole('button', { name: 'Create Log' }).first()).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder('Search media...').fill('手作りの本');
-  await page.getByRole('button', { name: 'Add a title by hand' }).click();
+  await page.getByRole('button', { name: 'Add 手作りの本 by hand' }).click();
   const form = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Add a title by hand' }) });
   await expect(form.getByLabel('Name')).toHaveValue('手作りの本');
   await form.getByRole('button', { name: 'Type' }).click();

@@ -21,7 +21,7 @@ use crate::log::Log;
 use crate::media::{names, parse_type, pick};
 use crate::reading_titles::{self, READING};
 use crate::sources::{jiten, youtube, Related};
-use crate::store::{media_type, Change, Kind};
+use crate::store::{media_type, Change, Kind, Store};
 use crate::title_match::Wanted;
 use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, tracks, up_next, uploads, user};
 use crate::user::hides_adult;
@@ -120,6 +120,18 @@ fn read_language(params: &Params) -> Result<Option<String>> {
     }
 }
 
+/// Adds the status of each title that has one, in the language of its active track.
+fn add_statuses(store: &Store, found: &mut [Value]) {
+    for media in found {
+        let (kind, id) = (media_type(media), media["contentId"].as_str().unwrap_or_default());
+        // A YouTube channel has no status.
+        let status = tracks::read(store, kind, id).filter(|_| kind != "video");
+        let Some(status) = status.filter(|status| status["status"].is_string()) else { continue };
+        media["mediaStatus"] = status["status"].clone();
+        media["pass"] = json!(status::pass_of(Some(&status)));
+    }
+}
+
 /// Searches one type. No source searches channels, so a search of videos finds only the logged ones.
 pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Found> {
     let params = Params::new(query);
@@ -145,7 +157,8 @@ pub async fn search(State(app): State<App>, RawQuery(query): RawQuery) -> Result
     if found.incomplete && (found.titles.is_empty() || source.is_some()) {
         return Err(no_answer());
     }
-    let media = found.titles.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect();
+    let mut media: Vec<_> = found.titles.into_iter().skip(skip).take(limit).map(|(_, media)| media).collect();
+    add_statuses(&app.store(), &mut media);
     Ok(Found { media, failed: found.failed })
 }
 
@@ -166,7 +179,9 @@ pub async fn search_all(State(app): State<App>, RawQuery(query): RawQuery) -> Re
         counts[index] += 1;
         counts[index] <= limit
     });
-    Ok(Found { media: found.titles.into_iter().map(|(_, media)| media).collect(), failed: found.failed })
+    let mut media: Vec<_> = found.titles.into_iter().map(|(_, media)| media).collect();
+    add_statuses(&app.store(), &mut media);
+    Ok(Found { media, failed: found.failed })
 }
 
 /// Details that a source can add later, such as the number of volumes of a series that ended.
