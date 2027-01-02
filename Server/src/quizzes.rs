@@ -36,7 +36,7 @@ const MAX_SECONDS: f64 = 600.0;
 /// A mix can have more cards than one quiz.
 const MAX_TOTAL: usize = 1_000_000;
 /// Words with a meaning in a command. `Frontend/src/quiz/commands.ts` reads them.
-const RESERVED: [&str; 6] = ["mistakes", "all", "test", "conquest", "restart", "inferno"];
+const RESERVED: [&str; 7] = ["mistakes", "all", "test", "conquest", "restart", "hardcore", "inferno"];
 /// Less time than this gives no log, because the shortest log has a minute.
 const MIN_LOG_SECONDS: f64 = 30.0;
 /// The part of the questions that a test needs, in percent. `Frontend/src/quiz/run.ts` has the same one.
