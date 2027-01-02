@@ -63,7 +63,7 @@ import VnRoutePicker from './vn/VnRoutePicker';
 import ImmersionLanguagePicker from './ImmersionLanguagePicker';
 import { languageName, logLanguage } from '../utils/immersionLanguages';
 import LanguageDot from './LanguageDot';
-import { textLang } from '../utils/mediaTitle';
+import { getMediaDisplayTitle, textLang } from '../utils/mediaTitle';
 import { useImmersionLanguages } from '../hooks/useLogLanguage';
 import {
   NO_VN_ROUTE,
@@ -124,7 +124,7 @@ interface LogCardProps {
   /** The username of the log owner. */
   user?: string;
   selectionMode?: boolean;
-  /** The short form of the activity on the profile. */
+  /** The short form of the activity on Home and on the profile. */
   isRow?: boolean;
   /** The log is at the top of the profile. */
   pinned?: boolean;
@@ -243,10 +243,7 @@ function LogCard({
         : formatDateTime(date)
       : '';
 
-  const logTitle =
-    media && typeof media === 'object' && media.title?.contentTitleNative
-      ? media.title.contentTitleNative
-      : customTitle || description || 'Untitled Log';
+  const logTitle = getMediaDisplayTitle(media, customTitle || description || 'Untitled Log');
 
   const logTitleLang = textLang(logTitle, media?.originalLanguage || logLanguage(log));
 

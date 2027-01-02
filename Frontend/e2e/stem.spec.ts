@@ -223,7 +223,7 @@ test('counts a book in a language for the language too', async ({ page, request 
   const log = { resourceId: book._id, topics: [topic], minutes: 40 };
   expect((await request.post('/api/stem/logs', { data: log })).ok()).toBe(true);
   await page.goto('/');
-  const today = page.getByRole('region', { name: 'Today' });
+  const today = page.getByRole('region', { name: 'Today', exact: true });
   // Both sides together have the time once.
   await page.getByRole('group', { name: 'Kind of study' }).getByRole('button', { name: 'Both' }).click();
   await expect(today).toContainText('STEM 40 min');

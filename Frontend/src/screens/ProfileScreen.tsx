@@ -15,14 +15,14 @@ import { DayPicker } from 'react-day-picker';
 import { Link, useOutletContext } from 'react-router-dom';
 import { getPinnedLogFn } from '../api/pinnedLogApi';
 import { getUserLogsFn } from '../api/trackerApi';
+import ActivityDays, { type ActivityEntry } from '../components/ActivityDays';
+import ActivityLog from '../components/ActivityLog';
 import AchievementFeedItem from '../components/achievements/AchievementFeedItem';
 import { BulkLogToolbar, SelectableLogRow } from '../components/BulkLogEdit';
 import CurrentMedia from '../components/CurrentMedia';
 import FavoriteCharacters from '../components/FavoriteCharacters';
 import FavoriteMedia from '../components/FavoriteMedia';
 import LogCard from '../components/LogCard';
-import PlaylistBatchCard from '../components/PlaylistBatchCard';
-import ActivityDays, { type ActivityEntry } from '../components/profile/ActivityDays';
 import ProfileAchievements from '../components/profile/ProfileAchievements';
 import ProfileGoals from '../components/profile/ProfileGoals';
 import ProfileLevels from '../components/profile/ProfileLevels';
@@ -53,6 +53,7 @@ import {
 } from '../types';
 import { achievementDescription, achievementName } from '../utils/achievementText';
 import { logDateRange, pickedDayText } from '../utils/logDateFilter';
+import { groupLogs, type LogGroup } from '../utils/logGroups';
 import { getLogTypeLabel, typeOptions } from '../utils/logTypes';
 import { dropdownKeys } from '../utils/menuKeys';
 import { mixLogs } from '../utils/mixLogs';
@@ -339,35 +340,7 @@ function ProfileScreen() {
     Array.isArray(page) ? page : []
   );
 
-  // Group logs by playlistBatchId  - playlist batches become single entries
-  type LogGroup = {
-    key: string;
-    logs: typeof displayedLogs;
-    isPlaylistGroup: boolean;
-  };
-
-  const groupedLogs = useMemo<LogGroup[]>(() => {
-    const grouped = new Map<string, typeof displayedLogs>();
-    const order: string[] = [];
-
-    for (const log of displayedLogs) {
-      const key = log.playlistBatchId?.trim() || `single:${log._id}`;
-      if (!grouped.has(key)) {
-        grouped.set(key, []);
-        order.push(key);
-      }
-      grouped.get(key)!.push(log);
-    }
-
-    return order.map((key) => {
-      const logs = grouped.get(key) ?? [];
-      return {
-        key,
-        logs,
-        isPlaylistGroup: Boolean(logs[0]?.playlistBatchId),
-      };
-    });
-  }, [displayedLogs]);
+  const groupedLogs = useMemo(() => groupLogs(displayedLogs), [displayedLogs]);
 
   // The activity has a day for each entry, so it leaves out an achievement without a date.
   const { data: achievements } = useAchievements();
@@ -576,10 +549,10 @@ function ProfileScreen() {
   const rows = topRows(user?.profileLayout);
   const cards = sideCards(user?.profileLayout);
 
-  const logEntry = ({ key, logs, isPlaylistGroup }: LogGroup): ActivityEntry => ({
-    key,
-    date: logs[0].unknownDate ? null : (logs[0].date ?? null),
-    node: isPlaylistGroup ? <PlaylistBatchCard logs={logs} user={username} /> : <LogCard log={logs[0]} user={username} isRow />,
+  const logEntry = (group: LogGroup): ActivityEntry => ({
+    key: group.key,
+    date: group.logs[0].unknownDate ? null : (group.logs[0].date ?? null),
+    node: <ActivityLog group={group} user={username} />,
   });
   const groupOfLog = new Map(groupedLogs.map((group) => [group.logs[0]._id, group]));
 
@@ -600,7 +573,7 @@ function ProfileScreen() {
           node: <SelectableStemLog log={mixed.item} tree={tree} selection={stemSelection} isRow />,
         },
       ];
-    if (!mixed.item.isPlaylistGroup && mixed.item.logs[0]._id === pinnedLogId) return [];
+    if (!mixed.item.isPlaylist && mixed.item.logs[0]._id === pinnedLogId) return [];
     const entry = logEntry(mixed.item);
     return [
       {

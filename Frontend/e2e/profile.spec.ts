@@ -61,3 +61,25 @@ test('groups the activity by day and hides a part of the profile', async ({ page
   await expect(page.getByRole('heading', { name: 'Achievements' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Goals' })).toHaveCount(0);
 });
+
+test('shows a log in the same form on Home and on the profile', async ({ page, request }) => {
+  await addLog(request, {
+    type: 'vn', mediaId: 'v1', time: 32, chars: 8341, description: '鏡(あなた)', mediaData: { contentTitleNative: '死月妖花' },
+  });
+  const activity = page.getByRole('region', { name: 'Activity', exact: true });
+  const row = activity.getByRole('article', { name: '死月妖花' });
+  const texts: string[] = [];
+  for (const path of ['/user/learner', '/']) {
+    await page.goto(path);
+    await expect(row).toContainText('8,341 characters');
+    await expect(row).toContainText('鏡(あなた)');
+    texts.push(await row.innerText());
+  }
+  expect(texts[1]).toBe(texts[0]);
+
+  // The menu of a log works on Home too.
+  await row.getByRole('button', { name: 'Log options' }).click();
+  await row.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(activity).toContainText('Nothing logged yet');
+});

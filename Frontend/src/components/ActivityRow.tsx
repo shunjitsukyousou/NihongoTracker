@@ -19,11 +19,18 @@ interface ActivityRowProps {
   children?: ReactNode;
 }
 
-/** One entry of the activity on the profile. */
+/** One entry of the activity. */
 export default function ActivityRow({ ariaLabel, cover, title, lang, to, facts, dot, minutes, xp, menu, children }: ActivityRowProps) {
   return (
     <article aria-label={ariaLabel} className="flex items-center gap-3 rounded-field px-2 py-2 hover:bg-base-200/60 sm:px-3">
-      {cover}
+      {to ? (
+        // The title is the same link, so the keyboard and screen readers skip this one.
+        <Link to={to} tabIndex={-1} aria-hidden="true" className="shrink-0">
+          {cover}
+        </Link>
+      ) : (
+        cover
+      )}
       <div className="min-w-0 flex-1">
         <h4 className="truncate font-semibold" lang={lang} title={title}>
           {to ? (

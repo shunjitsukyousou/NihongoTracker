@@ -35,7 +35,7 @@ test('switches Home between languages, STEM, and both', async ({ page, request }
   await expect(today).toContainText('Languages 30 min');
   await expect(today).toContainText('STEM 1 h 25 min');
   await expect(today).toContainText('2 exercises, 1 right');
-  await expect(activity).toContainText('2 exercises, 1 right, 1 h 55 min');
+  await expect(activity).toContainText('2 exercises · 1 right · 1 h 55 min');
   await expect(goOn.getByRole('article', { name: 'Calculus' })).toContainText('Limits, 2 of 9 exercises');
   await expect(activity.getByRole('article')).toHaveText([/Calculus.*2 exercises, 1 right/, /Podcast/]);
 
