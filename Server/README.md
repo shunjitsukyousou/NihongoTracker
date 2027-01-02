@@ -260,7 +260,7 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
   - An answer of GitHub that is cut or not valid is an error, so the file is read again. When the repository has none of the files that this computer knows, the owner made it again. Then the computer sends all data with the old stamps (`Store::resend_all`).
   - A failed sync makes a notification: at once when only the owner can solve the problem (a refused token or a missing repository), else after one day of failures. The next good sync removes it.
   - Two computers can have the same log with different IDs, for example after the same import on both. The operation ID shows this. All computers keep the log with the lower ID and delete the other.
-  - Logs, titles, the owner, tags, goals, statuses, lists, nicknames, own covers, own titles, saved lines, the notes with their replaced texts, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, texthooker sessions, and notifications stay on one computer.
+  - Logs, titles, the owner, tags, goals, statuses, lists, nicknames, own covers, own titles, saved lines, own moments of the story, the notes with their replaced texts, plans, VN routes, and Anki decks sync. AnkiWeb keeps the review IDs the same on all computers, so `loggedUntil` stays correct. Programs, play sessions, phones, texthooker sessions, and notifications stay on one computer.
   - Titles never sync as deleted. Each computer removes a title that has no log. A log entry contains its title, so a computer that removed the title gets it again.
   - The first computer writes its owner ID to `nihongotracker/owner.json`. Another computer changes its owner ID to this one before it sends records, and it does not send its profile, so the profile of the repository stays.
   - The avatar, the banner, the photos of the STEM exercises, and the own covers sync in `nihongotracker/uploads/` (`sync_pictures`). A sync gets the missing files after the records, and sends its own files before the records that name them. So a computer never gets a photo whose file is not there. A file that is missing on a computer comes back with the next sync.
@@ -334,9 +334,12 @@ The tests are two programs: `tests/main.rs`, with a `mod` line for each test fil
 
 ### Story
 
-- `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log, the first finished title of each type, and each new level. It has no STEM moments.
-- Nothing is saved, because a changed log can move a moment.
-- A log without a date has no place in the order, but its XP counts before the first day. So the last level is the one of now. A finished title with only such logs is left out, because an older version saved the day of the save as its finish date.
+- `story.rs` gives the big moments of the languages in order (`GET /api/users/{name}/story`, with `language`): the first log and the first finished title of each type, of all and of each year (`year`), round totals, streaks, and round levels. It has no STEM moments.
+- The answer has `moments` and `years`, both from the oldest. A year has the minutes of each month, the characters, the finished titles, and the level at its start and its end. The levels count the shared study, and the minutes do not.
+- The steps of the levels and the totals are at the top of `story.rs`. They are wider than the ones of the rewards, so the story stays short. A day that passes more than one step of a total shows only the highest one.
+- The app does not save these moments, because a changed log can move a moment.
+- `story_moments.rs` keeps the moments that the owner writes (`/api/story-moments`), with a day, and optionally a language and a title. They sync. One without a language is in the story of each language.
+- A log without a date has no place in the order, but its XP and its amounts count before the first day. So a step that they reach has no moment. A finished title with only such logs is left out, because an older version saved the day of the save as its finish date.
 
 ### Differences from the old TypeScript server
 

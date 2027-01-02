@@ -18,7 +18,7 @@ import {
   ICurrentMediaItem,
   IWrappedStats,
   IYearReport,
-  StoryMoment,
+  IStory,
   IAverageColor,
   IUserStats,
   IUpdateLogRequest,
@@ -406,9 +406,9 @@ export async function getWrappedFn(username: string, year?: number, month?: numb
   return data;
 }
 
-/** The big moments of the languages, oldest first. */
+/** The big moments and the years of the languages, oldest first. */
 export async function getStoryFn(username: string, language?: string) {
-  const { data } = await api.get<StoryMoment[]>(`users/${username}/story`, { params: { language } });
+  const { data } = await api.get<IStory>(`users/${username}/story`, { params: { language } });
   return data;
 }
 

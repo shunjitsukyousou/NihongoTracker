@@ -68,13 +68,13 @@ describe('the quizzes of the app', () => {
     expect(ids.every((id) => /^[\da-f]{24}$/.test(id))).toBe(true);
     const names = GENERATED_DECKS.map(({ channel, name }) => `${channel} ${name}`);
     expect(names.filter((name, place) => names.indexOf(name) !== place)).toEqual([]);
-    const reserved = ['mistakes', 'all', 'test', 'conquest', 'inferno'];
+    const reserved = ['mistakes', 'all', 'test', 'conquest', 'restart', 'hardcore', 'inferno'];
     expect(GENERATED_DECKS.filter(({ name }) => !/^[a-z][a-z\d-]{1,24}$/.test(name) || reserved.includes(name)).map(({ name }) => name)).toEqual([]);
     expect(GENERATED_DECKS.filter(({ title }) => title.length > 60)).toEqual([]);
   });
 
   it('have Chinese texts, and only names of functions in Latin letters', () => {
-    const allowed = /^(?:arcsin|arccos|arctan|sec|csc|cot|rho|kpi|CSCA|BC|sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
+    const allowed = /^(?:arcsin|arccos|arctan|sec|csc|cot|rho|kpi|CSCA|BC|sin|cos|tan|cbrt|sqrt|log|ln|lg|pi|inf|none|par|perp|out|on|in|bac|kx|by|ax|mx|ny|bi|kn|kb|mn|tb|AC|ABCD|ABD|OA|OB|cm|theta|delta|km|kg|rad|Hz|Pa|Wb|ohm|AC|BD|ab|bc|cd)$/;
     const words = (text: string) => (text.replace(/\$[^$]*\$/g, ' ').match(/[A-Za-z]{2,}/g) ?? []).filter((word) => !allowed.test(word));
     const texts = GENERATED_DECKS.flatMap(({ _id, title, instructions }) => {
       const made = isGenerator(_id) ? problems(_id).flatMap(({ question, note }) => [splitFigures(question).text, note]) : [];

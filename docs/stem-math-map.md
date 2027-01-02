@@ -2,19 +2,19 @@
 
 This is the first map for [stem-skills-plan.md](stem-skills-plan.md). The app has it since step 1 of that plan, and the owner can still correct it.
 
-The owner chose the scope on 2026-12-27: nine courses at the level of a top university, with everything that they need from school. The map has 388 skills and 754 links.
+The owner chose the scope on 2026-12-27: nine courses at the level of a top university, with everything that they need from school. The map has 393 skills and 764 links.
 
 | Course | Fields | Skills | Skills needed from other fields |
 | --- | --- | --- | --- |
-| Calculus I & II | Calculus, Infinite series | 54 | 76 |
-| Linear Algebra | Linear algebra | 34 | 116 |
-| Multivariable Calculus | Multivariable calculus | 25 | 108 |
-| Differential Equations | Differential equations | 29 | 148 |
-| Probability & Statistics | Probability and statistics | 43 | 148 |
-| Vector Calculus | Vector calculus | 15 | 90 |
-| Complex Numbers | Complex numbers | 12 | 49 |
-| Fourier & Laplace Transforms | Fourier and Laplace transforms | 24 | 137 |
-| Numerical Methods | Numerical methods | 28 | 194 |
+| Calculus I & II | Calculus, Infinite series | 54 | 77 |
+| Linear Algebra | Linear algebra | 34 | 118 |
+| Multivariable Calculus | Multivariable calculus | 25 | 110 |
+| Differential Equations | Differential equations | 29 | 150 |
+| Probability & Statistics | Probability and statistics | 43 | 151 |
+| Vector Calculus | Vector calculus | 15 | 91 |
+| Complex Numbers | Complex numbers | 12 | 50 |
+| Fourier & Laplace Transforms | Fourier and Laplace transforms | 24 | 138 |
+| Numerical Methods | Numerical methods | 28 | 195 |
 
 The other fields have the school mathematics below these courses.
 

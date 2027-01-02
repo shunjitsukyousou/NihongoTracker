@@ -15,9 +15,13 @@ export interface LessonLine {
 
 const PHYSICS = '57e000000000020000000000';
 
-const readFile = (channel: string) => {
-  if (isLanguageChannel(channel)) return import('./chinese.md?raw');
-  return channel === PHYSICS ? import('./physics.md?raw') : import('./math.md?raw');
+/** The lessons of Math are in one file for the exam (`math.md`) and one for each other field. */
+const MATH_FILES = import.meta.glob<string>(['./math.md', './math/*.md'], { query: '?raw', import: 'default' });
+
+const readFiles = async (channel: string) => {
+  if (isLanguageChannel(channel)) return [(await import('./chinese.md?raw')).default];
+  if (channel === PHYSICS) return [(await import('./physics.md?raw')).default];
+  return Promise.all(Object.values(MATH_FILES).map((read) => read()));
 };
 
 /** Reads a file of lessons. Each one starts with `# id | title`. */
@@ -31,8 +35,8 @@ export function readLessons(file: string): Map<string, Lesson> {
   );
 }
 
-/** The lessons of a channel. Their file loads only for the first lesson. */
-export const loadLessons = async (channel: string) => readLessons((await readFile(channel)).default);
+/** The lessons of a channel. Their files load only for the first lesson. */
+export const loadLessons = async (channel: string) => readLessons((await readFiles(channel)).join('\n'));
 
 export function readLines(text: string): LessonLine[] {
   return text.split('\n').filter((line) => line.trim()).map((line) => {

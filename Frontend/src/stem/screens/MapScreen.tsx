@@ -410,7 +410,7 @@ function SkillRoad({ module, road, tree, map, openSkill }: SkillRoadProps) {
             actions={
               <>
                 <KnownButton id={id} tree={tree} map={map} onKnown={() => set('at', road.nextAfter(module, id) ?? id)} />
-                <QuizLink id={id} tree={tree} origin={{ to: placeOf(id), name: nameOf(id) }} />
+                <QuizLink id={id} tree={tree} isHardcore origin={{ to: placeOf(id), name: nameOf(id) }} />
               </>
             }
             lists={[
