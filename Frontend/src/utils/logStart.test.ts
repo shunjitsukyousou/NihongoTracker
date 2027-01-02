@@ -37,7 +37,8 @@ describe('playSessionStart', () => {
     const start = playSessionStart(session);
     expect(start.title?.contentId).toBe('v1');
     expect(start.values).toMatchObject({ hours: 1, minutes: 30, chars: 9000, pace: [500, 500], startedAt: session.startedAt });
-    expect([start.measuredBy, start.saveKey]).toEqual([{ kind: 'program', sessionId: 's1' }, 'play-session:s1']);
+    const part = { sessionId: 's1', seconds: 5400, characters: 9000, until: session.lastSeenAt };
+    expect([start.measuredBy, start.saveKey]).toEqual([{ kind: 'program', ...part }, 'play-session:s1']);
     expect(hasMeasuredTime(start)).toBe(true);
   });
 

@@ -276,6 +276,20 @@ export async function discardPlaySessionFn(id: string) {
   await api.delete(`play-sessions/${encodeURIComponent(id)}`);
 }
 
+/** The part of a play session that a log covers. */
+export interface LoggedPart {
+  sessionId: string;
+  seconds?: number;
+  characters?: number;
+  lookups?: number;
+  until?: string;
+}
+
+/** Takes the time of a log off its session. The time that came after this part stays. */
+export async function takeLoggedPartFn({ sessionId, seconds, characters, lookups, until }: LoggedPart) {
+  await api.delete(`play-sessions/${encodeURIComponent(sessionId)}`, { params: { seconds, characters, lookups, until } });
+}
+
 export async function getIgnoredGamesFn() {
   const { data } = await api.get<IDetectedGame[]>('programs/ignored');
   return data;

@@ -1,12 +1,12 @@
 import type { ILog, IMediaDocument } from '../types';
 import type { IAnkiDeck } from '../api/ankiApi';
 import type { QuizTime } from '../api/quizApi';
-import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
+import { CUSTOM_PROGRAM, type IPlaySession, type LoggedPart } from '../api/programsApi';
 import { QUIZZES_ID } from '../stem/types';
 import type { LogTimes } from './logTimes';
 import { measuredMinutes } from './playTime';
 import { isLanguageChannel } from './quizChannel';
-import { ankiLogKey, playSessionKey, quizLogKey, quizNames, quizTopics, sessionValues } from './timeToLog';
+import { ankiLogKey, loggedPart, playSessionKey, quizLogKey, quizNames, quizTopics, sessionValues } from './timeToLog';
 
 /** The measured values that the log form starts with. */
 export interface LogValues extends LogTimes {
@@ -40,7 +40,7 @@ type StartTitle = Pick<IMediaDocument, (typeof TITLE_FIELDS)[number]>;
 
 /** The place that measured the time. A save of the log takes the time off its list. */
 export type MeasuredBy =
-  | { kind: 'program'; sessionId: string }
+  | ({ kind: 'program' } & LoggedPart)
   /** `until` is the newest review that the log covers. Null when the log covers no new reviews. */
   | { kind: 'anki'; deckId: string; until: number | null }
   | { kind: 'quiz'; reports: string[] }
@@ -65,7 +65,7 @@ export const titleStart = (media: StartTitle): LogStart & { title: StartTitle } 
 export const playSessionStart = (session: IPlaySession): LogStart => ({
   ...(session.type === CUSTOM_PROGRAM ? {} : titleStart(session.media as StartTitle)),
   values: sessionValues(session),
-  measuredBy: { kind: 'program', sessionId: session._id },
+  measuredBy: { kind: 'program', ...loggedPart(session) },
   saveKey: playSessionKey(session),
 });
 

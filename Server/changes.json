@@ -21,7 +21,8 @@
       "When two computers log the same Anki reviews, the log that stays now has the whole time of the day.",
       "The folder for backups on another drive keeps the newest 10 copies of each game's saves, also after this computer lost its own copies.",
       "A running quiz is still there after you quit the app, and a report that was not saved yet is saved on the next start.",
-      "Quit, and an update, ask first when a form has changes that you did not save."
+      "Quit, and an update, ask first when a form has changes that you did not save.",
+      "When a game runs while you fill in its log, the time after you opened the form stays on Home, so you can log it too."
     ]
   },
   {

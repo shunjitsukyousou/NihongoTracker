@@ -1,5 +1,5 @@
 import type { IAnkiDeck, IAnkiPending } from '../api/ankiApi';
-import { CUSTOM_PROGRAM, type IPlaySession } from '../api/programsApi';
+import { CUSTOM_PROGRAM, type IPlaySession, type LoggedPart } from '../api/programsApi';
 import type { QuizTime } from '../api/quizApi';
 import { QUIZZES_ID, type LogChange } from '../stem/types';
 import type { ICreateLog } from '../types';
@@ -16,6 +16,8 @@ export interface TimeToLog {
   key: string;
   /** The ID of the play session or the deck. */
   id: string;
+  /** The part of the play session that the log covers. */
+  part?: LoggedPart;
   /** The newest review that the log covers. Only Anki has one. */
   until?: number;
   /** The reports of quizzes that the log covers. */
@@ -37,6 +39,15 @@ export const hasReviewTime = (deck: IAnkiDeck): deck is WaitingDeck => (deck.pen
 
 /** The key of a log of a play session. Another save for the same session makes no second log. */
 export const playSessionKey = (session: IPlaySession) => `play-session:${session._id}`;
+
+/** What a log of this session covers. The program can still run until the save. */
+export const loggedPart = ({ _id, seconds, characters, lookups, lastSeenAt }: IPlaySession): LoggedPart => ({
+  sessionId: _id,
+  seconds,
+  characters,
+  lookups: lookups ?? undefined,
+  until: lastSeenAt,
+});
 
 /** The amounts of a play session for the log form. */
 export function sessionValues(session: IPlaySession): LogValues {
@@ -72,6 +83,7 @@ export function sessionToLog(session: IPlaySession): TimeToLog | null {
   return {
     key: playSessionKey(session),
     id: session._id,
+    part: loggedPart(session),
     name,
     // The server chooses the language, as it does for the form.
     log: {
