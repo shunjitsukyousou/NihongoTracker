@@ -33,7 +33,8 @@
       "icons/icon.png"
     ],
     "resources": {
-      "../Frontend/dist/": "frontend/"
+      "../Frontend/dist/": "frontend/",
+      "../Extension/": "extension/"
     },
     "windows": {
       "webviewInstallMode": {

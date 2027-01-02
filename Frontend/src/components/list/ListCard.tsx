@@ -20,7 +20,7 @@ export default function ListCard({ media, selection }: { media: IMediaDocument; 
       <div
         className={`relative aspect-[3/4] overflow-hidden rounded-box shadow-sm outline-primary group-data-menu-open/title:outline-3 group-data-menu-open/title:-outline-offset-3 ${isSelected ? 'outline-3 -outline-offset-3' : ''}`}
       >
-        <MediaCover type={media.type} media={media} className="h-full w-full" />
+        <MediaCover type={media.type} media={media} isLarge className="h-full w-full" />
         {progress !== null && (
           <span className="absolute inset-x-0 bottom-0 h-1.5 bg-neutral" aria-hidden="true">
             <span className="block h-full bg-primary" style={{ width: `${progress * 100}%` }} />

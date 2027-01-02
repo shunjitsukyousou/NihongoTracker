@@ -18,6 +18,7 @@ import { textLang } from '../utils/mediaTitle';
 import { parseDateValue } from '../utils/dateInput';
 import type { PeriodName } from '../utils/period';
 import { plural } from '../utils/plural';
+import MediaCover from './home/MediaCover';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -554,31 +555,12 @@ export default function GanttChart({
                       scheduleTooltipClose();
                     }}
                   >
-                    <div
-                      className="flex-shrink-0 rounded overflow-hidden"
-                      style={{
-                        width: 28,
-                        height: 36,
-                        background: hexToRgba(rowColor, 0.2),
-                        border: `1px solid ${hexToRgba(rowColor, 0.4)}`,
-                      }}
-                    >
-                      {item.contentImage ? (
-                        <img
-                          src={item.contentImage}
-                          alt=""
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div
-                          className="w-full h-full flex items-center justify-center text-[10px] font-bold"
-                          style={{ color: rowColor }}
-                        >
-                          {item.type.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                    </div>
+                    <MediaCover
+                      type={item.type}
+                      media={item}
+                      className="h-9 w-7"
+                      style={{ border: `1px solid ${hexToRgba(rowColor, 0.4)}` }}
+                    />
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1">
@@ -919,14 +901,12 @@ function GanttTooltip({
         }}
       >
         <div className="flex items-start gap-2 mb-2">
-          {item.contentImage && (
-            <img
-              src={item.contentImage}
-              alt=""
-              className="w-8 h-10 object-cover rounded flex-shrink-0"
-              style={{ border: `1px solid ${hexToRgba(color, 0.4)}` }}
-            />
-          )}
+          <MediaCover
+            type={item.type}
+            media={item}
+            className="h-10 w-8"
+            style={{ border: `1px solid ${hexToRgba(color, 0.4)}` }}
+          />
           <div className="min-w-0 flex-1">
             <p
               className="text-sm font-bold leading-tight text-base-content line-clamp-2"

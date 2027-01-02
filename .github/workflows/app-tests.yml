@@ -6,12 +6,14 @@ on:
     branches: [main]
     paths:
       - 'App/**'
+      - 'Extension/**'
       - 'Server/**'
       - 'Stem/**'
       - '.github/workflows/app-tests.yml'
   pull_request:
     paths:
       - 'App/**'
+      - 'Extension/**'
       - 'Server/**'
       - 'Stem/**'
       - '.github/workflows/app-tests.yml'

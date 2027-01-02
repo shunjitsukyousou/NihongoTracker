@@ -312,7 +312,7 @@ export function FavoriteTileEditor({
 
 // ─── Note modal ──────────────────────────────────────────────────────────────
 
-function NoteModal({
+export function NoteModal({
   tile,
   onClose,
   onSave,

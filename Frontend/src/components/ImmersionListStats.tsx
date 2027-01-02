@@ -25,8 +25,6 @@ import {
 import type { IImmersionList, IMediaDocument } from '../types';
 import { MEDIA_STATUS_LABELS as STATUS_LABELS } from '../constants/labels';
 import { getMediaTypeColor, MEDIA_TYPE_CLASSES } from '../constants/mediaColors';
-import { useUserDataStore } from '../store/userData';
-import { hasAdultCover } from '../utils/adultCover';
 import { MEDIA_STATUSES, type StatusFilter } from '../utils/immersionList';
 import {
   DEFAULT_READING_SPEED_CPH,
@@ -36,6 +34,7 @@ import {
 } from '../utils/immersionListStats';
 import { chosenTypesText, getLogTypeLabel } from '../utils/logTypes';
 import { getLocale } from '../utils/timezone';
+import MediaCover from './home/MediaCover';
 import DropStats from './stats/DropStats';
 import Button from './ui/Button';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
@@ -715,7 +714,6 @@ function TitlesCard({
   fmt: Formatters;
   typeLabel: (type: string) => string;
 }) {
-  const { user } = useUserDataStore();
   const [scope, setScope] = useState<TitleScope>('all');
   const [visible, setVisible] = useState(TITLE_PAGE_SIZE);
   const scoped =
@@ -759,10 +757,6 @@ function TitlesCard({
         ) : (
           <ul className="divide-y divide-base-300">
             {scoped.slice(0, visible).map((item) => {
-              const cover = item.media.contentImage || item.media.coverImage;
-              const blurred =
-                Boolean(user?.settings?.blurAdultContent) &&
-                hasAdultCover(item.media);
               const amount =
                 item.chars !== null
                   ? `${fmt.number(item.chars)} chars left`
@@ -775,16 +769,7 @@ function TitlesCard({
                     to={`/${item.media.type}/${item.media.contentId}`}
                     className="flex items-center gap-3 py-2.5 rounded-box hover:bg-base-200/60 transition-colors"
                   >
-                    <div className="w-10 h-14 shrink-0 overflow-hidden rounded-box bg-base-300">
-                      {cover && (
-                        <img
-                          src={cover}
-                          alt=""
-                          loading="lazy"
-                          className={`w-full h-full object-cover ${blurred ? 'blur-sm' : ''}`}
-                        />
-                      )}
-                    </div>
+                    <MediaCover type={item.media.type} media={item.media} className="h-14 w-10" />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="font-medium truncate" lang={titleLang(item.media)}>
                         {getMediaDisplayTitle(item.media)}

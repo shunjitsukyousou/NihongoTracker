@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Layers, ListFilter, ListOrdered } from 'lucide-react';
 import { IMediaDocument, IMediaList, MediaListMediaType } from '../types';
+import MediaCover from './home/MediaCover';
 import UserAvatar from './UserAvatar';
 import { plural } from '../utils/plural';
 
@@ -70,12 +71,11 @@ function PosterStack({
         </div>
       ) : (
         posters.map((media, index) => (
-          <img
+          <MediaCover
             key={`${media.type}-${media.contentId}-${index}`}
-            src={media.contentImage || media.coverImage}
-            alt=""
-            loading="lazy"
-            className="h-full object-cover shrink-0"
+            type={media.type}
+            media={media}
+            className="h-full rounded-none!"
             style={{
               width,
               marginLeft: index === 0 ? 0 : reveal - width,

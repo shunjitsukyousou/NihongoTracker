@@ -5,7 +5,7 @@ use futures_util::future::try_join;
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
-use super::{description, facts, items, named, request, text, title, year, Failure, Related, Sources, Works};
+use super::{description, facts, items, named, request, text, title, with_originals, year, Failure, Related, Sources, Works};
 use crate::languages;
 use crate::makers;
 use crate::catalogue::{Entry, Source};
@@ -30,11 +30,13 @@ const MAKER_FIELDS: &str = "staff.id,staff.name,staff.original,staff.role,develo
 const RELATION_FIELDS: &str = "relations.id,relations.relation,relations.relation_official,relations.olang,\
     relations.titles.lang,relations.titles.title,relations.titles.latin,relations.image.url,relations.image.sexual";
 const FACT_FIELDS: &str = "released,devstatus,length_minutes,votecount,rating,tags.id,tags.name,tags.category,tags.rating,\
-    tags.spoiler,tags.lie,developers.id,developers.name,staff.id,staff.name,staff.role";
+    tags.spoiler,tags.lie,developers.id,developers.name,developers.original,staff.id,staff.name,staff.original,\
+    staff.role,va.staff.id,va.staff.name,va.staff.original,va.character.vns.id,va.character.vns.role";
 const SERIES_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,\
     relations.id,relations.relation,relations.relation_official";
 const WORK_FIELDS: &str = "olang,released,titles.lang,titles.title,titles.latin,image.url,image.sexual,staff.id,staff.role,\
-    staff.name,staff.original";
+    staff.name,staff.original,va.staff.id,va.staff.name,va.staff.original,va.character.id,va.character.name,\
+    va.character.original,va.character.vns.id,va.character.vns.role,va.character.vns.spoiler";
 /// The most titles in one page of a person or a developer.
 const WORKS: usize = 24;
 const SEARCH_RESULTS: usize = 20;
@@ -156,7 +158,9 @@ fn facts_of(vn: &Value) -> Value {
         Some(2) => Some("cancelled"),
         _ => None,
     };
-    facts(features, json!({
+    let people = items(&vn["staff"]).chain(items(&vn["developers"])).chain(items(&vn["va"]).map(|voice| &voice["staff"]));
+    let people = people.filter_map(|person| Some((text(person, "id")?.to_string(), text(person, "original"))));
+    let facts = facts(features, json!({
         "genres": genres,
         "score": vn["rating"],
         "votes": vn["votecount"],
@@ -168,7 +172,11 @@ fn facts_of(vn: &Value) -> Value {
         "minutes": vn["length_minutes"],
         "characterDesigners": named(staff(&vn, "chardesign")),
         "artists": named(staff(&vn, "art")),
-    }))
+        "musicians": named(staff(&vn, "music")),
+        "singers": named(staff(&vn, "songs")),
+        "voices": named(actors(&vn)),
+    }));
+    with_originals(facts, people)
 }
 
 /// The related VNs of a VN, and its facts. VNDB has no recommendations of its users.
@@ -203,6 +211,23 @@ fn credits<'a>(vn: &'a Value, person: &'a str) -> impl Iterator<Item = &'a Value
     items(&vn["staff"]).filter(move |member| member["id"] == person)
 }
 
+fn voiced<'a>(vn: &'a Value, person: &'a str) -> impl Iterator<Item = &'a Value> {
+    items(&vn["va"]).filter(move |voice| voice["staff"]["id"] == person)
+}
+
+/// The characters that a person voices in a VN, without the ones that are a spoiler.
+fn characters_of(vn: &Value, person: &str) -> Vec<Value> {
+    let id = vn["id"].as_str().unwrap_or_default();
+    let found = voiced(vn, person).filter_map(|voice| convert_character(&voice["character"], id));
+    let mut names: Vec<Value> = Vec::new();
+    for name in found.filter(|character| character["spoiler"] == 0).map(|character| makers::character_name(&character)) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
 /// The different roles of a person in a VN. `staff` is any other work, so it shows only alone.
 fn roles_of(vn: &Value, person: &str) -> Vec<String> {
     let mut roles: Vec<String> = Vec::new();
@@ -210,6 +235,9 @@ fn roles_of(vn: &Value, person: &str) -> Vec<String> {
         if !roles.iter().any(|known| known == staff_role(role)) {
             roles.push(staff_role(role).into());
         }
+    }
+    if voiced(vn, person).next().is_some() {
+        roles.push("Voice actor".into());
     }
     if roles.is_empty() && credits(vn, person).next().is_some() {
         roles.push("Staff".into());
@@ -220,7 +248,7 @@ fn roles_of(vn: &Value, person: &str) -> Vec<String> {
 /// The name that most VNs give a person. The main name of VNDB can be the real name behind a pen name.
 fn usual_name<'a>(vns: &[&'a Value], person: &'a str) -> Option<&'a Value> {
     let mut names: Vec<(&Value, usize)> = Vec::new();
-    for credit in vns.iter().filter_map(|vn| credits(vn, person).next()) {
+    for credit in vns.iter().filter_map(|vn| credits(vn, person).next().or(voiced(vn, person).next().map(|voice| &voice["staff"]))) {
         match names.iter_mut().find(|(known, _)| known["name"] == credit["name"]) {
             Some((_, count)) => *count += 1,
             None => names.push((credit, 1)),
@@ -311,8 +339,15 @@ pub fn makers(vn: &Value) -> Vec<Value> {
     found
 }
 
-/// The voice actors of a VN. The ones of the main characters come first.
+/// The voice actors with the most important characters of a VN.
 pub fn cast(vn: &Value) -> Vec<Feature> {
+    let mut actors = actors(vn);
+    actors.truncate(MAX_SEIYUU);
+    actors
+}
+
+/// The voice actors of a VN. The ones of the main characters come first.
+fn actors(vn: &Value) -> Vec<Feature> {
     let mut actors: Vec<(usize, Feature)> = Vec::new();
     for voice in items(&vn["va"]) {
         let links = items(&voice["character"]["vns"]).filter(|link| link["id"] == vn["id"]);
@@ -324,7 +359,7 @@ pub fn cast(vn: &Value) -> Vec<Feature> {
         }
     }
     actors.sort_by_key(|(rank, _)| *rank);
-    actors.into_iter().take(MAX_SEIYUU).map(|(_, actor)| actor).collect()
+    actors.into_iter().map(|(_, actor)| actor).collect()
 }
 
 /// The people with a role in a VN. VNDB repeats a person for each credit.
@@ -569,6 +604,7 @@ impl Sources {
             let mut item = card(&convert(vn, vn["id"].as_str().is_some_and(|id| adult.contains(id))));
             item["year"] = json!(year(text(vn, "released")));
             item["roles"] = json!(roles_of(vn, id));
+            item["characters"] = json!(characters_of(vn, id));
             item
         };
         Ok(Some(Works {

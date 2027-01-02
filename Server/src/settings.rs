@@ -16,9 +16,9 @@ use crate::user::{self, owner};
 
 const MAX_ABOUT: usize = 2000;
 /// Keep this list equal to the lists in `Frontend/src/utils/profileWidgets.ts`.
-const PROFILE_WIDGETS: [&str; 8] = [
-    "profileStats", "favorites", "favoriteCharacters", "currentMedia", "progressStats", "immersionActivity",
-    "immersionGoals", "achievements",
+const PROFILE_WIDGETS: [&str; 10] = [
+    "profileStats", "favorites", "favoriteCharacters", "favoritePeople", "favoriteStudios", "currentMedia",
+    "progressStats", "immersionActivity", "immersionGoals", "achievements",
 ];
 /// Keep this list equal to `HOME_BLOCKS` in `Frontend/src/utils/homeLayout.ts`.
 const HOME_BLOCKS: [&str; 9] =

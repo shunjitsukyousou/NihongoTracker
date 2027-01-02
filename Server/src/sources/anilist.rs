@@ -5,7 +5,7 @@ use chrono::{DateTime, Days, Duration, Months, NaiveDate, Utc};
 use reqwest::{header, StatusCode};
 use serde_json::{json, Value};
 
-use super::{description, facts, items, named, request, text, title, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources, Works};
+use super::{description, facts, items, named, request, text, title, with_originals, vndb::MAX_CHARACTER_DESCRIPTION, Failure, Related, Sources, Works};
 use crate::catalogue::{Entry, Source};
 use crate::error::Result;
 use crate::log::date_text;
@@ -56,6 +56,7 @@ query ($ids: [Int]) {
   Page(perPage: 1) {
     media(id_in: $ids) {
       ...taste
+      staff(perPage: 25, sort: [RELEVANCE, ID]) { edges { node { name { native } } } }
       format
       status
       season
@@ -81,6 +82,13 @@ fragment card on Media {
 
 /// The most titles in one page of a person or a studio.
 const WORKS: usize = 25;
+
+/// The titles that a voice actor has a character in. AniList keeps them apart from the work of the staff.
+const VOICED_WORKS: &str = "
+  characterMedia(sort: [POPULARITY_DESC, ID], page: $page, perPage: 25) {
+    pageInfo { hasNextPage }
+    edges { characters { name { full native } } node { ...card popularity startDate { year } } }
+  }";
 
 /// One list has at most 25 characters, so the request asks for some pages of it.
 const CHARACTER_PAGES: usize = 4;
@@ -161,6 +169,7 @@ const DIRECTORS: [&str; 2] = ["Director", "Chief Director"];
 const CHARACTER_DESIGNERS: [&str; 2] = ["Original Character Design", "Character Design"];
 /// "Story & Art" is not here, because the page already shows this person as the author.
 const ARTISTS: [&str; 2] = ["Art", "Illustration"];
+const SINGERS: [&str; 2] = ["Theme Song Performance", "Insert Song Performance"];
 
 fn start_of(year: i32, month: Option<u32>, day: Option<u32>) -> Option<DateTime<Utc>> {
     Some(NaiveDate::from_ymd_opt(year, month.unwrap_or(1), day.unwrap_or(1))?.and_hms_opt(0, 0, 0)?.and_utc())
@@ -266,7 +275,9 @@ fn facts_of(media: &Value) -> Value {
     let mut features = features(media);
     features.tags.retain(|tag| !tag.id.starts_with("ag:"));
     let code = |field: &str| media[field].as_str().map(str::to_lowercase);
-    facts(features, json!({
+    let people = items(&media["staff"]["edges"]).map(|edge| &edge["node"]);
+    let people = people.map(|person| (staff_id(person), text(&person["name"], "native").map(str::trim)));
+    let facts = facts(features, json!({
         "genres": items(&media["genres"]).collect::<Vec<_>>(),
         // AniList uses 0 for a title without a score.
         "score": media["averageScore"].as_f64().filter(|score| *score > 0.0),
@@ -277,9 +288,10 @@ fn facts_of(media: &Value) -> Value {
         "year": media["seasonYear"].as_i64().or(media["startDate"]["year"].as_i64()),
         "source": code("source"),
         "minutes": null,
-        "characterDesigners": named(people(media, &CHARACTER_DESIGNERS)),
-        "artists": named(people(media, &ARTISTS)),
-    }))
+        "characterDesigners": named(self::people(media, &CHARACTER_DESIGNERS)),
+        "artists": named(self::people(media, &ARTISTS)),
+    }));
+    with_originals(facts, people)
 }
 
 /// The related titles of a title, the recommendations of the AniList users with their votes, and its facts.
@@ -299,13 +311,26 @@ pub fn related(media: &Value) -> Related {
     Related::new(relations.collect(), recommendations.collect(), facts)
 }
 
-/// The titles of a person or a studio, from the field `list`. Music videos are no titles of the app.
+/// The titles of a person or a studio, from the field `list`, and the ones with a character of a voice actor.
+/// Music videos are no titles of the app.
 fn works(maker: &Value, list: &str) -> Works {
-    let titles = items(&maker[list]["edges"]).filter(|edge| edge["node"].is_object() && edge["node"]["format"] != "MUSIC");
+    let voiced = &maker["characterMedia"];
+    let mut edges: Vec<&Value> = items(&maker[list]["edges"]).chain(items(&voiced["edges"])).collect();
+    // Each list has its most popular titles first.
+    if items(&voiced["edges"]).next().is_some() {
+        edges.sort_by_key(|edge| std::cmp::Reverse(edge["node"]["popularity"].as_i64()));
+    }
+    let titles = edges.into_iter().filter(|edge| edge["node"].is_object() && edge["node"]["format"] != "MUSIC");
     let title = |edge: &Value| {
         let mut item = linked(&edge["node"]);
         item["year"] = edge["node"]["startDate"]["year"].clone();
-        item["roles"] = text(edge, "staffRole").into_iter().collect();
+        let characters: Vec<&str> = items(&edge["characters"])
+            .filter_map(|character| text(&character["name"], "native").or(text(&character["name"], "full")))
+            .map(str::trim)
+            .collect();
+        let role = if edge["characters"].is_array() { Some("Voice actor") } else { text(edge, "staffRole") };
+        item["roles"] = role.into_iter().collect();
+        item["characters"] = json!(characters);
         item
     };
     // The name of a studio is a text, and a person has several names.
@@ -314,8 +339,19 @@ fn works(maker: &Value, list: &str) -> Works {
         original: text(&maker["name"], "native").map(str::trim).filter(|original| *original != name).map(String::from),
         name,
         titles: titles.map(title).collect(),
-        has_more: maker[list]["pageInfo"]["hasNextPage"] == true,
+        has_more: [&maker[list], voiced].iter().any(|list| list["pageInfo"]["hasNextPage"] == true),
     }
+}
+
+/// The name that the app gives a role of AniList.
+pub fn role_name(role: &str) -> Option<&'static str> {
+    let role = plain_role(role);
+    let has = |roles: &[&str]| roles.contains(&role.as_str());
+    let names = [
+        ("Writer", has(&WRITERS)), ("Director", has(&DIRECTORS)), ("Character design", has(&CHARACTER_DESIGNERS)),
+        ("Artist", has(&ARTISTS)), ("Music", role == "Music"), ("Vocals", has(&SINGERS)),
+    ];
+    names.into_iter().find(|(_, is_it)| *is_it).map(|(name, _)| name)
 }
 
 /// Removes the notes of a role, such as the episodes in `Script (eps 1-3)`.
@@ -606,10 +642,11 @@ impl Sources {
         id: u32,
         page: usize,
     ) -> std::result::Result<Option<Works>, Failure> {
+        let voiced = if maker == "Staff" { VOICED_WORKS } else { "" };
         let query = format!(
             "query ($id: Int, $page: Int) {{ {maker}(id: $id) {{ {name}
   {list}({filter}sort: [POPULARITY_DESC, ID], page: $page, perPage: {WORKS}) {{
-    pageInfo {{ hasNextPage }} edges {{ {role} node {{ ...card startDate {{ year }} }} }} }} }} }}{CARD}"
+    pageInfo {{ hasNextPage }} edges {{ {role} node {{ ...card popularity startDate {{ year }} }} }} }} {voiced} }} }}{CARD}"
         );
         let found = match self.graphql(&query, json!({ "id": id, "page": page })).await {
             Err(failure) if failure.is(StatusCode::NOT_FOUND) => Value::Null,
@@ -638,6 +675,21 @@ impl Sources {
         // The manga search also finds novels.
         let found = found.into_iter().filter(|media| kind != "manga" || media["type"] == "manga");
         Ok(found.map(|media| as_kind(media, kind)).collect())
+    }
+
+    /// The type of a title in the app. `None` means that AniList does not have the title.
+    pub async fn anilist_kind(&self, id: u32) -> std::result::Result<Option<&'static str>, Failure> {
+        let query = "query ($id: Int) { Media(id: $id) { type format } }";
+        let media = match self.graphql(query, json!({ "id": id })).await {
+            Err(failure) if failure.is(StatusCode::NOT_FOUND) => return Ok(None),
+            answer => answer?["Media"].take(),
+        };
+        Ok(Some(match (media["type"].as_str(), media["format"].as_str()) {
+            (Some("ANIME"), Some("MOVIE")) => "movie",
+            (Some("ANIME"), _) => "anime",
+            (_, Some("MANGA" | "ONE_SHOT")) => "manga",
+            _ => "light-novel",
+        }))
     }
 
     /// Reads titles by ID. One request can have at most `PAGE_SIZE` IDs.

@@ -4,6 +4,7 @@ import { Pause, Play, Square, Timer, NotebookPen } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getUserLogsFn } from '../api/trackerApi';
 import ForgottenTimerModal from '../components/ForgottenTimerModal';
+import MediaCover from '../components/home/MediaCover';
 import SmallWindowButton from '../components/smallWindow/SmallWindowButton';
 import SessionTarget from '../components/target/SessionTarget';
 import Button from '../components/ui/Button';
@@ -21,7 +22,6 @@ import {
   useSessionTimerStore,
 } from '../store/sessionTimer';
 import { useUserDataStore } from '../store/userData';
-import { hasAdultCover } from '../utils/adultCover';
 import {
   LONG_SESSION_MINUTES,
   isForgottenSession,
@@ -117,8 +117,6 @@ export default function SessionTimerScreen() {
   }
 
   const running = Boolean(state.runningSince);
-  const cover = state.media.coverImage || state.media.contentImage;
-  const blurred = hasAdultCover(state.media);
   const startedAt = formatTime(new Date(state.startedAt));
 
   return (
@@ -130,13 +128,7 @@ export default function SessionTimerScreen() {
         to={`/${state.media.type}/${state.media.contentId}`}
         className="surface flex items-center gap-4 p-4"
       >
-        {cover && (
-          <img
-            src={cover}
-            alt=""
-            className={`h-24 w-16 shrink-0 rounded-box object-cover ${blurred ? 'blur-sm' : ''}`}
-          />
-        )}
+        <MediaCover type={state.media.type} media={state.media} className="h-24 w-16" />
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-base-content/70">
             {MEDIA_TYPE_LABELS[state.media.type]}

@@ -42,6 +42,15 @@ it('shows each writer, designer, and artist of a VN', () => {
   expect(shown(title({ type: 'vn' }), facts)).toEqual({ Writer: 'A, B, C, D', 'Character design': 'E', Artist: 'E, F' });
 });
 
+it('shows the music and the voices, with the names in their own language', () => {
+  const voice = { ...maker('Hanazawa Kana', 's19'), original: '花澤香菜' };
+  const facts = { ...NONE, musicians: [maker('A')], singers: [maker('B')], voices: [voice] };
+  expect(shown(title({ type: 'vn' }), facts)).toEqual({ Music: 'A', Vocals: 'B', 'Voice actors': '花澤香菜' });
+  expect(titleFacts(title({ type: 'anime' }), null, [], [voice])).toEqual([
+    { label: 'Voice actors', parts: [{ text: '花澤香菜', to: '/makers/s19', makerId: 's19' }] },
+  ]);
+});
+
 it('shortens a fact with many names', () => {
   const fact = (count: number) =>
     titleFacts(title({ type: 'vn' }), { ...NONE, artists: Array.from({ length: count }, (_, index) => maker(`${index + 1}`)) })[0].parts;
@@ -58,8 +67,8 @@ describe('the links of the facts', () => {
     const facts = { ...NONE, season: 'fall', year: 2025, makers: [maker('A', 'ast5')], directors: [maker('B', 'as6'), maker('C', 'as7')] };
     expect(links(title({ type: 'anime', originalLanguage: 'ja' }), facts)).toEqual({
       Released: [{ text: '2025', to: '/browse?types=anime&year=2025' }],
-      Studio: [{ text: 'A', to: '/makers/ast5' }],
-      Director: [{ text: 'B', to: '/makers/as6' }, { text: 'C', to: '/makers/as7' }],
+      Studio: [{ text: 'A', to: '/makers/ast5', makerId: 'ast5' }],
+      Director: [{ text: 'B', to: '/makers/as6', makerId: 'as6' }, { text: 'C', to: '/makers/as7', makerId: 'as7' }],
       Language: [],
     });
   });
@@ -72,7 +81,7 @@ describe('the links of the facts', () => {
 
   it('opens the authors of a book, and not the ones of free reading', () => {
     expect(links(title({ type: 'book', authors: ['猫'], releaseYear: 2020 }), null)).toEqual({
-      Released: [], Author: [{ text: '猫', to: `/makers/${encodeURIComponent('author:猫')}` }],
+      Released: [], Author: [{ text: '猫', to: `/makers/${encodeURIComponent('author:猫')}`, makerId: 'author:猫' }],
     });
     expect(links(title({ type: 'reading', authors: ['note.com'] }), null)).toEqual({ Author: [] });
   });

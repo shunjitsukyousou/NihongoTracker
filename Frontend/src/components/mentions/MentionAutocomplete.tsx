@@ -21,8 +21,7 @@ import { noteColor } from '../../constants/noteColors';
 import { useNotebook } from '../../hooks/useNotebook';
 import { STEM_NOTEBOOK, type Notebook } from '../../utils/notebooks';
 import { useDebounce } from '../../hooks/useDebounce';
-import { useUserDataStore } from '../../store/userData';
-import { hasAdultCover } from '../../utils/adultCover';
+import MediaCover from '../home/MediaCover';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { getTextareaCaretRect } from '../../utils/caretPosition';
 import {
@@ -94,9 +93,6 @@ export default function MentionAutocomplete({
   const [modalQuery, setModalQuery] = useState<string | null>(null);
   const dismissedStartRef = useRef<number | null>(null);
   const modalRangeRef = useRef<{ start: number; end: number } | null>(null);
-  const blurAdult = useUserDataStore(
-    (state) => state.user?.settings?.blurAdultContent ?? false
-  );
 
   const query = trigger?.query ?? '';
   const debouncedQuery = useDebounce(query, 200);
@@ -140,7 +136,6 @@ export default function MentionAutocomplete({
     const mediaOptions: Option[] = works.flatMap((media) => {
       if (!isMentionableMediaType(media.type)) return [];
       const title = getMediaDisplayTitle(media);
-      const isAdultImage = hasAdultCover(media);
       return [
         {
           id: `media-${media.type}-${media.contentId}`,
@@ -149,18 +144,7 @@ export default function MentionAutocomplete({
           token: buildMediaMention(media.type, media.contentId, title),
           content: (
             <>
-              {media.contentImage ? (
-                <img
-                  src={media.contentImage}
-                  alt=""
-                  loading="lazy"
-                  className={`h-9 w-6 shrink-0 rounded-sm object-cover ${
-                    isAdultImage && blurAdult ? 'blur-sm' : ''
-                  }`}
-                />
-              ) : (
-                <span className="h-9 w-6 shrink-0 rounded-sm bg-base-300" />
-              )}
+              <MediaCover type={media.type} media={media} className="h-9 w-6 rounded-sm!" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium" lang={titleLang(media)}>{title}</span>
                 <span className="block truncate text-xs text-base-content/70">
@@ -236,7 +220,7 @@ export default function MentionAutocomplete({
     return [...noteOptions, ...titleOptions, ...mediaOptions, ...createOptions, ...(hasWorks ? [browse] : [])];
     // `works` is a new array each render. Its source data drives the memo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaQuery.data, noteQuery.data, noteQuery.isSuccess, isSearchingNotes, notebook?.type, categories, scope.isStem, scope.search, canSearch, query, blurAdult, hasWorks]);
+  }, [mediaQuery.data, noteQuery.data, noteQuery.isSuccess, isSearchingNotes, notebook?.type, categories, scope.isStem, scope.search, canSearch, query, hasWorks]);
 
   const close = useCallback(() => setTrigger(null), []);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IWork } from '../types';
-import { authorId, joinWorks, makerPath, makerSource } from './makers';
+import { authorId, isStudio, joinWorks, makerPath, makerRoles, makerSource, workNote } from './makers';
 
 describe('makerSource', () => {
   it('reads the source from the ID', () => {
@@ -23,4 +23,16 @@ it('joins the roles of a title', () => {
     ['1', ['Director', 'Storyboard']],
     ['2', ['Script']],
   ]);
+});
+
+it('tells the studios from the people', () => {
+  expect(['p24', 'ast5', 's2', 'as9', authorId('p1')].map(isStudio)).toEqual([true, true, false, false, false]);
+});
+
+it('names what a maker does', () => {
+  expect(makerRoles({ makerId: 's2', roles: ['Writer', 'Music'] })).toBe('Writer, Music');
+  expect(makerRoles({ makerId: 's2', roles: [] })).toBe('Person');
+  const work = (roles: string[], characters?: string[]) => workNote({ roles, characters } as IWork);
+  expect(work(['Director', 'Voice actor'], ['猫', '犬'])).toBe('Director, Voice of 猫, 犬');
+  expect(work(['Voice actor'], [])).toBe('Voice actor');
 });

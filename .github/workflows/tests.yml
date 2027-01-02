@@ -6,12 +6,14 @@ on:
   push:
     branches: [main]
     paths:
+      - 'Extension/**'
       - 'Frontend/**'
       - 'Server/**'
       - 'Stem/**'
       - '.github/workflows/tests.yml'
   pull_request:
     paths:
+      - 'Extension/**'
       - 'Frontend/**'
       - 'Server/**'
       - 'Stem/**'
@@ -68,7 +70,8 @@ jobs:
           workspaces: Server -> target
       - run: npm ci --no-audit --no-fund
       # The machine has all libraries of the browser. `--with-deps` adds only fonts, and its download once took 3 minutes.
-      - run: npx playwright install --only-shell chromium
+      # The test of the browser extension needs the complete browser too.
+      - run: npx playwright install chromium
       - run: npm run test:browser -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   server:

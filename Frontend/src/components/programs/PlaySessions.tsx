@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { NotebookPen, Target, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import MediaCover from '../home/MediaCover';
 import SmallWindowButton from '../smallWindow/SmallWindowButton';
 import TargetForm from '../target/TargetForm';
 import Button from '../ui/Button';
@@ -56,13 +57,11 @@ export default function PlaySessions({ sessions }: { sessions: IPlaySession[] })
           className="surface flex min-w-0 items-center gap-3 px-4 py-3"
           aria-label={`Tracked time of ${session.media.title.contentTitleNative}`}
         >
-          {session.media.contentImage ? (
-            <img
-              src={session.media.contentImage}
-              alt=""
-              className="h-14 w-10 shrink-0 rounded-box object-cover"
-            />
-          ) : null}
+          <MediaCover
+            type={session.type === CUSTOM_PROGRAM ? (session.logType ?? 'other') : session.type}
+            media={session.media}
+            className="h-14 w-10"
+          />
           <div className="min-w-0 flex-1">
             <Link
               to={session.type === CUSTOM_PROGRAM ? '/programs' : `/${session.type}/${session.mediaId}`}
