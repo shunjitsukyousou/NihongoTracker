@@ -4,6 +4,7 @@ import { logic, moreAlgebra, moreCounting, moreFunctions, moreSequences } from '
 import { combinedComplex, combinedFunctions, combinedLogarithms, combinedProbability, combinedSequences } from './combinedAlgebra';
 import { combinedConics, combinedLines, combinedTrigonometry, combinedVectors, trigFacts } from './combinedGeometry';
 import { complex } from './complex';
+import { complexRoots } from './complexRoots';
 import { derivatives, derivativeUses, limits } from './derivatives';
 import { firstOrder, secondOrder, systemsAndPdes } from './differentialEquations';
 import { functions } from './functions';
@@ -17,6 +18,7 @@ import { numberTheory } from './numberTheory';
 import { approximation, numericalAlgebra, numericalEquations, rootFinding } from './numerical';
 import { polar } from './polar';
 import { probability } from './probability';
+import { cardinalityQuizzes, equivalenceQuizzes, relationQuizzes } from './relations';
 import { sequences } from './sequences';
 import { infiniteSeries } from './series';
 import { sets } from './sets';
@@ -64,11 +66,12 @@ export const math: Group[] = [
   ]),
   moreAlgebra,
   logic,
+  group('relations-and-sizes', '关系与集合的大小', [relationQuizzes, equivalenceQuizzes, cardinalityQuizzes]),
   moreFunctions,
   planeGeometry,
   moreConics,
   spaceVectors,
-  moreComplex,
+  withMore(moreComplex, complexRoots),
   moreCounting,
   moreSequences,
   numberTheory,

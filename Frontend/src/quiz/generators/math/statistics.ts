@@ -12,6 +12,15 @@ function shares(d: Dice, count: number) {
 }
 const table = (heads: (Real | string)[], rows: [string, (Real | string)[]][], first: string) =>
   `$\\begin{array}{c|${'c'.repeat(heads.length)}}${first}&${heads.join('&')}\\\\\\hline ${rows.map(([name, row]) => `${name}&${row.join('&')}`).join('\\\\')}\\end{array}$`;
+/** The table of a random variable whose mean is a whole number. */
+function evenTable(d: Dice) {
+  for (;;) {
+    const [{ parts, all }, values] = [shares(d, 3), d.several(3, -3, 7)];
+    const mean = total(parts.map((part, place) => (part * values[place]) / all));
+    const isEven = total(parts.map((part, place) => part * values[place])) % all === 0;
+    if (isEven) return { shown: table(values, [['P', parts.map((part) => fr(part, all))]], 'X'), mean: Math.round(mean), variance: fr(total(parts.map((part, place) => part * (values[place] - Math.round(mean)) ** 2)), all) };
+  }
+}
 /** e to a power, with a factor before it. */
 const factorExp = (factor: Real, power: Real) => term(factor, `e^{${power}}`);
 
@@ -101,6 +110,38 @@ export const distributions = group('distributions', '随机变量与分布', [
       const { parts, all } = shares(d, 4);
       return { q: `${table([-1, 0, 1, 2], [['P', parts.map((part) => fr(part, all))]], 'X')}，求 $P(X^2=1)$`, a: fr(parts[0] + parts[2], all), note: '$X=1$ 与 $X=-1$ 的概率相加' };
     }, 30),
+  ]),
+  group('expectation-variance', '期望与方差', [
+    quiz('table-variance', '由分布列求方差', NUMBER, 'number', (d) => {
+      const { shown, mean, variance } = evenTable(d);
+      return { q: `${shown}，求 $D(X)$`, a: variance, note: `① $E(X)=\\sum x_ip_i=${mean}$；② $D(X)=\\sum(x_i-E(X))^2p_i$，也等于 $E(X^2)-(E(X))^2$` };
+    }, 90),
+    quiz('variance-from-squares', '方差与平方的期望', NUMBER, 'number', (d) => {
+      const [m, v, isBack] = [d.int(-6, 6), d.int(1, 12), d.is()];
+      if (isBack) return { q: `$E(X)=${m}$，$D(X)=${v}$，求 $E(X^2)$`, a: v + m * m, note: '$D(X)=E(X^2)-(E(X))^2$，所以 $E(X^2)=D(X)+(E(X))^2$' };
+      return { q: `$E(X)=${m}$，$E(X^2)=${v + m * m}$，求 $D(X)$`, a: v, note: '$D(X)=E(X^2)-(E(X))^2$' };
+    }, 25),
+    quiz('table-linear-change', '由分布列求线性变换的期望与方差', NUMBER, 'number', (d) => {
+      const [{ shown, mean, variance }, a, b, isMean] = [evenTable(d), d.other(-4, 4, 1), d.other(-9, 9), d.is(0.35)];
+      return { q: `${shown}，$Y=${sum([a, 'X'], [b, ''])}$，求 $${isMean ? 'E' : 'D'}(Y)$`, a: isMean ? a * mean + b : variance.times(a * a), note: isMean ? `$E(X)=${mean}$，$E(aX+b)=aE(X)+b$` : `$E(X)=${mean}$，$D(X)=${variance}$，$D(aX+b)=a^2D(X)$` };
+    }, 100),
+    quiz('table-from-mean', '由期望求未知的概率', '输入 a, b。', 'tuple', (d) => {
+      const [parts, values] = [[d.int(1, 5), d.int(1, 5), d.int(1, 5)], d.several(3, -3, 6)];
+      const all = total(parts);
+      const mean = fr(total(parts.map((part, place) => part * values[place])), all);
+      const place = d.int(0, 2);
+      const letters = ['a', 'b'];
+      const row = parts.map((part, at) => (at === place ? fr(part, all) : letters.shift()!));
+      return { q: `${table(values, [['P', row]], 'X')}，$E(X)=${mean}$，求 $a$、$b$`, a: tuple(...parts.filter((_, at) => at !== place).map((part) => fr(part, all))), note: '两个方程：概率之和为 1，以及 $\\sum x_ip_i=E(X)$' };
+    }, 90),
+    quiz('mean-gain', '平均收益', '输入数值，平均亏损时为负数。', 'number', (d) => {
+      if (d.is()) {
+        const [k, win, lose] = [d.int(3, 6), d.int(2, 12), d.int(1, 8)];
+        return { q: `掷一枚骰子，点数不小于 ${k} 时得 ${win} 元，否则付 ${lose} 元。求每次的平均收益（元）`, a: fr((7 - k) * win - (k - 1) * lose, 6), note: `得 ${win} 的概率为 $${fr(7 - k, 6)}$，得 $-${lose}$ 的概率为 $${fr(k - 1, 6)}$，再求 $\\sum x_ip_i$` };
+      }
+      const [n, one, many, large, small, price] = [d.pick([50, 100, 200]), d.int(1, 2), d.int(3, 10), d.pick([50, 100, 200]), d.pick([5, 10, 20]), d.int(1, 5)];
+      return { q: `${n} 张奖券中有 ${one} 张奖 ${large} 元，${many} 张奖 ${small} 元，其余没有奖。每张券卖 ${price} 元，买一张的平均收益是多少元？`, a: fr(one * large + many * small, n).minus(price), note: `平均奖金为 $\\frac{${one}\\cdot${large}+${many}\\cdot${small}}{${n}}$，再减去票价` };
+    }, 60),
   ]),
   group('geometric-poisson', '几何分布与泊松分布', [
     quiz('geometric-probability', '几何分布', NUMBER, 'number', (d) => {

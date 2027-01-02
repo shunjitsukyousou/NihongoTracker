@@ -128,7 +128,7 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
 
   it('has the right answer when the question is a formula that the app can compute', () => {
     const { name, kind } = generatorOf(id)!;
-    if (ASKS_MORE.includes(name) || !['number', 'value', 'expanded', 'factored'].includes(kind)) return;
+    if (ASKS_MORE.includes(name) || !['number', 'value', 'expanded', 'factored', 'reduced'].includes(kind)) return;
     for (const { question, answers } of problems(id)) {
       const formula = formulaOf(question);
       if (!formula || /=|cdots|square|log_\{a\}/.test(question)) continue;
@@ -172,7 +172,8 @@ describe.each(generators.map(({ name, _id }) => ({ name, id: _id })))('$name', (
           return set!.has(x) !== holds;
         });
         expect(wrong, `${text}, wrong for these x`).toEqual([]);
-      } else if (sides[1] === '=' && variablesOf(left).length && (kind === 'number' || kind === 'list')) {
+      // `bruteForce.test.ts` looks for the solutions of an equation that has none.
+      } else if (sides[1] === '=' && variablesOf(left).length && (kind === 'number' || kind === 'list') && !answers[0].includes('varnothing')) {
         const typed = keyboardForm(answers[0], true).replace(/^\(\((.*±.*)\)\/\((.*)\)\)$/, '(($1)/($2))');
         const solutions = (typed.includes('±') ? [typed.replace('±', '+'), typed.replace('±', '-')] : typed.split(',')).map(readExpression);
         for (const solution of solutions) {

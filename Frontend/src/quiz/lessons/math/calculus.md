@@ -570,6 +570,25 @@
 - 直接把 $\dfrac{x+c}{x+a}$ 拆成 $\dfrac{x}{x+a}+\dfrac{c}{x+a}$ 后，把 $\dfrac{x}{x+a}$ 积成 $x$。
 - 对数的差写成商时，分子、分母弄反。
 
+# integration_repeated_quadratic | 重复因式与二次因式的积分
+
+## 要点
+
+- **重复的一次因式**，分子写成 $A(x+a)+B$：$\displaystyle\int\dfrac{A(x+a)+B}{(x+a)^2}\,\mathrm{d}x=A\ln|x+a|-\dfrac{B}{x+a}+C$。
+  - 例：$\displaystyle\int_0^1\dfrac{2x+5}{(x+1)^2}\,\mathrm{d}x$：$2x+5=2(x+1)+3$，结果 $2\ln2+3\left(1-\dfrac{1}{2}\right)=2\ln2+\dfrac{3}{2}$。
+  - 例：$\dfrac{1}{(x+2)(x+1)^2}=\dfrac{1}{x+2}-\dfrac{1}{x+1}+\dfrac{1}{(x+1)^2}$，从 $0$ 到 $1$ 积分：$\ln\dfrac{3}{2}-\ln2+\dfrac{1}{2}=\ln\dfrac{3}{4}+\dfrac{1}{2}$。
+- **不能分解的二次因式** $x^2+c^2$，拆成两项：
+  - $\displaystyle\int\dfrac{x\,\mathrm{d}x}{x^2+c^2}=\dfrac{1}{2}\ln(x^2+c^2)+C$，$\displaystyle\int\dfrac{\mathrm{d}x}{x^2+c^2}=\dfrac{1}{c}\arctan\dfrac{x}{c}+C$。
+  - 例：$\displaystyle\int_0^2\dfrac{x+6}{x^2+4}\,\mathrm{d}x=\dfrac{1}{2}\ln2+\dfrac{6}{2}\cdot\dfrac{\pi}{4}=\dfrac{1}{2}\ln2+\dfrac{3\pi}{4}$。
+  - 例：$\dfrac{5}{(x+1)(x^2+4)}=\dfrac{1}{x+1}+\dfrac{1-x}{x^2+4}$，从 $0$ 到 $2$ 积分：$\ln3-\dfrac{1}{2}\ln2+\dfrac{\pi}{8}$。
+- **有一次项时先配方**：$x^2+4x+13=(x+2)^2+9$，$\displaystyle\int_{-2}^{1}\dfrac{\mathrm{d}x}{x^2+4x+13}=\dfrac{1}{3}\arctan\dfrac{3}{3}=\dfrac{\pi}{12}$。
+
+## 易错
+
+- 把 $\displaystyle\int\dfrac{\mathrm{d}x}{(x+a)^2}$ 积成对数：它是 $-\dfrac{1}{x+a}+C$。
+- 重复因式只拆出一项，漏了 $\dfrac{A}{x+a}$。
+- $\arctan$ 前忘了 $\dfrac{1}{c}$，或 $\ln$ 前忘了 $\dfrac{1}{2}$。
+
 # volume_revolution | 旋转体与截面的体积
 
 ## 要点
@@ -674,6 +693,25 @@
 
 - $\arctan$ 前面忘了 $\dfrac{1}{a}$；$\arcsin$ 前面没有这个系数。
 - 忘了换 $\mathrm{d}x$。
+
+# secant_substitution | 含 x²-a² 的换元
+
+## 要点
+
+- 设 $x=\dfrac{a}{\cos\theta}$（$x\ge a$）：$\sqrt{x^2-a^2}=a\tan\theta$，$\mathrm{d}x=\dfrac{a\sin\theta}{\cos^2\theta}\,\mathrm{d}\theta$。
+- **上下限**：$\cos\theta=\dfrac{a}{x}$，所以 $x=a$ 时 $\theta=0$，$x=\sqrt{2}a$ 时 $\theta=\dfrac{\pi}{4}$，$x=2a$ 时 $\theta=\dfrac{\pi}{3}$。
+- 常见的四种：
+  - $\displaystyle\int\dfrac{\sqrt{x^2-a^2}}{x}\,\mathrm{d}x=a\int\tan^2\theta\,\mathrm{d}\theta=a(\tan\theta-\theta)+C$。例：$a=3$，从 $3$ 到 $6$：$3\sqrt{3}-\pi$。
+  - $\displaystyle\int\dfrac{\mathrm{d}x}{x\sqrt{x^2-a^2}}=\dfrac{\theta}{a}+C$。例：$a=2$，从 $2\sqrt{2}$ 到 $4$：$\dfrac{1}{2}\left(\dfrac{\pi}{3}-\dfrac{\pi}{4}\right)=\dfrac{\pi}{24}$。
+  - $\displaystyle\int\dfrac{\mathrm{d}x}{x^2\sqrt{x^2-a^2}}=\dfrac{\sin\theta}{a^2}+C$。例：$a=1$，从 $1$ 到 $2$：$\dfrac{\sqrt{3}}{2}$。
+  - $\displaystyle\int\dfrac{\mathrm{d}x}{\sqrt{x^2-a^2}}=\ln\left(x+\sqrt{x^2-a^2}\right)+C$。例：$a=3$，从 $3$ 到 $5$：$\ln\dfrac{5+4}{3}=\ln3$。
+- 三种根式：$a^2-x^2$ 用 $a\sin\theta$，$x^2+a^2$ 用 $a\tan\theta$，$x^2-a^2$ 用 $\dfrac{a}{\cos\theta}$。
+
+## 易错
+
+- $\displaystyle\int\tan^2\theta\,\mathrm{d}\theta=\tan\theta-\theta+C$，因为 $\tan^2\theta=\dfrac{1}{\cos^2\theta}-1$。
+- 上下限没有换成 $\theta$。
+- 把 $\dfrac{1}{\sqrt{x^2-a^2}}$ 积成反正弦：那是 $\dfrac{1}{\sqrt{a^2-x^2}}$。
 
 # reduction_formulas | 递推公式
 

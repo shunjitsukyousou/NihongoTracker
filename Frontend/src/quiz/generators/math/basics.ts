@@ -1,5 +1,9 @@
 import { group, NUMBER, quiz, VALUE, yes, YES_NO } from '../quiz';
 import { fr, poly, signed, sum, TRIPLES } from '../tools';
+import { fractionEquations, fractionOperations, systemCases } from './algebraicFractions';
+import { countingPrinciples } from './countingPrinciples';
+import { graphTransforms } from './graphTransforms';
+import { mapKinds } from './relations';
 import { choose, claims, factorial, from, limit, power, tuple } from './write';
 
 const SCIENTIFIC = '输入 a, n，其中 $1\\le a<10$，例如 2.5, -3。';
@@ -137,6 +141,9 @@ export const moreAlgebra = group('more-algebra', '代数（进阶）', [
       return { q: `$\\sqrt{x${signed((p + k) ** 2 - p * p)}}-\\sqrt{x}=${k}$`, a: p * p, note: '先移项，使每边只有一个根式，再平方' };
     }, 75),
   ]),
+  fractionOperations,
+  fractionEquations,
+  systemCases,
   group('partial-fraction-split', '部分分式', [
     quiz('split-two-factors', '两个一次因式', '输入 A, B。', 'tuple', (d) => {
       const [[a, b], A, B] = [d.shuffled(d.several(2, -5, 5)), d.other(-6, 6), d.other(-6, 6)];
@@ -286,6 +293,8 @@ export const logic = group('logic', '逻辑与证明', [
 const cubicAt = (a: number, b: number, x: number) => x ** 3 + a * x - b;
 
 export const moreFunctions = group('more-functions', '函数（进阶）', [
+  graphTransforms,
+  mapKinds,
   group('polynomial-functions', '多项式函数的图象', [
     quiz('end-behavior', '两端的走向', YES_NO, 'word', (d) => {
       const [n, a, b, c, isLeft, isUp] = [d.int(2, 6), d.other(-5, 5), d.other(-9, 9), d.int(-9, 9), d.is(), d.is()];
@@ -372,6 +381,7 @@ export const moreFunctions = group('more-functions', '函数（进阶）', [
 const LETTER_SETS = [[2, 1, 1], [2, 2], [2, 2, 1], [3, 1, 1], [3, 2], [2, 2, 2], [3, 2, 1], [4, 2, 1], [3, 3, 1], [4, 4, 2, 1]];
 
 export const moreCounting = group('more-counting', '计数（进阶）', [
+  countingPrinciples,
   group('restricted-counting', '有限制的计数', [
     quiz('stand-together', '相邻问题', NUMBER, 'number', (d) => {
       const [n, k] = [d.int(4, 7), d.int(2, 3)];

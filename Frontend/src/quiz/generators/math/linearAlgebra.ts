@@ -1,6 +1,6 @@
 import { group, NUMBER, quiz, VALUE, yes, YES_NO } from '../quiz';
 import { above, fr, gcd, isSquare, open, root, squareParts, sum, sumOfRoots, surd, TRIPLES, type Dice, type Fraction, type Real } from '../tools';
-import { claims, column, cross, det2, det3, determinant, dot, entries, matrix, multiply, power, ROWS, some, tuple, vector, VECTOR } from './write';
+import { claims, column, cross, det2, det3, determinant, dot, entries, matrix, multiply, power, ROWS, some, system, tuple, vector, VECTOR } from './write';
 
 const grid = (d: Dice, rows: number, columns: number, low = -4, high = 4) => Array.from({ length: rows }, () => some(d, columns, low, high));
 const turned = (rows: number[][]) => rows[0].map((_, place) => rows.map((row) => row[place]));
@@ -50,7 +50,6 @@ const reduced = (values: number[]) => {
   const common = values.reduce((all, value) => gcd(all, value), 0) || 1;
   return values.map((value) => value / common || 0);
 };
-const system = (rows: number[][], right: number[]) => `\\begin{cases}${rows.map((row, place) => `${sum(...row.map((value, at): [number, string] => [value, 'xyz'[at]]))}=${right[place]}`).join('\\\\')}\\end{cases}`;
 
 export const matrices = group('matrix-algebra', '矩阵与线性方程组', [
   group('matrices', '矩阵的运算', [
