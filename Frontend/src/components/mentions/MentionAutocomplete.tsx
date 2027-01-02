@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { toast } from 'react-toastify';
 import { addNotePageFn, findNotesFn } from '../../api/notesApi';
 import { multiSearchMediaFn } from '../../api/trackerApi';
@@ -266,14 +266,25 @@ export default function MentionAutocomplete({
       const inserted = isOpen || after.startsWith(' ') ? token : `${token} `;
       const nextValue = value.slice(0, start) + inserted + after;
       if (maxLength !== undefined && nextValue.length > maxLength) return;
-      onChange(nextValue);
-      setTrigger(null);
-      const cursor = start + inserted.length + (!isOpen && after.startsWith(' ') ? 1 : 0);
-      requestAnimationFrame(() => {
+      const { selectionStart } = textarea;
+      const shift = inserted.length - (end - start);
+      // The owner can type on while the server makes a page. The cursor then stays after these letters.
+      const cursor = selectionStart > end
+        ? selectionStart + shift
+        : start + inserted.length + (!isOpen && after.startsWith(' ') ? 1 : 0);
+      const placeCursor = () => {
         textarea.focus();
         textarea.setSelectionRange(cursor, cursor);
         if (isOpen) refresh();
+      };
+      // The cursor must move before the next key. Otherwise a fast letter goes to the wrong place.
+      flushSync(() => {
+        onChange(nextValue);
+        setTrigger(null);
       });
+      if (document.activeElement === textarea) placeCursor();
+      // An open dialog keeps the focus until it closes.
+      else requestAnimationFrame(placeCursor);
     },
     [maxLength, onChange, refresh, textareaRef]
   );
