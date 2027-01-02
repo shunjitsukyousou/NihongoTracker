@@ -2,6 +2,7 @@
   {
     "version": "1.1.8",
     "changes": [
+      "Right-click a title in the search (Ctrl+K) to set its status or to use the other actions of its menu, as in Browse.",
       "Add people and studios to the favorites of your profile: writers, directors, artists, composers, singers, voice actors, developers, and more. Each one shows covers of its titles beside the name, the ones with a log first.",
       "Point at a name on the page of a title to see a few of its titles and to add it to your favorites. On a phone, tap the name.",
       "The page of a visual novel shows its music, its vocals, and its voice actors, and the one of an anime shows its voice actors. The names are in their own language.",
