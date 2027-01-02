@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { NotebookPen, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getAnkiOverviewFn, updateAnkiDeckFn } from '../../api/ankiApi';
-import { discardPlaySessionFn, getPlaySessionsFn } from '../../api/programsApi';
+import { discardPlaySessionFn, getPlaySessionsFn, takeLoggedPartFn } from '../../api/programsApi';
 import { getQuizTimeFn, markQuizTimeFn, quizKeys, type QuizTime } from '../../api/quizApi';
 import { addStemLogFn } from '../../api/stemApi';
 import { createLogOnceFn } from '../../api/trackerApi';
@@ -83,10 +83,10 @@ async function saveTime(item: Item) {
     await addStemLogFn(item.stemLog, item.key);
     return markQuizTimeFn(item.reports);
   }
-  const { key, id, until, reports, log } = item;
+  const { key, id, part, until, reports, log } = item;
   await createLogOnceFn(oddReasons(log).length ? { ...log, checked: ['odd'] } : log, key);
   if (reports) await markQuizTimeFn(reports);
-  else if (until === undefined) await discardPlaySessionFn(id);
+  else if (part) await takeLoggedPartFn(part);
   else await updateAnkiDeckFn(id, { loggedUntil: until });
   return undefined;
 }

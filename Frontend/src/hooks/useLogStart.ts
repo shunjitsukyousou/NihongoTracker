@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { updateAnkiDeckFn } from '../api/ankiApi';
-import { discardPlaySessionFn } from '../api/programsApi';
+import { takeLoggedPartFn } from '../api/programsApi';
 import { markQuizTimeFn, quizKeys } from '../api/quizApi';
 import { stopSessionTimer, useSessionTimerStore } from '../store/sessionTimer';
 import { getApiErrorMessage } from '../utils/apiError';
@@ -35,7 +35,7 @@ export function useTakeMeasuredTime() {
   const queryClient = useQueryClient();
   return async (source: MeasuredBy) => {
     if (source.kind === 'program') {
-      await discardPlaySessionFn(source.sessionId).catch(() => undefined);
+      await takeLoggedPartFn(source).catch(() => undefined);
       await queryClient.invalidateQueries({ queryKey: ['programs', 'sessions'] });
     } else if (source.kind === 'anki') {
       if (source.until)

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { QuizAnswer, QuizReportInput } from '../api/quizApi';
 import { newOperationId } from '../utils/operationId';
 import type { QuizOrigin, StartCommand } from './commands';
@@ -48,11 +48,24 @@ interface QuizState {
   lastStarts: Record<string, StartCommand>;
 }
 
-/** The chats and the running quiz of this window. They survive another page and a reload. */
+/**
+ * Each tab has its own chats in sessionStorage. The newest ones are also in localStorage, because the desktop
+ * app starts each time with an empty sessionStorage.
+ */
+function chatStorage(): StateStorage {
+  const [tab, app] = [sessionStorage, localStorage];
+  return {
+    getItem: (name) => tab.getItem(name) ?? app.getItem(name),
+    setItem: (name, value) => [tab, app].forEach((storage) => storage.setItem(name, value)),
+    removeItem: (name) => [tab, app].forEach((storage) => storage.removeItem(name)),
+  };
+}
+
+/** The chats and the running quiz of this window. They survive another page, a reload, and a restart of the app. */
 export const useQuizStore = create<QuizState>()(
   persist((): QuizState => ({ chats: {}, run: null, lastStarts: {} }), {
     name: 'quizChats',
-    storage: createJSONStorage(() => sessionStorage),
+    storage: createJSONStorage(chatStorage),
     merge: (saved, empty) => {
       const { chats = {}, run = null, lastStarts = {} } = (saved ?? {}) as Partial<QuizState>;
       // A reload stopped a save, and the time until now is no study.

@@ -183,6 +183,24 @@ impl Record {
         }
     }
 
+    /// The milliseconds of the last change that the record itself knows.
+    fn changed_at(&self, logs: &BTreeMap<String, Log>) -> Option<u64> {
+        let time = match self {
+            Self::Resource(record) => record.updated_at,
+            Self::Log(record) => record.updated_at,
+            // A change of a log also saves its tries.
+            Self::Attempt(record) => logs.get(record.log_id.as_ref()?)?.updated_at,
+            Self::Goal(record) => record.created_at,
+            Self::Photo(record) => record.created_at,
+            Self::Target(record) => record.created_at,
+            Self::TopicNote(record) => {
+                return record.other.get(EDITS)?.as_object()?.values().filter_map(Value::as_u64).max();
+            }
+            _ => return None,
+        };
+        u64::try_from(time.timestamp_millis()).ok()
+    }
+
     fn name(&self) -> (Kind, &str) {
         match self {
             Self::Topic(record) => (Kind::Topic, &record.id),
@@ -437,11 +455,10 @@ impl Store {
         }
         self.device = new_id();
         let known = self.stamps()?;
-        let keys: Vec<String> = self.records().map(|record| Change::put(record).key()).collect();
-        let fresh: Vec<(String, String)> =
-            keys.into_iter().filter(|key| !known.contains_key(key)).map(|key| (key, self.next_stamp())).collect();
+        let keys = self.records().map(|record| (self.old_stamp(Some(&record), &self.logs), Change::put(record).key()));
+        let fresh: Vec<(String, String)> = keys.filter(|(_, key)| !known.contains_key(key)).collect();
         let tx = self.db.transaction()?;
-        for (key, stamp) in &fresh {
+        for (stamp, key) in &fresh {
             write_stamp(&tx, key, stamp)?;
         }
         write_info(&tx, "device", &self.device)?;
@@ -457,6 +474,14 @@ impl Store {
         let now = u64::try_from(chrono::Utc::now().timestamp_millis()).unwrap_or_default();
         self.last_stamp = now.max(self.last_stamp + 1);
         format!("{:016}-{}", self.last_stamp, self.device)
+    }
+
+    /// The stamp of a record that comes from a copy. Nobody changed it now, so the version of another computer
+    /// with a later change must win. A record without a moment gets a stamp that is older than each change.
+    fn old_stamp(&self, record: Option<&Record>, logs: &BTreeMap<String, Log>) -> String {
+        let now = u64::try_from(Utc::now().timestamp_millis()).unwrap_or_default();
+        let time = record.and_then(|record| record.changed_at(logs)).unwrap_or_default().clamp(1, now);
+        format!("{time:016}-{}", self.device)
     }
 
     /// Saves all changes or none of them.
@@ -692,8 +717,9 @@ impl Store {
         Ok(())
     }
 
-    /// Replaces all data with the data of a copy. A failure keeps the data as it was. The other
-    /// computers get the changed records, and lose the records that the copy does not have.
+    /// Replaces all data with the data of a copy. A failure keeps the data as it was. With the sync, the other
+    /// computers get the changed records, and lose the records that the copy does not have. Without the sync,
+    /// a repository that this computer joins later can have newer versions, and these must win.
     pub fn replace_with(&mut self, copy: &Store) -> Result<()> {
         let mut changes: Vec<Change> = Vec::new();
         for record in copy.records() {
@@ -708,7 +734,19 @@ impl Store {
                 changes.push(Change::Delete(kind, id.into()));
             }
         }
-        self.apply(changes)
+        if self.sending {
+            return self.apply(changes);
+        }
+        let with_stamp = |change| {
+            let record = match &change {
+                Change::Put(record) => Some(&**record),
+                Change::Delete(..) => None,
+            };
+            let stamp = self.old_stamp(record, &copy.logs);
+            (change, stamp)
+        };
+        let changes = changes.into_iter().map(with_stamp).collect();
+        self.save(changes, Vec::new(), false, None)
     }
 }
 
@@ -754,6 +792,14 @@ impl Store {
         self.db.execute("DELETE FROM sync_info WHERE key IN ('sending', 'lastSent') OR substr(key, 1, 8) = 'applied:'", [])?;
         self.sending = false;
         Ok(())
+    }
+
+    /// Gives this database a new device ID, because a copy of it on another computer has the same one. The
+    /// repository gets all records again, and this computer reads all its files.
+    pub fn take_new_device(&mut self) -> Result<()> {
+        self.device = new_id();
+        write_info(&self.db, "device", &self.device)?;
+        self.forget_repository()
     }
 
     /// The changes that the repository does not have yet, oldest first.

@@ -12,7 +12,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { parseDateValue } from '../../utils/dateInput';
 import { plural } from '../../utils/plural';
 import { momentOfMove } from '../../utils/logTimes';
-import { getDayKeyInTimezone } from '../../utils/timezone';
+import { getDayKeyInTimezone, shiftByDayStart } from '../../utils/timezone';
 import { deleteLogsText } from '../logText';
 import { useStemChange } from '../queries';
 import type { LogsChange } from '../types';
@@ -28,9 +28,9 @@ export default function StemSelectionBar({
   /** The list also has language logs, which have a selection of their own. */
   isMixed?: boolean;
 }) {
-  const { timezone } = useTimezone();
+  const { timezone, dayStartHour } = useTimezone();
   const [dialog, setDialog] = useState<'date' | 'topics' | null>(null);
-  const [date, setDate] = useState(() => getDayKeyInTimezone(new Date(), timezone));
+  const [date, setDate] = useState(() => getDayKeyInTimezone(shiftByDayStart(new Date(), dayStartHour), timezone));
   const [dateError, setDateError] = useState<string>();
   const ids = logs.map((log) => log._id);
   const countText = `${logs.length} ${isMixed ? 'STEM ' : ''}${plural(logs.length, 'log', 'logs')}`;
@@ -61,7 +61,7 @@ export default function StemSelectionBar({
   const saveDate = () => {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? parseDateValue(date) : undefined;
     if (day) {
-      const moment = momentOfMove(day, timezone);
+      const moment = momentOfMove(day, { timezone, dayStartHour });
       update.mutate({ ...moment, date: moment.date.toISOString() });
     } else setDateError('Enter a date such as 2026-12-31.');
   };

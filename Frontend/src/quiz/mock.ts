@@ -1,6 +1,6 @@
 import type { QuizAnswer, QuizReportInput } from '../api/quizApi';
 import { chosenOption, isCardRight, withLetter, type AnswerRule } from './answers';
-import { counted, MAX_SECONDS, type RunCard } from './run';
+import { counted, type RunCard } from './run';
 
 /** A question of a mock exam, with what the owner did with it. */
 export interface MockQuestion {
@@ -99,7 +99,7 @@ export function mockReport(run: MockRun, now: number): QuizReportInput | null {
       typed: place === null ? typed : named(card.options![place]),
       right: typed !== '' && isCardRight(typed, card, run.rule),
       tries: typed ? 1 : 0,
-      seconds: Math.min(MAX_SECONDS, Math.round(spentMs / 100) / 10),
+      seconds: Math.round(spentMs / 100) / 10,
       ...(card.generated && { generated: true }),
       ...(card.variant && { variant: card.variant }),
       place: question.number ?? index + 1,

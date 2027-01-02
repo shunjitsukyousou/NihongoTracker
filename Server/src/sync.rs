@@ -55,8 +55,8 @@ pub trait Remote {
     /// The paths of all files, with an ID of the content of each one.
     fn files(&self, head: &str) -> impl Future<Output = Result<HashMap<String, String>>> + Send;
     fn read(&self, id: &str) -> impl Future<Output = Result<Vec<u8>>> + Send;
-    /// Writes a new file. A file that exists already stays as it is.
-    fn write(&self, path: &str, bytes: Vec<u8>) -> impl Future<Output = Result<()>> + Send;
+    /// Writes a new file. A file that exists already stays as it is. Tells if the file now has these bytes.
+    fn write(&self, path: &str, bytes: Vec<u8>) -> impl Future<Output = Result<bool>> + Send;
 }
 
 pub struct GitHub {
@@ -128,6 +128,19 @@ impl GitHub {
     }
 }
 
+impl GitHub {
+    /// The ID of the content of a file that exists now.
+    async fn file_id(&self, path: &str) -> Result<Option<String>> {
+        let request = self.request(Method::GET, &format!("contents/{path}")).query(&[("ref", &self.branch)]);
+        let (status, body) = self.send(request).await?;
+        match status {
+            StatusCode::NOT_FOUND => Ok(None),
+            status if status.is_success() => Ok(body["sha"].as_str().map(String::from)),
+            status => Err(failed(format!("GitHub answered {status} for {path}"))),
+        }
+    }
+}
+
 impl Remote for GitHub {
     async fn head(&self) -> Result<Option<String>> {
         let (status, body) = self.send(self.request(Method::GET, &format!("git/ref/heads/{}", self.branch))).await?;
@@ -168,16 +181,22 @@ impl Remote for GitHub {
         base64::engine::general_purpose::STANDARD.decode(text).map_err(|_| failed("GitHub sent a file that is not base64"))
     }
 
-    async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<()> {
-        let content = base64::engine::general_purpose::STANDARD.encode(bytes);
+    async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<bool> {
+        let content = base64::engine::general_purpose::STANDARD.encode(&bytes);
         let mut body = json!({ "message": format!("Sync {path}"), "content": content, "branch": self.branch });
         let mut tries = 0;
         loop {
             let request = self.request(Method::PUT, &format!("contents/{path}")).json(&body);
             let (status, answer) = self.send(request).await?;
-            // 422 means that the file exists. The files never change, so the remote has this content.
-            if status.is_success() || status == StatusCode::UNPROCESSABLE_ENTITY {
-                return Ok(());
+            if status.is_success() {
+                return Ok(true);
+            }
+            // 422 usually means that the file exists. GitHub also sends it when it refuses a write, and then the
+            // entries must stay on this computer.
+            if status == StatusCode::UNPROCESSABLE_ENTITY {
+                if let Some(id) = self.file_id(path).await? {
+                    return Ok(self.read(&id).await? == bytes);
+                }
             }
             // An empty repository has no branch yet. Without a branch, GitHub makes the default one.
             if status == StatusCode::NOT_FOUND && body.get("branch").is_some() {
@@ -223,6 +242,36 @@ pub(crate) trait Records: Send {
     fn sent(&mut self, seq: i64, path: &str) -> Result<()>;
     /// The path of the last file that this computer sent.
     fn last_sent(&self) -> Option<String>;
+    /// Gives this computer a new device ID and a new folder in the remote. It sends all its records again with
+    /// their old stamps, and reads all files, because another computer also used the old folder.
+    fn take_new_device(&mut self) -> Result<String>;
+}
+
+/// The path of the next file of this computer, and its entries.
+type NextFile = (String, Vec<(i64, String)>);
+
+fn next_file<S: Records>(store: &S, device: &str) -> Result<Option<NextFile>> {
+    let entries = store.pending(CHUNK)?;
+    let (Some((first, _)), Some((last, _))) = (entries.first(), entries.last()) else { return Ok(None) };
+    Ok(Some((format!("{}{device}/{first:012}-{last:012}.jsonl", S::FOLDER), entries)))
+}
+
+/// Tells that another computer writes to the folder of this one. This happens after the owner copies the data
+/// folder to another computer, because the copy has the same device ID. Each of them skips the files of its own
+/// folder, so they would never get the changes of each other.
+pub(crate) fn is_shared_device<S: Records>(store: &S, files: &HashMap<String, String>, device: &str) -> Result<bool> {
+    let own = format!("{}{device}/", S::FOLDER);
+    let range = |path: &str| -> Option<(i64, i64)> {
+        let (first, last) = path.strip_prefix(&own)?.strip_suffix(".jsonl")?.split_once('-')?;
+        Some((first.parse().ok()?, last.parse().ok()?))
+    };
+    let Some((_, sent)) = store.last_sent().as_deref().and_then(range) else { return Ok(false) };
+    // The app can close between the write of a file and the note about it. Then the same file goes again.
+    let next = next_file(store, device)?.map(|(path, _)| path);
+    let mut ranges: Vec<(i64, i64)> = files.keys().filter(|path| Some(*path) != next.as_ref()).filter_map(|path| range(path)).collect();
+    ranges.sort_unstable();
+    let overlap = ranges.windows(2).any(|pair| pair[1].0 <= pair[0].1);
+    Ok(overlap || ranges.last().is_some_and(|(_, last)| *last > sent))
 }
 
 /// Tells that the remote lost the files that it had, for example because the owner deleted the
@@ -261,6 +310,14 @@ impl Records for Store {
 
     fn last_sent(&self) -> Option<String> {
         self.sync_info(LAST_SENT)
+    }
+
+    fn take_new_device(&mut self) -> Result<String> {
+        let device = new_id();
+        self.start_journal(&device)?;
+        self.set_sync_info(&[(LAST_SENT, None)])?;
+        self.resend_all()?;
+        Ok(device)
     }
 }
 
@@ -301,7 +358,7 @@ async fn run_languages<R: Remote>(
     remote: &R,
     files: &HashMap<String, String>,
 ) -> Result<Report> {
-    let device = {
+    let mut device = {
         let mut store = lock(store);
         match store.sync_info("device") {
             Some(device) => device,
@@ -323,6 +380,11 @@ async fn run_languages<R: Remote>(
     join_owner(store, remote, files).await?;
     if is_new {
         lock(store).resend_all()?;
+    } else {
+        let mut store = lock(store);
+        if is_shared_device(&*store, files, &device)? {
+            device = store.take_new_device()?;
+        }
     }
     {
         let mut store = lock(store);
@@ -332,12 +394,16 @@ async fn run_languages<R: Remote>(
                 store.start_journal(&device)?;
             }
             // A computer that joins a remote with data takes the profile and the settings of the remote.
-            let joined = store.sync_info("joined").is_some();
-            store.journal_all(!joined)?;
+            if store.sync_info("joined").is_some() {
+                store.journal_joined()?;
+            } else {
+                store.journal_all(true)?;
+            }
             store.set_sync_info(&[("seeded", Some("yes"))])?;
         }
     }
     let received = receive(store, remote, files, &device).await?;
+    lock(store).end_join()?;
     if received > 0 {
         // This comes after all files, because a later one can have a status that the owner chose.
         let mut store = lock(store);
@@ -367,7 +433,9 @@ async fn join_owner<R: Remote>(store: &Arc<Mutex<Store>>, remote: &R, files: &Ha
         }
         None => {
             let owner = crate::user::owner_id(&lock(store));
-            remote.write(OWNER_FILE, json!({ "ownerId": owner }).to_string().into_bytes()).await?;
+            if !remote.write(OWNER_FILE, json!({ "ownerId": owner }).to_string().into_bytes()).await? {
+                return Err(failed("Another computer connected at the same time. Sync again."));
+            }
             owner
         }
     };
@@ -409,14 +477,16 @@ pub(crate) async fn receive<S: Records, R: Remote>(
 /// Sends the entries that wait, in files of at most `CHUNK` entries.
 pub(crate) async fn send<S: Records, R: Remote>(store: &Mutex<S>, remote: &R, device: &str) -> Result<usize> {
     let mut sent = 0;
+    let mut device = device.to_string();
     loop {
-        let entries = lock(store).pending(CHUNK)?;
-        let (Some((first, _)), Some((last, _))) = (entries.first(), entries.last()) else { break };
-        let (first, last) = (*first, *last);
-        let path = format!("{}{device}/{first:012}-{last:012}.jsonl", S::FOLDER);
+        let Some((path, entries)) = next_file(&*lock(store), &device)? else { break };
         let text: Vec<&str> = entries.iter().map(|(_, entry)| entry.as_str()).collect();
-        remote.write(&path, (text.join("\n") + "\n").into_bytes()).await?;
-        lock(store).sent(last, &path)?;
+        if !remote.write(&path, (text.join("\n") + "\n").into_bytes()).await? {
+            // The copy of this data folder on another computer sent other changes with the same name.
+            device = lock(store).take_new_device()?;
+            continue;
+        }
+        lock(store).sent(entries.last().map_or(0, |(last, _)| *last), &path)?;
         sent += entries.len();
     }
     Ok(sent)
@@ -537,10 +607,9 @@ mod tests {
             Ok(self.files.lock().unwrap()[id].clone())
         }
 
-        async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<()> {
+        async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<bool> {
             self.order.lock().unwrap().push(path.into());
-            self.files.lock().unwrap().entry(path.into()).or_insert(bytes);
-            Ok(())
+            Ok(*self.files.lock().unwrap().entry(path.into()).or_insert(bytes.clone()) == bytes)
         }
     }
 
@@ -944,6 +1013,224 @@ mod tests {
         assert_eq!((status(&one), status(&two)), (json!("completed"), json!("completed")));
     }
 
+    /// The saved status of a title after an action of the owner, or of a log.
+    fn status_of(store: &Arc<Mutex<Store>>) -> Value {
+        lock(store).document(Kind::MediaStatus, "anime:m1").cloned().unwrap_or_default()
+    }
+
+    fn watch(store: &Arc<Mutex<Store>>, id: &str) {
+        add(store, |store| {
+            let Change::PutLog(mut log) = log(store, id, 20.0, Some("m1")) else { unreachable!() };
+            log.kind = "anime".into();
+            log.episodes = Some(1.0);
+            let mut changes: Vec<Change> = crate::status::after_new_logs(store, std::slice::from_ref(&*log), Some(&title("m1"))).into_iter().collect();
+            changes.extend([Change::PutMedia(title("m1")), Change::PutLog(log)]);
+            changes
+        });
+        std::thread::sleep(Duration::from_millis(3));
+    }
+
+    /// A new computer reads the same files and shows the same data.
+    async fn new_computer(remote: &Memory) -> Arc<Mutex<Store>> {
+        let new = computer();
+        run(&new, &folder(), remote).await.unwrap();
+        new
+    }
+
+    #[tokio::test]
+    async fn a_log_of_another_computer_keeps_the_finish_the_score_and_the_reread() {
+        use crate::status::{set, set_score, start_again};
+        for one_first in [true, false] {
+            let remote = Memory::default();
+            let (one, two) = (computer(), computer());
+            watch(&one, "a");
+            run(&one, &folder(), &remote).await.unwrap();
+            run(&two, &folder(), &remote).await.unwrap();
+            set(&mut lock(&one), &json!({ "type": "anime", "mediaId": "m1", "status": "completed" })).unwrap();
+            set_score(&mut lock(&one), "anime", "m1", &json!(9)).unwrap();
+            start_again(&mut lock(&one), "anime", "m1", None).unwrap();
+            set(&mut lock(&one), &json!({ "type": "anime", "mediaId": "m1", "status": "completed" })).unwrap();
+            std::thread::sleep(Duration::from_millis(3));
+            watch(&two, "b");
+            let order = if one_first { [&one, &two, &one, &two] } else { [&two, &one, &two, &one] };
+            for store in order {
+                run(store, &folder(), &remote).await.unwrap();
+            }
+            for store in [&one, &two, &new_computer(&remote).await] {
+                let status = status_of(store);
+                assert_eq!((&status["status"], &status["score"], &status["pass"]), (&json!("completed"), &json!(9), &json!(2)));
+                assert!(lock(store).log("b").is_some());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn changes_of_different_parts_of_a_record_all_stay() {
+        use crate::status::{set, set_score};
+        for one_first in [true, false] {
+            let remote = Memory::default();
+            let (one, two) = (computer(), computer());
+            watch(&one, "a");
+            run(&one, &folder(), &remote).await.unwrap();
+            run(&two, &folder(), &remote).await.unwrap();
+            let edit = |store: &Arc<Mutex<Store>>, edit: &dyn Fn(&mut crate::log::Log)| {
+                add(store, |store| {
+                    let mut log = store.log("a").unwrap().clone();
+                    edit(&mut log);
+                    log.updated_at = chrono::Utc::now();
+                    vec![Change::PutLog(Box::new(log))]
+                });
+                std::thread::sleep(Duration::from_millis(3));
+            };
+            set_score(&mut lock(&one), "anime", "m1", &json!(7)).unwrap();
+            edit(&one, &|log| log.description = "A good one".into());
+            edit(&one, &|log| log.time = Some(21.0));
+            set(&mut lock(&two), &json!({ "type": "anime", "mediaId": "m1", "status": "paused" })).unwrap();
+            edit(&two, &|log| log.time = Some(25.0));
+            edit(&two, &|log| log.tags = vec!["tag".into()]);
+            let order = if one_first { [&one, &two, &one, &two] } else { [&two, &one, &two, &one] };
+            for store in order {
+                run(store, &folder(), &remote).await.unwrap();
+            }
+            for store in [&one, &two, &new_computer(&remote).await] {
+                let status = status_of(store);
+                assert_eq!((&status["status"], &status["score"]), (&json!("paused"), &json!(7)));
+                let log = lock(store).log("a").unwrap().clone();
+                assert_eq!((log.description.as_str(), log.time, log.tags.len()), ("A good one", Some(25.0), 1));
+            }
+            assert_eq!(lock(&one).log("a").unwrap().updated_at, lock(&two).log("a").unwrap().updated_at);
+            // A restore gives all parts new stamps, and a deletion removes them all.
+            add(&two, |_| vec![Change::DeleteLog("a".into())]);
+            for store in [&two, &one] {
+                run(store, &folder(), &remote).await.unwrap();
+            }
+            for store in [&one, &two, &new_computer(&remote).await] {
+                assert!(lock(store).log("a").is_none());
+            }
+        }
+    }
+
+    /// The entries of 1.1.7 have no stamps of parts, so the newest one wins as a whole.
+    #[tokio::test]
+    async fn a_record_of_an_older_version_still_syncs() {
+        let (one, two) = (computer(), computer());
+        let started = |device: &str, store: &Arc<Mutex<Store>>| lock(store).start_journal(device).unwrap();
+        started("aaa", &one);
+        started("bbb", &two);
+        watch(&one, "a");
+        let entries = |store: &Arc<Mutex<Store>>, is_old: bool| -> Vec<Value> {
+            let pending = lock(store).sync_pending(100).unwrap();
+            lock(store).sync_sent(pending.last().map_or(0, |(seq, _)| *seq), "file").unwrap();
+            pending
+                .iter()
+                .map(|(_, entry)| {
+                    let mut entry: Value = serde_json::from_str(entry).unwrap();
+                    if is_old {
+                        entry.as_object_mut().unwrap().remove("f");
+                    }
+                    entry
+                })
+                .collect()
+        };
+        lock(&two).apply_remote(&entries(&one, false)).unwrap();
+        crate::status::set_score(&mut lock(&one), "anime", "m1", &json!(7)).unwrap();
+        std::thread::sleep(Duration::from_millis(3));
+        crate::status::set(&mut lock(&two), &json!({ "type": "anime", "mediaId": "m1", "status": "paused" })).unwrap();
+        let (new, old) = (entries(&one, false), entries(&two, true));
+        lock(&one).apply_remote(&old).unwrap();
+        lock(&two).apply_remote(&new).unwrap();
+        // The older version only looks at the stamp of the record, so its own record stays there too.
+        assert_eq!((&status_of(&one)["status"], &status_of(&one)["score"]), (&json!("paused"), &Value::Null));
+        // A later change of the new version goes to both.
+        crate::status::set_score(&mut lock(&one), "anime", "m1", &json!(8)).unwrap();
+        lock(&two).apply_remote(&entries(&one, false)).unwrap();
+        assert_eq!((&status_of(&two)["status"], &status_of(&two)["score"]), (&json!("paused"), &json!(8)));
+    }
+
+    /// A second computer with a backup of the first one, which went on since then.
+    async fn backup_and_changes(remote: &Memory) -> (Arc<Mutex<Store>>, Vec<u8>) {
+        let one = computer();
+        let status = |status: &str, at: &str| {
+            let status = json!({ "type": "anime", "mediaId": "m1", "status": status, "completedAt": at, "createdAt": "2026-01-01T00:00:00Z" });
+            Change::Put(Kind::MediaStatus, "anime:m1".into(), status)
+        };
+        add(&one, |store| {
+            vec![log(store, "a", 60.0, Some("m1")), Change::PutMedia(title("m1")), log(store, "b", 30.0, None), status("in_progress", "")]
+        });
+        let backup = crate::backup::create(&lock(&one), &Stem::in_memory(), &folder()).unwrap();
+        std::thread::sleep(Duration::from_millis(3));
+        run(&one, &folder(), remote).await.unwrap();
+        add(&one, |store| {
+            vec![log(store, "a", 90.0, Some("m1")), Change::DeleteLog("b".into()), status("completed", "2026-02-01T00:00:00Z")]
+        });
+        run(&one, &folder(), remote).await.unwrap();
+        (one, backup)
+    }
+
+    fn restored(backup: &[u8]) -> Arc<Mutex<Store>> {
+        let (two, data) = (computer(), folder());
+        std::fs::create_dir_all(&data).unwrap();
+        crate::backup::restore(&mut lock(&two), &Stem::in_memory(), backup, &data, &folder()).unwrap();
+        two
+    }
+
+    fn time_of(store: &Arc<Mutex<Store>>, id: &str) -> Option<f64> {
+        lock(store).log(id).and_then(|log| log.time)
+    }
+
+    #[tokio::test]
+    async fn an_older_copy_replaces_nothing_newer() {
+        let remote = Memory::default();
+        let (one, backup) = backup_and_changes(&remote).await;
+        let two = restored(&backup);
+        add(&two, |store| vec![log(store, "c", 5.0, None)]);
+        for store in [&two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two, &new_computer(&remote).await] {
+            assert_eq!((time_of(store, "a"), time_of(store, "b"), time_of(store, "c")), (Some(90.0), None, Some(5.0)));
+            assert_eq!(lock(store).document(Kind::MediaStatus, "anime:m1").unwrap()["status"], "completed");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_joining_computer_keeps_its_own_newer_changes() {
+        let remote = Memory::default();
+        let (one, backup) = backup_and_changes(&remote).await;
+        let two = restored(&backup);
+        std::thread::sleep(Duration::from_millis(3));
+        add(&two, |store| vec![log(store, "a", 120.0, Some("m1")), log(store, "b", 35.0, None)]);
+        for store in [&two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two] {
+            assert_eq!((time_of(store, "a"), time_of(store, "b")), (Some(120.0), Some(35.0)));
+        }
+        // After the join, the newest change wins again, whatever its moments say.
+        add(&one, |_| vec![Change::Put(Kind::MediaStatus, "anime:m1".into(), json!({ "type": "anime", "mediaId": "m1", "status": "dropped" }))]);
+        for store in [&one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        assert_eq!(lock(&two).document(Kind::MediaStatus, "anime:m1").unwrap()["status"], "dropped");
+    }
+
+    #[tokio::test]
+    async fn a_joining_computer_keeps_both_texts_of_a_note() {
+        let remote = Memory::default();
+        let one = computer();
+        let id = write_page(&one, None, "start");
+        let backup = crate::backup::create(&lock(&one), &Stem::in_memory(), &folder()).unwrap();
+        let two = restored(&backup);
+        write_page(&one, Some(&id), "from one");
+        write_page(&two, Some(&id), "from two");
+        for store in [&one, &two, &one, &two] {
+            run(store, &folder(), &remote).await.unwrap();
+        }
+        for store in [&one, &two] {
+            assert_eq!((page_text(store, &id).unwrap(), copies(store)), ("from two".into(), vec!["from one".to_string()]));
+        }
+    }
+
     fn imported(store: &Store, id: &str, key: &str) -> Change {
         let Change::PutLog(mut log) = log(store, id, 10.0, None) else { unreachable!() };
         log.client_operation_id = Some(key.into());
@@ -967,6 +1254,49 @@ mod tests {
             let mut ids: Vec<&str> = store.logs().map(|log| log.id.as_str()).collect();
             ids.sort();
             assert_eq!(ids, ["a", "c"], "the sync goes on after the duplicate");
+        }
+    }
+
+    /// One computer logs the reviews of Anki at noon, and the other one logs all of the day.
+    #[tokio::test]
+    async fn two_logs_of_the_same_reviews_keep_the_newest_time() {
+        let anki = |store: &Arc<Mutex<Store>>, id: &str, time: f64| {
+            add(store, |store| {
+                let Change::PutLog(mut log) = imported(store, id, "anki:deck:100") else { unreachable!() };
+                log.time = Some(time);
+                log.xp = time as i64;
+                vec![Change::PutLog(log)]
+            });
+            std::thread::sleep(Duration::from_millis(3));
+        };
+        for (noon, evening) in [("a", "b"), ("b", "a")] {
+            for noon_first in [true, false] {
+                let remote = Memory::default();
+                let (one, two) = (computer(), computer());
+                run(&one, &folder(), &remote).await.unwrap();
+                run(&two, &folder(), &remote).await.unwrap();
+                anki(&one, noon, 10.0);
+                anki(&two, evening, 30.0);
+                let order = if noon_first { [&one, &two, &one, &two] } else { [&two, &one, &two, &one] };
+                for store in order {
+                    run(store, &folder(), &remote).await.unwrap();
+                }
+                let times = |store: &Arc<Mutex<Store>>| -> Vec<_> {
+                    lock(store).logs().map(|log| (log.id.clone(), log.time, log.xp)).collect()
+                };
+                for store in [&one, &two, &new_computer(&remote).await] {
+                    assert_eq!(times(store), [("a".to_string(), Some(30.0), 30)], "{noon} {noon_first}");
+                }
+                // A later edit of the log that stayed wins on all computers, also on a new one.
+                let edited = lock(&one).log("a").unwrap().clone();
+                add(&one, |_| vec![Change::PutLog(Box::new(crate::log::Log { time: Some(25.0), ..edited }))]);
+                for store in [&one, &two] {
+                    run(store, &folder(), &remote).await.unwrap();
+                }
+                for store in [&one, &two, &new_computer(&remote).await] {
+                    assert_eq!(times(store), [("a".to_string(), Some(25.0), 30)]);
+                }
+            }
         }
     }
 
@@ -1104,6 +1434,136 @@ mod tests {
         remote.files.lock().unwrap().clear();
         sync(&two).await;
         assert!(remote.files.lock().unwrap().keys().any(|path| path.contains("uploads/exercises/")));
+    }
+
+    /// The owner copies the data folder to a second computer, and both go on with the sync.
+    #[tokio::test]
+    async fn a_copied_data_folder_gets_its_own_place() {
+        for two_first in [false, true] {
+            for (logs_of_one, logs_of_two) in [(1, 1), (3, 1), (1, 3)] {
+                let (remote, data) = (Memory::default(), folder());
+                std::fs::create_dir_all(&data).unwrap();
+                let open = |name: &str| Arc::new(Mutex::new(Store::open(&data.join(name)).unwrap()));
+                let one = open("one.db");
+                ensure_owner(&mut lock(&one), None).unwrap();
+                add(&one, |store| vec![log(store, "before", 1.0, None)]);
+                run(&one, &folder(), &remote).await.unwrap();
+                drop(one);
+                std::fs::copy(data.join("one.db"), data.join("two.db")).unwrap();
+                let (one, two) = (open("one.db"), open("two.db"));
+                for (store, name, count) in [(&one, "one", logs_of_one), (&two, "two", logs_of_two)] {
+                    for number in 0..count {
+                        add(store, |store| vec![log(store, &format!("{name}{number}"), 2.0, None)]);
+                    }
+                }
+                let order = if two_first { [&two, &one, &two, &one] } else { [&one, &two, &one, &two] };
+                for store in order {
+                    run(store, &folder(), &remote).await.unwrap();
+                }
+                for store in [&one, &two, &new_computer(&remote).await] {
+                    assert_eq!(lock(store).logs().count(), 1 + logs_of_one + logs_of_two, "{two_first} {logs_of_one} {logs_of_two}");
+                }
+                let device = |store: &Arc<Mutex<Store>>| lock(store).sync_info("device");
+                assert_ne!(device(&one), device(&two));
+                let kept = [device(&one), device(&two)];
+                add(&one, |_| vec![Change::DeleteLog("two0".into())]);
+                for store in [&one, &two] {
+                    run(store, &folder(), &remote).await.unwrap();
+                    assert!(lock(store).log("two0").is_none());
+                }
+                assert_eq!(kept, [device(&one), device(&two)], "one new ID is enough");
+                drop((one, two));
+                let _ = std::fs::remove_dir_all(&data);
+            }
+        }
+    }
+
+    #[cfg(feature = "stem")]
+    #[tokio::test]
+    async fn a_copied_data_folder_gets_its_own_place_for_stem() {
+        async fn call(stem: &Stem, method: &str, path: &str, body: Value) -> Value {
+            use http_body_util::BodyExt;
+            use tower::ServiceExt;
+            let request = axum::http::Request::builder().method(method).uri(path).header("content-type", "application/json");
+            let app = stem.routes::<()>(|| (crate::day::DayRule::new("UTC", 0), 1), |_| Ok(()), |_| Err(ApiError::invalid("photo")), Vec::new);
+            let answer = app.oneshot(request.body(axum::body::Body::from(body.to_string())).unwrap()).await.unwrap();
+            assert!(answer.status().is_success(), "{method} {path}: {}", answer.status());
+            serde_json::from_slice(&answer.into_body().collect().await.unwrap().to_bytes()).unwrap()
+        }
+        let (remote, data) = (Memory::default(), folder());
+        let places = [data.join("one"), data.join("two")];
+        places.iter().for_each(|place| std::fs::create_dir_all(place).unwrap());
+        let languages = [computer(), computer()];
+        let one = Stem::open(&places[0]).unwrap();
+        let topic = call(&one, "GET", "/stem/topics", json!({})).await[0]["_id"].clone();
+        let add = async |stem: &Stem, minutes: i64| {
+            call(stem, "POST", "/stem/logs", json!({ "topics": [topic], "minutes": minutes })).await;
+        };
+        add(&one, 1).await;
+        super::run(&languages[0], &one, &folder(), &remote).await.unwrap();
+        drop(one);
+        std::fs::copy(places[0].join("stem.db"), places[1].join("stem.db")).unwrap();
+        let [one, two] = [0, 1].map(|index| Stem::open(&places[index]).unwrap());
+        add(&one, 2).await;
+        add(&two, 3).await;
+        for (store, stem) in [(&languages[0], &one), (&languages[1], &two), (&languages[0], &one), (&languages[1], &two)] {
+            super::run(store, stem, &folder(), &remote).await.unwrap();
+        }
+        for stem in [&one, &two] {
+            assert_eq!(call(stem, "GET", "/stem/logs", json!({})).await["total"], 3);
+        }
+        drop((one, two));
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// The app closed after GitHub got a file and before the note about it.
+    #[tokio::test]
+    async fn a_file_that_the_remote_has_already_goes_again() {
+        let (remote, one) = (Memory::default(), computer());
+        add(&one, |store| vec![log(store, "a", 1.0, None)]);
+        run(&one, &folder(), &remote).await.unwrap();
+        add(&one, |store| vec![log(store, "b", 1.0, None)]);
+        let device = lock(&one).sync_info("device").unwrap();
+        let (path, entries) = next_file(&*lock(&one), &device).unwrap().unwrap();
+        let text: String = entries.iter().map(|(_, entry)| format!("{entry}\n")).collect();
+        remote.write(&path, text.into_bytes()).await.unwrap();
+        run(&one, &folder(), &remote).await.unwrap();
+        let one = lock(&one);
+        assert_eq!((one.sync_info("device"), one.sync_pending_count()), (Some(device), 0));
+    }
+
+    /// A GitHub with one file that refuses each new one with 422.
+    async fn refusing_github(path: &str, bytes: &[u8]) -> GitHub {
+        use axum::extract::{Path, State};
+        use axum::routing::get;
+        let file = Arc::new((format!("contents/{path}"), base64::engine::general_purpose::STANDARD.encode(bytes)));
+        let read = |State(file): State<Arc<(String, String)>>, Path(path): Path<String>| async move {
+            let found = path == file.0 || path == "git/blobs/id";
+            let status = if found { StatusCode::OK } else { StatusCode::NOT_FOUND };
+            (status, axum::Json(json!({ "sha": "id", "content": file.1 })))
+        };
+        let refuse = || async { (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(json!({ "message": "Rule violations found" }))) };
+        let app = axum::Router::new().route("/repos/me/data/{*path}", get(read).put(refuse)).with_state(file);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        GitHub { client, base, repository: "me/data".into(), token: "t".into(), branch: "main".into() }
+    }
+
+    #[tokio::test]
+    async fn a_refused_write_keeps_the_changes_here() {
+        let github = refusing_github("there.jsonl", b"text").await;
+        assert!(github.write("there.jsonl", b"text".to_vec()).await.unwrap(), "the same file is there");
+        assert!(!github.write("there.jsonl", b"other".to_vec()).await.unwrap());
+        let error = github.write("new.jsonl", b"text".to_vec()).await.unwrap_err();
+        assert!(error.message.contains("Rule violations found"), "{}", error.message);
+
+        let store = computer();
+        lock(&store).start_journal("me").unwrap();
+        add(&store, |store| vec![log(store, "a", 1.0, None)]);
+        assert!(send(&store, &github, "me").await.is_err());
+        assert_eq!(lock(&store).sync_pending_count(), 1);
     }
 
     /// A GitHub that closes the connection in the middle of each answer.

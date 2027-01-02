@@ -12,10 +12,11 @@ use crate::covers;
 use crate::error::Result;
 use crate::languages;
 use crate::library::Ref;
-use crate::log::{date_text, Log, ANKI};
+use crate::log::{date_text, parse_date, Log, ANKI};
 use crate::media;
 use crate::note_copies::{self, Replaced};
 use crate::own_titles;
+use crate::parts;
 use crate::xp::normalize_jiten;
 
 /// Raise this when the tables or the saved records change, or when a version removes data. The server
@@ -73,6 +74,9 @@ const SKIPPED: &str = "skipped";
 
 /// The key in `sync_info` of the path of the last file that this computer sent.
 pub const LAST_SENT: &str = "lastSent";
+
+/// The key in `sync_info` that exists while a joining computer reads the files of the remote.
+const JOINING: &str = "joining";
 
 /// The parts of the owner that the sync joins field by field. The other fields are at the top.
 const OWNER_PARTS: [&str; 2] = ["/settings", "/settings/insightsDigest"];
@@ -297,6 +301,27 @@ fn stamp_text(time: u64, device: &str) -> String {
 
 fn stamp_time(stamp: &str) -> u64 {
     stamp.split('-').next().and_then(|time| time.parse().ok()).unwrap_or_default()
+}
+
+/// The mark of a stamp of a computer that joins a remote with data. See `Store::journal_joined`.
+const JOINED: char = '+';
+
+/// The moment of the last change of a record: the one that it keeps, or else the newest moment in it.
+fn changed_at(body: &Value) -> Option<chrono::DateTime<chrono::Utc>> {
+    fn newest(body: &Value) -> Option<chrono::DateTime<chrono::Utc>> {
+        match body {
+            Value::Object(fields) => fields
+                .iter()
+                .filter_map(|(name, value)| match value {
+                    Value::String(text) if name.ends_with("At") => parse_date(text),
+                    value => newest(value),
+                })
+                .max(),
+            Value::Array(items) => items.iter().filter_map(newest).max(),
+            _ => None,
+        }
+    }
+    body["updatedAt"].as_str().and_then(parse_date).or_else(|| newest(body))
 }
 
 /// A row of `sync_stamps`, and the entry for `sync_out` when the change is one of this computer.
@@ -588,6 +613,16 @@ impl Store {
             }
         }
         for change in &changes {
+            let gone = match change {
+                Change::DeleteLog(id) => Some(log_key(id)),
+                Change::Delete(kind, id) => Some(document_key(*kind, id)),
+                _ => None,
+            };
+            // A record that comes back is a new one, so its parts have its stamp.
+            if let Some(key) = gone.filter(|key| parts::has_parts(key)) {
+                let (first, end) = (format!("{}{key}/", parts::PREFIX), format!("{}{key}0", parts::PREFIX));
+                tx.prepare_cached("DELETE FROM sync_stamps WHERE key >= ?1 AND key < ?2")?.execute([first, end])?;
+            }
             match change {
                 Change::PutLog(log) => tx.execute(
                     "INSERT INTO logs (id, date, operation_id, body) VALUES (?1, ?2, ?3, ?4)
@@ -860,8 +895,8 @@ impl Store {
     }
 
     /// The entries of the changes that the other computers must get, with new stamps. With
-    /// `whole_owner`, all fields of the owner get a new stamp, not only the changed ones.
-    fn journal_entries(&mut self, changes: &[Change], whole_owner: bool) -> Vec<Stamp> {
+    /// `is_whole`, all parts of each record get a new stamp, not only the changed ones.
+    fn journal_entries(&mut self, changes: &[Change], is_whole: bool) -> Vec<Stamp> {
         if self.journal.is_none() {
             return Vec::new();
         }
@@ -871,13 +906,95 @@ impl Store {
             let stamp = self.journal.as_mut().expect("the journal is on").next();
             entry["s"] = Value::String(stamp.clone());
             if entry["kind"] == Kind::User.name() && entry["b"].is_object() {
-                let fields = self.changed_fields(&key, &entry, &stamp, whole_owner);
+                let fields = self.changed_fields(&key, &entry, &stamp, is_whole);
                 entry["f"] = serde_json::json!(fields);
                 stamps.extend(fields.into_iter().map(|(path, stamp)| Stamp { key: field_key(&path), stamp, entry: None }));
+            }
+            // A restore gives all records a new stamp, and `journal_all` removed the ones of the parts.
+            if let Some(old) = self.body_of(&key).filter(|_| !is_whole && parts::has_parts(&key) && entry["b"].is_object()) {
+                let changed = parts::names(&key).into_iter().map(|part| {
+                    let kept = parts::is_same(&key, part, &old, &entry["b"]).then(|| self.part_stamp(&key, part)).flatten();
+                    (part, kept.unwrap_or_else(|| stamp.clone()))
+                });
+                let changed: BTreeMap<&str, String> = changed.collect();
+                entry["f"] = serde_json::json!(changed);
+                stamps.extend(changed.into_iter().map(|(part, stamp)| Stamp { key: parts::stamp_key(&key, part), stamp, entry: None }));
             }
             stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
         }
         stamps
+    }
+
+    /// The stamp of the last change of a part of a record.
+    fn part_stamp(&self, key: &str, part: &str) -> Option<String> {
+        self.stamp_of(&parts::stamp_key(key, part)).or_else(|| self.stamp_of(key))
+    }
+
+    /// The stamps of all parts of a record for an entry with the old stamp of the record.
+    fn known_parts(&self, key: &str) -> Value {
+        let has_own = |part: &&str| self.stamp_of(&parts::stamp_key(key, part)).is_some();
+        if !parts::has_parts(key) || !parts::names(key).iter().any(has_own) {
+            return Value::Null;
+        }
+        parts::names(key).into_iter().filter_map(|part| Some((part.to_string(), Value::String(self.part_stamp(key, part)?)))).collect()
+    }
+
+    /// Joins a record of another computer with the one of this computer. For each part, the newest change wins.
+    /// Gives the joined record and the new stamps of its parts, or nothing when the newest record wins as a whole.
+    fn join_parts(&self, key: &str, entry: &Value) -> Option<(Value, Vec<Stamp>)> {
+        if !parts::has_parts(key) || !entry["b"].is_object() {
+            return None;
+        }
+        let own = self.body_of(key);
+        // A new record brings the stamps of its parts, because another computer can have a newer one of them.
+        if entry["f"].is_null() && (own.is_none() || self.known_parts(key).is_null()) {
+            return None;
+        }
+        let (mut stamps, mut theirs) = (Vec::new(), Vec::new());
+        for part in parts::names(key) {
+            // An older version sends no stamps of parts, so all parts have the stamp of the entry.
+            let new = entry["f"][part].as_str().or(entry["s"].as_str()).unwrap_or_default();
+            let known = own.as_ref().and_then(|_| self.part_stamp(key, part)).unwrap_or_default();
+            if known.as_str() < new {
+                theirs.push(part);
+            }
+            stamps.push(Stamp { key: parts::stamp_key(key, part), stamp: known.max(new.into()), entry: None });
+        }
+        let own = own.unwrap_or_else(|| entry["b"].clone());
+        Some((parts::join(key, &own, &entry["b"], |part| theirs.contains(&part)), stamps))
+    }
+
+    /// Joins two logs of one operation, this computer's log `own` and the log `theirs` of `entry`. The one with the
+    /// lower ID stays, and it gets each part that is newer in the other one. For example, two computers can log
+    /// the same Anki reviews, and the later log has more of them. All computers compute the same stamps, so they
+    /// need no order. Gives nothing when the log that stays has the newest parts.
+    fn join_twins(&self, own: &str, theirs: &str, entry: &Value) -> Option<(Change, Vec<Stamp>)> {
+        let own_key = log_key(own);
+        let of_own = |part: &str| self.part_stamp(&own_key, part).unwrap_or_default();
+        let of_theirs = |part: &str| entry["f"][part].as_str().or(entry["s"].as_str()).unwrap_or_default().to_string();
+        let own_body = self.body_of(&own_key)?;
+        let is_own_kept = own < theirs;
+        let (kept, other) = if is_own_kept { (&own_body, &entry["b"]) } else { (&entry["b"], &own_body) };
+        let id = own.min(theirs);
+        let key = log_key(id);
+        let is_newer = |part: &str| if is_own_kept { of_theirs(part) > of_own(part) } else { of_own(part) > of_theirs(part) };
+        let mut joined = parts::join(&key, kept, other, is_newer);
+        joined["_id"] = id.into();
+        joined["createdAt"] = kept["createdAt"].clone();
+        if joined == *kept {
+            return None;
+        }
+        let log: Log = serde_json::from_value(joined).ok()?;
+        let change = Change::PutLog(Box::new(log));
+        let stamps: BTreeMap<&str, String> = parts::names(&key).into_iter().map(|part| (part, of_own(part).max(of_theirs(part)))).collect();
+        let newest = stamps.values().max()?.clone().max(self.stamp_of(&own_key)?).max(entry["s"].as_str()?.into());
+        let (_, mut sent) = self.entry(&change, &[])?;
+        sent["s"] = Value::String(newest.clone());
+        sent["f"] = serde_json::json!(stamps);
+        let mut found: Vec<Stamp> =
+            stamps.into_iter().map(|(part, stamp)| Stamp { key: parts::stamp_key(&key, part), stamp, entry: None }).collect();
+        found.push(Stamp { key, stamp: newest, entry: Some(sent.to_string()) });
+        Some((change, found))
     }
 
     /// The stamps of all fields of a changed owner. A field that did not change keeps its stamp, so it
@@ -962,12 +1079,34 @@ impl Store {
     /// recorded, so the owner of the other computers stays.
     pub fn journal_all(&mut self, with_owner: bool) -> Result<usize> {
         let changes = self.all_changes(with_owner)?;
+        self.db.execute("DELETE FROM sync_stamps WHERE substr(key, 1, length(?1)) = ?1", [parts::PREFIX])?;
         let stamps = self.journal_entries(&changes, true);
         let count = stamps.iter().filter(|stamp| stamp.entry.is_some()).count();
         // Deletions of records that the store does not have change nothing in the tables.
         let changes = changes.into_iter().filter(|change| !matches!(change, Change::DeleteLog(_) | Change::Delete(..))).collect();
         self.save(changes, stamps)?;
         Ok(count)
+    }
+
+    /// Records all data of a computer that joins a remote with data, except the owner. Its data can be an
+    /// older copy of that data, for example from a backup. So a record without a stamp gets one that is older
+    /// than all others, and `apply_remote` compares the moments in both versions until `end_join`.
+    pub fn journal_joined(&mut self) -> Result<()> {
+        let Some(device) = self.journal.as_ref().map(|journal| journal.device.clone()) else { return Ok(()) };
+        let changes = self.all_changes(false)?;
+        let mut stamps = Vec::new();
+        for (key, mut entry) in changes.iter().filter_map(|change| self.entry(change, &changes)) {
+            let stamp = self.stamp_of(&key).unwrap_or_else(|| format!("{}{JOINED}{device}", stamp_text(0, &device)));
+            entry["s"] = Value::String(stamp.clone());
+            stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
+        }
+        self.save(Vec::new(), stamps)?;
+        self.set_sync_info(&[(JOINING, Some("yes"))])
+    }
+
+    /// The joining computer has read all files of the remote.
+    pub fn end_join(&mut self) -> Result<()> {
+        self.set_sync_info(&[(JOINING, None)])
     }
 
     /// Prepares all records for a remote that lost its files. Each record keeps its stamp, so old data
@@ -981,6 +1120,8 @@ impl Store {
             entry["s"] = Value::String(stamp.clone());
             if entry["kind"] == Kind::User.name() && entry["b"].is_object() {
                 entry["f"] = serde_json::json!(self.changed_fields(&key, &entry, &stamp, false));
+            } else if entry["b"].is_object() {
+                entry["f"] = self.known_parts(&key);
             }
             stamps.push(Stamp { key, stamp, entry: Some(entry.to_string()) });
         }
@@ -1067,8 +1208,12 @@ impl Store {
                 newest.insert(key, entry);
             }
         }
-        let replaced: Vec<Replaced> = newest.iter().filter_map(|(key, entry)| self.replaced_by(key, entry)).collect();
-        let (copies, copy_stamps) = self.copies(replaced, |key| newest.contains_key(key));
+        let kept = self.newer_than_remote(&newest, entries);
+        let replaced: Vec<Replaced> =
+            newest.iter().filter_map(|(key, entry)| self.replaced_by(key, entry, kept.iter().any(|stamp| stamp.key == *key))).collect();
+        newest.retain(|key, _| !kept.iter().any(|stamp| stamp.key == *key));
+        let (copies, mut copy_stamps) = self.copies(replaced, |key| newest.contains_key(key));
+        copy_stamps.extend(kept);
         let owner = self.documents(Kind::User).next().and_then(|user| user["_id"].as_str()).map(String::from);
         let mut fresh: Vec<(String, &Value)> = newest
             .into_iter()
@@ -1078,7 +1223,9 @@ impl Store {
                     return true;
                 }
                 let stamp = entry["s"].as_str().unwrap_or_default();
-                !self.stamp_of(key).is_some_and(|known| known.as_str() >= stamp)
+                let is_older = self.stamp_of(key).is_some_and(|known| known.as_str() >= stamp);
+                // An older change of a record can also have the newest change of one part.
+                !is_older || (self.body_of(key).is_some() && self.join_parts(key, entry).is_some())
             })
             .collect();
         // A log brings its title as it was then, so the newest entry with the title must come last.
@@ -1090,11 +1237,18 @@ impl Store {
             .collect();
         let (mut changes, mut stamps, mut titles) = (Vec::new(), Vec::new(), HashSet::new());
         let mut duplicates = Vec::new();
-        let (mut owner_stamps, mut applied_fields) = (Vec::new(), 0);
+        let (mut twins, mut twin_stamps) = (Vec::new(), Vec::new());
+        let (mut field_stamps, mut applied_fields) = (Vec::new(), 0);
         for (key, entry) in fresh {
             let stamp = entry["s"].as_str().unwrap_or_default().to_string();
             let id = entry["id"].as_str().unwrap_or_default();
-            let body = &entry["b"];
+            let (body, part_stamps) = self.join_parts(&key, entry).unwrap_or_else(|| (entry["b"].clone(), Vec::new()));
+            let body = &body;
+            let is_older = !part_stamps.is_empty() && self.stamp_of(&key).is_some_and(|known| known >= stamp);
+            if is_older && self.body_of(&key).as_ref() == Some(body) {
+                field_stamps.extend(part_stamps);
+                continue;
+            }
             match entry["t"].as_str() {
                 Some("log") if body.is_null() => {
                     if let Some(log) = self.logs.get(id) {
@@ -1114,6 +1268,10 @@ impl Store {
                         })
                     });
                     if let Some(twin) = twin {
+                        if let Some((joined, parts)) = self.join_twins(&twin.id, &log.id, entry) {
+                            twins.push(joined);
+                            twin_stamps.extend(parts);
+                        }
                         if twin.id < log.id {
                             if let Some(journal) = self.journal.as_mut() {
                                 journal.see(&stamp);
@@ -1157,7 +1315,7 @@ impl Store {
                         if !is_same {
                             changes.push(Change::Put(kind, id.into(), joined));
                         }
-                        owner_stamps.extend(fields);
+                        field_stamps.extend(fields);
                         if self.stamp_of(&key).is_some_and(|known| known >= stamp) {
                             applied_fields += usize::from(!is_same);
                             continue;
@@ -1171,10 +1329,15 @@ impl Store {
             if let Some(journal) = self.journal.as_mut() {
                 journal.see(&stamp);
             }
-            stamps.push(Stamp { key, stamp, entry: None });
+            field_stamps.extend(part_stamps);
+            if is_older {
+                applied_fields += 1;
+            } else {
+                stamps.push(Stamp { key, stamp, entry: None });
+            }
         }
         let applied = stamps.len() + applied_fields;
-        stamps.extend(owner_stamps);
+        stamps.extend(field_stamps);
         changes.extend(copies);
         stamps.extend(copy_stamps);
         // The other computers must also lose the duplicates, so these deletions go to the journal.
@@ -1185,24 +1348,83 @@ impl Store {
             changes.into_iter().partition(|change| matches!(change, Change::DeleteLog(_)));
         ordered.extend(duplicates);
         ordered.extend(others);
+        ordered.extend(twins);
+        stamps.extend(twin_stamps);
         self.save(ordered, stamps)?;
         self.remove_unlogged(titles)?;
         Ok(applied)
     }
 
+    /// The record of a key as an entry has it.
+    fn body_of(&self, key: &str) -> Option<Value> {
+        if let Some(id) = key.strip_prefix("log/") {
+            return serde_json::to_value(self.logs.get(id)?).ok();
+        }
+        let (kind, id) = key.strip_prefix("doc/")?.split_once('/')?;
+        self.document(Kind::from_name(kind)?, id).cloned()
+    }
+
+    /// The stamp of this computer when its record is still the one from before it joined the remote.
+    fn joined_stamp(&self, key: &str) -> Option<String> {
+        let device = &self.journal.as_ref()?.device;
+        self.stamp_of(key).filter(|stamp| stamp.strip_suffix(device.as_str()).is_some_and(|rest| rest.ends_with(JOINED)))
+    }
+
+    /// The records of a joining computer that changed after the version of the remote. Each one gets a stamp
+    /// between this version and the next one, because a later file can have a still newer version.
+    fn newer_than_remote(&self, newest: &HashMap<String, &Value>, entries: &[Value]) -> Vec<Stamp> {
+        let device = match &self.journal {
+            Some(journal) if self.sync_info(JOINING).is_some() => &journal.device,
+            _ => return Vec::new(),
+        };
+        let is_newer = |key: &str, entry: &Value, own: &Value| {
+            let theirs = &entry["b"];
+            if theirs.is_null() {
+                let deleted = entry["s"].as_str().map_or(0, stamp_time);
+                return changed_at(own).is_some_and(|own| own.timestamp_millis() > deleted as i64);
+            }
+            // The remote has this version too, and then changed it.
+            let is_known = entries.iter().any(|entry| entry["b"] == *own && remote_key(entry).as_deref() == Some(key));
+            !is_known && changed_at(own) > changed_at(theirs)
+        };
+        let keep = |(key, entry): (&String, &&Value)| {
+            self.joined_stamp(key)?;
+            let own = self.body_of(key)?;
+            if !is_newer(key, entry, &own) {
+                return None;
+            }
+            let stamp = format!("{}{JOINED}{device}", entry["s"].as_str()?);
+            let change = match key.strip_prefix("log/") {
+                Some(id) => Change::PutLog(Box::new(self.logs.get(id)?.clone())),
+                None => {
+                    let (kind, id) = key.strip_prefix("doc/")?.split_once('/')?;
+                    Change::Put(Kind::from_name(kind)?, id.into(), own)
+                }
+            };
+            let (_, mut sent) = self.entry(&change, &[])?;
+            sent["s"] = Value::String(stamp.clone());
+            Some(Stamp { key: key.clone(), stamp, entry: Some(sent.to_string()) })
+        };
+        newest.iter().filter_map(keep).collect()
+    }
+
     /// The older one of two versions of a note: the one of this computer, or the one of `entry`. Gives
-    /// nothing when the newer one knew it.
-    fn replaced_by(&self, key: &str, entry: &Value) -> Option<Replaced> {
+    /// nothing when the newer one knew it. `is_own_newer` is for the note of a joining computer.
+    fn replaced_by(&self, key: &str, entry: &Value, is_own_newer: bool) -> Option<Replaced> {
         let kind = entry["kind"].as_str().and_then(Kind::from_name).filter(|kind| note_copies::keeps_text(*kind))?;
         let (id, stamp, theirs) = (entry["id"].as_str()?, entry["s"].as_str()?, &entry["b"]);
         let own = self.document(kind, id)?;
         let own_stamp = self.stamp_of(key).unwrap_or_default();
-        if stamp > own_stamp.as_str() {
-            let edits = if theirs.is_null() { &entry["v"] } else { &theirs["edits"] };
-            Replaced::new(kind, id, own, &own_stamp, theirs, edits)
+        let (older, older_stamp, newer, known) = if !is_own_newer && stamp > own_stamp.as_str() {
+            (own, own_stamp.as_str(), theirs, if theirs.is_null() { &entry["v"] } else { &theirs["edits"] })
         } else {
-            Replaced::new(kind, id, theirs, stamp, own, &own["edits"])
+            (theirs, stamp, own, &own["edits"])
+        };
+        // Without the sync, an edit left no mark, so nothing tells if the newer text knew it.
+        if older["edits"].is_null() && self.sync_info(JOINING).is_some() && self.joined_stamp(key).is_some() {
+            return Replaced::of_join(kind, id, older, older_stamp, newer);
         }
+        Replaced::new(kind, id, older, older_stamp, newer, known)
     }
 
     /// The changes that keep replaced texts. A copy has the ID and the stamp of its text, so all computers

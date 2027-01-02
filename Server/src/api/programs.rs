@@ -2,7 +2,7 @@
 //! Only pages of the app on this computer use these routes. Phones cannot start programs.
 use std::time::{Duration, Instant};
 
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn, Next};
 use axum::response::{IntoResponse, Response};
@@ -279,8 +279,10 @@ async fn set_ignored(State(app): State<App>, Body(body): Body) -> Result<StatusC
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn discard(State(app): State<App>, Path(id): Path<String>) -> Result<StatusCode> {
-    programs::discard_session(&mut app.store(), &id)?;
+/// Deletes a session. With `seconds` and the other numbers of a log, only the part of the log goes away.
+async fn discard(State(app): State<App>, Path(id): Path<String>, Query(logged): Query<programs::Logged>) -> Result<StatusCode> {
+    let mut store = app.store();
+    app.tracker().take_logged(&mut store, &id, &logged)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

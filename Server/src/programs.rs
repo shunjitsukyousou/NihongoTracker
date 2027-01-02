@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use chrono::{DateTime, Duration, Utc};
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::covers;
@@ -16,6 +17,7 @@ use crate::languages;
 use crate::log::{date_text, new_id, parse_date, Log, LOG_TYPES};
 use crate::media;
 use crate::meikipop;
+use crate::shortcut;
 use crate::store::{Change, Kind, Store};
 use crate::xp;
 
@@ -195,12 +197,17 @@ pub fn link(store: &mut Store, kind: &str, id: &str, body: &Value) -> Result<Val
         return Err(ApiError::new("programs.invalidPath", 400, "Enter the full path of the program or a link"));
     }
     let mut process = file_name(&text(&body["processName"])).to_lowercase();
-    if process.is_empty() && !link {
-        process = file_name(&path).to_lowercase();
+    // A shortcut and a script start another program, and only that program gets the focus.
+    if process.is_empty() || shortcut::is_starter(&process) {
+        process = match file_name(&path) {
+            _ if link => String::new(),
+            name if shortcut::is_starter(name) => shortcut::program_of(&path).unwrap_or_default().to_lowercase(),
+            name => name.to_lowercase(),
+        };
     }
     let track = body["track"].as_bool().unwrap_or(true);
     if track && process.is_empty() {
-        let message = "A link needs the file name of the program to track it, such as game.exe";
+        let message = "Enter the file name of the program to track it, such as game.exe";
         return Err(ApiError::new("programs.processRequired", 400, message));
     }
     let program_key = key(kind, id);
@@ -684,6 +691,20 @@ impl Tracker {
         store.apply(changes)
     }
 
+    /// Takes the time of a log off its session. The time that came after the log form opened stays in a new session.
+    pub fn take_logged(&mut self, store: &mut Store, id: &str, logged: &Logged) -> Result<()> {
+        let open = self.open.iter().find(|(_, session)| session["_id"] == id).map(|(program, _)| program.clone());
+        let session = open.as_ref().and_then(|program| self.open.get(program)).or_else(|| store.document(Kind::PlaySession, id));
+        let rest = session.and_then(|session| rest_of(session, logged));
+        discard_session(store, id)?;
+        let Some(rest) = rest else { return Ok(()) };
+        store.apply(vec![Change::Put(Kind::PlaySession, text(&rest["_id"]), shown(&rest))])?;
+        if let Some(program) = open {
+            self.open.insert(program, rest);
+        }
+        Ok(())
+    }
+
     /// Tells if the step at `now` counted for a program.
     pub fn counted(&self, now: DateTime<Utc>) -> bool {
         self.open.values().any(|session| session["lastSeenAt"] == date_text(&now))
@@ -895,6 +916,51 @@ impl Tracker {
         }
         Ok(())
     }
+}
+
+/// The part of a session that a log covers. The log form opens with it, and the time can go on until the save.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Logged {
+    pub seconds: Option<f64>,
+    pub characters: u64,
+    pub lookups: u64,
+    pub until: Option<String>,
+}
+
+/// What a session has after the part that a log covers. It gets an ID of its own, because the ID of a session is
+/// the key of its log. Gives nothing when too little is left.
+fn rest_of(session: &Value, logged: &Logged) -> Option<Value> {
+    let left = seconds(session) - logged.seconds?;
+    if left < if session["open"] == true { 1.0 } else { MIN_SESSION_SECONDS } {
+        return None;
+    }
+    let mut rest = session.clone();
+    rest["_id"] = json!(new_id());
+    rest["seconds"] = json!(left);
+    if let Some(until) = logged.until.as_deref().and_then(parse_date) {
+        rest["startedAt"] = json!(date_text(&until));
+    }
+    for (name, taken) in [("characters", logged.characters), ("lookups", logged.lookups)] {
+        if let Some(all) = session[name].as_u64() {
+            rest[name] = json!(all.saturating_sub(taken));
+        }
+    }
+    let mut taken = logged.characters;
+    let mut parts: Vec<u64> = parts(session)
+        .into_iter()
+        .map(|part| {
+            let from_part = part.min(taken);
+            taken -= from_part;
+            part - from_part
+        })
+        .collect();
+    let whole = (logged.seconds? / PART_SECONDS) as usize;
+    parts.drain(..whole.min(parts.len()));
+    if session["parts"].is_array() {
+        rest["parts"] = json!(parts);
+    }
+    Some(rest)
 }
 
 pub fn discard_session(store: &mut Store, id: &str) -> Result<()> {
@@ -1136,6 +1202,63 @@ mod tests {
         tracker.adopt(&mut store, &full("/games/sakura.exe"), &program, now).unwrap();
         let session = &tracker.sessions(&store)[0];
         assert_eq!((&session["characters"], &session["lookups"]), (&json!(50), &json!(2)));
+    }
+
+    #[test]
+    fn a_script_needs_the_name_of_its_program() {
+        let mut store = store_with_program("game.exe");
+        for name in ["start.bat", "gone.lnk"] {
+            let mut body = json!({ "path": full(&format!("/games/{name}")), "processName": name });
+            assert_eq!(link(&mut store, "vn", "v3", &body).unwrap_err().code, "programs.processRequired");
+            body["processName"] = json!("Sakura.exe");
+            assert_eq!(link(&mut store, "vn", "v3", &body).unwrap()["processName"], "sakura.exe");
+            body["processName"] = json!("");
+            body["track"] = json!(false);
+            assert_eq!(link(&mut store, "vn", "v3", &body).unwrap()["processName"], "", "only to launch it");
+        }
+    }
+
+    /// The game runs while the log form is open.
+    #[test]
+    fn keeps_the_time_that_came_after_the_log_form_opened() {
+        let mut store = store_with_program("game.exe");
+        let mut tracker = Tracker::default();
+        let start = Utc::now();
+        let (opened, saved) = (start + Duration::minutes(6), start + Duration::minutes(15));
+        let count = |tracker: &mut Tracker, store: &Store, characters: u64| {
+            let body = json!({ "path": full("/games/game.exe"), "characters": characters, "lookups": 1 });
+            assert!(tracker.add_characters(store, &body).unwrap());
+        };
+        tracker.step(&mut store, Some(&window("game.exe")), start, 100.0).unwrap();
+        count(&mut tracker, &store, 100);
+        tracker.step(&mut store, Some(&window("game.exe")), opened, 300.0).unwrap();
+        count(&mut tracker, &store, 200);
+        let form = tracker.sessions(&store)[0].clone();
+        assert_eq!((&form["seconds"], &form["parts"]), (&json!(400), &json!([100, 200])));
+
+        count(&mut tracker, &store, 50);
+        tracker.step(&mut store, Some(&window("game.exe")), saved, 1000.0).unwrap();
+        count(&mut tracker, &store, 70);
+        let logged = Logged { seconds: Some(400.0), characters: 300, lookups: 2, until: form["lastSeenAt"].as_str().map(String::from) };
+        tracker.take_logged(&mut store, form["_id"].as_str().unwrap(), &logged).unwrap();
+        let sessions = tracker.sessions(&store);
+        let rest = &sessions[0];
+        assert_ne!(rest["_id"], form["_id"], "a second log needs another key");
+        assert_eq!((sessions.len(), &rest["seconds"], &rest["characters"], &rest["lookups"]), (1, &json!(1000), &json!(120), &json!(2)));
+        assert_eq!((&rest["parts"], &rest["startedAt"]), (&json!([50, 0, 0, 70]), &form["lastSeenAt"]));
+        tracker.step(&mut store, Some(&window("game.exe")), saved + Duration::seconds(5), 5.0).unwrap();
+        assert_eq!(tracker.sessions(&store)[0]["seconds"], 1005, "the time goes on in the same session");
+
+        // A closed session with the time of its log leaves nothing, and neither does a request without the time.
+        tracker.step(&mut store, None, saved + Duration::minutes(SESSION_GAP_MINUTES + 1), 1.0).unwrap();
+        let closed = tracker.sessions(&store)[0].clone();
+        let logged = Logged { seconds: closed["seconds"].as_f64(), ..Logged::default() };
+        tracker.take_logged(&mut store, closed["_id"].as_str().unwrap(), &logged).unwrap();
+        assert!(tracker.sessions(&store).is_empty());
+        tracker.step(&mut store, Some(&window("game.exe")), saved + Duration::hours(2), 90.0).unwrap();
+        let id = text(&tracker.sessions(&store)[0]["_id"]);
+        tracker.take_logged(&mut store, &id, &Logged::default()).unwrap();
+        assert!(tracker.sessions(&store).is_empty());
     }
 
     #[test]

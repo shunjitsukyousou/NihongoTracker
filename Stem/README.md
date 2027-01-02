@@ -169,6 +169,7 @@ cargo clippy --all-targets
 ### Sync
 
 - Each record has a stamp (time and device ID) of its newest change, also before the first sync and after a deletion. The newest stamp wins.
+- A record from a backup or a copy has no stamp. Without the sync, it gets one from its own moments, or the oldest one (`Store::old_stamp`), so it does not replace newer changes of a repository that this computer joins later.
 - Attempts are separate records, so the attempts of two computers join. A deleted attempt has a newer stamp than the attempt, so an undo stays.
 - The first topics have fixed IDs and the oldest stamp. So they do not double, and a new computer does not undo a change of them.
 - `stem.db` has a device ID of its own. A new `stem.db` must not write to the files of the one before it.

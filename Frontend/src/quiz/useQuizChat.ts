@@ -127,6 +127,13 @@ export function useQuizChat({ channel, index, isOpen, onOpen, onLesson }: ChatOp
     [channel.id, save],
   );
 
+  // The app can close before the save of a report. Its key is the same, so a second save changes nothing.
+  useEffect(() => {
+    for (const message of useQuizStore.getState().chats[channel.id] ?? []) {
+      if (message.kind === 'report' && message.state === 'failed') void save(message.id, message.report);
+    }
+  }, [channel.id, save]);
+
   // The end of the time also ends a quiz, so look at the run and not at the messages that were sent.
   useEffect(() => {
     if (!run) return undefined;
