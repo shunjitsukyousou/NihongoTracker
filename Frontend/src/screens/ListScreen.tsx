@@ -10,6 +10,7 @@ import { toast } from 'react-toastify';
 
 import { IMediaDocument, IImmersionList } from '../types';
 import { useTitleContextMenu } from '../store/titleContextMenu';
+import { useTitleSelection } from '../store/titleSelection';
 import { useUserDataStore } from '../store/userData';
 import DOMPurify from 'dompurify';
 
@@ -85,9 +86,11 @@ import { getApiErrorMessage } from '../utils/apiError';
 type ViewMode = 'grid' | 'list' | 'table';
 type SortOption = 'title' | 'type' | 'recent' | 'score';
 
+const NO_KEYS: ReadonlyMap<string, unknown> = new Map();
+
 interface MediaSelectionProps {
   selectionMode: boolean;
-  selectedKeys: Set<string>;
+  selectedKeys: ReadonlyMap<string, unknown>;
   onToggleSelection: (media: IMediaDocument) => void;
   batchBusy: boolean;
 }
@@ -159,8 +162,9 @@ function ListScreen() {
       : MEDIA_STATUS_CONFIG[selectedStatuses[0]].icon
     : CircleCheck;
   const [selectionMode, setSelectionMode] = useState(false);
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
-  const [batchBusy, setBatchBusy] = useState(false);
+  const selection = useTitleSelection();
+  const selectedKeys = selection.titles;
+  const batchBusy = selection.isBusy;
   const [grouped, setGrouped] = useState<boolean>(initialGrouped !== 'false');
   const [isPendingGroup, startGroupTransition] = useTransition();
   const [coldOpen, setColdOpen] = useState(false);
@@ -222,24 +226,14 @@ function ListScreen() {
   ]);
 
   useEffect(() => {
-    setSelectedKeys(new Set());
     setSelectionMode(false);
   }, [username, user?._id]);
 
-  const onToggleSelection = (media: IMediaDocument) => {
-    if (batchBusy) return;
-    const key = mediaSelectionKey(media);
-    setSelectedKeys((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
   const selectionProps = {
     selectionMode,
-    selectedKeys,
-    onToggleSelection,
+    // The cards show the choice themselves. Without this, each change would render all of them.
+    selectedKeys: selectionMode ? selectedKeys : NO_KEYS,
+    onToggleSelection: selection.toggle,
     batchBusy,
   };
 
@@ -832,7 +826,7 @@ function ListScreen() {
                     }
                     onClick={() => {
                       setSelectionMode((previous) => !previous);
-                      setSelectedKeys(new Set());
+                      if (selectionMode) selection.clear();
                     }}
                   >
                     {selectionMode
@@ -853,15 +847,7 @@ function ListScreen() {
                           batchBusy || filteredAndSortedMedia.length === 0
                         }
                         onClick={() =>
-                          setSelectedKeys(
-                            (previous) =>
-                              new Set([
-                                ...previous,
-                                ...filteredAndSortedMedia.map(
-                                  mediaSelectionKey,
-                                ),
-                              ]),
-                          )
+                          selection.add(filteredAndSortedMedia)
                         }
                       >
                         Select visible
@@ -871,21 +857,9 @@ function ListScreen() {
                 </div>
                 {selectionMode && (
                   <ImmersionListBatchActions
-                    username={username!}
                     selectedMedia={selectedMedia}
                     hiddenCount={selectedMedia.length - visibleSelectedCount}
                     statusOptions={MEDIA_STATUS_ENTRIES.map(([value, { label }]) => ({ value, label }))}
-                    onComplete={(keys) =>
-                      setSelectedKeys(
-                        (previous) =>
-                          new Set(
-                            [...previous].filter(
-                              (key) => !keys.includes(key),
-                            ),
-                          ),
-                      )
-                    }
-                    onBusyChange={setBatchBusy}
                   />
                 )}
               </div>
@@ -1144,18 +1118,20 @@ function MediaCard({
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
 
-  const handleCardClick = () => {
+  const contextMenu = useTitleContextMenu(media);
+  const handleCardClick = (event: React.MouseEvent<HTMLElement>) => {
     if (selectionMode) {
       onToggleSelection(media);
       return;
     }
+    contextMenu.onClick(event);
+    if (event.defaultPrevented) return;
     navigate(`/${media.type}/${media.contentId}/${username}`);
   };
 
   const toggleKey = `${media.type}:${media.contentId}`;
   const isToggling = batchBusy || pendingToggleId === toggleKey;
 
-  const contextMenu = useTitleContextMenu(media);
   const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   // YouTube channels have no status
@@ -1170,9 +1146,10 @@ function MediaCard({
   // The browser skips the work for the cards outside of the window. That would cut off an open menu.
   return (
     <div
-      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'} ${config.borderColor} ${contextMenu.isOpen || (selectionMode && selectedKeys.has(mediaSelectionKey(media))) ? 'ring-2 ring-primary' : ''}`}
+      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'} ${config.borderColor} ${contextMenu.isMarked ? 'ring-2 ring-primary' : ''}`}
+      ref={contextMenu.ref}
       onClick={handleCardClick}
-      onContextMenu={selectionMode ? undefined : contextMenu.onContextMenu}
+      onContextMenu={contextMenu.onContextMenu}
     >
       {selectionMode && (
         <label
@@ -1446,15 +1423,17 @@ function MediaListItem({
       .trim();
   })();
 
-  const handleCardClick = () => {
+  const contextMenu = useTitleContextMenu(media);
+  const handleCardClick = (event: React.MouseEvent<HTMLElement>) => {
     if (selectionMode) {
       onToggleSelection(media);
       return;
     }
+    contextMenu.onClick(event);
+    if (event.defaultPrevented) return;
     navigate(`/${media.type}/${media.contentId}/${username}`);
   };
 
-  const contextMenu = useTitleContextMenu(media);
   const config = mediaTypeConfig(media.type);
   const TypeIcon = config.icon;
   // YouTube channels have no status
@@ -1466,9 +1445,10 @@ function MediaListItem({
 
   return (
     <div
-      className={`card surface hover:shadow-lg transition-all duration-200 cursor-pointer ${contextMenu.isOpen || (selectionMode && selectedKeys.has(mediaSelectionKey(media))) ? 'ring-2 ring-primary' : ''}`}
+      className={`card surface hover:shadow-lg transition-all duration-200 cursor-pointer ${contextMenu.isMarked ? 'ring-2 ring-primary' : ''}`}
+      ref={contextMenu.ref}
       onClick={handleCardClick}
-      onContextMenu={selectionMode ? undefined : contextMenu.onContextMenu}
+      onContextMenu={contextMenu.onContextMenu}
     >
       <div className="card-body p-3 sm:p-4">
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">

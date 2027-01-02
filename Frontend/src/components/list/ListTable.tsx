@@ -30,7 +30,7 @@ interface ListTableProps {
   sort: ListSort;
   onSort: (sort: ListSort) => void;
   selectionMode: boolean;
-  selectedKeys: Set<string>;
+  selectedKeys: ReadonlyMap<string, unknown>;
   onToggleSelection: (media: IMediaDocument) => void;
   batchBusy: boolean;
 }

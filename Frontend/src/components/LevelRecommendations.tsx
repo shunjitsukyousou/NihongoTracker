@@ -344,7 +344,7 @@ function LevelRecommendations({ limit }: LevelRecommendationsProps) {
             className="group relative min-w-0"
           >
             <TitleLink title={item} className="block">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
                 {image ? (
                   <img
                     src={image}

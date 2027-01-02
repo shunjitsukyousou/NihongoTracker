@@ -211,7 +211,7 @@ function TasteGrid({
           const shouldBlur = blurAdult && hasAdultCover(item);
           return (
             <TitleLink key={item.contentId} title={item} className="group block min-w-0">
-              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-field bg-base-300 group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
                 {image ? (
                   <img
                     src={image}

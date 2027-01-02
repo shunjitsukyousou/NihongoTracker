@@ -1,13 +1,14 @@
-import type { MouseEvent } from 'react';
+import { useCallback, type MouseEvent } from 'react';
 import { create } from 'zustand';
-import type { IMediaDocument } from '../types';
 import { mediaSelectionKey } from '../utils/immersionList';
+import { titleCards, useTitleSelection, type CardTitle } from './titleSelection';
 
-/** What each card knows about its title. */
-export type CardTitle = Pick<IMediaDocument, 'type' | 'contentId' | 'title'>;
+export type { CardTitle };
 
 export interface TitleMenuPlace {
   title: CardTitle;
+  /** The menu is for all chosen titles, because the card is one of them. */
+  isForSelection: boolean;
   x: number;
   y: number;
   /** Gets the focus back when the menu closes. */
@@ -29,13 +30,38 @@ export const useTitleContextMenuStore = create<TitleContextMenuState>((set) => (
   close: () => set({ isOpen: false }),
 }));
 
-/** Opens the menu of a title with the right mouse button. Use `isOpen` to mark the card. */
+/**
+ * Opens the menu of a title with the right mouse button, and chooses the title with Shift and a click.
+ * Use `isMarked` to mark the card. `ref` lets the box of `TitleSelection` find the card.
+ */
 export function useTitleContextMenu(title: CardTitle) {
   const key = mediaSelectionKey(title);
   const isOpen = useTitleContextMenuStore(({ place, isOpen }) => isOpen && !!place && mediaSelectionKey(place.title) === key);
+  const isChosen = useTitleSelection(({ titles }) => titles.has(key));
+  const ref = useCallback(
+    (card: HTMLElement | null) => {
+      if (!card) return undefined;
+      titleCards.set(card, title);
+      return () => void titleCards.delete(card);
+    },
+    [title]
+  );
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
-    useTitleContextMenuStore.getState().show({ title, x: event.clientX, y: event.clientY, card: event.currentTarget });
+    const { titles } = useTitleSelection.getState();
+    useTitleContextMenuStore.getState().show({
+      title,
+      isForSelection: titles.size > 1 && titles.has(key),
+      x: event.clientX,
+      y: event.clientY,
+      card: event.currentTarget,
+    });
   };
-  return { isOpen, onContextMenu };
+  const onClick = (event: MouseEvent<HTMLElement>) => {
+    if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    // Without this, the browser opens the link in a new window.
+    event.preventDefault();
+    useTitleSelection.getState().toggle(title);
+  };
+  return { isMarked: isOpen || isChosen, ref, onContextMenu, onClick };
 }

@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.1.8",
+    "changes": [
+      "Hold Shift and click titles to select more than one, or hold Shift and drag a box over them. Right-click one of them to set the status of all, add them to a list, compare them, turn their story notes on or off, or remove them from your list. Esc clears the selection."
+    ]
+  },
+  {
     "version": "1.1.7",
     "changes": [
       "A title can have story notes: turn them on in its menu. Its tab Notes has your pages by category, a search, and a note that you write while you read, which goes into your next log.",

@@ -28,7 +28,7 @@ export default function BrowseCard({ item }: { item: IBrowseItem }) {
 
   return (
     <TitleLink title={item} className="group block min-w-0" tooltip={title}>
-      <div className="relative aspect-[2/3] overflow-hidden rounded-box bg-base-300 shadow-sm group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-box bg-base-300 shadow-sm group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
         {image ? (
           <img
             src={image}

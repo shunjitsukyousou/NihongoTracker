@@ -38,9 +38,9 @@ export function parseStatusFilters(value: string | null): StatusFilter[] {
   return value && filters.length === 0 ? [...STATUS_FILTERS] : filters;
 }
 
-export async function runMediaBatch(
-  items: IMediaDocument[],
-  action: (media: IMediaDocument) => Promise<unknown>,
+export async function runMediaBatch<T extends Pick<IMediaDocument, 'type' | 'contentId'>>(
+  items: T[],
+  action: (media: T) => Promise<unknown>,
 ) {
   const succeeded: string[] = [];
   const failed: string[] = [];
