@@ -30,7 +30,7 @@ function TitleContextMenu({ place, isOpen, close }: { place: TitleMenuPlace; isO
     meta: { silentError: true },
   });
   const { data: media } = useQuery({ ...query, enabled: isOpen });
-  const status = useListedStatus(title);
+  const status = useListedStatus(title) ?? null;
   const { setStatus, remove } = useTitleListChange(title);
   const stats = useQuery({
     queryKey: ['mediaStats', contentId, type],
@@ -46,6 +46,10 @@ function TitleContextMenu({ place, isOpen, close }: { place: TitleMenuPlace; isO
 
   const closeMenu = () => {
     close();
+    card.focus({ preventScroll: true });
+  };
+  const closeQuestion = () => {
+    setIsRemoving(false);
     card.focus({ preventScroll: true });
   };
   const choose = (value: MediaStatus) => {
@@ -100,7 +104,7 @@ function TitleContextMenu({ place, isOpen, close }: { place: TitleMenuPlace; isO
             role="menu"
             tabIndex={-1}
             aria-label={`Actions for ${getMediaDisplayTitle(title)}`}
-            className="menu surface-raised z-50 max-h-[calc(100dvh-1rem)] flex-nowrap overflow-y-auto p-2 outline-none"
+            className="menu surface-raised z-[1000] max-h-[calc(100dvh-1rem)] flex-nowrap overflow-y-auto p-2 outline-none"
             style={{
               position: 'fixed',
               width: MENU_WIDTH,
@@ -124,13 +128,14 @@ function TitleContextMenu({ place, isOpen, close }: { place: TitleMenuPlace; isO
       {dialogs}
       {isRemoving && (
         <RemoveFromListDialog
+          takesFocus
           media={title}
           logCount={stats.data?.total.logs ?? 0}
           xp={stats.data?.total.xp ?? 0}
           isCounting={stats.isLoading}
           isRemoving={remove.isPending}
-          onRemove={(deleteLogs) => remove.mutate(deleteLogs, { onSuccess: () => setIsRemoving(false) })}
-          onClose={() => setIsRemoving(false)}
+          onRemove={(deleteLogs) => remove.mutate(deleteLogs, { onSuccess: closeQuestion })}
+          onClose={closeQuestion}
         />
       )}
     </>
