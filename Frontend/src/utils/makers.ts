@@ -1,4 +1,4 @@
-import type { IWork } from '../types';
+import type { IMakerPreview, IWork } from '../types';
 
 /** The page of the other works of a person or a studio. */
 export const makerPath = (id: string) => `/makers/${encodeURIComponent(id)}`;
@@ -24,13 +24,25 @@ export function makerSource(id: string): MakerSource {
   return { label: prefix === 'p' ? 'Developer' : 'Person', link };
 }
 
+/** Developers count as studios. */
+export const isStudio = (id: string) => /^(ast|p)\d+$/.test(id);
+
+/** Such as "Writer, Music". */
+export const makerRoles = ({ makerId, roles }: Pick<IMakerPreview, 'makerId' | 'roles'>) => roles.join(', ') || makerSource(makerId).label;
+
+/** What a maker did in a title. A voice actor shows the characters. */
+export const workNote = ({ roles, characters }: IWork) =>
+  roles.map((role) => (role === 'Voice actor' && characters?.length ? `Voice of ${characters.join(', ')}` : role)).join(', ');
+
 /** Joins the roles of a title that a source gives more than once, also on different pages. */
 export function joinWorks(works: IWork[]): IWork[] {
   const joined = new Map<string, IWork>();
   for (const work of works) {
     const key = `${work.type}:${work.contentId}`;
-    const roles = [...(joined.get(key)?.roles ?? []), ...work.roles];
-    joined.set(key, { ...work, roles: [...new Set(roles)] });
+    const known = joined.get(key);
+    const roles = [...(known?.roles ?? []), ...work.roles];
+    const characters = [...(known?.characters ?? []), ...(work.characters ?? [])];
+    joined.set(key, { ...work, roles: [...new Set(roles)], characters: [...new Set(characters)] });
   }
   return [...joined.values()];
 }

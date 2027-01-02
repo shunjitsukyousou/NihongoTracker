@@ -1,5 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getNoteColorsFn, getNotePreviewFn, type INoteCard } from '../../api/notesApi';
@@ -9,6 +8,7 @@ import { getMediaDisplayTitle, textLang, titleLang } from '../../utils/mediaTitl
 import { noteTargetPath, type NoteMentionPart } from '../../utils/noteMentions';
 import { plural } from '../../utils/plural';
 import { buttonClass } from '../ui/buttons';
+import FloatingCard from '../ui/FloatingCard';
 import Spinner from '../ui/Spinner';
 import { MentionsStay } from './mentionsStay';
 import NotePicture from './NotePicture';
@@ -17,7 +17,6 @@ const OPEN_MS = 150;
 /** The pointer has this time to reach the preview. */
 const CLOSE_MS = 200;
 const WIDTH = 320;
-const EDGE = 8;
 
 /** The category of a page with the state of a theory and its title or its subject, such as "Characters · 潮待ちの灯台". */
 export function NotePlace({ card }: { card: Pick<INoteCard, 'category' | 'state' | 'media' | 'path' | 'type'> }) {
@@ -138,8 +137,6 @@ function Preview({ target, anchor, showsLink, onClose, onEnter, onLeave }: {
   onEnter: () => void;
   onLeave: () => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
   const { data, isError } = useQuery({
     queryKey: ['notes', 'preview', target.kind, target.id],
     queryFn: () => getNotePreviewFn(target),
@@ -148,57 +145,8 @@ function Preview({ target, anchor, showsLink, onClose, onEnter, onLeave }: {
     meta: { silentError: true },
   });
 
-  useLayoutEffect(() => {
-    const place = anchor.getClientRects()[0];
-    const height = box.current?.offsetHeight ?? 0;
-    if (!place) return;
-    const below = place.bottom + EDGE;
-    const fits = below + height <= window.innerHeight - EDGE;
-    setStyle({
-      left: Math.max(EDGE, Math.min(place.left, window.innerWidth - WIDTH - EDGE)),
-      top: fits ? below : Math.max(EDGE, place.top - height - EDGE),
-    });
-  }, [anchor, data, isError, showsLink]);
-
-  const closeNow = useRef(onClose);
-  useEffect(() => {
-    closeNow.current = onClose;
-  });
-  useEffect(() => {
-    const close = () => closeNow.current();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // The first Escape closes only the preview, and not the dialog below it.
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    };
-    const onPress = (event: PointerEvent) => {
-      const pressed = event.target as Node;
-      if (!box.current?.contains(pressed) && !anchor.contains(pressed)) close();
-    };
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onPress);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('pointerdown', onPress);
-    };
-  }, [anchor]);
-
-  return createPortal(
-    <div
-      ref={box}
-      role="tooltip"
-      className="surface-raised fixed z-50 space-y-2 p-3 text-left text-sm font-normal text-base-content"
-      style={{ ...style, width: WIDTH, maxWidth: `calc(100vw - ${EDGE * 2}px)` }}
-      onPointerEnter={onEnter}
-      onPointerLeave={onLeave}
-      onClick={(event) => event.stopPropagation()}
-    >
+  return (
+    <FloatingCard anchor={anchor} width={WIDTH} content={data ?? isError} onClose={onClose} onEnter={onEnter} onLeave={onLeave}>
       {data ? (
         <>
           <div className="flex gap-3">
@@ -222,8 +170,6 @@ function Preview({ target, anchor, showsLink, onClose, onEnter, onLeave }: {
       ) : (
         <Spinner size="sm" />
       )}
-    </div>,
-    // A dialog is in the top layer, so its preview must be in it too.
-    anchor.closest('dialog') ?? document.body,
+    </FloatingCard>
   );
 }

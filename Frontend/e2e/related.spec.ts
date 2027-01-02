@@ -110,7 +110,7 @@ test('opens the other works of a director', async ({ page, request }) => {
   await page.route('**/api/makers/as6?page=*', (route) => {
     const isFirst = new URL(route.request().url()).searchParams.get('page') === '1';
     const titles = isFirst ? [work('1', '猫物語', 'Director'), work('3', '鳥物語', 'Storyboard')] : [work('3', '鳥物語', 'Script')];
-    return route.fulfill({ json: { name: 'Taro Neko', original: '猫太郎', titles, hasMore: isFirst } });
+    return route.fulfill({ json: { name: 'Taro Neko', original: '猫太郎', roles: ['Director'], titles, hasMore: isFirst } });
   });
 
   await page.goto('/anime/1');

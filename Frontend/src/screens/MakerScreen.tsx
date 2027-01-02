@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { getWorksFn } from '../api/mediaSocialApi';
+import FavoriteMakerButton from '../components/makers/FavoriteMakerButton';
 import TitleCard from '../components/title/TitleCard';
 import { buttonClass } from '../components/ui/buttons';
 import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel';
@@ -10,7 +11,7 @@ import PageContainer from '../components/ui/PageContainer';
 import QueryError from '../components/ui/QueryError';
 import { PageLoader } from '../components/ui/Spinner';
 import { MEDIA_TYPE_LABELS } from '../constants/labels';
-import { joinWorks, makerSource } from '../utils/makers';
+import { joinWorks, makerRoles, makerSource, workNote } from '../utils/makers';
 
 /** The titles of a person or a studio, the most popular ones first. */
 export default function MakerScreen() {
@@ -43,22 +44,25 @@ export default function MakerScreen() {
       </PageContainer>
     );
 
-  const { label, link } = makerSource(makerId);
+  const { link } = makerSource(makerId);
   const works = joinWorks(query.data.pages.flatMap((page) => page.titles));
   return (
     <PageContainer className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-base-content/70">{label}</p>
+          <p className="text-sm text-base-content/70">{makerRoles({ makerId, roles: maker.roles })}</p>
           <h1 className="text-2xl font-bold break-words">{name}</h1>
           {maker.original && <p className="text-sm break-words text-base-content/70">{maker.name}</p>}
         </div>
-        {link && (
-          <a className={buttonClass({ appearance: 'outline', size: 'sm' })} href={link.url} target="_blank" rel="noopener noreferrer">
-            {link.name}
-            <ExternalLink className="size-3.5" aria-hidden="true" />
-          </a>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <FavoriteMakerButton makerId={makerId} />
+          {link && (
+            <a className={buttonClass({ appearance: 'outline', size: 'sm' })} href={link.url} target="_blank" rel="noopener noreferrer">
+              {link.name}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </header>
 
       {works.length > 0 && (
@@ -66,7 +70,7 @@ export default function MakerScreen() {
           {works.map((work) => (
             <li key={`${work.type}:${work.contentId}`} className="min-w-0">
               <TitleCard item={work}>
-                {work.roles.length > 0 && <p>{work.roles.join(', ')}</p>}
+                {work.roles.length > 0 && <p>{workNote(work)}</p>}
                 <p>{[MEDIA_TYPE_LABELS[work.type], work.year].filter(Boolean).join(' · ')}</p>
               </TitleCard>
             </li>

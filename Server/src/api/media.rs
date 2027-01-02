@@ -20,10 +20,10 @@ use crate::library::{BookSource, Results, SEARCHABLE};
 use crate::log::Log;
 use crate::media::{names, parse_type, pick};
 use crate::reading_titles::{self, READING};
-use crate::sources::{jiten, youtube, Related};
+use crate::sources::{jiten, youtube, Related, Works};
 use crate::store::{media_type, Change, Kind, Store};
 use crate::title_match::Wanted;
-use crate::{covers, favorite_characters, kept_covers, makers, nicknames, own_titles, series, status, title_update, tracks, up_next, uploads, user};
+use crate::{covers, favorite_characters, favorite_makers, kept_covers, makers, nicknames, own_titles, series, status, title_update, tracks, up_next, uploads, user};
 use crate::user::hides_adult;
 
 /// The fields of a search result. A stored title has more, such as its description.
@@ -402,15 +402,20 @@ pub async fn related(State(app): State<App>, Path((kind, id)): Path<(String, Str
     Ok(Json(related))
 }
 
+async fn works_of(app: &App, id: &str, page: usize) -> Result<Arc<Works>> {
+    let languages = languages::of_user(&app.store());
+    let works = app.library.works(id, page, &languages).await?;
+    works.ok_or_else(|| ApiError::new("media.makerNotFound", 404, "AniList and VNDB do not know this name"))
+}
+
 /// The titles of a person or a studio, for the names on the page of a title.
 pub async fn works(State(app): State<App>, Path(id): Path<String>, RawQuery(query): RawQuery) -> Result<Json<Value>> {
     let page = Params::new(query).count("page", 1).clamp(1, MAX_WORK_PAGE);
-    let languages = languages::of_user(&app.store());
-    let works = app.library.works(&id, page, &languages).await?;
-    let works = works.ok_or_else(|| ApiError::new("media.makerNotFound", 404, "AniList and VNDB do not know this name"))?;
+    let works = works_of(&app, &id, page).await?;
     let store = app.store();
     let hides_adult = hides_adult(&store);
     let mut answer = json!(*works);
+    answer["roles"] = json!(favorite_makers::main_roles(&id, &works.titles));
     if let Some(titles) = answer["titles"].as_array_mut() {
         titles.retain(|title| !(hides_adult && title["isAdult"] == true));
         for title in titles {
@@ -419,6 +424,35 @@ pub async fn works(State(app): State<App>, Path(id): Path<String>, RawQuery(quer
         }
     }
     Ok(Json(answer))
+}
+
+/// The name, the roles, and a few titles of a person or a studio.
+pub async fn maker_preview(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let works = works_of(&app, &id, 1).await?;
+    Ok(Json(favorite_makers::preview(&app.store(), &id, &works)))
+}
+
+pub async fn favorite_makers(State(app): State<App>) -> Json<Value> {
+    Json(json!(favorite_makers::list(&app.store())))
+}
+
+pub async fn arrange_favorite_makers(State(app): State<App>, Body(body): Body) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_makers::arrange(&mut store, &body)?;
+    Ok(Json(json!(favorite_makers::list(&store))))
+}
+
+pub async fn add_favorite_maker(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let works = works_of(&app, &id, 1).await?;
+    let mut store = app.store();
+    favorite_makers::add(&mut store, &id, &works)?;
+    Ok(Json(json!(favorite_makers::list(&store))))
+}
+
+pub async fn remove_favorite_maker(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Value>> {
+    let mut store = app.store();
+    favorite_makers::remove(&mut store, &id)?;
+    Ok(Json(json!(favorite_makers::list(&store))))
 }
 
 pub async fn characters(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
@@ -456,14 +490,24 @@ pub async fn unpin_character(State(app): State<App>, Path(id): Path<String>) -> 
     Ok(Json(json!(favorite_characters::list(&store))))
 }
 
+async fn voiced_by(app: &App, kind: &str, id: &str) -> Result<Arc<Vec<Value>>> {
+    let saved = makers::with_voices(&app.store(), kind, id);
+    match saved {
+        Some(makers) => Ok(Arc::new(makers)),
+        None => app.library.with_voices(kind, id).await,
+    }
+}
+
+/// The voice actors of a title. The ones of the main characters of an anime come first.
+pub async fn actors(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
+    let kind = parse_type(&kind).map_err(|_| not_found())?;
+    Ok(Json(json!(makers::actors(&voiced_by(&app, kind, &id).await?))))
+}
+
 /// The voice actors of the characters of a title, and where the owner heard them before.
 pub async fn voices(State(app): State<App>, Path((kind, id)): Path<(String, String)>) -> Result<Json<Value>> {
     let kind = parse_type(&kind).map_err(|_| not_found())?;
-    let saved = makers::with_voices(&app.store(), kind, &id);
-    let makers = match saved {
-        Some(makers) => Arc::new(makers),
-        None => app.library.with_voices(kind, &id).await?,
-    };
+    let makers = voiced_by(&app, kind, &id).await?;
     Ok(Json(makers::heard(&app.store(), kind, &id, &makers)))
 }
 

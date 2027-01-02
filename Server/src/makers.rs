@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::library::Ref;
 use crate::log::Log;
-use crate::media::pick;
+use crate::media::{pick, preview, release_year};
 use crate::sources::vndb;
 use crate::statistics::{self, Query};
 use crate::stats::{minutes, number};
@@ -153,6 +153,37 @@ fn plain(name: &str) -> String {
     normalize(name).replace(' ', "")
 }
 
+/// The titles with a log of a maker (`makerId`, `name`, `original`), as its source gives them. The records have
+/// no artists, designers, composers, or singers.
+pub fn logged_titles(store: &Store, maker: &Value) -> Vec<Value> {
+    let shown = |maker: &Value| plain(maker["original"].as_str().or(maker["name"].as_str()).unwrap_or_default());
+    let name = shown(maker);
+    let is_same = |other: &&Value| other["id"] == maker["makerId"] || (!name.is_empty() && shown(other) == name);
+    let title = |media: &Value| {
+        let found = of_title(store, media);
+        let credits: Vec<&Value> = found.iter().filter(is_same).collect();
+        let role = |credit: &&Value| match credit["role"].as_str() {
+            Some("writer") => Some("Writer"),
+            Some("director") => Some("Director"),
+            Some("voice") => Some("Voice actor"),
+            _ => None,
+        };
+        let characters = credits.iter().filter_map(|credit| credit["characters"].as_array()).flatten();
+        let characters = characters.filter(|character| character["spoiler"].as_i64().unwrap_or(0) == 0).map(character_name);
+        let mut title = preview(store, media);
+        title["year"] = json!(release_year(media));
+        title["roles"] = json!(credits.iter().filter_map(role).collect::<Vec<_>>());
+        title["characters"] = json!(characters.collect::<Vec<_>>());
+        (!credits.is_empty()).then_some(title)
+    };
+    store.all_media().filter_map(title).collect()
+}
+
+/// The name of a character, in its own language when the source has it.
+pub fn character_name(character: &Value) -> Value {
+    if character["original"].is_string() { character["original"].clone() } else { character["name"].clone() }
+}
+
 /// Finds the makers that are one: the same ID, or the same original name on two sources.
 #[derive(Default)]
 struct Same {
@@ -224,6 +255,12 @@ fn voices(makers: &[Value]) -> impl Iterator<Item = (&Value, &Value)> {
 pub fn with_voices(store: &Store, kind: &str, id: &str) -> Option<Vec<Value>> {
     let record = store.document(Kind::TitleMakers, &key(kind, id)).filter(|_| is_complete(store, kind, id))?;
     record["makers"].as_array().cloned()
+}
+
+/// The voice actors in a list of makers, without their characters.
+pub fn actors(makers: &[Value]) -> Vec<Value> {
+    let actors = makers.iter().filter(|maker| maker["role"] == "voice");
+    actors.map(|actor| pick(actor, &["id", "name", "original"])).collect()
 }
 
 /// Whether two characters of one actor are one: the same ID, or the same original name on two sources.

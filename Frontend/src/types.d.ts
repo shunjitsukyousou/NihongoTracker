@@ -4,6 +4,8 @@ export type ProfileWidgetId =
   | 'profileStats'
   | 'favorites'
   | 'favoriteCharacters'
+  | 'favoritePeople'
+  | 'favoriteStudios'
   | 'currentMedia'
   | 'progressStats'
   | 'immersionActivity'
@@ -1279,20 +1281,43 @@ export interface ITitleFacts {
   /** An answer that the computer kept from an older version has no designers and no artists. */
   characterDesigners?: IMakerRef[];
   artists?: IMakerRef[];
+  /** Only VNDB gives these in the facts. */
+  musicians?: IMakerRef[];
+  singers?: IMakerRef[];
+  voices?: IMakerRef[];
 }
 
 /** A person or a studio. The ID opens `/makers/<id>`. */
 export interface IMakerRef {
   id: string;
   name: string;
+  /** The name in its own language, when it is another one. */
+  original?: string | null;
 }
 
-export type IWork = IRelatedTitle & { year: number | null; roles: string[] };
+/** `characters` are the ones that a voice actor has in the title. */
+export type IWork = IRelatedTitle & { year: number | null; roles: string[]; characters?: string[] };
+
+/** A person or a studio with a few titles. The ones with a log come first. */
+export interface IMakerPreview {
+  makerId: string;
+  name: string;
+  original: string | null;
+  roles: string[];
+  titles: IWork[];
+}
+
+export interface IFavoriteMaker extends IMakerPreview {
+  addedAt: string;
+  note?: string;
+}
 
 /** One page of the titles of a person or a studio. */
 export interface IWorks {
   name: string;
   original: string | null;
+  /** What the maker mostly does in these titles. */
+  roles: string[];
   titles: IWork[];
   hasMore: boolean;
 }

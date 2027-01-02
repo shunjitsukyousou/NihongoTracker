@@ -15,6 +15,7 @@ mod current_media;
 mod deleted_logs;
 mod discovery;
 mod favorite_characters;
+mod favorite_makers;
 mod filled_lists;
 mod forecasts;
 mod game_pictures;
