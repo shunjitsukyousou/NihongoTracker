@@ -53,7 +53,7 @@ test('ticks more than one type with the keyboard', async ({ page, request }) => 
     chars: 3000,
     time: 20,
   });
-  await page.goto('/user/learner/list');
+  await page.goto('/user/learner/stats?tab=list');
   const types = page.getByRole('button', { name: 'All Types' });
   await types.focus();
   await page.keyboard.press('ArrowDown');

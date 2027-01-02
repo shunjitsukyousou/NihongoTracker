@@ -23,10 +23,12 @@ interface StatusRowProps {
   isBusy?: boolean;
   /** Replaces "In progress" for a repeat, such as "Rewatching". */
   repeating?: string | null;
+  /** More than one title has no common status to show. */
+  isForMany?: boolean;
 }
 
 /** The statuses of a title as icons, for one press. The name of the icon under the pointer shows above them. */
-export default function StatusRow({ heading, status, onChoose, isMenu = false, isBusy = false, repeating }: StatusRowProps) {
+export default function StatusRow({ heading, status, onChoose, isMenu = false, isBusy = false, repeating, isForMany = false }: StatusRowProps) {
   const [pointed, setPointed] = useState<MediaStatus | null>(null);
   const current = status === 'unset' ? null : status;
   const named = pointed ?? current;
@@ -49,7 +51,7 @@ export default function StatusRow({ heading, status, onChoose, isMenu = false, i
           <Spinner size="xs" />
         ) : (
           <span className={named ? COLORS[named].text : 'text-base-content/70'} aria-hidden="true">
-            {named ? labelOf(named) : 'None'}
+            {named ? labelOf(named) : !isForMany && 'None'}
           </span>
         )}
       </div>

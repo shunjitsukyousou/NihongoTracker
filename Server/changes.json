@@ -2,7 +2,10 @@
   {
     "version": "1.1.8",
     "changes": [
-      "Right-click a title in the search (Ctrl+K) to set its status or to use the other actions of its menu, as in Browse."
+      "Right-click a title in the search (Ctrl+K) to set its status or to use the other actions of its menu, as in Browse.",
+      "The Immersion List has a new look: it opens with the titles in progress, the last log first. Choose a status, a type, or a language with one press beside the titles, each with its count.",
+      "The search of the Immersion List also says how many titles match outside of the chosen filters, and shows them with one press.",
+      "The banner of the profile shows only on the Overview, so the other tabs start at the top."
     ]
   },
   {

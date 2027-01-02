@@ -1,491 +1,128 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  getImmersionListFn,
-  updateMediaCompletionStatusFn,
-  removeMediaFromImmersionListFn,
-} from '../api/trackerApi';
-import { useState, useEffect, useTransition } from 'react';
+import { useEffect, useState } from 'react';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-
-import { IMediaDocument, IImmersionList } from '../types';
-import { useTitleContextMenu } from '../store/titleContextMenu';
-import { useUserDataStore } from '../store/userData';
-import DOMPurify from 'dompurify';
-
-import {
-  Search,
-  ListFilter,
-  LayoutGrid,
-  LayoutList,
-  Layers,
-  TrendingUp,
-  Bookmark,
-  CircleCheck,
-  Circle,
-  Snowflake,
-  Star,
-  Plus,
-  Filter,
-  Table,
-  Trash2,
-  Dices,
-  ListOrdered,
-} from 'lucide-react';
-import RandomPickModal from '../components/RandomPickModal';
-
-import { hasAdultCover } from '../utils/adultCover';
-import { convertBBCodeToHtml } from '../utils/utils';
-import ColdTitlesModal from '../components/list/ColdTitlesModal';
-import UpNextModal from '../components/list/UpNextModal';
-import ListTable from '../components/list/ListTable';
-import { useOpenLog } from '../hooks/useLogStart';
-import { titleStart } from '../utils/logStart';
-import Button from '../components/ui/Button';
-import DropdownSelect from '../components/ui/DropdownSelect';
-import Spinner from '../components/ui/Spinner';
-import ProgressBar from '../components/ProgressBar';
-import { useDateFormatting } from '../hooks/useDateFormatting';
-import { useTitleMatches } from '../hooks/useTitleMatches';
-import { getMediaTypeColor } from '../constants/mediaColors';
-import { EPISODE_TYPES } from '../utils/logTypes';
-import MultiSelectDropdown from '../components/ui/MultiSelectDropdown';
+import { Check, ChevronDown, ChevronRight, Circle, Dices, Languages, ListChecks, ListOrdered, Snowflake, Trophy } from 'lucide-react';
+import { getImmersionListFn } from '../api/trackerApi';
 import ImmersionListBatchActions from '../components/ImmersionListBatchActions';
-import {
-  STATUS_FILTERS,
-  coldTitles,
-  getMediaStatus,
-  mediaSelectionKey,
-  parseStatusFilters,
-  type MediaStatus,
-  type StatusFilter,
-} from '../utils/immersionList';
-import { invalidateProgressQueries } from '../utils/logQueryInvalidation';
-import {
-  DEFAULT_LIST_SORT,
-  LIST_COLUMNS,
-  shownColumns,
-  listSortText,
-  nextListSort,
-  parseListSort,
-  sortTitles,
-  type ListSort,
-} from '../utils/listTable';
-import { getMediaDisplayTitle, titleLang } from '../utils/mediaTitle';
-import { tierListText } from '../utils/tierList';
+import ColdTitlesModal from '../components/list/ColdTitlesModal';
+import ListCard from '../components/list/ListCard';
+import { listFacets } from '../components/list/listFacets';
+import ListFilterRail, { type ListTool } from '../components/list/ListFilterRail';
+import ListRow from '../components/list/ListRow';
+import type { ListSelection } from '../components/list/listSelection';
+import ListTable from '../components/list/ListTable';
+import ListToolbar from '../components/list/ListToolbar';
+import { LIST_VIEWS, type ListView } from '../components/list/listViews';
+import UpNextModal from '../components/list/UpNextModal';
+import RandomPickModal from '../components/RandomPickModal';
+import type { MenuAction } from '../components/ui/ActionMenu';
+import Button from '../components/ui/Button';
+import QueryError from '../components/ui/QueryError';
+import { MEDIA_STATUS_LABELS } from '../constants/labels';
+import { MEDIA_STATUS_CONFIG } from '../constants/mediaStatusConfig';
+import { useTitleMatches } from '../hooks/useTitleMatches';
+import type { IImmersionList, IMediaDocument } from '../types';
 import { downloadFile } from '../utils/downloadFile';
+import { coldTitles, mediaSelectionKey, type StatusFilter } from '../utils/immersionList';
+import { DEFAULT_LIST_SORT, listSortText, parseListSort, sortTitles } from '../utils/listTable';
 import { plural } from '../utils/plural';
-import { repeatCountText, statusText } from '../utils/repeats';
-import { mediaTypeConfig } from '../constants/mediaTypeConfig';
-import { dropdownKeys } from '../utils/menuKeys';
-import { MEDIA_STATUS_CONFIG, MEDIA_STATUS_ENTRIES } from '../constants/mediaStatusConfig';
-import RemoveFromListDialog from '../components/RemoveFromListDialog';
-import { getApiErrorMessage } from '../utils/apiError';
+import { tierListText } from '../utils/tierList';
+import {
+  filterTitles, LISTED_TYPES, readTitleFilter, titlesByStatus, WHOLE_LIST, writeTitleFilter, type TitleFilter,
+} from '../utils/titleFilter';
 
-type ViewMode = 'grid' | 'list' | 'table';
-type SortOption = 'title' | 'type' | 'recent' | 'score';
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]';
+const FRAME = 'container mx-auto flex items-start gap-8 px-4 pb-10 pt-3';
 
-interface MediaSelectionProps {
-  selectionMode: boolean;
-  selectedKeys: Set<string>;
-  onToggleSelection: (media: IMediaDocument) => void;
-  batchBusy: boolean;
+function ListSkeleton() {
+  return (
+    <div className={FRAME}>
+      <div className="skeleton hidden h-96 w-52 shrink-0 rounded-box lg:block" />
+      <div className="min-w-0 flex-1 space-y-6 py-3">
+        <div className="skeleton h-10 w-full" />
+        <div className={GRID}>
+          {Array.from({ length: 12 }, (_, index) => (
+            <div key={index} className="skeleton aspect-[3/4] w-full rounded-box" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
-type MediaStatusPayload = {
-  mediaId: string;
-  type: IMediaDocument['type'];
-  status: MediaStatus;
-};
-
-/** The names of the filters are always media types. */
-const typeConfigOf = (type: string) => mediaTypeConfig(type as IMediaDocument['type']);
-
-function ListScreen() {
-  const { username } = useParams<{ username: string }>();
-  const { user } = useUserDataStore();
+export default function ListScreen() {
+  const { username = '' } = useParams<{ username: string }>();
   const [searchParams] = useSearchParams();
-  const queryClient = useQueryClient();
-
-  const MEDIA_TYPES = [
-    'anime',
-    'manga',
-    'light-novel',
-    'vn',
-    'game',
-    'video',
-    'movie',
-    'tv show',
-    'book',
-    'reading',
-  ];
-  const sortOptions: SortOption[] = ['title', 'type', 'recent', 'score'];
-  const viewOptions: ViewMode[] = ['grid', 'list', 'table'];
-
-  const initialQuery = searchParams.get('q') ?? '';
-  const initialSort = searchParams.get('sort');
-  const initialView = searchParams.get('view');
-  const initialProgress = searchParams.get('progress');
-  const initialGrouped = searchParams.get('grouped');
-
-  const initialFilterStr = searchParams.get('type');
-  const initialTypes = initialFilterStr !== null
-    ? initialFilterStr.split(',').filter((t) => MEDIA_TYPES.includes(t))
-    : MEDIA_TYPES;
-
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const isTitleMatch = useTitleMatches(searchQuery);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>(initialTypes);
-  const [sortBy, setSortBy] = useState<SortOption>(
-    sortOptions.includes(initialSort as SortOption)
-      ? (initialSort as SortOption)
-      : 'title',
-  );
-  const [tableSort, setTableSort] = useState<ListSort>(() => parseListSort(searchParams.get('order')));
-  const [viewMode, setViewMode] = useState<ViewMode>(
-    viewOptions.includes(initialView as ViewMode)
-      ? (initialView as ViewMode)
-      : 'grid',
-  );
-  const [selectedStatuses, setSelectedStatuses] = useState<StatusFilter[]>(() =>
-    parseStatusFilters(initialProgress),
-  );
-  const SelectedTypeIcon = selectedTypes.length === 1
-    ? typeConfigOf(selectedTypes[0]).icon
-    : Filter;
-  const SelectedStatusIcon = selectedStatuses.length === 1
-    ? selectedStatuses[0] === 'unset'
-      ? Circle
-      : MEDIA_STATUS_CONFIG[selectedStatuses[0]].icon
-    : CircleCheck;
-  const [selectionMode, setSelectionMode] = useState(false);
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
-  const [batchBusy, setBatchBusy] = useState(false);
-  const [grouped, setGrouped] = useState<boolean>(initialGrouped !== 'false');
-  const [isPendingGroup, startGroupTransition] = useTransition();
-  const [coldOpen, setColdOpen] = useState(false);
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
+  const [filter, setFilter] = useState(() => readTitleFilter(searchParams));
+  const [sort, setSort] = useState(() => parseListSort(searchParams.get('order')));
+  const [view, setView] = useState<ListView>(() => LIST_VIEWS.find(({ value }) => value === searchParams.get('view'))?.value ?? 'grid');
+  const [folded, setFolded] = useState<ReadonlySet<StatusFilter>>(new Set());
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set());
+  const [isBusy, setIsBusy] = useState(false);
+  const [dialog, setDialog] = useState<'cold' | 'upNext' | 'pick' | null>(null);
   const [openedAt] = useState(Date.now);
-  const [upNextOpen, setUpNextOpen] = useState(false);
-  const [randomPickOpen, setRandomPickOpen] = useState(false);
-  const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
 
-  const openLog = useOpenLog();
-  const [mediaToRemove, setMediaToRemove] = useState<IMediaDocument | null>(
-    null,
-  );
+  const isTitleMatch = useTitleMatches(search);
+  const isMatching = useIsFetching({ queryKey: ['titleMatches'] }) > 0;
+  const query = useQuery<IImmersionList>({
+    queryKey: ['ImmersionList', username],
+    queryFn: () => getImmersionListFn(username),
+    enabled: !!username,
+    staleTime: 30 * 1000,
+    meta: { silentError: true },
+  });
 
   useEffect(() => {
     const params = new URLSearchParams();
+    if (search.trim()) params.set('q', search);
+    writeTitleFilter(params, filter);
+    if (view !== 'grid') params.set('view', view);
+    if (listSortText(sort) !== listSortText(DEFAULT_LIST_SORT)) params.set('order', listSortText(sort));
+    const address = params.toString();
+    if (address === window.location.search.replace(/^\?/, '')) return;
+    // The router keeps the key and the index of the entry in the state.
+    // Without them, Back asks nothing about a draft, and this page loses its scroll position.
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${address ? `?${address}` : ''}`);
+  }, [search, filter, view, sort]);
 
-    if (searchQuery.trim()) {
-      params.set('q', searchQuery);
-    }
-    if (selectedTypes.length !== MEDIA_TYPES.length) {
-      params.set('type', selectedTypes.join(','));
-    }
-    if (sortBy !== 'title') {
-      params.set('sort', sortBy);
-    }
-    if (viewMode !== 'grid') {
-      params.set('view', viewMode);
-    }
-    if (viewMode === 'table' && listSortText(tableSort) !== listSortText(DEFAULT_LIST_SORT)) {
-      params.set('order', listSortText(tableSort));
-    }
-    if (selectedStatuses.length !== STATUS_FILTERS.length) {
-      params.set('progress', selectedStatuses.join(','));
-    }
-    if (!grouped) {
-      params.set('grouped', 'false');
-    }
+  if (query.isLoading) return <ListSkeleton />;
+  if (!query.data)
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+      </div>
+    );
 
-    const newSearch = params.toString();
-    const currentSearch = window.location.search.replace(/^\?/, '');
-    if (newSearch !== currentSearch) {
-      // The router keeps the key and the index of the entry in the state.
-      // Without them, Back asks nothing about a draft, and this page loses its scroll position.
-      window.history.replaceState(
-        window.history.state,
-        '',
-        `${window.location.pathname}${newSearch ? `?${newSearch}` : ''}`,
-      );
-    }
-  }, [
-    searchQuery,
-    selectedTypes,
-    sortBy,
-    tableSort,
-    viewMode,
-    selectedStatuses,
-    grouped,
-    MEDIA_TYPES.length,
-  ]);
+  const list = query.data;
+  const all: IMediaDocument[] = LISTED_TYPES.flatMap((type) => list[type] ?? []);
+  const found = search.trim() ? all.filter((item) => isTitleMatch(item.type, item.contentId)) : all;
+  const shown = sortTitles(filterTitles(found, filter), sort);
+  const elsewhere = search.trim() && !isMatching ? found.length - shown.length : 0;
+  const facets = listFacets(all, found, filter);
+  const change = (values: Partial<TitleFilter>) => setFilter((before) => ({ ...before, ...values }));
 
-  useEffect(() => {
-    setSelectedKeys(new Set());
-    setSelectionMode(false);
-  }, [username, user?._id]);
-
-  const onToggleSelection = (media: IMediaDocument) => {
-    if (batchBusy) return;
-    const key = mediaSelectionKey(media);
-    setSelectedKeys((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-  const selectionProps = {
-    selectionMode,
-    selectedKeys,
-    onToggleSelection,
-    batchBusy,
-  };
-
-  const {
-    data: immersionList,
-    isLoading,
-    error,
-  } = useQuery<IImmersionList>({
-    queryKey: ['ImmersionList', username],
-    queryFn: () => getImmersionListFn(username!),
-    enabled: !!username,
-    staleTime: 30 * 1000,
-  });
-
-  const updateStatusMutation = useMutation({
-    mutationFn: updateMediaCompletionStatusFn,
-    onMutate: ({ mediaId, type }: MediaStatusPayload) => {
-      setPendingToggleId(`${type}:${mediaId}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ImmersionList'] });
-      if (username) {
-        queryClient.invalidateQueries({ queryKey: ['recentLogs', username] });
-      }
-      invalidateProgressQueries(queryClient);
-    },
-    onError: (mutationError) => {
-      console.error('Failed to update media status:', mutationError);
-    },
-    onSettled: () => {
-      setPendingToggleId(null);
-    },
-  });
-
-  const handleSetStatus = (
-    media: IMediaDocument,
-    newStatus: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
-  ) => {
-    if (batchBusy) return;
-    updateStatusMutation.mutate({
-      mediaId: media.contentId,
-      type: media.type,
-      status: newStatus,
-    });
-  };
-
-  const removeMediaMutation = useMutation({
-    mutationFn: removeMediaFromImmersionListFn,
-    onSuccess: (data) => {
-      // Logs were deleted, so XP/streaks/stats change too: refresh broadly
-      void queryClient.invalidateQueries({
-        predicate: (query) =>
-          Array.isArray(query.queryKey) &&
-          query.queryKey.some(
-            (key) =>
-              key === 'logs' || key === 'user' || key === 'ImmersionList',
-          ),
+  const cold = coldTitles(all, openedAt);
+  const selectedMedia = all.filter((item) => selectedKeys.has(mediaSelectionKey(item)));
+  const shownKeys = new Set(shown.map(mediaSelectionKey));
+  const selection: ListSelection = {
+    isOn: isSelecting,
+    isBusy,
+    has: (media) => selectedKeys.has(mediaSelectionKey(media)),
+    toggle: (media) => {
+      if (isBusy) return;
+      const key = mediaSelectionKey(media);
+      setSelectedKeys((before) => {
+        const next = new Set(before);
+        if (!next.delete(key)) next.add(key);
+        return next;
       });
-      if (username) {
-        void queryClient.invalidateQueries({
-          queryKey: ['recentLogs', username],
-        });
-      }
-      invalidateProgressQueries(queryClient);
-
-      toast.success(
-        data.deletedLogs > 0
-          ? `Removed from your list (${data.deletedLogs} log${
-              data.deletedLogs === 1 ? '' : 's'
-            } deleted)`
-          : 'Removed from your list. Your logs were kept.',
-      );
-      setMediaToRemove(null);
     },
-    onError: (error) => toast.error(getApiErrorMessage(error, 'Failed to remove media from your list')),
-  });
-
-  const handleRemoveMedia = (media: IMediaDocument) => {
-    if (batchBusy) return;
-    setMediaToRemove(media);
   };
 
-  const confirmRemoveMedia = (deleteLogs: boolean) => {
-    if (!mediaToRemove) return;
-    removeMediaMutation.mutate({
-      mediaId: mediaToRemove.contentId,
-      type: mediaToRemove.type,
-      deleteLogs,
-    });
-  };
-
-  const allMedia = (() => {
-    if (!immersionList) return [];
-
-    return [
-      ...immersionList.anime.map((item) => ({
-        ...item,
-        category: 'anime' as const,
-      })),
-      ...immersionList.manga.map((item) => ({
-        ...item,
-        category: 'manga' as const,
-      })),
-      ...immersionList['light-novel'].map((item) => ({
-        ...item,
-        category: 'light-novel' as const,
-      })),
-      ...immersionList.vn.map((item) => ({ ...item, category: 'vn' as const })),
-      ...immersionList.game.map((item) => ({
-        ...item,
-        category: 'game' as const,
-      })),
-      ...immersionList.video.map((item) => ({
-        ...item,
-        category: 'video' as const,
-      })),
-      ...(immersionList.movie || []).map((item) => ({
-        ...item,
-        category: 'movie' as const,
-      })),
-      ...(immersionList['tv show'] || []).map((item) => ({
-        ...item,
-        category: 'tv show' as const,
-      })),
-      ...(immersionList.book || []).map((item) => ({
-        ...item,
-        category: 'book' as const,
-      })),
-      ...(immersionList.reading || []).map((item) => ({
-        ...item,
-        category: 'reading' as const,
-      })),
-    ];
-  })();
-
-  const cold = coldTitles(allMedia, openedAt);
-
-  const filteredAndSortedMedia = (() => {
-    let filtered = allMedia;
-
-    if (searchQuery.trim()) {
-      filtered = filtered.filter((item) =>
-        isTitleMatch(item.type, item.contentId),
-      );
-    }
-
-    if (selectedTypes.length !== MEDIA_TYPES.length) {
-      filtered = filtered.filter((item) => selectedTypes.includes(item.type));
-    }
-
-    if (selectedStatuses.length !== STATUS_FILTERS.length) {
-      filtered = filtered.filter((item) =>
-        selectedStatuses.includes(getMediaStatus(item)),
-      );
-    }
-
-    if (viewMode === 'table') return sortTitles(filtered, tableSort);
-
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'title':
-          return (a.title.contentTitleNative || '').localeCompare(
-            b.title.contentTitleNative || '',
-          );
-        case 'type':
-          return a.type.localeCompare(b.type);
-        case 'recent': {
-          const dateA = a.lastLogDate ? new Date(a.lastLogDate).getTime() : 0;
-          const dateB = b.lastLogDate ? new Date(b.lastLogDate).getTime() : 0;
-          return dateB - dateA;
-        }
-        case 'score':
-          return (b.score ?? 0) - (a.score ?? 0) || getMediaDisplayTitle(a).localeCompare(getMediaDisplayTitle(b));
-        default:
-          return 0;
-      }
-    });
-
-    return filtered;
-  })();
-
-  const groupedMedia = (() => {
-    // The table has one order for all titles.
-    const shouldGroup = grouped && !searchQuery.trim() && viewMode !== 'table';
-
-    if (!shouldGroup) {
-      return { ungrouped: filteredAndSortedMedia };
-    }
-
-    const groups: Record<string, (IMediaDocument & { category: string })[]> =
-      {};
-    const typeOrder = [
-      'anime',
-      'manga',
-      'light-novel',
-      'vn',
-      'game',
-      'video',
-      'movie',
-      'tv show',
-      'book',
-      'reading',
-    ];
-
-    filteredAndSortedMedia.forEach((item) => {
-      if (!groups[item.type]) {
-        groups[item.type] = [];
-      }
-      groups[item.type].push(item);
-    });
-
-    const orderedGroups: Record<
-      string,
-      (IMediaDocument & { category: string })[]
-    > = {};
-    typeOrder.forEach((type) => {
-      if (groups[type] && groups[type].length > 0) {
-        orderedGroups[type] = groups[type];
-      }
-    });
-
-    return orderedGroups;
-  })();
-
-  const stats = (() => {
-    const totalCount = allMedia.length;
-    const filteredCount = filteredAndSortedMedia.length;
-    return { totalCount, filteredCount };
-  })();
-
-  const selectedMedia = allMedia.filter((media) =>
-    selectedKeys.has(mediaSelectionKey(media)),
-  );
-  const visibleSelectedCount = filteredAndSortedMedia.filter((media) =>
-    selectedKeys.has(mediaSelectionKey(media)),
-  ).length;
-
-  const clearFilters = () => {
-    setSearchQuery('');
-    setSelectedTypes(MEDIA_TYPES);
-    setSelectedStatuses([...STATUS_FILTERS]);
-  };
-
-  const logTitle = (media: IMediaDocument) => openLog(titleStart(media));
-
-  const tierList = tierListText(filteredAndSortedMedia);
+  const tierList = tierListText(shown);
   const copyTierList = async () => {
     const amount = `${tierList.count} ${plural(tierList.count, 'score', 'scores')}`;
     const place = 'Paste them in the tier list app: Markdown, Import.';
@@ -500,1164 +137,151 @@ function ListScreen() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-base-200">
-        <div className="bg-base-100 border-b border-base-300 sticky top-(--site-header-offset) follow-site-header z-30">
-          <div className="container mx-auto px-4 py-4">
-            <div className="skeleton h-8 w-48 mb-3 rounded-lg" />
-            <div className="flex gap-2">
-              <div className="skeleton h-10 flex-1 rounded-lg" />
-              <div className="skeleton h-10 w-24 rounded-lg" />
-              <div className="skeleton h-10 w-24 rounded-lg" />
-            </div>
-          </div>
-        </div>
+  const tools: ListTool[] = [
+    { label: 'Up next', icon: ListOrdered, onSelect: () => setDialog('upNext') },
+    { label: 'Pick for me', icon: Dices, onSelect: () => setDialog('pick') },
+    ...(cold.length ? [{ label: 'Going cold', icon: Snowflake, count: cold.length, onSelect: () => setDialog('cold') }] : []),
+  ];
+  const actions: MenuAction[] = [
+    {
+      label: 'Select titles',
+      icon: ListChecks,
+      disabled: isBusy,
+      onSelect: () => {
+        setSelectedKeys(new Set());
+        setIsSelecting(true);
+      },
+    },
+    ...(tierList.count ? [{ label: 'Copy scores for a tier list', icon: Trophy, onSelect: () => void copyTierList() }] : []),
+  ];
+  const languages = facets.find(({ key }) => key === 'language')?.options ?? [];
+  const narrowActions: MenuAction[] = [
+    ...LIST_VIEWS.filter(({ value }) => value !== view).map(({ value, label, icon }) => ({
+      label: `Show as ${label.toLowerCase()}`, icon, onSelect: () => setView(value),
+    })),
+    ...languages.map(({ value, label, count, icon }) => ({
+      label: `${label} (${count})`,
+      icon: value === filter.language ? Check : icon ? Languages : Circle,
+      onSelect: () => change({ language: value }),
+    })),
+    ...tools.map(({ label, count, ...tool }) => ({ ...tool, label: count ? `${label} (${count})` : label })),
+  ];
 
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center gap-3 pb-2 mb-4 border-b border-base-300">
-            <div className="skeleton w-9 h-9 rounded-lg" />
-            <div>
-              <div className="skeleton h-5 w-20 rounded mb-1" />
-              <div className="skeleton h-3 w-14 rounded" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6 mb-10">
-            {Array.from({ length: 12 }).map((_, i) => (
-              <div key={i} className="card surface">
-                <div className="skeleton aspect-[3/4] w-full rounded-t-2xl rounded-b-none" />
-                <div className="p-3 space-y-2">
-                  <div className="skeleton h-4 w-full rounded" />
-                  <div className="skeleton h-3 w-2/3 rounded" />
-                  <div className="skeleton h-4 w-14 rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-3 pb-2 mb-4 border-b border-base-300">
-            <div className="skeleton w-9 h-9 rounded-lg" />
-            <div>
-              <div className="skeleton h-5 w-16 rounded mb-1" />
-              <div className="skeleton h-3 w-12 rounded" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="card surface">
-                <div className="skeleton aspect-[3/4] w-full rounded-t-2xl rounded-b-none" />
-                <div className="p-3 space-y-2">
-                  <div className="skeleton h-4 w-full rounded" />
-                  <div className="skeleton h-3 w-1/2 rounded" />
-                  <div className="skeleton h-4 w-14 rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-base-200 flex items-center justify-center">
-        <div className="alert alert-error max-w-md">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="stroke-current shrink-0 h-6 w-6"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <span>Failed to load immersion list</span>
-        </div>
-      </div>
-    );
-  }
+  const isFiltered = search.trim() !== '' || filter.status !== 'all' || filter.type !== 'all' || filter.language !== 'all';
+  const showAll = () => {
+    setSearch('');
+    setFilter(WHOLE_LIST);
+  };
 
   return (
-    <>
-
-      {mediaToRemove && (
-        <RemoveFromListDialog
-          media={mediaToRemove}
-          logCount={mediaToRemove.logCount ?? 0}
-          xp={mediaToRemove.totalXp ?? 0}
-          isRemoving={removeMediaMutation.isPending}
-          onRemove={confirmRemoveMedia}
-          onClose={() => setMediaToRemove(null)}
-        />
-      )}
-
-      <UpNextModal open={upNextOpen} onClose={() => setUpNextOpen(false)} />
-      <ColdTitlesModal open={coldOpen} onClose={() => setColdOpen(false)} titles={cold} />
-
-      {randomPickOpen && (
+    <div className={FRAME}>
+      <h1 className="sr-only">Immersion List</h1>
+      <UpNextModal open={dialog === 'upNext'} onClose={() => setDialog(null)} />
+      <ColdTitlesModal open={dialog === 'cold'} onClose={() => setDialog(null)} titles={cold} />
+      {dialog === 'pick' && (
         <RandomPickModal
-          onClose={() => setRandomPickOpen(false)}
+          onClose={() => setDialog(null)}
           username={username}
-          media={allMedia.filter((item) => selectedTypes.includes(item.type))}
+          media={filterTitles(all, { ...filter, status: 'all' })}
         />
       )}
 
-      <div className="min-h-screen bg-base-200">
-        <div className="container mx-auto px-4 mt-4 relative z-30">
-          <div className="card surface relative">
-            <div className="card-body p-6">
-              <div className="flex flex-col gap-4">
-                <div className="w-full">
-                  <label className="input flex items-center gap-2">
-                    <Search className="w-5 h-5 opacity-70" />
-                    <input
-                      type="text"
-                      className="grow"
-                      placeholder="Search by title, romaji, or english..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </label>
-                </div>
+      <ListFilterRail facets={facets} filter={filter} onChange={change} tools={tools} />
 
-                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:items-center sm:justify-between">
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 flex-1 min-w-0">
-                    <MultiSelectDropdown
-                      label={
-                        <>
-                          <SelectedTypeIcon className="w-4 h-4 shrink-0" />
-                          {selectedTypes.length === 0
-                            ? 'No Types'
-                            : selectedTypes.length === MEDIA_TYPES.length
-                              ? 'All Types'
-                              : selectedTypes.length === 1
-                                ? typeConfigOf(selectedTypes[0]).label
-                                : `${selectedTypes.length} Types`}
-                        </>
-                      }
-                      value={selectedTypes}
-                      onChange={setSelectedTypes}
-                      options={MEDIA_TYPES.map((type) => {
-                        const { label, icon: TypeIcon, color } = typeConfigOf(type);
-                        return {
-                          value: type,
-                          checkboxColor: getMediaTypeColor(type),
-                          label: (
-                            <span className="flex items-center gap-3">
-                              <TypeIcon
-                                aria-hidden="true"
-                                className={`w-4 h-4 shrink-0 ${color}`}
-                              />
-                              {label}
-                            </span>
-                          ),
-                        };
-                      })}
-                      selectAllLabel="Select All"
-                      selectNoneLabel="Select None"
-                    />
-                    <MultiSelectDropdown
-                      label={
-                        <>
-                          <SelectedStatusIcon className="w-4 h-4 shrink-0" />
-                          {`Status: ${selectedStatuses.length === 0 ? 'No statuses' : selectedStatuses.length === STATUS_FILTERS.length ? 'All' : selectedStatuses.length === 1 ? selectedStatuses[0] === 'unset' ? 'No status' : MEDIA_STATUS_CONFIG[selectedStatuses[0]].label : `${selectedStatuses.length} statuses`}`}
-                        </>
-                      }
-                      value={selectedStatuses}
-                      onChange={(values) =>
-                        setSelectedStatuses(values as StatusFilter[])
-                      }
-                      options={STATUS_FILTERS.map((value) => {
-                        const StatusIcon = value === 'unset'
-                          ? Circle
-                          : MEDIA_STATUS_CONFIG[value].icon;
-                        return {
-                          value,
-                          label: (
-                            <span className="flex items-center gap-3">
-                              <StatusIcon aria-hidden="true" className="w-4 h-4 shrink-0" />
-                              {value === 'unset'
-                                ? 'No status'
-                                : MEDIA_STATUS_CONFIG[value].label}
-                            </span>
-                          ),
-                        };
-                      })}
-                      selectAllLabel="Select All"
-                      selectNoneLabel="Select None"
-                    />
+      <div className="min-w-0 flex-1">
+        <ListToolbar
+          search={search}
+          onSearch={setSearch}
+          media={shown}
+          sort={sort}
+          onSort={setSort}
+          view={view}
+          onView={setView}
+          facets={facets}
+          filter={filter}
+          onFilter={change}
+          actions={actions}
+          narrowActions={narrowActions}
+        />
 
-                    <div className="dropdown dropdown-end sm:dropdown-start flex-1 sm:flex-none relative z-40 focus-within:z-[60]" onKeyDown={dropdownKeys}>
-                      <div
-                        tabIndex={0}
-                        role="button"
-                        className="btn btn-outline gap-2 w-full sm:w-auto justify-start"
-                      >
-                        <ListFilter className="w-4 h-4" />
-                        {`Sort: ${viewMode === 'table' ? LIST_COLUMNS[tableSort.column].label : sortBy === 'title' ? 'Title' : sortBy === 'type' ? 'Type' : sortBy === 'score' ? 'Score' : 'Recent'}`}
-                      </div>
-                      <ul
-                        tabIndex={0}
-                        className="dropdown-content z-50 menu p-2 surface-raised w-full sm:w-52"
-                      >
-                        {viewMode === 'table' ? shownColumns(filteredAndSortedMedia, tableSort.column).map((column) => (
-                          <li key={column}>
-                            <button
-                              className={tableSort.column === column ? 'active' : ''}
-                              onClick={() => setTableSort(nextListSort(tableSort, column))}
-                            >
-                              {LIST_COLUMNS[column].label}
-                            </button>
-                          </li>
-                        )) : [
-                          { value: 'title', label: 'By Title (A-Z)' },
-                          { value: 'type', label: 'By Type' },
-                          {
-                            value: 'recent',
-                            label: 'Recently Logged',
-                          },
-                          { value: 'score', label: 'By Score' },
-                        ].map((option) => (
-                          <li key={option.value}>
-                            <button
-                              className={
-                                sortBy === option.value ? 'active' : ''
-                              }
-                              onClick={() =>
-                                setSortBy(option.value as SortOption)
-                              }
-                            >
-                              {option.label}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
+        <div className="space-y-8 pt-2">
+          {elsewhere > 0 && (
+            <Button size="sm" appearance="outline" variant="primary" onClick={() => setFilter(WHOLE_LIST)}>
+              {`${elsewhere} more ${plural(elsewhere, 'match', 'matches')} in the rest of your list`}
+            </Button>
+          )}
 
-                  <div className="flex flex-wrap gap-2 sm:shrink-0">
+          {shown.length === 0 ? (
+            elsewhere === 0 && (
+              <div className="surface px-6 py-12 text-center">
+                <p className="mb-4 font-semibold">{all.length ? 'No titles here.' : 'Your list is empty. Log a title to add it here.'}</p>
+                {all.length > 0 && isFiltered && <Button variant="primary" onClick={showAll}>Show the whole list</Button>}
+              </div>
+            )
+          ) : view === 'table' ? (
+            <ListTable
+              media={shown}
+              sort={sort}
+              onSort={setSort}
+              selectionMode={isSelecting}
+              selectedKeys={selectedKeys}
+              onToggleSelection={selection.toggle}
+              batchBusy={isBusy}
+            />
+          ) : (
+            titlesByStatus(shown).map(({ status, titles }) => {
+              const { icon: Icon, textClass } = status === 'unset' ? { icon: Circle, textClass: 'text-base-content/70' } : MEDIA_STATUS_CONFIG[status];
+              const isOpen = !folded.has(status);
+              const Chevron = isOpen ? ChevronDown : ChevronRight;
+              return (
+                <section key={status} aria-label={MEDIA_STATUS_LABELS[status]}>
+                  <h2 className="mb-3">
                     <button
                       type="button"
-                      className="btn btn-outline flex-1 sm:flex-none gap-2"
-                      onClick={() => setUpNextOpen(true)}
-                      title="Up next"
+                      className="flex cursor-pointer items-center gap-2 py-1 text-lg font-bold"
+                      aria-expanded={isOpen}
+                      onClick={() => setFolded((before) => {
+                        const next = new Set(before);
+                        if (!next.delete(status)) next.add(status);
+                        return next;
+                      })}
                     >
-                      <ListOrdered className="w-4 h-4" />
-                      <span className="hidden sm:inline">Up next</span>
+                      <Icon className={`h-5 w-5 ${textClass}`} aria-hidden="true" />
+                      {MEDIA_STATUS_LABELS[status]}
+                      <span className="text-sm font-normal tabular-nums text-base-content/70">{titles.length}</span>
+                      <Chevron className="h-4 w-4 text-base-content/70" aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline flex-1 sm:flex-none gap-2"
-                      onClick={() => setRandomPickOpen(true)}
-                      title="Pick for me"
-                    >
-                      <Dices className="w-4 h-4" />
-                      <span className="hidden sm:inline">Pick for me</span>
-                    </button>
-                    <div className="join flex-1 sm:flex-none">
-                      <button
-                        className={`join-item btn btn-sm flex-1 sm:flex-none ${viewMode === 'grid' ? 'btn-primary' : 'btn-outline'}`}
-                        aria-label="Grid"
-                        aria-pressed={viewMode === 'grid'}
-                        onClick={() => setViewMode('grid')}
-                      >
-                        <LayoutGrid className="w-4 h-4" />
-                        <span className="sm:hidden ml-2">Grid</span>
-                      </button>
-                      <button
-                        className={`join-item btn btn-sm flex-1 sm:flex-none ${viewMode === 'list' ? 'btn-primary' : 'btn-outline'}`}
-                        aria-label="List"
-                        aria-pressed={viewMode === 'list'}
-                        onClick={() => setViewMode('list')}
-                      >
-                        <LayoutList className="w-4 h-4" />
-                        <span className="sm:hidden ml-2">List</span>
-                      </button>
-                      <button
-                        className={`join-item btn btn-sm flex-1 sm:flex-none ${viewMode === 'table' ? 'btn-primary' : 'btn-outline'}`}
-                        aria-label="Table"
-                        aria-pressed={viewMode === 'table'}
-                        onClick={() => setViewMode('table')}
-                      >
-                        <Table className="w-4 h-4" />
-                        <span className="sm:hidden ml-2">Table</span>
-                      </button>
+                  </h2>
+                  {isOpen && (view === 'grid' ? (
+                    <div className={GRID}>
+                      {titles.map((item) => <ListCard key={mediaSelectionKey(item)} media={item} selection={selection} />)}
                     </div>
-                    {viewMode !== 'table' && <button
-                      className={`btn flex-1 sm:flex-none gap-2 ${grouped ? 'btn-active' : 'btn-outline'}`}
-                      onClick={() =>
-                        startGroupTransition(() => setGrouped((prev) => !prev))
-                      }
-                      title={grouped ? 'Ungroup by type' : 'Group by type'}
-                    >
-                      {isPendingGroup ? (
-                        <Spinner size="xs" />
-                      ) : (
-                        <Layers className="w-4 h-4" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {grouped ? 'Grouped' : 'Ungrouped'}
-                      </span>
-                    </button>}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between mt-4 pt-4 border-t">
-                <p className="text-sm text-base-content/70">
-                  {`Showing ${stats.filteredCount} of ${stats.totalCount} items`}
-                  {searchQuery && ` for "${searchQuery}"`}
-                </p>
-                {cold.length > 0 && (
-                  <Button appearance="ghost" size="sm" onClick={() => setColdOpen(true)}>
-                    <Snowflake className="w-4 h-4 text-info" aria-hidden="true" />
-                    {`${cold.length} going cold`}
-                  </Button>
-                )}
-              </div>
-              <div className="mt-4 space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    appearance="outline"
-                    size="sm"
-                    disabled={
-                      batchBusy ||
-                      updateStatusMutation.isPending ||
-                      removeMediaMutation.isPending
-                    }
-                    onClick={() => {
-                      setSelectionMode((previous) => !previous);
-                      setSelectedKeys(new Set());
-                    }}
-                  >
-                    {selectionMode
-                      ? 'Exit selection'
-                      : 'Select items'}
-                  </Button>
-                  {tierList.count > 0 && (
-                    <Button appearance="outline" size="sm" onClick={() => void copyTierList()}>
-                      Copy scores for a tier list
-                    </Button>
-                  )}
-                  {selectionMode && (
-                    <>
-                      <Button
-                        appearance="outline"
-                        size="sm"
-                        disabled={
-                          batchBusy || filteredAndSortedMedia.length === 0
-                        }
-                        onClick={() =>
-                          setSelectedKeys(
-                            (previous) =>
-                              new Set([
-                                ...previous,
-                                ...filteredAndSortedMedia.map(
-                                  mediaSelectionKey,
-                                ),
-                              ]),
-                          )
-                        }
-                      >
-                        Select visible
-                      </Button>
-                    </>
-                  )}
-                </div>
-                {selectionMode && (
-                  <ImmersionListBatchActions
-                    username={username!}
-                    selectedMedia={selectedMedia}
-                    hiddenCount={selectedMedia.length - visibleSelectedCount}
-                    statusOptions={MEDIA_STATUS_ENTRIES.map(([value, { label }]) => ({ value, label }))}
-                    onComplete={(keys) =>
-                      setSelectedKeys(
-                        (previous) =>
-                          new Set(
-                            [...previous].filter(
-                              (key) => !keys.includes(key),
-                            ),
-                          ),
-                      )
-                    }
-                    onBusyChange={setBatchBusy}
-                  />
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="container mx-auto px-4 py-4">
-          <div
-            className={`relative transition-opacity duration-200 ${isPendingGroup ? 'opacity-50 pointer-events-none' : ''}`}
-          >
-            {isPendingGroup && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center">
-                <Spinner size="md" className="text-primary" />
-              </div>
-            )}
-            {Object.keys(groupedMedia).includes('ungrouped') ? (
-              groupedMedia.ungrouped && groupedMedia.ungrouped.length === 0 ? (
-                <div className="text-center py-20">
-                  <div className="max-w-md mx-auto space-y-4">
-                    <div className="w-24 h-24 mx-auto bg-base-300 rounded-full flex items-center justify-center">
-                      <Bookmark className="w-12 h-12 text-base-content/70" />
-                    </div>
-                    <h3 className="text-2xl font-bold">No media found</h3>
-                    <p className="text-base-content/70">
-                      {searchQuery
-                        ? `No media matches your search for "${searchQuery}". Try different keywords or filters.`
-                        : selectedTypes.length !== MEDIA_TYPES.length ||
-                            selectedStatuses.length !== STATUS_FILTERS.length
-                          ? 'No media matches the selected filters.'
-                          : 'Your library is empty. Log a title to add it here.'}
-                    </p>
-                    {(searchQuery ||
-                      selectedTypes.length !== MEDIA_TYPES.length ||
-                      selectedStatuses.length !== STATUS_FILTERS.length) && (
-                      <button
-                        className="btn btn-outline"
-                        onClick={clearFilters}
-                      >
-                        Clear filters
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : viewMode === 'table' ? (
-                <ListTable
-                  media={filteredAndSortedMedia}
-                  sort={tableSort}
-                  onSort={setTableSort}
-                  {...selectionProps}
-                />
-              ) : viewMode === 'grid' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
-                  {groupedMedia.ungrouped?.map((item) => (
-                    <MediaCard
-                      key={mediaSelectionKey(item)}
-                      media={item}
-                      {...selectionProps}
-                      onSetStatus={handleSetStatus}
-                      pendingToggleId={pendingToggleId}
-                      onLogMedia={logTitle}
-                      onRemoveMedia={handleRemoveMedia}
-                    />
+                  ) : (
+                    <ul className="surface divide-y divide-base-content/10 overflow-hidden">
+                      {titles.map((item) => <ListRow key={mediaSelectionKey(item)} media={item} selection={selection} />)}
+                    </ul>
                   ))}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {groupedMedia.ungrouped?.map((item) => (
-                    <MediaListItem
-                      key={mediaSelectionKey(item)}
-                      media={item}
-                      {...selectionProps}
-                      onSetStatus={handleSetStatus}
-                      pendingToggleId={pendingToggleId}
-                      onLogMedia={logTitle}
-                      onRemoveMedia={handleRemoveMedia}
-                    />
-                  ))}
-                </div>
-              )
-            ) : // Grouped view
-            Object.keys(groupedMedia).length === 0 ? (
-              <div className="text-center py-20">
-                <div className="max-w-md mx-auto space-y-4">
-                  <div className="w-24 h-24 mx-auto bg-base-300 rounded-full flex items-center justify-center">
-                    <Bookmark className="w-12 h-12 text-base-content/70" />
-                  </div>
-                  <h3 className="text-2xl font-bold">No media found</h3>
-                  <p className="text-base-content/70">
-                    {selectedTypes.length !== MEDIA_TYPES.length ||
-                    selectedStatuses.length !== STATUS_FILTERS.length
-                      ? 'No media matches the selected filters.'
-                      : 'Your library is empty. Log a title to add it here.'}
-                  </p>
-                  {(selectedTypes.length !== MEDIA_TYPES.length ||
-                    selectedStatuses.length !== STATUS_FILTERS.length) && (
-                    <Button appearance="outline" onClick={clearFilters}>
-                      Clear filters
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-8">
-                {Object.entries(groupedMedia).map(([type, mediaList]) => (
-                  <MediaGroup
-                    key={type}
-                    {...selectionProps}
-                    type={type}
-                    mediaList={mediaList}
-                    viewMode={viewMode}
-                    count={mediaList.length}
-                    onSetStatus={handleSetStatus}
-                    pendingToggleId={pendingToggleId}
-                    onLogMedia={logTitle}
-                    onRemoveMedia={handleRemoveMedia}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-          {/* end pending overlay wrapper */}
-        </div>
-      </div>
-    </>
-  );
-}
+                </section>
+              );
+            })
+          )}
 
-function ScoreBadge({ media }: { media: IMediaDocument }) {
-  if (!media.score) return null;
-  return (
-    <span className="badge badge-ghost badge-sm shrink-0 gap-1 tabular-nums" aria-label={`Your score: ${media.score}`}>
-      <Star className="h-3 w-3 text-warning" aria-hidden="true" />
-      {media.score}
-    </span>
-  );
-}
-
-function EpisodeProgress({
-  media,
-  className = '',
-}: {
-  media: IMediaDocument;
-  className?: string;
-}) {
-  const { formatNumber } = useDateFormatting();
-  const total = media.episodes ?? 0;
-  const current = media.totalEpisodes ?? 0;
-  if (!EPISODE_TYPES.includes(media.type) || total <= 0 || current <= 0) {
-    return null;
-  }
-  return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      <ProgressBar progress={Math.min(current, total)} maxProgress={total} />
-      <span className="text-xs text-base-content/70 whitespace-nowrap">
-        {`${formatNumber(current)} / ${formatNumber(total)} episodes`}
-      </span>
-    </div>
-  );
-}
-
-function MediaGroup({
-  type,
-  mediaList,
-  viewMode,
-  count,
-  onSetStatus,
-  pendingToggleId,
-  onLogMedia,
-  onRemoveMedia,
-  ...selectionProps
-}: MediaSelectionProps & {
-  type: string;
-  mediaList: (IMediaDocument & { category: string })[];
-  viewMode: ViewMode;
-  count: number;
-  onSetStatus: (
-    media: IMediaDocument,
-    status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
-  ) => void;
-  pendingToggleId: string | null;
-  onLogMedia: (media: IMediaDocument) => void;
-  onRemoveMedia: (media: IMediaDocument) => void;
-}) {
-  const config = typeConfigOf(type);
-  const TypeIcon = config.icon;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3 pb-2 border-b border-base-300">
-        <div className={`p-2 rounded-lg bg-base-200 ${config.color}`}>
-          <TypeIcon className="w-5 h-5" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold">{config.label}</h2>
-          <p className="text-sm text-base-content/70">
-            {`${count} ${plural(count, 'item', 'items')}`}
-          </p>
-        </div>
-      </div>
-
-      {viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
-          {mediaList.map((item) => (
-            <MediaCard
-              key={mediaSelectionKey(item)}
-              media={item}
-              {...selectionProps}
-              onSetStatus={onSetStatus}
-              pendingToggleId={pendingToggleId}
-              onLogMedia={onLogMedia}
-              onRemoveMedia={onRemoveMedia}
+          {isSelecting && (
+            <ImmersionListBatchActions
+              username={username}
+              selectedMedia={selectedMedia}
+              hiddenCount={selectedMedia.filter((item) => !shownKeys.has(mediaSelectionKey(item))).length}
+              onSelectShown={() => setSelectedKeys((before) => new Set([...before, ...shownKeys]))}
+              onDone={() => {
+                setIsSelecting(false);
+                setSelectedKeys(new Set());
+              }}
+              onComplete={(keys) => setSelectedKeys((before) => new Set([...before].filter((key) => !keys.includes(key))))}
+              onBusyChange={setIsBusy}
             />
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {mediaList.map((item) => (
-            <MediaListItem
-              key={mediaSelectionKey(item)}
-              media={item}
-              {...selectionProps}
-              onSetStatus={onSetStatus}
-              pendingToggleId={pendingToggleId}
-              onLogMedia={onLogMedia}
-              onRemoveMedia={onRemoveMedia}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MediaCard({
-  media,
-  onSetStatus,
-  pendingToggleId,
-  onLogMedia,
-  onRemoveMedia,
-  selectionMode,
-  selectedKeys,
-  onToggleSelection,
-  batchBusy,
-}: MediaSelectionProps & {
-  media: IMediaDocument & { category: string };
-  onSetStatus: (
-    media: IMediaDocument,
-    status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
-  ) => void;
-  pendingToggleId: string | null;
-  onLogMedia: (media: IMediaDocument) => void;
-  onRemoveMedia: (media: IMediaDocument) => void;
-}) {
-  const { user } = useUserDataStore();
-  const { username } = useParams<{ username: string }>();
-  const navigate = useNavigate();
-
-  const handleCardClick = () => {
-    if (selectionMode) {
-      onToggleSelection(media);
-      return;
-    }
-    navigate(`/${media.type}/${media.contentId}/${username}`);
-  };
-
-  const toggleKey = `${media.type}:${media.contentId}`;
-  const isToggling = batchBusy || pendingToggleId === toggleKey;
-
-  const contextMenu = useTitleContextMenu(media);
-  const config = mediaTypeConfig(media.type);
-  const TypeIcon = config.icon;
-  // YouTube channels have no status
-  const hasStatus = media.type !== 'video';
-  const currentStatus = hasStatus
-    ? (media.mediaStatus ?? (media.isCompleted ? 'completed' : null))
-    : null;
-  const statusCfg = currentStatus ? MEDIA_STATUS_CONFIG[currentStatus] : null;
-  const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
-
-  // `isolate` keeps the z-40 card controls below the z-40 app header.
-  // The browser skips the work for the cards outside of the window. That would cut off an open menu.
-  return (
-    <div
-      className={`card relative isolate focus-within:z-30 bg-base-100 shadow-sm transition-all duration-300 group cursor-pointer border ${isStatusMenuOpen ? '' : 'hover:shadow-lg [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'} ${config.borderColor} ${contextMenu.isOpen || (selectionMode && selectedKeys.has(mediaSelectionKey(media))) ? 'ring-2 ring-primary' : ''}`}
-      onClick={handleCardClick}
-      onContextMenu={selectionMode ? undefined : contextMenu.onContextMenu}
-    >
-      {selectionMode && (
-        <label
-          className="absolute top-2 left-2 z-40 surface p-2 cursor-pointer"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <input
-            type="checkbox"
-            className="checkbox checkbox-primary checkbox-sm"
-            checked={selectedKeys.has(mediaSelectionKey(media))}
-            disabled={batchBusy}
-            onChange={() => onToggleSelection(media)}
-            aria-label={`Select ${media.title.contentTitleNative}`}
-          />
-        </label>
-      )}
-      {!selectionMode && !hasStatus && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs btn-circle absolute top-2 right-2 z-40 bg-base-100/80 border-base-300 text-error"
-          disabled={isToggling}
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemoveMedia(media);
-          }}
-          aria-label="Remove from list"
-          title="Remove from list"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-      )}
-      {/* Status dropdown button at the top right */}
-      {!selectionMode && hasStatus && (
-        <div
-          className="dropdown dropdown-end absolute top-2 right-2 z-40"
-          onKeyDown={dropdownKeys}
-          onClick={(e) => e.stopPropagation()}
-          onFocusCapture={() => setIsStatusMenuOpen(true)}
-          onBlurCapture={(event) => {
-            const nextFocusedElement = event.relatedTarget;
-            if (
-              !(nextFocusedElement instanceof Node) ||
-              !event.currentTarget.contains(nextFocusedElement)
-            ) {
-              setIsStatusMenuOpen(false);
-            }
-          }}
-        >
-          <button
-            type="button"
-            tabIndex={0}
-            className={`btn btn-xs btn-circle ${statusCfg ? statusCfg.buttonClass : 'btn-ghost bg-base-100/80 border-base-300'}`}
-            disabled={isToggling}
-            aria-label="Set status"
-          >
-            {isToggling ? (
-              <Spinner size="xs" />
-            ) : statusCfg ? (
-              <statusCfg.icon className="w-4 h-4" />
-            ) : (
-              <Circle className="w-4 h-4" />
-            )}
-          </button>
-          {/* A long list has hundreds of cards, so only the open menu is on the page. */}
-          {isStatusMenuOpen && (
-            <ul
-              tabIndex={0}
-              className="dropdown-content z-50 menu p-1 surface-raised w-36 text-sm"
-            >
-              {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
-                <li key={key}>
-                  <button
-                    className={`gap-2 ${currentStatus === key ? 'active' : ''}`}
-                    onClick={() => onSetStatus(media, key)}
-                  >
-                    <cfg.icon className="w-3 h-3" />
-                    {cfg.label}
-                  </button>
-                </li>
-              ))}
-              <li>
-                <div className="divider my-1"></div>
-              </li>
-              <li>
-                <button
-                  className="gap-2 text-error"
-                  onClick={() => onRemoveMedia(media)}
-                >
-                  <Trash2 className="w-3 h-3" />
-                  Remove
-                </button>
-              </li>
-            </ul>
-          )}
-        </div>
-      )}
-
-      <figure className="relative aspect-[3/4] overflow-hidden">
-        {media.contentImage || media.coverImage ? (
-          <img
-            src={media.contentImage || media.coverImage}
-            alt={media.title.contentTitleNative}
-            className={`w-full h-full object-cover transition-transform duration-300 ${isStatusMenuOpen ? '' : 'group-hover:scale-105'} ${hasAdultCover(media) && user?.settings?.blurAdultContent ? 'filter blur-sm' : ''}`}
-            loading="lazy"
-          />
-        ) : (
-          <div
-            className={`w-full h-full ${config.bgColor} flex items-center justify-center`}
-          >
-            <TypeIcon className={`w-12 h-12 ${config.color} opacity-50`} />
-          </div>
-        )}
-
-        {statusCfg && (
-          <div className="absolute bottom-2 left-2">
-            <div className={`badge ${statusCfg.badgeClass} badge-sm gap-1`}>
-              <statusCfg.icon className="w-3 h-3" /> {statusText(media, statusCfg.label)}
-            </div>
-          </div>
-        )}
-
-        {/* {media.isAdult && (
-          <div className="absolute top-2 left-2">
-            <div className="badge badge-error badge-sm">18+</div>
-          </div>
-        )} */}
-
-        <div
-          className={`absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-300 flex items-center justify-center z-0 pointer-events-none ${isStatusMenuOpen || selectionMode ? '' : 'group-hover:opacity-100'}`}
-        >
-          <div className="text-white text-center p-4">
-            <TrendingUp className="w-6 h-6 mx-auto mb-2" />
-            <p className="text-sm font-medium">View Details</p>
-          </div>
-        </div>
-
-        {!selectionMode && (
-          <button
-            type="button"
-            className={`btn btn-primary btn-sm btn-circle absolute bottom-2 right-2 z-20 shadow-sm transition-opacity duration-300 ${isStatusMenuOpen ? 'pointer-events-none opacity-0' : 'opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100'}`}
-            aria-label="Log"
-            onClick={(e) => {
-              e.stopPropagation();
-              onLogMedia(media);
-            }}
-            title="Log"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        )}
-      </figure>
-
-      <div className="card-body p-3 flex flex-col">
-        <div className="flex-1 space-y-1">
-          <h3
-            className="font-bold text-sm leading-tight line-clamp-2"
-            title={media.title.contentTitleNative}
-            lang={titleLang(media)}
-          >
-            {media.title.contentTitleNative}
-          </h3>
-
-          {media.title.contentTitleEnglish && (
-            <p
-              className="text-xs text-base-content/70 line-clamp-1"
-              title={media.title.contentTitleEnglish}
-            >
-              {media.title.contentTitleEnglish}
-            </p>
-          )}
-        </div>
-
-        <EpisodeProgress media={media} />
-
-        <div className="pt-2 mt-auto flex items-center justify-between gap-2">
-          <span
-            className={`badge ${config.bgColor} ${config.color} badge-ghost badge-xs border-0`}
-          >
-            <TypeIcon className="w-3 h-3 mr-1" />
-            {config.label}
-          </span>
-          <ScoreBadge media={media} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MediaListItem({
-  media,
-  onSetStatus,
-  pendingToggleId,
-  onLogMedia,
-  onRemoveMedia,
-  selectionMode,
-  selectedKeys,
-  onToggleSelection,
-  batchBusy,
-}: MediaSelectionProps & {
-  media: IMediaDocument & { category: string };
-  onSetStatus: (
-    media: IMediaDocument,
-    status: 'completed' | 'dropped' | 'paused' | 'planning' | 'in_progress',
-  ) => void;
-  pendingToggleId: string | null;
-  onLogMedia: (media: IMediaDocument) => void;
-  onRemoveMedia: (media: IMediaDocument) => void;
-}) {
-  const { username } = useParams<{ username: string }>();
-  const navigate = useNavigate();
-  const toggleKey = `${media.type}:${media.contentId}`;
-  const isToggling = batchBusy || pendingToggleId === toggleKey;
-
-  const descriptionText = (() => {
-    if (!media.description || media.description.length === 0) {
-      return '';
-    }
-
-    const rawDescription =
-      media.description.find((desc) => desc.language === 'eng')?.description ??
-      media.description[0]?.description ??
-      '';
-
-    const normalizedSource = rawDescription
-      .replace(/\r\n/g, '\n')
-      .replace(/\\n/g, '\n')
-      .replace(/\\t/g, ' ')
-      .replace(/\u00a0/gi, ' ');
-
-    const sourceWithoutQuoteMarkers = normalizedSource.replace(
-      /(^|\n)\s*>+\s?/g,
-      '$1',
-    );
-
-    if (!sourceWithoutQuoteMarkers.trim()) {
-      return 'No description available';
-    }
-
-    let formattedDescription = sourceWithoutQuoteMarkers;
-
-    if (
-      /\[(b|i|u|s|url|img|spoiler|quote|code|list|\*)\b/i.test(
-        sourceWithoutQuoteMarkers,
-      )
-    ) {
-      formattedDescription = convertBBCodeToHtml(sourceWithoutQuoteMarkers);
-    } else if (!/<[a-z][\s\S]*>/i.test(sourceWithoutQuoteMarkers)) {
-      formattedDescription = sourceWithoutQuoteMarkers.replace(/\n+/g, '\n');
-    }
-
-    const normalizedDescription = formattedDescription
-      .replace(/<br\s*\/?\s*>/gi, '\n')
-      .replace(/<\/p>/gi, '\n')
-      .replace(/<\/?(div|li)>/gi, '\n')
-      .replace(/<\/?h[1-6][^>]*>/gi, '\n')
-      .replace(/\r/g, '\n')
-      .replace(/\n{3,}/g, '\n\n');
-
-    const plainDescription = DOMPurify.sanitize(normalizedDescription, {
-      ALLOWED_TAGS: [],
-      ALLOWED_ATTR: [],
-    });
-
-    const withoutQuoteMarkers = plainDescription
-      .replace(/(^|\n)\s*>+\s?/g, '$1')
-      .replace(/(^|\n)\s*&gt;\s?/gi, '$1');
-
-    return withoutQuoteMarkers
-      .replace(/\\n/g, ' ')
-      .replace(/[\s\u00A0]+/g, ' ')
-      .trim();
-  })();
-
-  const handleCardClick = () => {
-    if (selectionMode) {
-      onToggleSelection(media);
-      return;
-    }
-    navigate(`/${media.type}/${media.contentId}/${username}`);
-  };
-
-  const contextMenu = useTitleContextMenu(media);
-  const config = mediaTypeConfig(media.type);
-  const TypeIcon = config.icon;
-  // YouTube channels have no status
-  const hasStatus = media.type !== 'video';
-  const currentStatus = hasStatus
-    ? (media.mediaStatus ?? (media.isCompleted ? 'completed' : null))
-    : null;
-  const statusCfg = currentStatus ? MEDIA_STATUS_CONFIG[currentStatus] : null;
-
-  return (
-    <div
-      className={`card surface hover:shadow-lg transition-all duration-200 cursor-pointer ${contextMenu.isOpen || (selectionMode && selectedKeys.has(mediaSelectionKey(media))) ? 'ring-2 ring-primary' : ''}`}
-      onClick={handleCardClick}
-      onContextMenu={selectionMode ? undefined : contextMenu.onContextMenu}
-    >
-      <div className="card-body p-3 sm:p-4">
-        <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">
-          {selectionMode && (
-            <label
-              className="self-start p-2 cursor-pointer"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <input
-                type="checkbox"
-                className="checkbox checkbox-primary checkbox-sm"
-                checked={selectedKeys.has(mediaSelectionKey(media))}
-                disabled={batchBusy}
-                onChange={() => onToggleSelection(media)}
-                aria-label={`Select ${media.title.contentTitleNative}`}
-              />
-            </label>
-          )}
-          <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
-            <div className="h-28 w-20 flex-shrink-0 overflow-hidden rounded-lg sm:h-20 sm:w-16">
-              {media.contentImage || media.coverImage ? (
-                <img
-                  src={media.contentImage || media.coverImage}
-                  alt={media.title.contentTitleNative}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div
-                  className={`flex h-full w-full items-center justify-center ${config.bgColor}`}
-                >
-                  <TypeIcon className={`h-6 w-6 ${config.color} opacity-50`} />
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="min-w-0 break-words text-base font-bold leading-tight sm:text-lg" lang={titleLang(media)}>
-                  {media.title.contentTitleNative}
-                </h3>
-                {statusCfg && (
-                  <span
-                    className={`badge ${statusCfg.badgeClass} badge-sm shrink-0 gap-1`}
-                  >
-                    <statusCfg.icon className="h-3 w-3" />{' '}
-                    {statusText(media, statusCfg.label)}
-                  </span>
-                )}
-                {media.repeatCount ? (
-                  <span className="badge badge-ghost badge-sm shrink-0">
-                    {repeatCountText(media.type, media.repeatCount)}
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`badge badge-sm gap-1 border-0 ${config.bgColor} ${config.color}`}
-                >
-                  <TypeIcon className="h-3 w-3" />
-                  {config.label}
-                </span>
-                <ScoreBadge media={media} />
-                {media.episodes && !media.totalEpisodes ? (
-                  <span className="badge badge-ghost badge-sm">
-                    {media.episodes} episodes
-                  </span>
-                ) : null}
-                {media.chapters ? (
-                  <span className="badge badge-ghost badge-sm">
-                    {media.chapters} chapters
-                  </span>
-                ) : null}
-                {media.volumes ? (
-                  <span className="badge badge-ghost badge-sm">
-                    {media.volumes} volumes
-                  </span>
-                ) : null}
-              </div>
-
-              {media.title.contentTitleEnglish && (
-                <p className="mb-2 break-words text-sm text-base-content/70">
-                  {media.title.contentTitleEnglish}
-                </p>
-              )}
-
-              {media.title.contentTitleRomaji && (
-                <p className="mb-2 break-words text-xs text-base-content/70">
-                  {media.title.contentTitleRomaji}
-                </p>
-              )}
-
-              <EpisodeProgress media={media} className="mb-2 max-w-md" />
-
-              {descriptionText && (
-                <p
-                  className="line-clamp-2 break-words text-sm text-base-content/70"
-                  title={descriptionText}
-                >
-                  {descriptionText}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {!selectionMode && (
-            <div
-              className={
-                hasStatus
-                  ? 'grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-2 border-t border-base-300 pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] lg:flex lg:w-auto lg:shrink-0 lg:items-center lg:gap-1 lg:border-t-0 lg:pt-0'
-                  : 'grid w-full grid-cols-2 gap-2 border-t border-base-300 pt-3 lg:flex lg:w-auto lg:shrink-0 lg:items-center lg:gap-1 lg:border-t-0 lg:pt-0'
-              }
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Button
-                variant="primary"
-                className="h-12 min-h-12 w-full gap-2 lg:btn-sm lg:btn-square lg:h-9 lg:min-h-9 lg:w-9"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onLogMedia(media);
-                }}
-                title="Log"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="lg:sr-only">Log</span>
-              </Button>
-              {hasStatus && (
-                <DropdownSelect
-                  value={currentStatus ?? ''}
-                  disabled={isToggling}
-                  aria-label="Set status"
-                  aria-busy={isToggling}
-                  className={`h-12 min-h-12 w-full min-w-0 gap-2 lg:btn-sm lg:h-9 lg:min-h-9 lg:w-44 ${statusCfg?.buttonClass ?? ''}`}
-                  optionClassName="min-h-12 gap-2 lg:min-h-9"
-                  onChange={(event) =>
-                    onSetStatus(
-                      media,
-                      event.target.value as MediaStatusPayload['status'],
-                    )
-                  }
-                >
-                  <option value="" disabled>
-                    <span className="flex items-center gap-2">
-                      {isToggling ? (
-                        <Spinner size="sm" />
-                      ) : (
-                        <Circle className="h-4 w-4 shrink-0" />
-                      )}
-                      Set status
-                    </span>
-                  </option>
-                  {MEDIA_STATUS_ENTRIES.map(([key, cfg]) => (
-                    <option key={key} value={key}>
-                      <span className="flex items-center gap-2">
-                        {isToggling && currentStatus === key ? (
-                          <Spinner size="sm" />
-                        ) : (
-                          <cfg.icon className="h-4 w-4 shrink-0" />
-                        )}
-                        {cfg.label}
-                      </span>
-                    </option>
-                  ))}
-                </DropdownSelect>
-              )}
-              <Button
-                variant="error"
-                appearance="ghost"
-                className={
-                  hasStatus
-                    ? 'col-span-2 h-12 min-h-12 w-full gap-2 sm:col-span-1 lg:btn-sm lg:btn-square lg:h-9 lg:min-h-9 lg:w-9'
-                    : 'h-12 min-h-12 w-full gap-2 lg:btn-sm lg:btn-square lg:h-9 lg:min-h-9 lg:w-9'
-                }
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemoveMedia(media);
-                }}
-                title="Remove from list"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span className="lg:sr-only">Remove</span>
-              </Button>
-            </div>
           )}
         </div>
       </div>
     </div>
   );
 }
-
-export default ListScreen;
