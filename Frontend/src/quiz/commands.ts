@@ -21,6 +21,8 @@ export interface StartCommand {
   mode: QuizMode;
   /** Opens all cards of a conquest again. */
   isRestart?: boolean;
+  /** One try for each question, also when the switch is off. */
+  isHardcore?: boolean;
   /** The owner saw the lessons of the quiz, so it starts now. */
   isAfterLesson?: boolean;
   /** Only for a quiz that starts from the STEM map. */
@@ -96,14 +98,16 @@ export function readCommand(message: string): Command | null {
   let count: number | null = null;
   let mode: QuizMode = 'practice';
   let isRestart = false;
+  let isHardcore = false;
   for (const option of options) {
     if (option === 'all') count = null;
     else if ((option === 'test' || option === 'conquest') && mode === 'practice') mode = option;
     else if (option === 'restart' && mode === 'conquest') isRestart = true;
+    else if (option === 'hardcore') isHardcore = true;
     else if (/^\d+$/.test(option) && Number(option) > 0) count = Number(option);
     else return { kind: 'unknown', text: option };
   }
-  return { kind: 'start', names, count, mode, ...(isRestart && { isRestart }) };
+  return { kind: 'start', names, count, mode, ...(isRestart && { isRestart }), ...(isHardcore && { isHardcore }) };
 }
 
 /** Words that a running quiz reads as an order and not as an answer. */

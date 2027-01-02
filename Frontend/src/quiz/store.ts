@@ -102,8 +102,8 @@ export function beginRun(run: QuizRun, now = Date.now()) {
 }
 
 /** Keeps the command of a quiz that started. A repeat of a conquest goes on with it and does not restart it. */
-export const keepStart = (channel: string, { kind, names, count, mode, origin }: StartCommand) =>
-  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode, ...(origin && { origin }) } } }));
+export const keepStart = (channel: string, { kind, names, count, mode, isHardcore, origin }: StartCommand) =>
+  useQuizStore.setState(({ lastStarts }) => ({ lastStarts: { ...lastStarts, [channel]: { kind, names, count, mode, isHardcore, ...(origin && { origin }) } } }));
 
 /** Adds the result and the next question in one step, so there is no wait between them. */
 function finishQuestion(state: QuizState, run: QuizRun, outcome: Outcome, now: number, before: NewMessage[] = []): QuizState {

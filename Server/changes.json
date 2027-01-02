@@ -10,7 +10,9 @@
       "When you change the same note on two computers before a sync, the older text stays below the note, and a notification tells you. Bring it back with one press.",
       "STEM has a page Notes: your theorems, methods, mistakes, and questions in one place, with the topics that have a note, and a note that you write while you study.",
       "STEM notes can mention topics and pages too, such as a method or a usual mistake. Each topic shows where you mention it. In the notes of a title, type @STEM/ to find them.",
+      "Quizzes have a hardcore mode: a wrong answer counts as a miss, and the next question comes. Turn it on below the chat, or type !quiz name hardcore. A quiz that you start from the STEM map is hardcore.",
       "Home, the activity of your profile, and the card of a day show the totals of the day: episodes, pages, characters, and exercises.",
+      "The Math map has five new skills: set operations, relations, equivalence relations, countable sets, and injective, surjective, and bijective functions.",
       "Double-click a module on the STEM map to open its page.",
       "A quiz that you start from the STEM map ends with a button that takes you back to the same skill on the map.",
       "\"I know this\" on the STEM map goes on to the next skill of the road.",
@@ -19,6 +21,11 @@
       "Choose single save files for a game without a save folder, in Edit program. The app copies them when the game closes, as it does with a folder, and can restore them.",
       "The photos that you add in the STEM log form no longer stay in memory after the form closes.",
       "The texthooker saves a line faster in a long session.",
+      "Your story has a new look: a chapter for each year, with its totals, its months, and only round levels (5, 10, 20, and so on) as dots below them.",
+      "Your story has new moments: the first log and the first finished title of each type in each year, round totals of hours, characters, and finished titles, 100 hours in one title, and long streaks.",
+      "Add your own moments to your story, such as a passed exam, with a day and a title.",
+      "298 more topics on the Math map have quizzes now, such as the ones of number theory, calculus, linear algebra, differential equations, and numerical methods.",
+      "Each Math quiz has a short lesson in Chinese now. It opens before the first quiz that needs it.",
       "Press anywhere on a quiz in the list to choose it, then start it. The switch Conquest beside Start makes it a conquest.",
       "Type !conquests in a quiz channel to see your active conquests and go on with one, and !help to see all commands."
     ]

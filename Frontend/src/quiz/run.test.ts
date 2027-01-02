@@ -33,6 +33,13 @@ describe('a run', () => {
     expect(answered(wrong.run, 'えき', 4000).run.answers[0]).toMatchObject({ right: true, tries: 2 });
   });
 
+  it('ends a question after a wrong answer in hardcore', () => {
+    const { run, isRight } = answered({ ...start(), isHardcore: true }, 'えぎ', 3000);
+    expect(isRight).toBe(false);
+    expect(run.answers[0]).toMatchObject({ question: '駅', right: false, typed: 'えぎ', tries: 1, seconds: 2 });
+    expect(currentCard(run)?.question).toBe('後');
+  });
+
   it('does not count the time of a pause', () => {
     const paused = pausedRun(start(), 3000);
     expect(questionMs(paused, 90_000)).toBe(2000);

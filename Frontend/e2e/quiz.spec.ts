@@ -651,6 +651,28 @@ test('gives one try in a test, and keeps its scores', async ({ page, request }) 
   await expect(page.getByText('Test passed')).toBeVisible();
 });
 
+test('ends a question after a wrong answer in hardcore', async ({ page, request }) => {
+  await addDeck(request, ['駅', '後', '前'].map((question) => card(question, 'えき')));
+  await page.goto('/quiz');
+  await page.getByLabel('Hardcore').check();
+  await send(page, '!quiz station');
+  await expect(lastNumber(page, 3)).toContainText('1 of 3');
+  await send(page, 'えぎ');
+  await expect(chat(page).getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(lastNumber(page, 3)).toContainText('2 of 3');
+
+  // The switch also changes the quiz that runs.
+  await page.getByLabel('Hardcore').uncheck();
+  await send(page, 'えぎ');
+  await expect(page.getByText('Not that one.')).toBeVisible();
+  await expect(lastNumber(page, 3)).toContainText('2 of 3');
+  await page.getByLabel('Hardcore').check();
+  await send(page, 'えぎ');
+  await expect(lastNumber(page, 3)).toContainText('3 of 3');
+  await send(page, 'eki');
+  await expect(chat(page).getByText('1 of 3 (33%)')).toBeVisible();
+});
+
 test('leaves the first right answers out of a conquest, and shows the numbers', async ({ page, request }) => {
   await addDeck(request, [card('駅', 'えき'), card('後', 'えき')]);
   await page.goto('/quiz');
@@ -719,6 +741,7 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say('!quiz linear equations');
   await expect(chat(page).getByText('I do not know equations')).toBeVisible();
   await say('!quiz linear-add 2');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await say(String((await solution('1 of 2')) + 1));
   await expect(page.getByText('Not that one.')).toBeVisible();
   await say(`x = ${await solution('1 of 2')}`);
@@ -761,12 +784,14 @@ test('runs a quiz of the app that makes its problems', async ({ page }) => {
   await say(`公差d=${step}，首项a1=${first - (m - 1) * step}`);
   await expect(chat(page).getByText('Report: 由两项求首项与公差')).toBeVisible();
   await say('!quiz linear-add+minus-square 2');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^(?:移项|负号与平方)：输入.* 1 of 2$/)).toBeVisible();
   await say('stop');
   await say('s');
 
   // A general solution can start at each of its angles.
   await say('!quiz sin-equation-all 1');
+  await page.getByRole('button', { name: 'Start the quiz' }).click();
   await expect(chat(page).getByText(/^输入所有解，用 k 表示整数/)).toBeVisible();
   const equation = await chat(page).getByRole('listitem').last().locator('annotation').first().textContent();
   const value = equation!.split('=')[1].replace(/\\frac\{(.*)\}\{2\}/, '($1)/2').replace(/\\sqrt\{(\d)\}/, 'sqrt($1)');

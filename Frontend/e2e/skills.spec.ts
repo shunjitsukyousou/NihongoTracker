@@ -188,20 +188,21 @@ test('starts the quiz of a skill, and counts its answers', async ({ page, reques
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toBeHidden();
 
-  await page.goto('/stem/topics');
-  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('induction');
-  await page.getByRole('link', { name: 'Mathematical induction' }).click();
-  await expect(page.getByText('Not started')).toBeVisible();
-  await page.getByRole('link', { name: 'Quiz', exact: true }).last().click();
+  // The skill has quizzes of the app too, so the own quiz starts alone.
+  await page.goto(`/quiz?channel=${math}`);
   const chat = page.getByRole('list', { name: 'Messages' });
+  const message = page.getByRole('textbox', { name: 'Message #math' });
+  await message.fill('!quiz induction-steps');
+  await page.keyboard.press('Enter');
   await expect(chat.getByText('First step')).toBeVisible();
-  await expect(page).not.toHaveURL(/skill=/);
-  await page.getByRole('textbox', { name: 'Message #math' }).fill('base');
+  await message.fill('base');
   await page.keyboard.press('Enter');
   await expect(chat.getByText('Report: Steps of induction')).toBeVisible();
   await expect(chat.getByRole('button', { name: 'Open reports' })).toBeVisible();
 
-  await page.goBack();
+  await page.goto('/stem/topics');
+  await page.getByRole('searchbox', { name: 'Filter topics' }).fill('induction');
+  await page.getByRole('link', { name: 'Mathematical induction' }).click();
   await expect(page.getByText('Quizzes: 1 of 1 right')).toBeVisible();
   await expect(page.getByText('Learning', { exact: true })).toBeVisible();
 
@@ -212,4 +213,17 @@ test('starts the quiz of a skill, and counts its answers', async ({ page, reques
   await page.getByRole('region', { name: 'Road' }).getByRole('button', { name: /Ellipse/ }).click();
   await page.getByRole('complementary', { name: 'Ellipse' }).getByRole('link', { name: 'Quiz' }).click();
   await expect(chat.getByText(/1 of 10$/)).toBeVisible();
+  await expect(page).not.toHaveURL(/skill=/);
+
+  // A quiz from the map is hardcore, and only this one.
+  await expect(page.getByLabel('Hardcore')).toBeChecked();
+  await page.getByRole('textbox', { name: 'Message #math' }).fill('wrong');
+  await page.keyboard.press('Enter');
+  await expect(chat.getByText('Wrong', { exact: true })).toBeVisible();
+  await expect(chat.getByText(/2 of 10$/)).toBeVisible();
+  await page.getByRole('textbox', { name: 'Message #math' }).fill('stop');
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Message #math' }).fill('s');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Hardcore')).not.toBeChecked();
 });
