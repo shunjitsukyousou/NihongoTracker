@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { GitFork, ThumbsUp, type LucideIcon } from 'lucide-react';
+import { MEDIA_TYPE_LABELS } from '../constants/labels';
 import { useRelatedTitles } from '../hooks/useRelatedTitles';
 import type { IMediaDocument, IRelatedTitle } from '../types';
 import { isOwnTitle } from '../utils/ownTitles';
@@ -36,14 +37,12 @@ function Section<T extends IRelatedTitle>({
   icon: Icon,
   source,
   items,
-  blurAdult,
   note,
 }: {
   title: string;
   icon: LucideIcon;
   source: string;
   items: T[];
-  blurAdult: boolean;
   note: (item: T) => ReactNode;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -60,7 +59,10 @@ function Section<T extends IRelatedTitle>({
           {(showAll ? items : items.slice(0, FIRST_COUNT)).map((item, index) => (
             // A source can connect the same title twice.
             <li key={`${item.type}:${item.contentId}:${index}`} className="min-w-0">
-              <TitleCard item={item} blurAdult={blurAdult} note={note(item)} />
+              <TitleCard item={item}>
+                <p>{note(item)}</p>
+                <p>{MEDIA_TYPE_LABELS[item.type]}</p>
+              </TitleCard>
             </li>
           ))}
         </ul>
@@ -86,11 +88,9 @@ function Section<T extends IRelatedTitle>({
 export default function RelatedTitles({
   type,
   contentId,
-  blurAdult,
 }: {
   type: IMediaDocument['type'];
   contentId: string;
-  blurAdult: boolean;
 }) {
   const query = useRelatedTitles(type, contentId);
   const source = type === 'vn' ? 'VNDB' : 'AniList';
@@ -119,7 +119,6 @@ export default function RelatedTitles({
         icon={GitFork}
         source={source}
         items={query.data.relations}
-        blurAdult={blurAdult}
         note={(item) =>
           `${RELATION_LABELS[item.relation] ?? 'Related'}${item.isUnofficial ? ' (unofficial)' : ''}`
         }
@@ -129,7 +128,6 @@ export default function RelatedTitles({
         icon={ThumbsUp}
         source={source}
         items={query.data.recommendations}
-        blurAdult={blurAdult}
         note={(item) => (
           <span className="inline-flex items-center gap-1">
             <ThumbsUp className="size-3" aria-label="Votes" />
