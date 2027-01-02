@@ -22,7 +22,7 @@ export default function TitleCard({ item, badge, badgeClass = 'badge-neutral', s
   const name = getMediaDisplayTitle(item);
   return (
     <TitleLink title={item} className="block min-w-0" tooltip={name}>
-      <div className="relative aspect-2/3 overflow-hidden rounded-field bg-base-300 group-data-menu-open/title:ring-2 group-data-menu-open/title:ring-primary">
+      <div className="relative aspect-2/3 overflow-hidden rounded-field bg-base-300 group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
         <MediaCover type={item.type} media={item} isLarge className="size-full rounded-none! transition-transform group-hover/title:scale-105" />
         {badge && <span className={`badge badge-sm absolute top-1.5 left-1.5 ${badgeClass}`}>{badge}</span>}
         <StatusBadge title={item} place={statusPlace} />

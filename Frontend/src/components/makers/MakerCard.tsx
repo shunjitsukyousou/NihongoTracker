@@ -26,7 +26,7 @@ export default function MakerCard({ maker, note, onClose }: { maker: IMakerPrevi
             return (
               <li key={`${title.type}:${title.contentId}`} className="min-w-0">
                 <TitleLink title={title} className="block" tooltip={getMediaDisplayTitle(title)}>
-                  <span className="block aspect-2/3 overflow-hidden rounded-field bg-base-300">
+                  <span className="block aspect-2/3 overflow-hidden rounded-field bg-base-300 group-data-marked/title:ring-2 group-data-marked/title:ring-primary">
                     {image && (
                       <img src={image} alt="" className={`size-full object-cover ${blurAdult && hasAdultCover(title) ? 'blur-md' : ''}`} />
                     )}

@@ -22,6 +22,7 @@ import QueryError from '../components/ui/QueryError';
 import { MEDIA_STATUS_LABELS } from '../constants/labels';
 import { MEDIA_STATUS_CONFIG } from '../constants/mediaStatusConfig';
 import { useTitleMatches } from '../hooks/useTitleMatches';
+import { useTitleSelection } from '../store/titleSelection';
 import type { IImmersionList, IMediaDocument } from '../types';
 import { downloadFile } from '../utils/downloadFile';
 import { coldTitles, mediaSelectionKey, type StatusFilter } from '../utils/immersionList';
@@ -32,6 +33,7 @@ import {
   filterTitles, LISTED_TYPES, readTitleFilter, titlesByStatus, WHOLE_LIST, writeTitleFilter, type TitleFilter,
 } from '../utils/titleFilter';
 
+const NO_TITLES: ReadonlyMap<string, unknown> = new Map();
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]';
 const FRAME = 'container mx-auto flex items-start gap-8 px-4 pb-10 pt-3';
 
@@ -60,8 +62,10 @@ export default function ListScreen() {
   const [view, setView] = useState<ListView>(() => LIST_VIEWS.find(({ value }) => value === searchParams.get('view'))?.value ?? 'grid');
   const [folded, setFolded] = useState<ReadonlySet<StatusFilter>>(new Set());
   const [isSelecting, setIsSelecting] = useState(false);
-  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set());
-  const [isBusy, setIsBusy] = useState(false);
+  // Outside of "Select titles", the cards show the choice themselves. Without this, each change would render all of them.
+  const selectedKeys = useTitleSelection(({ titles }): ReadonlyMap<string, unknown> => (isSelecting ? titles : NO_TITLES));
+  const isBusy = useTitleSelection((state) => state.isBusy);
+  const { toggle, add, clear } = useTitleSelection.getState();
   const [dialog, setDialog] = useState<'cold' | 'upNext' | 'pick' | null>(null);
   const [openedAt] = useState(Date.now);
 
@@ -111,15 +115,7 @@ export default function ListScreen() {
     isOn: isSelecting,
     isBusy,
     has: (media) => selectedKeys.has(mediaSelectionKey(media)),
-    toggle: (media) => {
-      if (isBusy) return;
-      const key = mediaSelectionKey(media);
-      setSelectedKeys((before) => {
-        const next = new Set(before);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      });
-    },
+    toggle,
   };
 
   const tierList = tierListText(shown);
@@ -147,10 +143,7 @@ export default function ListScreen() {
       label: 'Select titles',
       icon: ListChecks,
       disabled: isBusy,
-      onSelect: () => {
-        setSelectedKeys(new Set());
-        setIsSelecting(true);
-      },
+      onSelect: () => setIsSelecting(true),
     },
     ...(tierList.count ? [{ label: 'Copy scores for a tier list', icon: Trophy, onSelect: () => void copyTierList() }] : []),
   ];
@@ -225,7 +218,7 @@ export default function ListScreen() {
               onSort={setSort}
               selectionMode={isSelecting}
               selectedKeys={selectedKeys}
-              onToggleSelection={selection.toggle}
+              onToggleSelection={toggle}
               batchBusy={isBusy}
             />
           ) : (
@@ -268,16 +261,13 @@ export default function ListScreen() {
 
           {isSelecting && (
             <ImmersionListBatchActions
-              username={username}
               selectedMedia={selectedMedia}
               hiddenCount={selectedMedia.filter((item) => !shownKeys.has(mediaSelectionKey(item))).length}
-              onSelectShown={() => setSelectedKeys((before) => new Set([...before, ...shownKeys]))}
+              onSelectShown={() => add(shown)}
               onDone={() => {
                 setIsSelecting(false);
-                setSelectedKeys(new Set());
+                clear();
               }}
-              onComplete={(keys) => setSelectedKeys((before) => new Set([...before].filter((key) => !keys.includes(key))))}
-              onBusyChange={setIsBusy}
             />
           )}
         </div>

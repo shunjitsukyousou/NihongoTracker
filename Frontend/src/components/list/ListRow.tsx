@@ -6,6 +6,7 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import MediaCover from '../home/MediaCover';
 import TitleLink from '../title/TitleLink';
 import type { ListSelection } from './listSelection';
+import TitleChoice from './TitleChoice';
 import TitleMenuButton from './TitleMenuButton';
 import { useListTitle } from './useListTitle';
 
@@ -50,23 +51,20 @@ export default function ListRow({ media, selection }: { media: IMediaDocument; s
   if (selection.isOn)
     return (
       <li>
-        <label className={`flex cursor-pointer items-center gap-3 px-3 py-2 ${selection.has(media) ? 'bg-primary/10' : 'hover:bg-base-200/60'}`}>
-          <input
-            type="checkbox"
-            className="checkbox checkbox-primary checkbox-sm"
-            checked={selection.has(media)}
-            disabled={selection.isBusy}
-            onChange={() => selection.toggle(media)}
-            aria-label={`Select ${title}`}
-          />
+        <TitleChoice
+          media={media}
+          selection={selection}
+          className="flex items-center gap-3 px-3 py-2 hover:bg-base-200/60 data-marked:bg-primary/10"
+          checkboxClass="checkbox-sm"
+        >
           {content}
-        </label>
+        </TitleChoice>
       </li>
     );
 
   return (
     <li className="flex items-center gap-1 pr-2 hover:bg-base-200/60">
-      <TitleLink title={media} className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-3 data-menu-open:bg-primary/10">
+      <TitleLink title={media} className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-3 data-marked:bg-primary/10">
         {content}
       </TitleLink>
       <TitleMenuButton

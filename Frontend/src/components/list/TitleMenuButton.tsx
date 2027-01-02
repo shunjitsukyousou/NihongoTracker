@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { useTitleContextMenuStore, useTitleContextMenu } from '../../store/titleContextMenu';
+import { isChosenWithOthers, useTitleContextMenuStore, useTitleContextMenu } from '../../store/titleContextMenu';
 import type { IMediaDocument } from '../../types';
 import { MENU_EDGE, MENU_WIDTH } from '../ui/ActionMenu';
 
@@ -32,7 +32,8 @@ export default function TitleMenuButton({ title, label, className, children }: T
         // The menu is tall, so it opens beside the button and not below it.
         const fits = right + MENU_WIDTH + 2 * MENU_EDGE <= window.innerWidth;
         const x = fits ? right + MENU_EDGE : left - MENU_WIDTH - MENU_EDGE;
-        if (!wasOpen.current) useTitleContextMenuStore.getState().show({ title, x, y: top, card: button });
+        if (!wasOpen.current)
+          useTitleContextMenuStore.getState().show({ title, isForSelection: isChosenWithOthers(title), x, y: top, card: button });
         wasOpen.current = false;
       }}
     >

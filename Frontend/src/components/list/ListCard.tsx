@@ -6,6 +6,7 @@ import { getMediaDisplayTitle, titleLang } from '../../utils/mediaTitle';
 import MediaCover from '../home/MediaCover';
 import TitleLink from '../title/TitleLink';
 import type { ListSelection } from './listSelection';
+import TitleChoice from './TitleChoice';
 import TitleMenuButton from './TitleMenuButton';
 import { useListTitle } from './useListTitle';
 
@@ -13,12 +14,11 @@ export default function ListCard({ media, selection }: { media: IMediaDocument; 
   const openLog = useOpenLog();
   const { typeLabel, TypeIcon, typeColor, amount, when, statusLabel, StatusIcon, statusColor, progress } = useListTitle(media);
   const title = getMediaDisplayTitle(media);
-  const isSelected = selection.isOn && selection.has(media);
 
   const content = (
     <>
       <div
-        className={`relative aspect-[3/4] overflow-hidden rounded-box shadow-sm outline-primary group-data-menu-open/title:outline-3 group-data-menu-open/title:-outline-offset-3 ${isSelected ? 'outline-3 -outline-offset-3' : ''}`}
+        className="relative aspect-[3/4] overflow-hidden rounded-box shadow-sm outline-primary group-data-marked/title:outline-3 group-data-marked/title:-outline-offset-3"
       >
         <MediaCover type={media.type} media={media} isLarge className="h-full w-full" />
         {progress !== null && (
@@ -48,17 +48,9 @@ export default function ListCard({ media, selection }: { media: IMediaDocument; 
   const frame = 'relative min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_20rem]';
   if (selection.isOn)
     return (
-      <label className={`${frame} cursor-pointer`}>
+      <TitleChoice media={media} selection={selection} className={frame} checkboxClass="absolute left-2 top-2 z-1 bg-base-100">
         {content}
-        <input
-          type="checkbox"
-          className="checkbox checkbox-primary absolute left-2 top-2 bg-base-100"
-          checked={isSelected}
-          disabled={selection.isBusy}
-          onChange={() => selection.toggle(media)}
-          aria-label={`Select ${title}`}
-        />
-      </label>
+      </TitleChoice>
     );
 
   return (

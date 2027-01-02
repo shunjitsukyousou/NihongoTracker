@@ -24,9 +24,9 @@ export function getMediaStatus(
   return media.mediaStatus ?? (media.isCompleted ? 'completed' : 'unset');
 }
 
-export async function runMediaBatch(
-  items: IMediaDocument[],
-  action: (media: IMediaDocument) => Promise<unknown>,
+export async function runMediaBatch<T extends Pick<IMediaDocument, 'type' | 'contentId'>>(
+  items: T[],
+  action: (media: T) => Promise<unknown>,
 ) {
   const succeeded: string[] = [];
   const failed: string[] = [];
